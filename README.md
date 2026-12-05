@@ -10,10 +10,16 @@ The framework stays the same. The topic, organization, roles, questions, and sco
 - **Google Drive copy:** https://drive.google.com/drive/folders/[removed]
 - **Started from:** a frozen copy of the VMPI Readiness Check in [baseline/](baseline/). It is reference only.
 
+**New here?** Open [START-HERE.md](START-HERE.md).
+
 ## Folders
 
 - `PLAN.md`: the project plan. Start here.
 - `AGENTS.md`: rules for any AI agent working in this repository.
 - `baseline/`: the frozen VMPI source. Never edit or deploy it.
 - `kits/`: one folder per topic kit (empty until Phase 1).
-- `docs/`: earlier briefs and supporting documents.
+- `docs/human/SETUP-GUIDE.md`: the manual for people.
+- `docs/agents/PLAYBOOK.md`: the matching manual for agents.
+- `docs/PACKAGING.md`: how this package is delivered and will grow.
+- `tools/doctor.mjs`: the setup check (`npm run doctor`).
+- `docs/`: also holds earlier briefs.

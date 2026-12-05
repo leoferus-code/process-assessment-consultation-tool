@@ -1,6 +1,7 @@
 # Rules for agents working in this repository
 
-Read `PLAN.md` before any work.
+Read `PLAN.md` before any work. Procedures: `docs/agents/PLAYBOOK.md`. Setup check: `npm run doctor`.
+Keep this file short (Codex reads about 32 KiB in total); put long procedures in the playbook.
 
 ## Hard rules
 1. **Never change the VMPI tool.** Do not edit, rebuild or redeploy anything in `the VMPI tool's source folder on the owner's computer`. Do not touch the Cloudflare Worker `check`, the D1 database `vmpi-readiness`, or check.vmpireadiness.workers.dev. Reading is fine.
@@ -10,7 +11,7 @@ Read `PLAN.md` before any work.
 5. **No secrets in git.** Passwords and API tokens never go in the repository.
 6. **Smallest permissions.** When signing in to Cloudflare or GitHub, request only what the task needs. For example, `wrangler login --scopes account:read user:read workers_scripts:write d1:write`.
 
-## Working with Ricardo
+## Working with the owner (Ricardo; new owners replace this section)
 - He does not write code. He is dyslexic, and he has answers read aloud to him. Use plain words, clear headings and short lists. Avoid dense tables in chat.
 - A short instruction means "do it." Raise a real risk once, with evidence, then carry out his decision.
 - Do safe, reversible checking before you ask him anything.
