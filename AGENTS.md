@@ -1,0 +1,18 @@
+# Rules for agents working in this repository
+
+Read `PLAN.md` before any work.
+
+## Hard rules
+1. **Never change the VMPI tool.** Do not edit, rebuild or redeploy anything in `the VMPI tool's source folder on the owner's computer`. Do not touch the Cloudflare Worker `check`, the D1 database `vmpi-readiness`, or check.vmpireadiness.workers.dev. Reading is fine.
+2. **`baseline/` is frozen.** It is a reference copy only. Never edit it, and never deploy from it. Its deploy settings were removed on purpose.
+3. **This project uses its own names:** its own Cloudflare Worker, its own D1 database, and its own address. Decide these at kickoff.
+4. **No the client or VMPI words in the engine.** Topic content belongs only in `kits/`.
+5. **No secrets in git.** Passwords and API tokens never go in the repository.
+6. **Smallest permissions.** When signing in to Cloudflare or GitHub, request only what the task needs. For example, `wrangler login --scopes account:read user:read workers_scripts:write d1:write`.
+
+## Working with Ricardo
+- He does not write code. He is dyslexic, and he has answers read aloud to him. Use plain words, clear headings and short lists. Avoid dense tables in chat.
+- A short instruction means "do it." Raise a real risk once, with evidence, then carry out his decision.
+- Do safe, reversible checking before you ask him anything.
+- For any job over 30 seconds, give a time estimate and count down to it.
+- Commit and push only when he asks.
