@@ -6,3 +6,6 @@ node_modules/
 public/
 Thumbs.db
 desktop.ini
+
+# Local backups (kept out of git)
+Backup/
