@@ -44,7 +44,7 @@ PACT helps a client turn a question into a decision, put the decision into pract
 - She imports a checklist, adds the returns procedure, and asks staff about handoffs.
 - PACT shows which answers support a finding, and which facts are still missing.
 - She assigns a queue review today, checks unresolved cases next week, and measures results next quarter.
-- Another client uses the same installation to gather anonymous onboarding comments, without scoring anyone.
+- Another client uses their own copy of PACT, made from the same engine, to gather anonymous onboarding comments without scoring anyone.
 
 **Second example.** A manager observes an instructor, and the instructor rates themselves.
 - Each answers alone. Neither sees the other's answers before both submit.
@@ -107,7 +107,30 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 
 ---
 
-## 4. Install once, and choose where PACT runs
+## 4. One engine, many independent copies (decision D25)
+
+**How PACT is shared.**
+- **One repository holds the engine.** All maintenance, upgrades and fixes happen there, and only there.
+- **Each project or client gets its own copy,** made from the engine plus a template. A copy has its own web address, its own database and its own owner.
+- **A copy stands alone.** It keeps working if every other copy is deleted, and no copy can see another's data.
+- **The owner of a copy controls it fully.** That may be a client, with no access for Ricardo. Ricardo controls only the engine repository and his own copies.
+- **Copies are told about changes, never changed from outside.** Each release of the engine has a version number and plain-language notes: what changed, whether it is a security fix, and whether it changes any results. A copy's dashboard shows "update available" to its administrator. The administrator chooses to update now, later, or not at all.
+- **Updating is one step,** with a backup first and a way back. Old results keep their original versions.
+- **The update check sends nothing about the copy** to Ricardo or anyone else. It only reads the public list of releases. The owner can switch it off.
+- **Clients customize through templates and extensions,** not by editing the engine. That keeps every copy able to take updates cleanly (`docs/v3/MODULARITY.md`).
+
+## 4a. Choose where each copy runs
+
+**Every client chooses one of three ways to host their copy.** All three use the same engine and the same templates, and get the same updates. Moving between them later is supported (see the migration test below).
+1. **Self-hosted.** The client runs the copy on their own computer or server. Nothing depends on Ricardo or on any outside service.
+2. **Hosted by Ricardo.** Ricardo runs a separate copy for the client in his own account. It is still that client's copy, with its own database and address. The client still decides on updates, and Ricardo applies them.
+3. **The client's own cloud account,** such as Cloudflare. The client owns the account and the bill.
+
+Rules that hold in all three:
+- **The engine never assumes one host.** Anything host-specific (database, files, sign-in, scheduled work) sits behind a swappable connection.
+- **Self-hosted copies may have no internet.** They can still learn about updates from the release list by email or by downloading the release notes, and they can be updated from a downloaded release package.
+- **When Ricardo hosts,** he holds the client's data. That needs a written agreement covering privacy, backups, security and who can see what (D26).
+
 
 - **Cloudflare is the first hosted option.** Business rules stay independent of the host.
 - **Swappable connections** for the database, file storage, sign-in, scheduled work and AI.
@@ -126,7 +149,7 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 
 The first install includes a readiness check, an explanation of costs, and a private preview. A personal GitHub copy and a downloadable release package both work. Owners can change providers later without rebuilding their projects.
 
-**Deployment model (from v1, still in force):** one copy per owner, in their own account, is the recommended starting model. A hosted service with accounts and billing is much more work, and stays out of scope until decided (D11).
+**Deployment model (D11, refined by D25):** each copy runs in its owner's own account. The recommended pattern is one copy per client or project. Ricardo hosting a separate copy for a client is supported (section 4a). A shared service, where many clients sign up to one installation with accounts and billing, is much more work, and stays out of scope until decided.
 
 ---
 
@@ -496,14 +519,15 @@ Full detail, dependencies and estimates are in `docs/v3/ROADMAP.md`. Every phase
 
 ## 14. Release acceptance
 
-Use **one installation** and switch projects without changing the application.
+Make each example **its own copy, from the same engine version,** without changing the engine.
 
 - **VMPI readiness** reproduces the scoring and stage behavior in section 11. Preview a staff report with one respondent, then two, then filter back to one. Check charts, totals, reports, exports and agent summaries. Rule changes leave earlier reports readable.
 - **Wholesale Parts** covers the sections, roles, meters and process in section 12. Run two briefs on one collection, and track a mixed-source plan to reassessment.
 - **Training perspective comparison** passes the sample cases in `docs/v3/CHANGES-v2-to-v3.md`, section 5. These include missing evidence, incompatible scales, restricted views, and a completed action whose outcome is still unknown.
 - **Employee onboarding** collects comments and ratings without a required manager score, traffic lights or automotive words. It shows a one-time assessment and recurring rounds.
 - **Blank unfamiliar subject** passes the topic-independence test in section 2.
-- **Isolation:** switching projects shows nothing from another project.
+- **Isolation:** no copy shows anything from another copy. Within one copy, switching projects shows nothing from another project.
+- **Updates:** a copy one version behind shows an update notice, updates in one step with a backup, keeps its results, and can roll back. A copy whose owner declines keeps working.
 - **AI off:** every calculation and essential workflow gives identical results with AI turned off. Rejecting a suggestion keeps manual work.
 - **Role checks** are repeated after export and restore.
 

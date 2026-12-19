@@ -78,6 +78,7 @@ flowchart LR
 11. [v3] **Legacy behavior.** New features stay off when their settings are missing. Old reports and drafts are kept. Test export, reimport and rollback against the original version.
 12. [v3] **Templates exclude** responses, credentials, private assignments and live grants.
 13. [v1] **New sandbox names** (D10). Deploy only to PACT's own Worker and database.
+14. [D25] **Copies from one engine.** A build step makes a copy from the engine plus a template. Each copy records its engine version. Build two examples as separate copies, and prove neither can see the other.
 
 **Gate.** Every VMPI score matches the baseline exactly. The word check passes. The onboarding example runs. A broken template is refused clearly.
 
@@ -141,6 +142,8 @@ flowchart LR
 5. [v3] **One-session reuse test:** an independent owner turns a sample from a client into a reviewable project. Log the time, corrections, help given and code changes.
 6. [v3] **Configure every example on the shared engine** with no changes to the engine: VMPI, Wholesale, Training, onboarding, and a blank new subject. Repeat the role checks after export and restore.
 7. [v2] Pilot with an independent owner, and resolve blockers.
+7a. [D25] **Updates for copies Ricardo cannot reach.** Numbered releases with plain notes, an "update available" notice on each copy's dashboard, a one-step update with backup and rollback, and an off switch for the check. Test it on a client-owned copy that Ricardo has no access to.
+7b. [D25] **All three hosting modes** from one release package: self-hosted (including offline), hosted by Ricardo, and the client's own cloud account. Move one made-up copy between two modes and check that its results, versions and permissions survive.
 8. [v3] **Report three results separately:**
    - Can the owner create the project?
    - Can a manager explain a finding and schedule a check?

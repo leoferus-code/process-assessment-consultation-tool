@@ -2,6 +2,12 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 19, 2026: one master, many copies
+- Ricardo decided how PACT is shared (D25). One master holds all fixes and upgrades. Each client gets their own independent copy and decides when to update.
+- Copies can run on the client's own server, be hosted by Ricardo, or run in the client's own cloud account.
+- Added the "Copies and hosting" page.
+- Opened D26: a license and hosting agreement, needed before the first client copy.
+
 ## December 19, 2026: modularity, templates and this wiki
 - Checked that version 3 stays modular. The plan was sound, but the templates had drifted apart: 53 problems.
 - Wrote the five modularity rules and an automatic check.

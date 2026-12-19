@@ -123,3 +123,25 @@ From "PACT - Visual standard," v2 onward. Every major feature is explained with 
 - phone-size legibility, contrast, reading order, and labels that work without color
 
 The first examples are the six v2 visuals in the Drive folder "PACT - v2/Visuals" and the LinkedIn article.
+
+## 9. One engine, many copies (D25)
+
+```mermaid
+flowchart LR
+  R["Engine repository<br/>(fixes, upgrades, releases)"] --> REL["Numbered release<br/>with plain notes"]
+  R -- "engine + template" --> C1["Copy A<br/>client-owned"]
+  R -- "engine + template" --> C2["Copy B<br/>Ricardo-owned"]
+  REL -. "copy reads the public release list" .-> C1
+  REL -. "copy reads the public release list" .-> C2
+  C1 --> D1{"Owner decides:<br/>update, later, skip"}
+  C2 --> D2{"Owner decides:<br/>update, later, skip"}
+```
+
+- **A copy** is a deployment of one engine version plus one or more templates, with its own address, database, sign-in and owner.
+- **Each copy records** its engine version, and every result records its template version, so updates never change past results.
+- **Releases** are numbered (major.minor.patch). Each release note states, in plain words: what changed, whether it is a security fix, whether it changes any calculation, and what to back up.
+- **The update check** reads only the public release list. It sends no data about the copy, and the owner can turn it off.
+- **Updating** backs up first, applies the new engine, runs the setup check, and keeps a one-step rollback.
+- **Customization** stays in templates and extensions. A copy whose engine has been edited is flagged as "modified," and updates warn before they overwrite anything.
+- **No remote control.** The engine repository cannot change, read or switch off a copy.
+- **Three hosting modes, one engine:** self-hosted (the client's computer or server, possibly offline), hosted by Ricardo (a separate copy per client in his account), and the client's own cloud account. The same release package installs and updates all three. A copy can move between modes using the export, restore and migration tests in `PLAN.md`, section 4a.

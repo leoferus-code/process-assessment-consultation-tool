@@ -13,6 +13,7 @@ PACT stands for **Process Assessment and Consultation Tool**.
 - **[Where to find things](Where-to-find-things):** what "main" and "branches" mean, and which one has the latest work.
 - **[Decisions](Decisions):** what has been decided, and what is still open.
 - **[How PACT stays modular](How-PACT-stays-modular):** the five rules that keep it able to build anything for anyone.
+- **[Copies and hosting](Copies-and-hosting):** one master, many independent copies, and where each copy can run.
 - **[Saved examples](Saved-examples):** the templates built so far.
 - **[Words explained](Words-explained):** plain meanings for the technical words.
 - **[Work log](Work-log):** what happened in each work session, newest first.

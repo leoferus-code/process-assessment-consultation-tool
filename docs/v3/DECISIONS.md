@@ -83,6 +83,18 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+**D25. One engine, many independent copies.**
+- Decided 2026-12-19. Ricardo: "I want there to be one repository from which copies are made. ... Maintenance, upgrades, fixes, all happened on the repo and each one of the copies after they are deployed are notified of the changes and each user is then able to decide what action to take. I will not always be the one controlling the dashboard or have an access to it. There will be clients that will want to take full control of it."
+- What it means: see `PLAN.md`, section 4, and `ARCHITECTURE.md`, section 9.
+- It replaces the plan's "one installation, switch projects" test with "each example is its own copy," and refines D11.
+- **Hosting, added the same day.** Ricardo: "there will be clients that will want to self-host, period. Others may want me to host it, period. Others may host it on the cloud ... we need to be able to accommodate everybody." Every copy can be self-hosted, hosted by Ricardo, or run in the client's own cloud account (`PLAN.md`, section 4a).
+- Risks, raised once:
+  - **A declined security fix stays unfixed.** Ricardo cannot force an update on a client's copy. Release notes must mark security fixes clearly.
+  - **Edits to the engine inside a copy block clean updates.** Clients customize through templates and extensions instead.
+  - **Licensing:** see D26.
+  - **Hosting for clients makes Ricardo responsible for their data.** It needs a written agreement (D26), backups and a security routine. Self-hosted copies with no internet need another way to learn about updates.
+
+
 **D23. Adopt the modularity contract.**
 - Decided 2026-12-19. Ricardo: "Approve D23 and fix the 53 template problems."
 - The five rules in `MODULARITY.md` apply. `npm run check:modularity` must report 0 problems, and that is part of the Phase 2 gate.
@@ -107,7 +119,16 @@ The original wording of each is kept below for the record.
 
 ## Open
 
-None, as of 2026-12-19.
+**D26. License for client-owned copies.**
+- Raised 2026-12-19, because of D25. D14 says "all rights reserved," but a client who runs and controls their own copy needs written permission to do so.
+- Must be settled **before the first client copy**, not at public release.
+- For clients Ricardo hosts, the same agreement also covers their data: privacy, backups, security, and who can see what.
+- Options:
+  1. **A written agreement per client.** Ricardo keeps ownership. The client may run their copy, change templates, and take updates. Cost: a lawyer drafts one standard agreement. Risk: each client may negotiate changes.
+  2. **A "source-available" license** for everyone, which allows use and changes but limits resale. Cost: choosing and checking one license. Risk: less control over who uses it.
+  3. **An open-source license.** Anyone may use, change and resell it. Cost: little. Risk: competitors can sell it.
+- **Recommendation:** option 1 for the first clients, reviewed by a lawyer. Revisit option 2 before a public release.
+- What would change this: a client or partner who needs a standard public license.
 
 ## Recommendations as originally written (approved)
 
