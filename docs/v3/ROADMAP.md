@@ -49,7 +49,7 @@ flowchart LR
    - a staff report with 1, then 2, then filtered back to 1 response
    - a rule change keeps old meaning
    - a recommendation with no source is flagged
-10. Capture the Training demo's differing priority logic as regression cases. **Done 2026-12-19** in `kits/training-department/regression/`. The proposed single rule waits on D22.
+10. Capture the Training demo's differing priority logic as regression cases. **Done 2026-12-19** in `kits/training-department/regression/`. The single rule is decided (D22, option A).
 
 **Gate.** Ricardo reviews the prototype and the specifications, then approves the module list, hosting targets and AI integrations. All later phases are re-estimated.
 

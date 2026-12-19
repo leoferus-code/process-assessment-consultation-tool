@@ -155,7 +155,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | V3-16 | Pair only compatible submitted numeric answers to shared items in the authorized event and round. Explicit mappings for changed scales. | §7, §8 | Pairing tests | new |
 | V3-17 | Coverage reported as two numbers: people with at least one valid pair, and the share of eligible items paired. | §7 | Training E1: 1 of 1, and 16 of 18 | new |
 | V3-18 | One approved rule set for every audience. One calculation service. | §10, ARCHITECTURE 3 | Same result in queue, detail and report | new |
-| V3-27 | Capture the demo's differing priority results as regression cases before consolidating. | kits/training-department/regression | 12 instructors; 4 of 9 paired differ | new. Checked 2026-12-19. Single rule open (D22). |
+| V3-27 | Capture the demo's differing priority results as regression cases before consolidating. | kits/training-department/regression | 12 instructors; 4 of 9 paired differ | new. Checked 2026-12-19. Single rule decided (D22, option A): default everywhere, client can change. |
 | V3-19 | Show source, direction and size of differences. Explain missing evidence. | §7 | Training expected results | new |
 | V3-20 | Gap = self minus observer in the Training example. Magnitude sets the trigger. | kits/training-department | Expected results | new. Threshold decided (D3). |
 | TR-11 | A disagreement is a finding to investigate. No winner, and no agreed third rating. | §7 | Must-not list in expected results | new |

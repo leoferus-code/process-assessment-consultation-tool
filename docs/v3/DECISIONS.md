@@ -81,16 +81,21 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 
 The original wording of each is kept below for the record.
 
-## Open, with recommendations
+## Decided after review
 
 **D18. Wholesale source documents.** Decided 2026-12-19. Ricardo: "D18 is just a generic demo. I don't have documents to provide."
 - Wholesale Parts is a generic demo example, built from general practice, not a client's documents.
 - Its questions are drafted in the Kit Builder interview without source documents, and are labeled as generic and fictional.
 
 **D22. One priority order for every screen.**
-- The Training demo picks the "lead" item two different ways, and they disagree for 4 of 9 paired instructors.
-- **Recommendation:** use one order everywhere: critical 1, then critical 2, then gap 3 and 2, then shared low, then gap 1. Ties go to the larger gap. Every reason stays visible. See `kits/training-department/regression/priority-cases.md`.
-- The client approves it for their project.
+- Decided 2026-12-19: option A. Ricardo chose "A."
+- The proposed order is the **default on every screen**: critical 1, then critical 2, then a gap of 3 and then 2, then shared low, then a gap of 1. Ties go to the larger gap, then the lower observer rating, then list order. Every reason stays visible.
+- **Each client can change the order** for their project. It is a project setting.
+- Why: the Training demo picked the lead item two ways, and they disagreed for 4 of 9 paired instructors. See `kits/training-department/regression/priority-cases.md`.
+
+## Open
+
+None, as of 2026-12-19.
 
 ## Recommendations as originally written (approved)
 
