@@ -11,6 +11,8 @@
 
 Agents still use branches while they work. When you approve their work, they merge it into main, and the "Work log" page says so.
 
+**One exception, waiting for your approval:** the client intake website is on the branch `claude_sub-agent/lucid-tesla-wvf0uf`. It is not on main yet. This wiki updates once it is merged.
+
 ## Other places
 - **This wiki:** the plain-language guide. It is the same whichever copy you look at.
 - **Google Drive:** the folder "Process Assessment and Consultation Tool," plus "PACT - v2," "PACT v3" and "PACT - Planning archive." These hold earlier plans, the Training documents and the visuals.
@@ -23,3 +25,4 @@ Agents still use branches while they work. When you approve their work, they mer
 - **docs/v3/ROADMAP.md:** the five phases, with time estimates.
 - **docs/v3/MODULARITY.md:** the modularity rules.
 - **kits/:** the saved examples.
+- **apps/intake/:** the client intake website. Its own notes explain how it works. Each client's questions are in the private repository.

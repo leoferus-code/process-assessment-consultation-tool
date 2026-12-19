@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 19, 2026: client intake website
+- Built a private intake website. A client answers rounds of questions on any device, sees sample screens, and taps Send. Ricardo sees the answers on a private dashboard.
+- Ricardo approves every round, and every reply, before the client sees it.
+- The website runs on its own Cloudflare site and database. The VMPI tool was not touched.
+- The first client's Round 1 was approved and sent. Its questions live in the private repository.
+- New standing rule: every interview works on phone, tablet and computer, unless the client picks one method.
+
 ## December 19, 2026: client builds stay private (rule)
 - New standing rule (D28): anything built for a specific client goes in the private repository, never in the public one.
 - Added an automatic privacy check. It runs on GitHub after every change.
