@@ -1,0 +1,18 @@
+# This project's own intake site. Never the VMPI names ("check", "vmpi-readiness").
+name = "pact-intake"
+main = "src/worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pact-intake-db"
+database_id = "SET-AFTER-d1-create"
+
+[observability]
+enabled = false
