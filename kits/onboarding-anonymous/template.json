@@ -1,0 +1,18 @@
+{
+  "schema": "pact-template/0.1-draft",
+  "id": "onboarding-anonymous",
+  "version": "0.1.0",
+  "status": "example-skeleton",
+  "note": "Qualitative and anonymous. No official score, no traffic lights, no pairing and no automotive words.",
+  "identity": { "name": "New employee onboarding feedback", "purpose": "Learn what helps and what gets in the way in a new employee's first weeks." },
+  "participation": { "anonymous": true, "matchAcrossRounds": false, "minGroup": 5, "minGroupStatus": "proposed" },
+  "scoring": { "enabled": false, "bands": false, "officialPerspective": null },
+  "rounds": { "modes": ["one-time", "recurring"] },
+  "items": [
+    { "id": "O1", "type": "text", "text": "What helped you most in your first two weeks?" },
+    { "id": "O2", "type": "text", "text": "What was hardest to find out, or to get done?" },
+    { "id": "O3", "type": "text", "text": "What one thing should we change for the next person?" },
+    { "id": "O4", "type": "rating", "optional": true, "text": "How prepared did you feel to do your job by the end of week two?", "scale": ["Not at all", "A little", "Mostly", "Fully"], "scored": false }
+  ],
+  "analysis": { "outputs": ["themes", "quotes, only when the group is large enough"], "noPassFail": true }
+}

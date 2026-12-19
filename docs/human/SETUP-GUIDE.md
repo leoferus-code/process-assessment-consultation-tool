@@ -2,7 +2,7 @@
 
 This guide is for the person who wants their own copy of the Process Assessment and Consultation Tool. You do not need to write code. An AI coding agent does the building. Your job is to provide the accounts and approvals it can't provide itself.
 
-**Status, December 2026:** the project is in Phase 0. The plan, rules and starting snapshot exist, but the reusable engine is not built yet (see `PLAN.md`). This guide describes the setup the project is building toward. Steps marked *(coming in Phase 5)* will get easier once the setup script exists.
+**Status, December 2026:** planning. The v3 plan, the rules, the starting snapshot and the saved examples exist. The reusable engine is not built yet. It comes in Phase 2 (see `PLAN.md` and `docs/v3/ROADMAP.md`). This guide describes the setup the project is building toward. Steps marked *(coming in Phase 5)* will get easier once the setup script exists.
 
 ---
 
@@ -15,7 +15,7 @@ This guide is for the person who wants their own copy of the Process Assessment 
   - each person's answers
   - where people agree and disagree
   - printable team reports
-- **A "kit"** that sets the topic, roles, questions and scoring. Your AI agent interviews you to build it.
+- **A "kit"** that sets the topic, roles, questions and scoring. Your AI agent interviews you to build it. You can start from a saved example, such as VMPI, Training Department, Wholesale Parts or anonymous onboarding, or start blank.
 
 Everything runs on a free hosting account that belongs to you. Your data stays in your account.
 
@@ -34,7 +34,7 @@ Everything runs on a free hosting account that belongs to you. Your data stays i
 ### Free software (your agent can help install these)
 - **Git:** keeps the project's history. On Windows, install "Git for Windows."
 - **Node.js, LTS version 20 or newer:** runs the build and the publishing tool.
-- *Optional:* Python and Google Chrome, only if you want printable or fillable PDF forms.
+- *Optional:* Google Chrome, only if you want to save reports as PDF.
 
 ### Accounts you create yourself
 An agent is not allowed to create accounts or type passwords for you.

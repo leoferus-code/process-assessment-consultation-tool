@@ -1,7 +1,45 @@
-# Kits
+# Kits: saved examples and starting points
 
-One folder per topic. Each kit is a JSON file the engine reads, plus its change log.
+PACT's engine is topic-neutral. Everything about a subject lives here, as a **template** in its own folder.
 
-Planned:
-- `vmpi/`: the VMPI Readiness Check, rebuilt as a kit in Phase 1 to prove the engine matches.
-- `wholesale-parts/`: the first new kit, built in Phase 3 with the Kit Builder interview.
+The implementations built so far are kept as **working examples**. Each one can be:
+- **demonstrated:** shown with its made-up demo data
+- **started from:** copied, then changed for a new client
+- **reloaded:** brought back later, exactly as saved, because each is versioned
+
+They are examples, not modes. The engine never assumes any of them.
+
+## The saved examples
+
+| Folder | What it shows | Status |
+|---|---|---|
+| `vmpi/` | Process adoption. Several roles, one official role, must-haves, Green/Yellow/Red, fixes. | Full data from the frozen baseline. Parity test. |
+| `training-department/` | Two perspectives on one subject. Blind manager observation and instructor self-assessment, gaps, coaching, follow-up. | Full items and rating anchors from the client instruments. Settings partly proposed. |
+| `wholesale-parts/` | Operational analysis. Weakest process, management against staff, two briefs, a mixed-source action plan. | Skeleton. Questions are written in the interview. |
+| `onboarding-anonymous/` | Anonymous, qualitative, unscored, one-time or recurring. | Skeleton, with example questions. |
+| `blank-unseen-topic/` | Not a template. The topic-independence test. | Test procedure. |
+
+## How to call up an example
+
+**Start a new project from one.** Say to your agent:
+
+> Start a new project from the `<folder>` example in `kits/`. Copy it to a new folder named for my project, then interview me to change it. Keep the original as it is.
+
+**Show a demo.** Once the engine exists (Phase 3 or later), load the example's `demo-data.json`. Until then, walk through its `expected-results.md`.
+
+**Bring one back later.** Every example has a version number and a `CHANGELOG.md`. To use an older version, check it out from git history by version.
+
+## Rules for this folder
+- **Never change a saved example to fit one client.** Copy it first. Change the original only to improve the example itself. Record that in its changelog and raise the version.
+- **Made-up data only** in `demo-data.json`. No real people, customer records or results.
+- **No secrets** and no live access grants.
+- **Each folder has:** `README.md` (what it is, and how to start from it), `template.json`, `CHANGELOG.md`, and where they exist, `demo-data.json`, `expected-results.md` and `source/`.
+- **Template format:** `pact-template/0.1-draft`. Phase 2 sets the final format and a validator. Every example is then checked against it.
+
+## Adding a new example
+When a new client setup works well, save it as an example:
+1. Copy the project's template here with a neutral folder name.
+2. Remove anything private.
+3. Add made-up demo data and expected results.
+4. Write the README: what it is, how to start from it, and what still needs approval.
+5. Add it to the table above.

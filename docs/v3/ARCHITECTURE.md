@@ -1,0 +1,125 @@
+# PACT v3 shared architecture
+
+Companion to `PLAN.md`, section 10. These are **logical requirements**, subject to schema review in Phase 1. Reuse existing parts where possible. Nothing here names a topic.
+
+## 1. The big picture
+
+```mermaid
+flowchart TD
+  subgraph Build
+    T["Template<br/>(kits/&lt;name&gt;/template.json)"] --> PD["Project definition<br/>(versioned)"]
+    SRC["Source instrument<br/>(kept word for word)"] -. "map, with manual or AI suggestions" .-> PD
+  end
+  subgraph Collect
+    PD --> COL["Collection<br/>(event, round, subject or group)"]
+    COL --> SUB["Submission<br/>(role, perspective, state, version)"]
+    SUB --> ANS["Answers<br/>(item id + value or missing reason)"]
+    SUB --> EV["Evidence<br/>(separate permissions)"]
+    SUB --> REQ["Support requests"]
+  end
+  subgraph Discover
+    ANS --> CALC["One calculation service"]
+    CALC --> CMP["Comparison<br/>(selection, rule version, exclusions)"]
+    CMP --> FND["Finding<br/>(observation, evidence, interpretation, limits, next step)"]
+    FND --> ACT["Action<br/>(owner, due, baseline, target, window, reviewer)"]
+    ACT --> RE["Reassessment<br/>(new collection linked to finding)"]
+    RE --> DEC["Outcome decision<br/>(met, missed, inconclusive, with reason)"]
+  end
+  DEC -. "repeat" .-> COL
+  PRIV["Privacy and access checks on the server"] --- CALC
+  PRIV --- CMP
+```
+
+## 2. The four building blocks
+
+### 2.1 Project definition (from a template)
+- Holds the source version, item ids, wording, rating descriptions, roles, perspectives, comparison policy, visibility, approved rules and template version.
+- **Display order is separate from identity.** Items are always found by id, never by position.
+- **Wording edits keep the id.** A change of meaning, points, scale, items or audience makes a new version.
+- **Every rule is data,** with a plain-language explanation and an on or off switch. Examples: bands, caps, gap levels, critical rules and evidence rules.
+- An **official perspective is optional.** VMPI uses "the newest Service Manager." Training has none.
+
+### 2.2 Collection and submission
+- **Collection:** project, event, round, the authorized subject or group, the scope, and the release point.
+- **Submission:** collection, respondent role, perspective, definition version, state and timestamp.
+- **States:** draft, then submitted, then locked, then released. A project can skip states it does not use.
+- **Answer:** an item id, plus either a value or a missing reason. The reasons are: not sure, skipped, unanswered, not observed, not applicable, or hidden.
+- **Evidence:** notes, files or photos, with their own permissions. Private device notes are never sent.
+- **Support request:** an item id, type, priority, issue, impact, request, owner and status, with its own history.
+
+### 2.3 Comparison
+- **Records:** which submissions were eligible, the selection, method, direction, threshold, exclusions with reasons, and rule version.
+- **Pairing:** only compatible submitted values on shared items, in the same authorized event and round. Never by display name or list position. Ambiguous duplicates go to a person for review.
+- **Several observers:** the project must name an explicit policy for combining them, such as keep separate, newest, or mean with spread.
+- **Outputs:** performance, alignment and coverage, each with its denominator.
+- **Group privacy** applies before any result leaves the server.
+
+### 2.4 Finding, action and review
+- **Finding:** links to its evidence, and shows its observation, evidence, interpretation, limits and next step.
+- **Action:** owner, due date, baseline, target, measurement window and reviewer. It can stand alone without a finding.
+- **Reassessment:** a new collection linked to the original finding.
+- **Review decision:** continue, adjust, stop, close, met, missed or inconclusive, always with a reason. Earlier decisions are never overwritten.
+
+## 3. One calculation service
+
+- **Input:** a project definition plus a selection of submissions.
+- **Output:** findings with reasons.
+- **Used by** the work queue, detail views, reports, exports, proposed actions and AI summaries.
+- **It is deterministic.** The same inputs always give the same outputs, with or without AI.
+- **Reason:** the Training demo picked priorities in two places, and got different answers. The baseline already gets this right: `core.js` is shared by the survey and the dashboard, so both always agree.
+
+## 4. Access
+
+| Need | How |
+|---|---|
+| Least privilege | Separate rights for admin, editing, analysis, respondent entry, report viewing, action ownership and reviewing. |
+| Release control | The server will not return another perspective's answers before release. |
+| Small groups | Suppress them, and anything that reveals them by subtraction. Check again after filters and across totals, exports and AI output. |
+| Leadership | Totals first. Drill down only with permission. |
+| Strong sign-in | For privileged users. The baseline has only one shared password, so this is new work in Phase 2. |
+| Demos | Browser-only role switching never counts as access control. |
+
+## 5. How the baseline maps to this
+
+| Baseline today | v3 |
+|---|---|
+| `core.js` constants | `kits/vmpi/template.json`. Extracted on 2026-12-19. |
+| `score()` | The first rule set inside the calculation service. It must match the 14 tests. |
+| Result code `VMPI1:...` (question id + value, no version) | A submission under VMPI template version 1.0.0. The code format stays readable for imports. |
+| D1 table `results(key, code, added)` | Migrated into the submission and answer tables. Keys `id_attempt` are kept as an external reference. |
+| `hits` table (rate limits) | Kept as a shared service. |
+| One dashboard password, 12-hour cookie | Replaced by role-based sign-in. The 12-character minimum and constant-time check are kept as a floor. |
+| `report.js` group rules | VMPI template privacy settings, plus a general group-privacy service. |
+| Tracker "official = newest SM" | The template's `official` rule. |
+| Action plan (owner, due, status) in the result code | Action records, linked to findings. |
+
+## 6. Versions, migration and rollback
+- Every result records its template id and version. Live VMPI results have none, so they are read as `vmpi-readiness` 1.0.0.
+- Back up before any migration, and test a restore before rollout.
+- Rolling back a configuration keeps later submissions and their original version links.
+- Export, then reimport, must give back the same definitions, responses, sources, permissions and calculations.
+
+## 7. Technology (to confirm in Phase 1, decision D12)
+- Evaluate TypeScript and React for the interfaces.
+- Versioned JSON for definitions.
+- Cloudflare Workers, D1 and R2 for the first hosted version.
+- A portable server with a local database for self-managed installs.
+- Business rules never depend on one provider.
+
+## 8. Visual standard (applies to all plans and guides)
+From "PACT - Visual standard," v2 onward. Every major feature is explained with a diagram or connected visuals that show four things:
+1. **Inputs:** who provides the information, what is collected, and which approved sources apply.
+2. **Decision:** the rule, comparison or human judgment; the path for missing evidence; who can see the data; and who approves action.
+3. **Output:** a concrete result, the next action, its owner and the deadline.
+4. **Success:** the measure, baseline, follow-up interval and what happens next, with the return path drawn.
+
+**Every release also checks:**
+- plain language, with a worked example
+- fictional data labeled as fictional
+- units, denominators and dates shown
+- missing values made explicit
+- no claims of cause the data cannot support
+- alt text and a caption for each visual
+- phone-size legibility, contrast, reading order, and labels that work without color
+
+The first examples are the six v2 visuals in the Drive folder "PACT - v2/Visuals" and the LinkedIn article.

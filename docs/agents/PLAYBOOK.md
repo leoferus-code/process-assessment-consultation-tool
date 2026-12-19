@@ -2,7 +2,7 @@
 
 This is the agent-side match to `docs/human/SETUP-GUIDE.md`. Follow it with Claude Code, Codex, Antigravity, or any agent that reads `AGENTS.md`. Read `AGENTS.md` and `PLAN.md` first. Those rules come before anything in this playbook.
 
-**Status:** the engine is not built yet (Phase 0). Steps that need it say "(Phase 1+)." Until then, you can do the preflight check, explain the plan, and work on the current phase.
+**Status:** planning. The v3 plan is written, and the engine is not built yet. Phase numbers follow `docs/v3/ROADMAP.md`: the prototype is Phase 1, and the engine is Phase 2. Steps that need the engine say "(Phase 2+)." Until then, you can run the preflight check, explain the plan, and show the saved examples in `kits/` from their `expected-results.md`.
 
 ---
 
@@ -57,11 +57,11 @@ Report the result in plain words. Fix what you can, and ask the person about the
 
 ---
 
-## 4. First-time deployment (Phase 1+)
+## 4. First-time deployment (Phase 2+)
 
 All names must be new and unique to this person. Never reuse the VMPI names (`check`, `vmpi-readiness`).
 
-1. **Install the publishing tool in the project:** `npm install` (wrangler is a dev dependency once Phase 1 adds it).
+1. **Install the publishing tool in the project:** `npm install` (wrangler is a dev dependency once Phase 2 adds it).
 2. **Sign in with the fewest permissions,** in the person's own interactive terminal:
    `npx wrangler login --scopes account:read user:read workers_scripts:write d1:write`
    - Lesson learned: some agent shells can't see the saved sign-in. If `whoami` says "not logged in" right after a successful sign-in, run Cloudflare commands in the person's terminal instead.
@@ -90,6 +90,8 @@ If it works there, the site is fine. Clear only that local cache entry, and only
 ---
 
 ## 5. Building a kit with the person (Phase 3+)
+
+**Start from a saved example when one fits.** See `kits/README.md`. Copy the example to a new folder, and change only the copy. Never edit a saved example to fit one client.
 
 Follow the Kit Builder interview in `PLAN.md`:
 1. Topic and purpose
