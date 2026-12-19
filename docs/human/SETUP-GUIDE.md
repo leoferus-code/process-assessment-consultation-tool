@@ -8,7 +8,7 @@ This guide is for the person who wants their own copy of the Process Assessment 
 
 ## 1. What you are building
 
-- **A survey** that people answer on their phone. They need no account and no app.
+- **A survey** that people answer on any device: phone, tablet or computer. They need no account and no app.
 - **A Send button** that delivers each person's answers to you.
 - **A private dashboard** where you see:
   - a department-wide view

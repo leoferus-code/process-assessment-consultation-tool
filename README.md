@@ -1,6 +1,6 @@
 # Process Assessment and Consultation Tool
 
-A reusable tool for assessing how ready a team is for a process change, and for coaching it afterward. Each person answers a short survey on their phone. The owner gets a private dashboard showing where the team agrees and disagrees, a department-wide view, and team reports.
+A reusable tool for assessing how ready a team is for a process change, and for coaching it afterward. Each person answers a short survey on any device: phone, tablet or computer. The owner gets a private dashboard showing where the team agrees and disagrees, a department-wide view, and team reports.
 
 The framework stays the same. The topic, organization, roles, questions, and scoring live in a **kit**, which an agent helps the user build.
 

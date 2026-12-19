@@ -106,6 +106,7 @@ Follow the Kit Builder interview in `PLAN.md`:
 - Validate with the kit validator. Simulate Green, Yellow and Red sample organizations.
 - Get approval at the questions, scoring and publish steps.
 - Record every change in the kit's change log, and say whether old results stay valid.
+- Ask which answer methods the client allows (default: all). Test the survey on phone, tablet and desktop sizes before you publish.
 
 ---
 

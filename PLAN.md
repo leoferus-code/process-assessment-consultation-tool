@@ -15,7 +15,7 @@ This plan replaces "Readiness Platform - New Project Brief" from December 5. Tha
 Build a reusable **process assessment and consultation tool**.
 
 - **The framework stays the same:**
-  - a phone survey that each person answers alone
+  - a survey that each person answers alone, on any device or on paper
   - one-tap Send
   - a private dashboard with a department view, individual results, compare people, and team reports
   - green, yellow and red scoring
@@ -80,6 +80,7 @@ Build a reusable **process assessment and consultation tool**.
 - Green from 80, Yellow from 50, Red below 50. An open must-have, or any Red role, caps the color at Yellow.
 - "Not sure" counts as "does not know," never as a disagreement.
 - Results store only question ids and values, so wording changes don't break old results.
+- The survey works on any device (phone, tablet, computer) and on paper. A client may choose to limit it to one method. That choice is recorded in the kit.
 
 ## The design: engine plus kits
 
@@ -87,7 +88,7 @@ Build a reusable **process assessment and consultation tool**.
 
 **A kit** is one readable, versioned file (JSON) per topic and client. It holds:
 1. **Identity:** name, owner, contact, optional approved logo, colors, and the disclaimer line.
-2. **Organization:** the unit being measured, its teams and roles, the anchor role, who gives a name, and the minimum group size.
+2. **Organization:** the unit being measured, its teams and roles, the anchor role, who gives a name, the minimum group size, and the allowed answer methods (default: all).
 3. **Stages:** wording for each stage, and questions hidden by stage.
 4. **Answer scale:** labels, points and meanings.
 5. **Sections:** name, weight (all weights add up to 100), tip and order.
@@ -164,7 +165,7 @@ Folder, git repository, GitHub, Google Drive copy, and the frozen `baseline/` sn
 - **Stronger sign-in:** for example Cloudflare Access with one-time email codes, or passkeys.
 - **Several kits:** more than one kit on one deployment.
 - **Data rights:** export, delete, a retention setting, and a privacy notice that follows the kit.
-- **Accessibility:** WCAG 2.2 AA.
+- **Accessibility:** WCAG 2.2 AA, on phone, tablet and computer.
 
 *Done:* an outside tester can't send a fake official result, and an accessibility check passes.
 

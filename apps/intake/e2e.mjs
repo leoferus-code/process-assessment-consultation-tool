@@ -19,12 +19,15 @@ t("the dashboard shows the client's link", /\?k=[\w-]{32}$/.test(link));
 await owner.screenshot({path:SHOTS + "/6-owner-dashboard-before.png", fullPage:true});
 
 // Client, on a phone
-const ctx = await browser.newContext({viewport:{width:390, height:844}, deviceScaleFactor:2, isMobile:true, hasTouch:true});
+// DEVICE=phone (default), tablet or desktop: the site must work on any device.
+const DEVICES = {phone:{viewport:{width:390, height:844}, isMobile:true, hasTouch:true}, tablet:{viewport:{width:820, height:1180}, isMobile:true, hasTouch:true}, desktop:{viewport:{width:1366, height:850}}};
+const DEV = process.env.DEVICE || "phone"; console.log("Device: " + DEV);
+const ctx = await browser.newContext({...DEVICES[DEV], deviceScaleFactor:2});
 const c = await ctx.newPage(); const errors = []; c.on("pageerror", e => errors.push(e.message)); c.on("console", m => m.type() === "error" && errors.push(m.text()));
 const next = async () => { const h = await c.textContent("h1"); await c.click("button:has-text('Save and continue')"); await c.waitForFunction(h => document.querySelector("h1")?.textContent !== h, h); };
 await c.goto(B + "/"); t("a page without the key shows a plain message", await c.locator("text=This link is not complete").isVisible());
 await c.goto(link); await c.waitForSelector("h1");
-await c.screenshot({path:SHOTS + "/1-welcome.png", fullPage:true});
+await c.screenshot({path:SHOTS + "/" + DEV + "-1-welcome.png", fullPage:true});
 await c.click("button:has-text('Start')");
 await c.fill("#q_name", "Test Person, Service Director"); await c.fill("#q_store", "Test Store, Test City");
 await c.screenshot({path:SHOTS + "/2-about-you.png", fullPage:true});
@@ -43,7 +46,7 @@ await c.click("label:has-text('30% to 40%')");
 await c.screenshot({path:SHOTS + "/4-numbers.png", fullPage:true});
 for (let i = 0; i < 4; i++) await next();   // pay, reports, interviews -> sketches
 t("the sketches step shows 3 made-up examples", await c.locator("figure.sketch").count() === 3);
-await c.screenshot({path:SHOTS + "/5-sketches.png", fullPage:true});
+await c.screenshot({path:SHOTS + "/" + DEV + "-5-sketches.png", fullPage:true});
 await c.reload(); await c.waitForSelector("h1");
 await c.click("button:has-text('Continue')");
 t("answers survive a reload", await c.inputValue("#q_name") === "Test Person, Service Director");
@@ -53,6 +56,7 @@ await c.screenshot({path:SHOTS + "/7-check-and-send.png", fullPage:true});
 await c.click("button.main:has-text('Send to')");
 await c.waitForSelector("text=Thank you");
 t("sending shows a thank-you", true);
+t("nothing is wider than the screen", await c.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 t("no script errors on the client page", errors.length === 0 || (console.log(errors), false));
 
 // Owner sees it

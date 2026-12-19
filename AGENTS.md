@@ -10,6 +10,7 @@ Keep this file short (Codex reads about 32 KiB in total); put long procedures in
 4. **No the client or VMPI words in the engine.** Topic content belongs only in `kits/`.
 5. **No secrets in git.** Passwords and API tokens never go in the repository.
 6. **Smallest permissions.** When signing in to Cloudflare or GitHub, request only what the task needs. For example, `wrangler login --scopes account:read user:read workers_scripts:write d1:write`.
+7. **Any device.** Every interview must work on phone, tablet, computer and paper, unless the client picks one method.
 
 ## Working with the owner (Ricardo; new owners replace this section)
 - He does not write code. He is dyslexic, and he has answers read aloud to him. Use plain words, clear headings and short lists. Avoid dense tables in chat.
