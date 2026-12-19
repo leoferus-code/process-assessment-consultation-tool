@@ -2,6 +2,7 @@
    answers, and shows everything only to the signed-in owner. Contains no topic words:
    the rounds come from a kit, built into kit.gen.js by build.mjs. */
 import BUILT from "./kit.gen.js";
+import PAGES from "./pages.gen.js";
 import { cleanAnswers, missingRequired } from "./rules.js";
 
 const DAY = 86400, SESSION = 12 * 3600, enc = new TextEncoder();
@@ -83,7 +84,10 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) {
-      const res = await env.ASSETS.fetch(req), h = new Headers(res.headers);
+      const p = url.pathname === "/index.html" ? "/" : url.pathname.replace(/\.html$/, ""), body = PAGES[p];
+      const type = p.endsWith(".css") ? "text/css" : p.endsWith(".js") ? "text/javascript" : "text/html";
+      const res = body == null ? new Response("Not found.", {status:404, headers:{"content-type":"text/plain"}}) : new Response(req.method === "HEAD" ? null : body, {headers:{"content-type":type + "; charset=utf-8", "cache-control":"no-cache"}});
+      const h = new Headers(res.headers);
       h.set("x-content-type-options", "nosniff"); h.set("referrer-policy", "no-referrer"); h.set("x-frame-options", "DENY");
       h.set("content-security-policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
       return new Response(res.body, {status:res.status, headers:h});

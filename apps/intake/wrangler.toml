@@ -3,16 +3,12 @@ name = "pact-intake"
 main = "src/worker.js"
 compatibility_date = "2026-06-01"
 workers_dev = true
-
-[assets]
-directory = "./public"
-binding = "ASSETS"
-run_worker_first = ["/api/*"]
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "pact-intake-db"
-database_id = "SET-AFTER-d1-create"
+database_id = "447772ed-34d1-408b-b11d-8d8bbc1da7e3"
 
 [observability]
 enabled = false

@@ -22,6 +22,12 @@ This intake site is a small engine piece built on that idea:
 - `test.mjs`: rule tests. `e2e.mjs`: a full run-through in a real browser.
 - `schema.sql`: the database tables.
 
+## Where it lives
+- Address: https://pact-intake.vmpireadiness.workers.dev (your dashboard is at `/admin`)
+- Cloudflare Worker `pact-intake`; D1 database `pact-intake-db` (id in `wrangler.toml`; an id is not a secret)
+- The server carries its own pages (built into `src/pages.gen.js`), so a deploy is one upload. This was needed because the cloud session's key-injecting proxy breaks Cloudflare's separate asset-upload step.
+- Deploying from a cloud session: set `CLOUDFLARE_API_TOKEN=proxy-injected`, `CLOUDFLARE_ACCOUNT_ID`, `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` and `WRANGLER_SEND_METRICS=false` for the command. The real key is added by the proxy.
+
 ## Safety
 - **One secret, the owner's password** (`DASHBOARD_PASSWORD`, 12 or more characters), set in Cloudflare. It is never put in git.
 - **The client's link carries a key made from that password.** Without the key the site shows nothing. Changing the password changes the link.

@@ -37,6 +37,9 @@ const pub = join(here, "public"); mkdirSync(pub, {recursive:true});
 copyFileSync(join(here, "src/client.html"), join(pub, "index.html"));
 copyFileSync(join(here, "src/admin.html"), join(pub, "admin.html"));
 for (const f of ["style.css", "ui.js", "client.js", "admin.js"]) copyFileSync(join(here, "src", f), join(pub, f));
+// The server also carries the pages itself, so a deploy needs no separate file upload.
+const pages = {"/": "index.html", "/admin": "admin.html", "/style.css": "style.css", "/ui.js": "ui.js", "/client.js": "client.js", "/admin.js": "admin.js"};
+writeFileSync(join(here, "src/pages.gen.js"), "// Made by build.mjs. Do not edit.\nexport default " + JSON.stringify(Object.fromEntries(Object.entries(pages).map(([u, f]) => [u, readFileSync(join(pub, f), "utf8")]))) + ";\n");
 
 const open = rounds.filter(r => r.published).map(r => r.id);
 console.log("Built " + kit.id + " v" + kit.version + ": " + rounds.length + " round(s); published: " + (open.join(", ") || "none") + ".");
