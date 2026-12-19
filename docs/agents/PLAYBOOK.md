@@ -146,8 +146,8 @@ The GitHub Wiki tab is the owner's plain-language guide. It does not depend on b
 1. Update `wiki/Project-status.md`: where things stand, what is next, and what needs the owner.
 2. Add a dated entry at the top of `wiki/Work-log.md`: what changed, in plain words.
 3. Update any other page the change affects, such as `Decisions.md` or `Where-to-find-things.md`.
-4. Publish: clone `<repository>.wiki.git`, copy in every page from `wiki/` except `README.md`, commit, and push.
+4. Publish: when the change reaches main, the GitHub automation `.github/workflows/publish-wiki.yml` copies every page in `wiki/` except `README.md` to the Wiki tab. Agent sessions usually cannot push to the wiki themselves. To publish again by hand, run that automation from the Actions tab.
 
 **How to write the pages:** short sentences, clear headings, short lists. No tables, no code, and no branch names except on "Where to find things." Explain any technical word in `Words-explained.md`.
 
-**If publishing fails:** a wiki that has no pages yet cannot be pushed to. The owner opens the Wiki tab, clicks "Create the first page," and clicks "Save page." Then push again. If the push is still refused, tell the owner in plain words and leave the master copy in `wiki/`.
+**If publishing fails:** check the "Publish wiki" run on the Actions tab. A wiki with no pages yet cannot be published to: the owner opens the Wiki tab, clicks "Create the first page," and saves it. Pages edited on the website are overwritten by the master copy the next time it publishes, so make lasting edits in `wiki/`.

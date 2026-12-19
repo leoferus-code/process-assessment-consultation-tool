@@ -1,0 +1,36 @@
+# Copies the wiki master copy (wiki/) to the GitHub Wiki tab whenever it changes on main.
+# Uses GitHub's built-in token. No secrets. Pages are copied over; pages made on the website are kept.
+name: Publish wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ["wiki/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy wiki/ to the Wiki tab
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${REPO}.wiki.git" "$RUNNER_TEMP/wiki"
+          find wiki -maxdepth 1 -name '*.md' ! -name 'README.md' -exec cp {} "$RUNNER_TEMP/wiki/" \;
+          cd "$RUNNER_TEMP/wiki"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Wiki already up to date."; exit 0; fi
+          git commit -m "Publish wiki from ${GITHUB_SHA::7}"
+          git push
