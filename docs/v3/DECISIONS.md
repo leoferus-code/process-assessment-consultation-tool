@@ -95,7 +95,13 @@ The original wording of each is kept below for the record.
 
 ## Open
 
-None, as of 2026-12-19.
+**D23. Adopt the modularity contract.**
+- Raised 2026-12-19, after Ricardo asked that PACT v3 stay modular and able to build anything for anyone.
+- What it is: five rules in `MODULARITY.md`, and a check, `npm run check:modularity`.
+- What the check found today: 53 problems in the four templates. The engine is not built, so all of them are fixes to files, not code.
+- **Recommendation:** adopt it. Make "0 problems" part of the Phase 2 gate. Move the saved examples onto the shared shape in Phase 2, package 2.
+- Cost: about 1 to 2 agent days inside Phase 2, already part of "template format and validator."
+- What would prove it wrong: a real topic that cannot be expressed without a template-only section or engine code. If that happens, rule 5 adds a neutral part instead.
 
 ## Recommendations as originally written (approved)
 

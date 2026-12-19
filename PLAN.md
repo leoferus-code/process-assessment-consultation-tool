@@ -24,6 +24,7 @@ Section 15 lists every source, and `docs/v3/TRACEABILITY.md` traces each require
 - `docs/v3/TRACEABILITY.md`: every earlier requirement, where it lives now, and how it is tested
 - `docs/v3/CHANGES-v2-to-v3.md`: what changed and why
 - `docs/v3/DECISIONS.md`: decisions made and decisions still open
+- `docs/v3/MODULARITY.md`: the five rules that keep the engine topic-free, and how to measure them (`npm run check:modularity`)
 
 **Saved examples.** Each implementation built so far is kept in `kits/` as a working example that can be shown, started from and reloaded later. Ricardo decided this on December 19, 2026 (decision D9). See section 12 and `kits/README.md`.
 
@@ -86,6 +87,8 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 3. They then build a separate project with several perspectives and follow-up.
 4. Switching between the projects shows no leftover wording, rules or private data.
 5. Neither project needs a change to the shared application.
+
+**Modularity contract (proposed, D23).** Five rules keep this true as the platform grows: one shape for every template, rules written as data, topic words as values not field names, an engine that never checks which template is running, and new abilities added as neutral parts tested against every kit. See `docs/v3/MODULARITY.md`. `npm run check:modularity` measures it; zero problems is the pass mark.
 
 ---
 
