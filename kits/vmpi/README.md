@@ -9,7 +9,7 @@
 **Status.** Example and starting point, and the **parity test** for the engine. The live VMPI tool is frozen and is never changed. This folder holds a copy of its data, taken from `baseline/core.js`.
 
 ## Files
-- `template.json`: 6 sections, 33 questions, 7 people types, 3 stages, bands, caps, and the speed meter. Wording is unchanged. `pendingFromBaseline` lists content that is still hard-coded in the baseline pages and moves here in Phase 2.
+- `template.json`: 6 sections, 33 questions, 7 roles in 4 teams, 3 stages, and the speed meter. The bands, the two caps, the official result and the fix order are written as rules. Wording is unchanged.
 - `expected-results.md`: the 14 scoring tests, the report privacy tests, and the demo stores.
 - `CHANGELOG.md`: version history.
 
@@ -26,3 +26,18 @@ This is a good starting point for any **process adoption** check: several roles,
 - An open must-have, or any Red role, keeps the color at Yellow.
 - "Not sure" counts as a knowledge gap, never as disagreement.
 - The newest result from any Service Manager is official.
+
+## Still to move from the baseline (Phase 2)
+This content is still hard-coded in the baseline pages. It moves into `template.json` in Phase 2, package 8.
+- Section tips (dealer.src.html 48-55)
+- Definitions panel (56-60)
+- Nine-step loop and how each step breaks (61-71)
+- Welcome text and six-step loop graphic (73-84)
+- Setup fields: store, dealer code, city/state, video platform (86-92)
+- Time-to-estimate field, optional and unscored (106)
+- Value-of-one-point calculator (119-122, 134)
+- Exchange note text (135)
+- Action plan owner list (139)
+- Send-to address (core.js 32; not copied into the repository plan)
+- Report audiences and team map (online/report.js 4-5)
+- Dashboard labels: Service department, Dealer reports (online/dashboard.src.html)

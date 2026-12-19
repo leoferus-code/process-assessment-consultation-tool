@@ -120,7 +120,7 @@ On your dashboard, choose **Make a survey link** for each location or team, and 
 
 - **Your keys stay yours.** Never paste passwords, API keys or tokens into the chat. Type them only into the prompt the agent opens.
 - **Smallest permissions.** When a sign-in page asks for access, approve only what the task needs.
-- **Keep the GitHub copy private** until you choose to share it.
+- **Choose whether your GitHub copy is private or public.** Private is safer to start. If it is public, anyone can read it, so keep names, client details and results out of it.
 - **Staff privacy:** staff give only a role. Group views need at least 2 people. In a small team, someone may still guess who answered, so use judgment.
 - **No customer data.** The survey tells people not to enter customer names, license plates, VINs or repair order numbers.
 - **Backups:** on the dashboard, use **Copy a backup of everything** once a month, and keep the backup somewhere private.

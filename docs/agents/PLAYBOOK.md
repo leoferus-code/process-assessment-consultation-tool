@@ -122,7 +122,7 @@ Follow the Kit Builder interview in `PLAN.md`:
 ## 7. Git and copies
 
 - Commit and push only when the person asks.
-- Keep the repository private unless they say otherwise.
+- Respect the owner's choice of repository visibility. This project's repository is public (D24), so never commit anything private.
 - Use a no-reply commit email (`<id>+<user>@users.noreply.github.com`) so their personal email stays out of the history.
 - Never commit `.dev.vars`, `.env`, tokens, or exported results.
 - For Google Drive copies, upload the plan as a Google Doc and the project as a zip. Rename old versions as "OLD"; don't delete them.
@@ -135,3 +135,19 @@ Follow the Kit Builder interview in `PLAN.md`:
 - The person has signed in to the dashboard and seen a result.
 - The person knows their two links (survey and dashboard) and where their password is stored.
 - Your final report lists what is not yet tested, such as real phones, the person's own network, or accessibility tools.
+
+---
+
+## 9. The wiki (for people, not code)
+
+The GitHub Wiki tab is the owner's plain-language guide. It does not depend on branches, so the owner never has to pick one. The master copy is in `wiki/`.
+
+**When:** at the end of any session that changes something.
+1. Update `wiki/Project-status.md`: where things stand, what is next, and what needs the owner.
+2. Add a dated entry at the top of `wiki/Work-log.md`: what changed, in plain words.
+3. Update any other page the change affects, such as `Decisions.md` or `Where-to-find-things.md`.
+4. Publish: clone `<repository>.wiki.git`, copy in every page from `wiki/` except `README.md`, commit, and push.
+
+**How to write the pages:** short sentences, clear headings, short lists. No tables, no code, and no branch names except on "Where to find things." Explain any technical word in `Words-explained.md`.
+
+**If publishing fails:** a wiki that has no pages yet cannot be pushed to. The owner opens the Wiki tab, clicks "Create the first page," and clicks "Save page." Then push again. If the push is still refused, tell the owner in plain words and leave the master copy in `wiki/`.

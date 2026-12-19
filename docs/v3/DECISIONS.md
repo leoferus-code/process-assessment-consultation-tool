@@ -74,7 +74,7 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 - D10: sandbox names `pact-sandbox` and `pact-sandbox-db`, after a name-clash check.
 - D11: one copy per owner, in their own account.
 - D12: evaluate TypeScript, React, Workers, D1, R2 and a portable local server in Phase 1, then confirm at the Phase 1 gate.
-- D13: GitHub stays private until the Phase 5 release decision.
+- D13: GitHub stays private until the Phase 5 release decision. *Replaced by D24: the repository is public.*
 - D14: private, all rights reserved, until a public release.
 - D15 and D16: the proposed Training access, scope map and evidence rules stay as the example's values. The client confirms them.
 - D17: the onboarding group minimum is 5, set per project.
@@ -82,6 +82,18 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 The original wording of each is kept below for the record.
 
 ## Decided after review
+
+**D23. Adopt the modularity contract.**
+- Decided 2026-12-19. Ricardo: "Approve D23 and fix the 53 template problems."
+- The five rules in `MODULARITY.md` apply. `npm run check:modularity` must report 0 problems, and that is part of the Phase 2 gate.
+- Done the same day: the four templates moved to the shared format `pact-template/0.2-draft`. The check now reports 0 problems. Question wording, points and weights are unchanged, and each kit's changelog says what moved.
+- What would prove it wrong: a real topic that cannot be expressed without a template-only section or engine code. If that happens, rule 5 adds a neutral part instead.
+
+**D24. The GitHub repository is public. This replaces D13.**
+- Decided 2026-12-19. Ricardo: "The repo is public now and it is staying that way."
+- Risk, raised once: the public files include the owner's name, a Windows folder path that names the client, and Google Drive file ids. They stay as they are unless Ricardo asks.
+- D14 (license: all rights reserved) is unchanged. Public to read does not mean free to reuse.
+
 
 **D18. Wholesale source documents.** Decided 2026-12-19. Ricardo: "D18 is just a generic demo. I don't have documents to provide."
 - Wholesale Parts is a generic demo example, built from general practice, not a client's documents.
@@ -95,13 +107,7 @@ The original wording of each is kept below for the record.
 
 ## Open
 
-**D23. Adopt the modularity contract.**
-- Raised 2026-12-19, after Ricardo asked that PACT v3 stay modular and able to build anything for anyone.
-- What it is: five rules in `MODULARITY.md`, and a check, `npm run check:modularity`.
-- What the check found today: 53 problems in the four templates. The engine is not built, so all of them are fixes to files, not code.
-- **Recommendation:** adopt it. Make "0 problems" part of the Phase 2 gate. Move the saved examples onto the shared shape in Phase 2, package 2.
-- Cost: about 1 to 2 agent days inside Phase 2, already part of "template format and validator."
-- What would prove it wrong: a real topic that cannot be expressed without a template-only section or engine code. If that happens, rule 5 adds a neutral part instead.
+None, as of 2026-12-19.
 
 ## Recommendations as originally written (approved)
 
@@ -126,7 +132,7 @@ The original wording of each is kept below for the record.
 **D12. Technology stack.**
 - **Recommendation:** evaluate TypeScript, React, Workers, D1 and R2, plus a portable local server, in Phase 1. Confirm at the Phase 1 gate.
 
-**D13. GitHub visibility.**
+**D13. GitHub visibility.** *(Replaced by D24.)*
 - **Recommendation:** private until the Phase 5 release decision.
 
 **D14. License.**

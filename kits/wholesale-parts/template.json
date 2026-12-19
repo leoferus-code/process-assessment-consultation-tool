@@ -1,7 +1,7 @@
 {
-  "schema": "pact-template/0.1-draft",
+  "schema": "pact-template/0.2-draft",
   "id": "wholesale-parts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "status": "example-skeleton (generic demo)",
   "note": "Generic demo with no client and no source documents (D18). Roles, sections, meters and process come from plan v1 and v2. Questions are drafted in the Kit Builder interview from general practice and labeled generic and fictional.",
   "identity": {
@@ -11,40 +11,45 @@
   "terms": {
     "unit": "wholesale parts operation"
   },
-  "roles": [
-    {
-      "id": "parts-director",
-      "label": "Parts Director or Manager",
-      "official": true,
-      "givesName": true
-    },
-    {
-      "id": "wholesale-manager",
-      "label": "Wholesale Manager",
-      "givesName": true
-    },
-    {
-      "id": "general-manager",
-      "label": "General Manager",
-      "givesName": true
-    },
-    {
-      "id": "counter",
-      "label": "Counter staff"
-    },
-    {
-      "id": "driver",
-      "label": "Driver"
-    },
-    {
-      "id": "outside-sales",
-      "label": "Outside sales representative"
-    },
-    {
-      "id": "credit",
-      "label": "Credit and accounts receivable"
-    }
-  ],
+  "organization": {
+    "roles": [
+      {
+        "id": "parts-director",
+        "label": "Parts Director or Manager",
+        "givesName": true
+      },
+      {
+        "id": "wholesale-manager",
+        "label": "Wholesale Manager",
+        "givesName": true
+      },
+      {
+        "id": "general-manager",
+        "label": "General Manager",
+        "givesName": true
+      },
+      {
+        "id": "counter",
+        "label": "Counter staff",
+        "givesName": false
+      },
+      {
+        "id": "driver",
+        "label": "Driver",
+        "givesName": false
+      },
+      {
+        "id": "outside-sales",
+        "label": "Outside sales representative",
+        "givesName": false
+      },
+      {
+        "id": "credit",
+        "label": "Credit and accounts receivable",
+        "givesName": false
+      }
+    ]
+  },
   "sections": [
     {
       "id": "W1",
@@ -71,67 +76,193 @@
       "name": "Returns, credits and collections"
     }
   ],
-  "weightsStatus": "to be set in the interview; must add up to 100",
-  "meters": [
+  "items": [],
+  "measures": [
+    {
+      "id": "overall",
+      "kind": "weighted",
+      "over": "sections",
+      "weightsFrom": "sections.weight",
+      "status": "to be set in the interview; must add up to 100"
+    },
     {
       "id": "order-fill",
-      "label": "Order fill readiness"
+      "label": "Order fill readiness",
+      "kind": "percent",
+      "over": "items",
+      "items": [],
+      "status": "items chosen in the interview"
     },
     {
       "id": "delivery",
-      "label": "Delivery reliability"
+      "label": "Delivery reliability",
+      "kind": "percent",
+      "over": "items",
+      "items": [],
+      "status": "items chosen in the interview"
     }
   ],
-  "process": [
-    "Order",
-    "Entry",
-    "Pick",
-    "Check",
-    "Deliver",
-    "Invoice",
-    "Return or credit",
-    "Follow-up"
+  "rules": [
+    {
+      "id": "official-result",
+      "kind": "select",
+      "from": {
+        "role": "parts-director"
+      },
+      "pick": "newest",
+      "then": {
+        "official": true
+      },
+      "status": "proposed",
+      "explain": "The newest result from the Parts Director or Manager is the official score."
+    }
   ],
-  "items": [],
   "briefs": [
     {
       "id": "weakest-process",
       "label": "Client A: improve the weakest process",
-      "rule": "Flag areas below 50% with at least 10 valid responses in that area.",
-      "nextStep": "Review a sample of returns against the approved procedure."
+      "nextStep": "Review a sample of returns against the approved procedure.",
+      "rules": [
+        {
+          "id": "weakest-area",
+          "kind": "flag",
+          "scope": "section",
+          "when": {
+            "all": [
+              {
+                "score": {
+                  "lt": 50
+                }
+              },
+              {
+                "validResponses": {
+                  "gte": 10
+                }
+              }
+            ]
+          },
+          "then": {
+            "finding": "weakest-area"
+          },
+          "explain": "Flag areas below 50% with at least 10 valid responses in that area."
+        }
+      ]
     },
     {
       "id": "resolve-disagreement",
       "label": "Client B: resolve disagreement first",
-      "rule": "Discuss when two comparable groups differ by at least 15 percentage points. Check group sizes, question overlap and scoring first.",
-      "nextStep": "Facilitated review of the questions with the largest gaps."
+      "nextStep": "Facilitated review of the questions with the largest gaps.",
+      "rules": [
+        {
+          "id": "group-gap",
+          "kind": "gap",
+          "between": "groups",
+          "size": "absolute",
+          "unit": "percentage-points",
+          "checkFirst": [
+            "group-sizes",
+            "question-overlap",
+            "scoring"
+          ],
+          "levels": [
+            {
+              "gap": 15,
+              "finding": "discuss"
+            }
+          ],
+          "explain": "Discuss when two comparable groups differ by at least 15 percentage points. Check group sizes, question overlap and scoring first."
+        }
+      ]
     }
   ],
-  "actionPlanExample": {
-    "sources": [
-      "import the returns checklist",
-      "library: standard queue review",
-      "own: local escalation rule",
-      "agent: suggest a progress measure"
-    ],
-    "milestones": [
-      {
-        "after": "2 hours",
-        "task": "Review the open credit queue"
-      },
-      {
-        "after": "7 days",
-        "task": "Check unresolved cases; escalate overdue credits to the parts manager"
-      },
-      {
-        "after": "3 months",
-        "task": "Repeat the measurement with the same sampling rule"
-      }
-    ],
-    "presets": [
-      "30-60-90 days",
-      "2-12-24 hours",
-      "1-2-3 years"
-    ]
+  "content": [
+    {
+      "id": "process-map",
+      "type": "process",
+      "steps": [
+        "Order",
+        "Entry",
+        "Pick",
+        "Check",
+        "Deliver",
+        "Invoice",
+        "Return or credit",
+        "Follow-up"
+      ]
+    }
+  ],
+  "actions": {
+    "example": {
+      "sources": [
+        {
+          "type": "import",
+          "what": "returns checklist"
+        },
+        {
+          "type": "library",
+          "what": "standard queue review"
+        },
+        {
+          "type": "own",
+          "what": "local escalation rule"
+        },
+        {
+          "type": "agent",
+          "what": "suggest a progress measure"
+        }
+      ],
+      "milestones": [
+        {
+          "after": {
+            "amount": 2,
+            "unit": "hours"
+          },
+          "task": "Review the open credit queue"
+        },
+        {
+          "after": {
+            "amount": 7,
+            "unit": "days"
+          },
+          "task": "Check unresolved cases; escalate overdue credits to the parts manager"
+        },
+        {
+          "after": {
+            "amount": 3,
+            "unit": "months"
+          },
+          "task": "Repeat the measurement with the same sampling rule"
+        }
+      ],
+      "presets": [
+        {
+          "id": "30-60-90-days",
+          "steps": [
+            30,
+            60,
+            90
+          ],
+          "unit": "days"
+        },
+        {
+          "id": "2-12-24-hours",
+          "steps": [
+            2,
+            12,
+            24
+          ],
+          "unit": "hours"
+        },
+        {
+          "id": "1-2-3-years",
+          "steps": [
+            1,
+            2,
+            3
+          ],
+          "unit": "years"
+        }
+      ]
+    }
   }
 }

@@ -38,6 +38,8 @@ const HOME = {
 const RULE_KEYS = new Set([
   "rule", "effect", "trigger", "levels", "ties", "unranked", "fixOrder", "action", "when", "then",
 ]);
+// The shared list of rule kinds (MODULARITY.md, rule 2). Add to it only through rule 5.
+const RULE_KINDS = new Set(["band", "cap", "select", "sort", "tier", "flag", "gap", "require", "suppress"]);
 const isSentence = s => typeof s === "string" && s.trim().split(/\s+/).length >= 4;
 
 // 3. Words that must never appear in engine code (plus every kit id, role and term, added below).
@@ -83,9 +85,14 @@ for (const d of kitDirs) {
     if (i === undefined && isSentence(v)) add(rel(file), `rule at "${path.join(".")}" is a sentence: "${v.slice(0, 70)}"`, "Write it as a typed rule with kind, when and then. Keep the sentence in \"explain\" (rule 2).");
     if (i !== undefined && isSentence(v)) add(rel(file), `rule at "${path.join(".")}[${i}]" is a sentence: "${v.slice(0, 70)}"`, "Write it as a typed rule with kind, when and then. Keep the sentence in \"explain\" (rule 2).");
   });
-  if (Array.isArray(t.rules)) t.rules.forEach((r, i) => {
-    if (!r || !r.kind) add(rel(file), `rules[${i}] has no "kind"`, "Every rule names one kind from the shared rule vocabulary (rule 2).");
-    if (r && !r.explain) add(rel(file), `rules[${i}] has no "explain"`, "Every rule needs one plain sentence that explains it (rule 2).");
+  walk(t, [], (v, path) => {
+    if (path[path.length - 1] !== "rules" || !Array.isArray(v)) return;
+    v.forEach((r, i) => {
+      const at = `${path.join(".")}[${i}]`;
+      if (!r || !r.kind) add(rel(file), `${at} has no "kind"`, "Every rule names one kind from the shared rule vocabulary (rule 2).");
+      else if (!RULE_KINDS.has(r.kind)) add(rel(file), `${at} uses the kind "${r.kind}", which is not in the shared list`, `Use one of: ${[...RULE_KINDS].join(", ")}. Or add a new kind through rule 5.`);
+      if (r && !r.explain) add(rel(file), `${at} has no "explain"`, "Every rule needs one plain sentence that explains it (rule 2).");
+    });
   });
 }
 

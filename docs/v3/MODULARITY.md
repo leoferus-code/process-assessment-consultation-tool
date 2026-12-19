@@ -1,7 +1,7 @@
 # PACT modularity contract
 
 Companion to `PLAN.md`, section 2 (topic independence), and `ARCHITECTURE.md`. Written December 19, 2026.
-Status: **proposed** (decision D23). The automated check is `npm run check:modularity`.
+Status: **approved** (decision D23, December 19, 2026). The automated check is `npm run check:modularity`.
 
 ## Why this exists
 
@@ -12,7 +12,7 @@ The plan says PACT works for any subject. That promise breaks quietly, one short
 
 Each shortcut works for one client. Together they turn the engine into a pile of special cases. These rules stop that early, while it is cheap.
 
-## What the December 19 check found
+## What the first check found (December 19), and what was done
 
 The five saved examples share one format name (`pact-template/0.1-draft`), but not one shape.
 - **53 problems** across the four templates. The engine is not built yet, so none of this is in code. It is all fixable in the files.
@@ -29,7 +29,9 @@ The five saved examples share one format name (`pact-template/0.1-draft`), but n
 - **Planning notes inside runtime files.** `sizing`, `mockupsForPitch`, and `pendingFromBaseline` are notes for people, not settings for the engine.
 - Two examples have no `CHANGELOG.md`.
 
-None of this is a design fault in the plan. It is normal drift from writing examples before the schema exists. Phase 2 is where it gets fixed, and this check measures the fix.
+None of this was a design fault in the plan. It was normal drift from writing examples before the schema existed.
+
+**Fixed the same day.** Ricardo approved D23, and all four templates moved to `pact-template/0.2-draft`. The check now reports **0 problems**. Question wording, points and weights did not change. Each kit's `CHANGELOG.md` lists what moved.
 
 ## The five rules
 
@@ -92,7 +94,7 @@ The engine can then read access for any organization without knowing its roles.
   - original ratings are never overwritten
   - AI is never required for a calculation
 
-  A template may make these **stricter**, never looser. The Training example's `averageHidesDifference: true` restates a safeguard. In the final format it should be removed from the template, because a template that set it to `false` would have no effect.
+  A template may make these **stricter**, never looser. The Training example used to say `averageHidesDifference: true`. That only restated a safeguard, so it was removed from the template.
 
 ### Rule 5. New abilities arrive as neutral parts, tested against every kit
 When a template needs something the engine cannot do:

@@ -88,7 +88,7 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 4. Switching between the projects shows no leftover wording, rules or private data.
 5. Neither project needs a change to the shared application.
 
-**Modularity contract (proposed, D23).** Five rules keep this true as the platform grows: one shape for every template, rules written as data, topic words as values not field names, an engine that never checks which template is running, and new abilities added as neutral parts tested against every kit. See `docs/v3/MODULARITY.md`. `npm run check:modularity` measures it; zero problems is the pass mark.
+**Modularity contract (approved, D23).** Five rules keep this true as the platform grows: one shape for every template, rules written as data, topic words as values not field names, an engine that never checks which template is running, and new abilities added as neutral parts tested against every kit. See `docs/v3/MODULARITY.md`. `npm run check:modularity` measures it; zero problems is the pass mark.
 
 ---
 
@@ -560,7 +560,7 @@ Then recommend inclusion, revision or deferral, based on the evidence.
 
 **Where things live.**
 - This folder: `C:\Users\Ricardo\Desktop\Process Assessment and Consultation Tool\`
-- GitHub (private): https://github.com/leoferus-code/process-assessment-consultation-tool
+- GitHub (public, D24): https://github.com/leoferus-code/process-assessment-consultation-tool
 - Google Drive: the "Process Assessment and Consultation Tool" folder, plus the "PACT - v2," "PACT v3" and "PACT - Planning archive" folders.
 - The VMPI tool, read-only: the source folder named in `AGENTS.md`.
 

@@ -6,7 +6,7 @@ The framework stays the same. The topic, organization, roles, questions, and sco
 
 - **Owner:** Ricardo Gomez. It is his personal project, and he chooses who to share it with.
 - **Status:** planning. The v3 plan is written (December 19, 2026), and Phase 1, the prototype, waits for approval. See [PLAN.md](PLAN.md) and [docs/v3/DECISIONS.md](docs/v3/DECISIONS.md).
-- **GitHub (private):** https://github.com/leoferus-code/process-assessment-consultation-tool
+- **GitHub (public):** https://github.com/leoferus-code/process-assessment-consultation-tool
 - **Google Drive copy:** https://drive.google.com/drive/folders/[removed]
 - **Started from:** a frozen copy of the VMPI Readiness Check in [baseline/](baseline/). It is reference only.
 

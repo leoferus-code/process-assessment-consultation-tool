@@ -34,7 +34,7 @@ They are examples, not modes. The engine never assumes any of them.
 - **Made-up data only** in `demo-data.json`. No real people, customer records or results.
 - **No secrets** and no live access grants.
 - **Each folder has:** `README.md` (what it is, and how to start from it), `template.json`, `CHANGELOG.md`, and where they exist, `demo-data.json`, `expected-results.md` and `source/`.
-- **Template format:** `pact-template/0.1-draft`. Phase 2 sets the final format and a validator. Every example is then checked against it.
+- **Template format:** `pact-template/0.2-draft`, the shared shape in `docs/v3/MODULARITY.md`. Phase 2 sets the final format and a validator.
 - **Modularity check:** run `npm run check:modularity`. It lists anything that would force the engine to know about one topic. The rules are in `docs/v3/MODULARITY.md`.
 
 ## Adding a new example

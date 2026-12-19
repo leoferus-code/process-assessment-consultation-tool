@@ -39,7 +39,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | V1-03 | No secrets in git. Each owner sets their own password. | §3.6 | Secret scan; password typed only into a prompt | kept |
 | V1-04 | Smallest sign-in permissions (`wrangler login --scopes ...`). | §3.7, PLAYBOOK §4 | — | kept |
 | V1-05 | Working with Ricardo: plain words, short lists, time estimates, "do it," commit only when asked. | §15, AGENTS.md | — | kept |
-| V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | decided (D10, D11, D13, D14, D18) |
+| V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | decided (D10, D11, D14, D18; D13 replaced by D24) |
 | BR-05 | Name of the platform, and its public address. | Name: PACT. Address: D10. | — | changed. Name settled as PACT. |
 | V2-01 | Use made-up records for design and testing. | §3.8, kits/ | No real data in `demo-data.json` | kept |
 | V2-02 | Every new plan stands alone. Keep a dated archive with checksums, a change summary and approval status. | §15, docs/history/ | Checksums listed in §15 | kept. Checked 2026-12-19. |
@@ -165,7 +165,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | TR-15 | Critical rules: 1 = immediate review, 2 = corrective coaching, N/O = outstanding, N/A = justify. Either side triggers. | §7, kits/training-department | Expected results 5.1 | new |
 | TR-16 | Agreement is not success: two 1s are still a problem. | §7 | — | new |
 | TR-17 | Assessment-quality analytics: observer patterns, and systemic requests. | §7, P4.7 | Made-up 20-instructor case | new |
-| TR-18 | Twelve measures over time (performance, self-perception, alignment and the rest). | kits/training-department `measuresOverTime` | — | new |
+| TR-18 | Twelve measures over time (performance, self-perception, alignment and the rest). | kits/training-department `measures` (kind over-time) | — | new |
 | TR-19 | Reviewer work queue. | §7, P4.6 | — | new |
 | TR-20 | Access by role. Instructors see their own released results. The manager sees all. Leadership sees totals first. The consultant oversees. | kits/training-department `access`, §10 | Role tests | new. Example values approved; client confirms (D15). |
 | TR-21 | The consultant monitors continuously after launch. | §15 | — | new |
@@ -215,14 +215,14 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | ID | Requirement | Where | Proof | Status |
 |---|---|---|---|---|
 | BL-01 | Scoring: 6 sections (15/20/20/15/15/15), 2/1/0/0 points, section % then points, total, bands 80/50 on the unrounded number. | kits/vmpi | Tests 1 to 8 | kept. Data extracted 2026-12-19. |
-| BL-02 | Caps: an open must-have or a Red role turns Green into Yellow, with reasons. | kits/vmpi `caps` | Tests 4 and 7 | kept |
-| BL-03 | Stages: "none" hides C6, F2 and F3 and uses the alternative wording. "new" is scored as "run." | kits/vmpi `stageRules` | Test 5 | kept |
+| BL-02 | Caps: an open must-have or a Red role turns Green into Yellow, with reasons. | kits/vmpi `rules` (kind cap) | Tests 4 and 7 | kept |
+| BL-03 | Stages: "none" hides C6, F2 and F3 and uses the alternative wording. "new" is scored as "run." | kits/vmpi `stages` | Test 5 | kept |
 | BL-04 | Fix order (must-haves, then points lost, then order), top 5, and the "Find out first" prefix for Not sure. | kits/vmpi | Tests 3 and 10 | kept |
 | BL-05 | A missing answer blocks the score. | engine | Test 9 | kept |
 | BL-06 | Result code VMPI1 with a check digest. It survives email wraps. Staff codes have no name or plan. Notes are never sent. Field limits. | engine (import), ARCHITECTURE §5 | Tests 12 to 14 | kept |
 | BL-07 | Official = the newest result from any Service Manager. Staff are numbered by arrival. Managers are shown by name. | kits/vmpi `official` | Dashboard demo | kept |
 | BL-08 | Report privacy: lone staff are combined, the last lone response is hidden, tallies under 2 show "Not shown," and the Service Manager name does not leak. | kits/vmpi `privacy` | Report tests (511 combinations) | kept |
-| BL-09 | Survey: welcome, 10 to 15 minutes, loop graphic, nine-step table, setup fields, stage-switch clearing, two screens per section, tips, definitions, must-have tag, progress nav, private notes (1,000 characters, no names, plates or VINs), optional unscored time-to-estimate. | kits/vmpi `pendingFromBaseline`, P2.8 | Phase 2 parity review | kept |
+| BL-09 | Survey: welcome, 10 to 15 minutes, loop graphic, nine-step table, setup fields, stage-switch clearing, two screens per section, tips, definitions, must-have tag, progress nav, private notes (1,000 characters, no names, plates or VINs), optional unscored time-to-estimate. | kits/vmpi README, "Still to move from the baseline", P2.8 | Phase 2 parity review | kept |
 | BL-10 | Results: headings by band, READY stamp, why text, the "official comes from the Service Manager" note, speed, role scores, fixes, change since last time. | kits/vmpi | Phase 2 parity review | kept |
 | BL-11 | Value-of-one-point calculator, Exchange note until 2027-01-12, disclaimer. | kits/vmpi `datedPanels` | — | kept |
 | BL-12 | Manager action plan: owner (6 options), due date, status. Done does not change the score. | kits/vmpi, §9 | — | kept |

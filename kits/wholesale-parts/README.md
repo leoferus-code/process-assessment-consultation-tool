@@ -8,6 +8,7 @@
 - `template.json`: roles, sections, meters, process, both briefs, and the action plan example.
 - `demo-data.json`: the made-up dashboard figures.
 - `expected-results.md`: what PACT must show.
+- `CHANGELOG.md`: version history.
 
 ## How to start from this example
 Say to your agent:

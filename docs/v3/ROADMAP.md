@@ -63,14 +63,14 @@ flowchart LR
 
 **Work packages:**
 1. [v3] **Four building blocks:** project definition, collection and submission, comparison, and finding and action. See `ARCHITECTURE.md`.
-2. [v1][v2] **Template format and validator.** Errors in plain language, next to their setting. A broken template is refused with a clear reason. The format follows `MODULARITY.md` (D23): one shared shape and a shared list of rule kinds. Move every saved example onto it, raise each version, and record it in its changelog. Gate: `npm run check:modularity` reports 0 problems, and adding a kit changes 0 engine files.
+2. [v1][v2] **Template format and validator.** Errors in plain language, next to their setting. A broken template is refused with a clear reason. The format follows `MODULARITY.md` (D23): one shared shape and a shared list of rule kinds. The saved examples were moved onto it on 2026-12-19. Gate: `npm run check:modularity` reports 0 problems, and adding a kit changes 0 engine files.
 3. [v2] **Module management:** dependencies, settings, outputs, and safe disable.
 4. [v2][v3] **Permissions and sign-in.** This moved earlier from v1 Phase 4, because paired perspectives are named by design. Roles, release states, and server-side checks. Strong sign-in for privileged users.
 5. [v2] **Versioned submissions.** Every result records its template id and version. Missing reasons stay distinct.
 6. [v3] **One calculation service** for every screen, report, export and AI summary.
 7. [v2] **Provider connections:** database, files, identity, scheduled work and AI, each swappable.
 8. [v1][v2] **VMPI parity.**
-   - Move all VMPI content into `kits/vmpi/`, including `pendingFromBaseline`.
+   - Move all VMPI content into `kits/vmpi/`, including the list under "Still to move from the baseline" in `kits/vmpi/README.md`.
    - Pass the 14 scoring tests and the report privacy tests.
    - Match the three generated demo dealers and the dashboard demo.
 9. [v2] **An unscored project works.** Use `kits/onboarding-anonymous/`.

@@ -8,6 +8,10 @@
 
 **Status.** Skeleton, with the questions drafted as an example. The group minimum is proposed.
 
+## Files
+- `template.json`: the questions, the privacy settings and the themes brief. It has no measures and no rules, on purpose.
+- `CHANGELOG.md`: version history.
+
 ## How to start from this example
 Say to your agent:
 
