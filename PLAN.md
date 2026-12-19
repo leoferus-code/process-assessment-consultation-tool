@@ -460,7 +460,7 @@ None of them changes the engine, and none is the default. The catalog and the ru
 When a new client setup works well, it is saved the same way, with private details removed.
 
 - **VMPI process adoption** (`kits/vmpi/`): section 11. Its data was extracted unchanged from `baseline/core.js`.
-- **Wholesale Parts operational analysis** (`kits/wholesale-parts/`). This is a skeleton. The questions are written in the Kit Builder interview.
+- **Wholesale Parts operational analysis** (`kits/wholesale-parts/`). A generic demo, with no client and no source documents (D18). It is a skeleton, and its questions are drafted in the Kit Builder interview from general practice.
   - Unit: a dealer's wholesale parts operation.
   - Roles: Parts Director or Manager, Wholesale Manager, General Manager, counter staff, drivers, outside sales representatives, credit and accounts receivable.
   - Sections: leadership and goals; customer accounts and pricing; order taking and accuracy; inventory and fill rate; delivery and logistics; returns, credits and collections.

@@ -39,7 +39,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | V1-03 | No secrets in git. Each owner sets their own password. | §3.6 | Secret scan; password typed only into a prompt | kept |
 | V1-04 | Smallest sign-in permissions (`wrangler login --scopes ...`). | §3.7, PLAYBOOK §4 | — | kept |
 | V1-05 | Working with Ricardo: plain words, short lists, time estimates, "do it," commit only when asked. | §15, AGENTS.md | — | kept |
-| V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | decided (D10, D11, D13, D14); D18 open |
+| V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | decided (D10, D11, D13, D14, D18) |
 | BR-05 | Name of the platform, and its public address. | Name: PACT. Address: D10. | — | changed. Name settled as PACT. |
 | V2-01 | Use made-up records for design and testing. | §3.8, kits/ | No real data in `demo-data.json` | kept |
 | V2-02 | Every new plan stands alone. Keep a dated archive with checksums, a change summary and approval status. | §15, docs/history/ | Checksums listed in §15 | kept. Checked 2026-12-19. |
@@ -84,7 +84,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | ID | Requirement | Where | Proof | Status |
 |---|---|---|---|---|
 | V2-13 | Three ways to build: wizard, custom agent, GitHub. One versioned definition. Round trips keep settings. Simultaneous edits are flagged. | §5 | Round-trip test (P3.9) | kept |
-| V1-08 | Kit Builder interview in 9 rounds, with a recommended answer each time, reading the user's documents first. | §5, P3.2, PLAYBOOK §5 | Wholesale built through the interview only | kept |
+| V1-08 | Kit Builder interview in 9 rounds, with a recommended answer each time, reading the user's documents first. | §5, P3.2, PLAYBOOK §5 | Wholesale built through the interview only, without source documents (D18) | kept |
 | V1-09 | Kit Builder checks: roles, weights equal 100, unique ids, must-have fixes, stage wording, simulated runs reach all bands, reading level, banned phrases, approvals. | §5 wizard checks | Validator tests (P2.2) | kept |
 | BR-08 | Later edits ("add a question about returns") say whether old results stay valid, preview the change, and publish after approval. | §5, §10 versions | Version tests | kept |
 | V2-14 | Seven-step wizard: Purpose, Audience, Knowledge, Questions, Analysis, Dashboard, Publish. | §5 | Prototype (P1), wizard (P3.1) | kept |

@@ -83,7 +83,9 @@ The original wording of each is kept below for the record.
 
 ## Open, with recommendations
 
-**D18. Wholesale source documents.** Still open. See below.
+**D18. Wholesale source documents.** Decided 2026-12-19. Ricardo: "D18 is just a generic demo. I don't have documents to provide."
+- Wholesale Parts is a generic demo example, built from general practice, not a client's documents.
+- Its questions are drafted in the Kit Builder interview without source documents, and are labeled as generic and fictional.
 
 **D22. One priority order for every screen.**
 - The Training demo picks the "lead" item two different ways, and they disagree for 4 of 9 paired instructors.
