@@ -1,10 +1,14 @@
 {
   "name": "process-assessment-consultation-tool",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Reusable process assessment and consultation tool: phone survey, private dashboard, and agent-built topic kits.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "doctor": "node tools/doctor.mjs",
-    "test:baseline": "cd baseline && node tests.js"
+    "check:modularity": "node tools/check-modularity.mjs",
+    "check:privacy": "node tools/check-privacy.mjs"
   }
 }

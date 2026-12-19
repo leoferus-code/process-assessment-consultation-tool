@@ -2,7 +2,7 @@
 
 This is the agent-side match to `docs/human/SETUP-GUIDE.md`. Follow it with Claude Code, Codex, Antigravity, or any agent that reads `AGENTS.md`. Read `AGENTS.md` and `PLAN.md` first. Those rules come before anything in this playbook.
 
-**Status:** the engine is not built yet (Phase 0). Steps that need it say "(Phase 1+)." Until then, you can do the preflight check, explain the plan, and work on the current phase.
+**Status:** planning. The v3 plan is written, and the engine is not built yet. Phase numbers follow `docs/v3/ROADMAP.md`: the prototype is Phase 1, and the engine is Phase 2. Steps that need the engine say "(Phase 2+)." Until then, you can run the preflight check, explain the plan, and show the saved examples in `kits/` from their `expected-results.md`.
 
 ---
 
@@ -57,11 +57,11 @@ Report the result in plain words. Fix what you can, and ask the person about the
 
 ---
 
-## 4. First-time deployment (Phase 1+)
+## 4. First-time deployment (Phase 2+)
 
 All names must be new and unique to this person. Never reuse the VMPI names (`check`, `vmpi-readiness`).
 
-1. **Install the publishing tool in the project:** `npm install` (wrangler is a dev dependency once Phase 1 adds it).
+1. **Install the publishing tool in the project:** `npm install` (wrangler is a dev dependency once Phase 2 adds it).
 2. **Sign in with the fewest permissions,** in the person's own interactive terminal:
    `npx wrangler login --scopes account:read user:read workers_scripts:write d1:write`
    - Lesson learned: some agent shells can't see the saved sign-in. If `whoami` says "not logged in" right after a successful sign-in, run Cloudflare commands in the person's terminal instead.
@@ -90,6 +90,8 @@ If it works there, the site is fine. Clear only that local cache entry, and only
 ---
 
 ## 5. Building a kit with the person (Phase 3+)
+
+**Start from a saved example when one fits.** See `kits/README.md`. Copy the example to a new folder, and change only the copy. Never edit a saved example to fit one client.
 
 Follow the Kit Builder interview in `PLAN.md`:
 1. Topic and purpose
@@ -121,7 +123,7 @@ Follow the Kit Builder interview in `PLAN.md`:
 ## 7. Git and copies
 
 - Commit and push only when the person asks.
-- Keep the repository private unless they say otherwise.
+- Respect the owner's choice of repository visibility. This project's repository is public (D24), so never commit anything private.
 - Use a no-reply commit email (`<id>+<user>@users.noreply.github.com`) so their personal email stays out of the history.
 - Never commit `.dev.vars`, `.env`, tokens, or exported results.
 - For Google Drive copies, upload the plan as a Google Doc and the project as a zip. Rename old versions as "OLD"; don't delete them.
@@ -134,3 +136,46 @@ Follow the Kit Builder interview in `PLAN.md`:
 - The person has signed in to the dashboard and seen a result.
 - The person knows their two links (survey and dashboard) and where their password is stored.
 - Your final report lists what is not yet tested, such as real phones, the person's own network, or accessibility tools.
+
+---
+
+## 9. The wiki (for people, not code)
+
+The GitHub Wiki tab is the owner's plain-language guide. It does not depend on branches, so the owner never has to pick one. The master copy is in `wiki/`.
+
+**When:** at the end of any session that changes something.
+1. Update `wiki/Project-status.md`: where things stand, what is next, and what needs the owner.
+2. Add a dated entry at the top of `wiki/Work-log.md`: what changed, in plain words.
+3. Update any other page the change affects, such as `Decisions.md` or `Where-to-find-things.md`.
+4. Publish: when the change reaches main, the GitHub automation `.github/workflows/publish-wiki.yml` copies every page in `wiki/` except `README.md` to the Wiki tab. Agent sessions usually cannot push to the wiki themselves. To publish again by hand, run that automation from the Actions tab.
+
+**How to write the pages:** short sentences, clear headings, short lists. No tables, no code, and no branch names except on "Where to find things." Explain any technical word in `Words-explained.md`.
+
+**If publishing fails:** check the "Publish wiki" run on the Actions tab. A wiki with no pages yet cannot be published to: the owner opens the Wiki tab, clicks "Create the first page," and saves it. Pages edited on the website are overwritten by the master copy the next time it publishes, so make lasting edits in `wiki/`.
+
+---
+
+## 10. Working on a client build (public engine, private client)
+
+**The rule (D28).** Anything specific to one client lives only in the private repository `leoferus-code/pact-private-archive`. The public repository, and every branch in it, holds only the engine, neutral examples, plans and the wiki. A GitHub branch cannot be private: only a whole repository can.
+
+**What counts as client-specific:**
+- the client's kit or template, and any intake rounds or questions written for them
+- names of the client, their business, their people and their contacts
+- their documents, and any wording copied from them
+- deploy settings for their copy: Worker name, database id, web address, when tied to that client
+- results, answers, exports and agreements
+
+**Where each part goes:**
+- **Public repository:** engine and app code (for example `apps/`), the shared format, neutral examples in `kits/`, tools, plans and the wiki. All of it must be free of client details.
+- **Private repository:** `kits/<client-kit>/` for each client, with the same layout as a public kit, plus `private-words.txt`.
+
+**Steps for a new client:**
+1. Attach the private repository to the session (`add_repo`, push access) and clone it beside the public one, at `../pact-private-archive`.
+2. Add the client's names, business names and contact names to `private-words.txt` in the private repository first.
+3. Create the client's kit in the private repository's `kits/` folder. Commit and push it there.
+4. Build or deploy with the engine from the public repository and the kit from the private one. For example, set `KIT=../pact-private-archive/kits/<name>`.
+5. If the engine needs a change, make it in the public repository in neutral words, with no client names. Run `npm run check:privacy` and `npm run check:modularity`. Both must report all clear.
+6. Commit to the public repository only after both checks pass.
+
+**If client material reaches the public repository:** stop, tell the owner, and do not push anything else. Removing it from the current files is not enough, because history keeps it. Back up to the private repository first, then rewrite the history only with the owner's approval, and coordinate with every other session that works on the repository.

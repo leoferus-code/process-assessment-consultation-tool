@@ -1,0 +1,36 @@
+# Work log
+
+Newest first. One entry for each work session that changed something.
+
+## December 19, 2026: client builds stay private (rule)
+- New standing rule (D28): anything built for a specific client goes in the private repository, never in the public one.
+- Added an automatic privacy check. It runs on GitHub after every change.
+- Erased client details from the public history, after the other session working on a client study confirmed it had no unsaved work.
+
+## December 19, 2026: free code, private client material
+- PACT is now free for everyone under the Apache 2.0 license (D26).
+- Client information moved to a new private repository, "pact-private-archive," after a full backup (D27).
+- The Training example was rewritten in neutral words. Its numbers and rules didn't change.
+- Client details were erased from the public repository's history.
+- Added the "Public and private" page.
+
+## December 19, 2026: one master, many copies
+- Ricardo decided how PACT is shared (D25). One master holds all fixes and upgrades. Each client gets their own independent copy and decides when to update.
+- Copies can run on the client's own server, be hosted by Ricardo, or run in the client's own cloud account.
+- Added the "Copies and hosting" page.
+- Opened D26: a license and hosting agreement, needed before the first client copy.
+
+## December 19, 2026: modularity, templates and this wiki
+- Checked that version 3 stays modular. The plan was sound, but the templates had drifted apart: 53 problems.
+- Wrote the five modularity rules and an automatic check.
+- Ricardo approved them (D23). All four templates were moved to one shared shape. The check now reports 0 problems. No question wording, points or weights changed.
+- Recorded that the GitHub repository is public (D24, which replaces D13).
+- Started this wiki.
+- Merged all the work into main, so GitHub's front page shows the latest version.
+
+## December 19, 2026: version 3 plan
+- Brought every earlier plan and the Training discovery into one plan, version 3.
+- Saved five examples. Recorded decisions D1 to D22.
+
+## December 5, 2026: project setup
+- Created the project, the GitHub repository, the first plan, the setup guides, and the frozen copy of the VMPI tool.

@@ -1,0 +1,91 @@
+{
+  "schema": "pact-template/0.2-draft",
+  "id": "onboarding-anonymous",
+  "version": "0.2.0",
+  "status": "example-skeleton",
+  "note": "Qualitative and anonymous. No official score, no traffic lights, no pairing and no automotive words.",
+  "identity": {
+    "name": "New employee onboarding feedback",
+    "purpose": "Learn what helps and what gets in the way in a new employee's first weeks."
+  },
+  "privacy": {
+    "anonymous": true,
+    "matchAcrossRounds": false,
+    "minGroup": 5,
+    "minGroupStatus": "proposed"
+  },
+  "scales": [
+    {
+      "id": "o4-prepared",
+      "options": [
+        {
+          "value": "1",
+          "label": "Not at all"
+        },
+        {
+          "value": "2",
+          "label": "A little"
+        },
+        {
+          "value": "3",
+          "label": "Mostly"
+        },
+        {
+          "value": "4",
+          "label": "Fully"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "O1",
+      "type": "text",
+      "text": "What helped you most in your first two weeks?"
+    },
+    {
+      "id": "O2",
+      "type": "text",
+      "text": "What was hardest to find out, or to get done?"
+    },
+    {
+      "id": "O3",
+      "type": "text",
+      "text": "What one thing should we change for the next person?"
+    },
+    {
+      "id": "O4",
+      "type": "rating",
+      "optional": true,
+      "text": "How prepared did you feel to do your job by the end of week two?",
+      "scale": "o4-prepared",
+      "scored": false
+    }
+  ],
+  "collection": {
+    "rounds": {
+      "modes": [
+        "one-time",
+        "recurring"
+      ]
+    }
+  },
+  "measures": [],
+  "rules": [],
+  "briefs": [
+    {
+      "id": "themes",
+      "passFail": false,
+      "outputs": [
+        {
+          "type": "themes"
+        },
+        {
+          "type": "quotes",
+          "onlyWhen": "group meets privacy.minGroup",
+          "source": "quotes, only when the group is large enough"
+        }
+      ]
+    }
+  ]
+}

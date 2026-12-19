@@ -1,0 +1,1135 @@
+{
+  "schema": "pact-template/0.2-draft",
+  "id": "training-department",
+  "version": "0.4.0",
+  "status": "example",
+  "note": "Example and starting point only. The 18 behaviors and their rating descriptions are written in neutral words, based on a client's two forms. The client's original wording is kept only in the private archive. Settings marked proposed need client approval.",
+  "identity": {
+    "name": "Instructor observation and self-assessment",
+    "purpose": "Compare an observer's ratings with the instructor's self-ratings on the same observable behaviors, discuss the differences, agree next steps, and check them at the next observation.",
+    "disclaimer": "Fictional demonstration data. Thresholds are proposed for discussion."
+  },
+  "terms": {
+    "subject": "instructor",
+    "subjects": "instructors",
+    "unit": "training location",
+    "event": "course session"
+  },
+  "organization": {
+    "roles": [
+      {
+        "id": "instructor",
+        "label": "Instructor",
+        "givesName": true
+      },
+      {
+        "id": "manager",
+        "label": "Manager",
+        "givesName": true
+      },
+      {
+        "id": "senior-manager",
+        "label": "Senior manager",
+        "givesName": true
+      },
+      {
+        "id": "director",
+        "label": "Director",
+        "givesName": true
+      },
+      {
+        "id": "consultant",
+        "label": "Consultant",
+        "givesName": true
+      }
+    ],
+    "perspectives": [
+      {
+        "id": "observer",
+        "label": "Observer's ratings",
+        "evidencePrompt": "What I saw, and its effect",
+        "role": "manager",
+        "form": "observer"
+      },
+      {
+        "id": "self",
+        "label": "Self-assessment",
+        "direction": "Rate what you actually did most of the time, not what you meant to do. Give one real example to back up each rating.",
+        "evidencePrompt": "My example or reflection",
+        "role": "instructor",
+        "form": "self"
+      }
+    ]
+  },
+  "privacy": {
+    "access": [
+      {
+        "role": "instructor",
+        "sees": "Own released comparisons, own history, the manager's released ratings and comments on their own assessments, the coaching workspace and shared plan."
+      },
+      {
+        "role": "manager",
+        "sees": "All observations, comparisons, coaching and history for assigned instructors, and organizational analytics."
+      },
+      {
+        "role": "senior-manager",
+        "sees": "Totals first, with drill-down where permitted (proposed; to confirm)."
+      },
+      {
+        "role": "director",
+        "sees": "Totals first, with drill-down where permitted (proposed; to confirm)."
+      },
+      {
+        "role": "consultant",
+        "sees": "Configuration, analytics and engagement oversight, subject to client permissions (to confirm)."
+      }
+    ]
+  },
+  "scales": [
+    {
+      "id": "four-point",
+      "options": [
+        {
+          "value": "4",
+          "label": "Exceeds standard",
+          "points": 4
+        },
+        {
+          "value": "3",
+          "label": "Meets standard",
+          "points": 3
+        },
+        {
+          "value": "2",
+          "label": "Partly meets; coaching needed",
+          "points": 2
+        },
+        {
+          "value": "1",
+          "label": "Does not meet",
+          "points": 1
+        },
+        {
+          "value": "N/O",
+          "label": "Not observed",
+          "missing": "not_observed"
+        },
+        {
+          "value": "N/A",
+          "label": "Not applicable",
+          "missing": "not_applicable"
+        }
+      ],
+      "default": true
+    }
+  ],
+  "sections": [
+    {
+      "id": "S1",
+      "name": "Getting ready",
+      "order": 1
+    },
+    {
+      "id": "S2",
+      "name": "Teaching in the classroom",
+      "order": 2
+    },
+    {
+      "id": "S3",
+      "name": "Guiding hands-on practice",
+      "order": 3
+    },
+    {
+      "id": "S4",
+      "name": "Keeping the course sound",
+      "order": 4
+    },
+    {
+      "id": "S5",
+      "name": "Safety and responsibility",
+      "order": 5
+    },
+    {
+      "id": "S6",
+      "name": "Wrapping up and improving",
+      "order": 6
+    }
+  ],
+  "items": [
+    {
+      "id": "1.1",
+      "order": 1,
+      "section": "S1",
+      "title": "Everything ready",
+      "text": "Rooms, equipment, tools, software and safety gear are ready before learners need them.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Avoidable gaps in preparation stop the planned activity or badly damage it.",
+        "2": "Learners wait while things are set up or fixed, but the activity still gets done.",
+        "3": "What is needed works when it is needed, activities start on time, and small problems do not interrupt learning.",
+        "4": "Everything is ready and tested, a backup is in place, and no time is lost between activities."
+      }
+    },
+    {
+      "id": "1.2",
+      "order": 2,
+      "section": "S1",
+      "title": "Clear plan for the session",
+      "text": "Tells learners the goals, the order of activities, the breaks, and what finishing well looks like.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Learners do not know what to do or what counts as finishing.",
+        "2": "Key expectations are unclear, so learners keep needing to be redirected.",
+        "3": "Goals, order of activities, breaks and what counts as finishing are all clear.",
+        "4": "The plan is clear and tied to real work, and learners can say what they are expected to learn or do."
+      }
+    },
+    {
+      "id": "2.1",
+      "order": 3,
+      "section": "S2",
+      "title": "Clear and on topic",
+      "text": "Explains the material clearly, sticks to the planned topic, and avoids side stories that pull attention away.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Side topics take the place of the planned material, so required learning is lost.",
+        "2": "Frequent side stories or too much detail use up time and hide the main points.",
+        "3": "Mostly on topic. Stories and examples have a purpose and do not slow the session down.",
+        "4": "Short and clear. Examples support the goals, side topics are steered back, and explanations change to fit the learners."
+      }
+    },
+    {
+      "id": "2.2",
+      "order": 4,
+      "section": "S2",
+      "title": "Keeps everyone involved",
+      "text": "Uses questions, discussion, examples and pace to keep learners taking part, rather than lecturing one way.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Almost all talking, with little real participation, even when learners have clearly tuned out.",
+        "2": "Mostly talking. A few learners do most of the answering, or long lectures limit participation.",
+        "3": "Asks real questions often, and many learners answer and ask their own.",
+        "4": "Brings in the whole group with questions and scenarios, and acts quickly to re-engage the room when attention drops."
+      }
+    },
+    {
+      "id": "2.3",
+      "order": 5,
+      "section": "S2",
+      "title": "Checks understanding",
+      "text": "Checks often whether learners understand, and changes the explanation, example or pace based on what they show.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Does not check understanding, and carries on even when confusion is obvious.",
+        "2": "Relies on asking \"Any questions?\" or on volunteers, and sometimes misses signs of confusion.",
+        "3": "Checks understanding from time to time with real questions, and clears up confusion when it appears.",
+        "4": "Uses several kinds of checks, such as explaining back, predicting or demonstrating, and changes the teaching based on the results."
+      }
+    },
+    {
+      "id": "2.4",
+      "order": 6,
+      "section": "S2",
+      "title": "Shows why it matters",
+      "text": "Links the material to the real problems, decisions and tasks learners will face on the job.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "The material is mostly facts to memorize, with little link to real work.",
+        "2": "Gives some real-work examples, but not consistently.",
+        "3": "Uses real examples and explains why the material matters for the job.",
+        "4": "Always links ideas to real problems, decisions and checks on the job, and learners make those links themselves."
+      }
+    },
+    {
+      "id": "3.1",
+      "order": 7,
+      "section": "S3",
+      "title": "Clear start to practice",
+      "text": "Before hands-on work starts, explains the task, its purpose, the safety steps, who does what, and what counts as done.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Learners start without enough direction or safety information, so the activity fails or is unsafe.",
+        "2": "Instructions are incomplete, and groups keep stopping to ask what should have been explained at the start.",
+        "3": "Clearly explains the task, purpose, safety, roles and expected result before work starts.",
+        "4": "Learners can explain the task, the expected result, the safety steps, their roles and the purpose before they begin."
+      }
+    },
+    {
+      "id": "3.2",
+      "order": 8,
+      "section": "S3",
+      "title": "Moves among the groups",
+      "text": "Moves among all the groups and watches the work, instead of staying in one place and waiting to be asked for help.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Mostly absent. A lot of hands-on work happens without anyone watching or helping.",
+        "2": "Moves around unevenly, or stays too long with one group, so some groups are hardly seen.",
+        "3": "Moves around regularly, watches each group, stays available, and coaches when needed.",
+        "4": "Moves around with a plan, watches how every group works, spots problems early, and coaches well. No group is missed."
+      }
+    },
+    {
+      "id": "3.3",
+      "order": 9,
+      "section": "S3",
+      "title": "Coaches, does not take over",
+      "text": "Uses prompts, questions and short demonstrations, while making sure every learner still does the hands-on practice.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Does most of the task, or gives answers that take away real practice.",
+        "2": "Often gives the exact steps or does work learners should do, so learning becomes just following steps.",
+        "3": "Guides without doing the task, and learners do the required hands-on work themselves.",
+        "4": "Questions make learners think, safe struggle is allowed, demonstrations have a purpose, and control goes back to the learner."
+      }
+    },
+    {
+      "id": "3.4",
+      "order": 10,
+      "section": "S3",
+      "title": "Corrects and explains why",
+      "text": "Gives feedback quickly, and links what learners see and measure in practice back to the ideas behind it.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Serious mistakes or wrong methods are left uncorrected.",
+        "2": "Corrects what learners do but rarely explains why, and misses chances to link practice to ideas.",
+        "3": "Corrects mistakes and explains how the hands-on results connect to the classroom material.",
+        "4": "Learners explain their own results and why, and what they observe is always tied back to how things work."
+      }
+    },
+    {
+      "id": "4.1",
+      "order": 11,
+      "section": "S4",
+      "title": "Teaches the whole course",
+      "text": "Covers all the required classroom and hands-on learning, without skipping parts or swapping them for unrelated activities.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Required learning is skipped, replaced or changed in a major way.",
+        "2": "Required parts are shortened or changed without good reason, or extra talk uses up needed time.",
+        "3": "All required parts are covered in the planned order, and any extra material supports the goals.",
+        "4": "All requirements are met, and careful adjustments clearly improve learning without weakening the course."
+      }
+    },
+    {
+      "id": "4.2",
+      "order": 12,
+      "section": "S4",
+      "title": "Confirms each person can do it",
+      "text": "Before signing someone off, watches them do the work and has them explain, show or apply what they learned.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "People are signed off without real evidence that each one can do it.",
+        "2": "Checks are uneven. Some people are signed off mainly because their group finished.",
+        "3": "Before sign-off, each person must do, explain or show the required learning.",
+        "4": "Each person does the work and answers follow-up questions or handles a changed situation, which proves understanding, not just step-following."
+      }
+    },
+    {
+      "id": "4.3",
+      "order": 13,
+      "section": "S4",
+      "title": "Honest completion records",
+      "text": "Records someone as complete only after they have shown the required work and understanding. Any gaps are written down and made up.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Completion is recorded even though requirements were not met, or without enough evidence.",
+        "2": "Records are uneven, late or unclear for individual people.",
+        "3": "Completion is recorded only after the requirements are met.",
+        "4": "Completion records are clear, on time, accurate and easy to trace."
+      }
+    },
+    {
+      "id": "5.1",
+      "order": 14,
+      "section": "S5",
+      "title": "Leads on safety",
+      "text": "Shows, watches for and enforces the required safety steps, and stops work at once if a required step is missing.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Critical: a required safety step is knowingly skipped, unsafe behavior is ignored, or the instructor shows an unsafe method.",
+        "2": "Safety rules are explained, but watching and enforcing them is uneven.",
+        "3": "Required safety gear and steps are used, safety is actively watched, and unsafe behavior is corrected at once.",
+        "4": "Spots hazards ahead of time, explains the safety steps, and learners always work safely."
+      }
+    },
+    {
+      "id": "5.2",
+      "order": 15,
+      "section": "S5",
+      "title": "Stays responsible for the group",
+      "text": "Stays responsible for and available to the group throughout. Any handover is clear and to a qualified person.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Learners are left without proper supervision, or responsibility is handed to someone not qualified.",
+        "2": "Is sometimes unavailable or absent without proper cover.",
+        "3": "Stays responsible and available throughout classroom and hands-on activities.",
+        "4": "Anticipates what the group needs and stays fully present through changes and competing demands."
+      }
+    },
+    {
+      "id": "5.3",
+      "order": 16,
+      "section": "S5",
+      "title": "Accurate and honest information",
+      "text": "Gives accurate information, says when unsure, checks answers, and does what was promised.",
+      "critical": true,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Knowingly gives wrong information, often presents guesses as facts, or does not correct serious errors.",
+        "2": "Presents uncertain information as fact, or does not always check back as promised.",
+        "3": "Gives accurate information, says when unsure, checks, and follows up.",
+        "4": "Shows how to reach answers from evidence, checks hard questions against reliable sources, and uses checking as a chance to teach."
+      }
+    },
+    {
+      "id": "6.1",
+      "order": 17,
+      "section": "S6",
+      "title": "Ends the session well",
+      "text": "Reviews the goals and main points, answers remaining questions, and links the learning to the job.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "The session ends without any real wrap-up of the learning.",
+        "2": "The wrap-up is short, incomplete or mostly admin.",
+        "3": "Reviews the goals and main points, and answers remaining questions.",
+        "4": "Learners sum up what they learned and explain how they will use it on the job."
+      }
+    },
+    {
+      "id": "6.2",
+      "order": 18,
+      "section": "S6",
+      "title": "Reports problems to fix",
+      "text": "Writes down and passes on problems with the course, equipment, rooms or process, with a clear owner or next step.",
+      "critical": false,
+      "shared": true,
+      "scopes": [
+        "full",
+        "classroom",
+        "shop",
+        "follow-up"
+      ],
+      "anchors": {
+        "1": "Repeated serious problems are not written down or passed on.",
+        "2": "Notices problems but does not always write them down or pass them on.",
+        "3": "Writes down and passes on real problems with the course, equipment, rooms or process.",
+        "4": "Records the evidence, suggests a practical fix, and follows important problems through the right channel."
+      }
+    }
+  ],
+  "forms": [
+    {
+      "id": "observer",
+      "perspective": "observer",
+      "title": "Observation form",
+      "summaryFields": [
+        "Strengths to keep",
+        "Up to 3 behaviors to develop first",
+        "Agreed action or support",
+        "How we will know it worked",
+        "Follow-up date",
+        "Manager's review"
+      ]
+    },
+    {
+      "id": "self",
+      "perspective": "self",
+      "title": "Self-assessment form",
+      "summaryFields": [
+        "What I should keep doing",
+        "Up to 3 behaviors I want to develop first",
+        "Actions or support I need",
+        "How I will show improvement",
+        "Follow-up date",
+        "Topics I want to discuss with my manager"
+      ]
+    }
+  ],
+  "collection": {
+    "sequence": [
+      "observer",
+      "self"
+    ],
+    "lockOnSubmit": true,
+    "blindUntilRelease": true,
+    "scopeSetBy": "observer",
+    "scopeShownTo": [
+      "self"
+    ],
+    "hideOutOfScopeItems": true,
+    "keepRecordOfExcluded": true,
+    "invitation": {
+      "generateLink": true,
+      "generateEmailDraft": true,
+      "send": "manual"
+    },
+    "release": {
+      "by": "manager",
+      "when": "manual",
+      "note": "The manager decides whether to release before or during coaching, and must press the button."
+    },
+    "drafts": {
+      "resume": "cross-device",
+      "roles": [
+        "manager",
+        "instructor"
+      ]
+    },
+    "severalObservers": {
+      "allowed": true,
+      "combine": "keep-separate"
+    },
+    "supportRequests": {
+      "enabled": true,
+      "from": [
+        "self"
+      ],
+      "types": [
+        "investigation",
+        "assistance",
+        "resources",
+        "equipment"
+      ],
+      "tracked": true,
+      "statuses": [
+        "received",
+        "assigned",
+        "approved",
+        "declined",
+        "completed"
+      ]
+    },
+    "scopes": [
+      {
+        "id": "full",
+        "label": "Full class"
+      },
+      {
+        "id": "classroom",
+        "label": "Classroom only"
+      },
+      {
+        "id": "shop",
+        "label": "Shop only"
+      },
+      {
+        "id": "follow-up",
+        "label": "Follow-up"
+      }
+    ],
+    "scopeMapStatus": "proposed",
+    "cadence": {
+      "setBy": "management",
+      "recommended": "quarterly",
+      "completionTargets": true
+    }
+  },
+  "measures": [
+    {
+      "id": "instructor-performance-improvement",
+      "label": "Instructor performance improvement",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "changes-in-self-perception",
+      "label": "Changes in self-perception",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "changes-in-manager-instructor-alignment",
+      "label": "Changes in manager/instructor alignment",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "recurring-disagreements",
+      "label": "Recurring disagreements",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "critical-behavior-compliance",
+      "label": "Critical behavior compliance",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "coaching-completion",
+      "label": "Coaching completion",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "development-action-completion",
+      "label": "Development action completion",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "manager-scoring-consistency",
+      "label": "Manager scoring consistency",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "differences-between-training-locations",
+      "label": "Differences between training locations",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "differences-between-courses",
+      "label": "Differences between courses",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "systemic-equipment-facility-and-curriculum-issues",
+      "label": "Systemic equipment, facility and curriculum issues",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    },
+    {
+      "id": "manager-effectiveness",
+      "label": "Manager effectiveness",
+      "kind": "over-time",
+      "status": "named in discovery; method to be defined"
+    }
+  ],
+  "comparison": {
+    "method": "one-to-one",
+    "pairBy": [
+      "subject",
+      "event",
+      "round",
+      "item"
+    ],
+    "items": "shared",
+    "numericOnly": true,
+    "direction": {
+      "value": "self",
+      "minus": "observer"
+    },
+    "consensusRating": "none",
+    "reviewerSelectsItems": true,
+    "alwaysVisible": [
+      "critical",
+      "supportRequests"
+    ]
+  },
+  "rules": [
+    {
+      "id": "performance-standard",
+      "kind": "band",
+      "appliesTo": [
+        "item"
+      ],
+      "bands": [
+        {
+          "band": "meets-standard",
+          "from": 3
+        },
+        {
+          "band": "below-standard",
+          "below": 3
+        }
+      ],
+      "explain": "A rating of 3 or more meets the standard."
+    },
+    {
+      "id": "gap-levels",
+      "kind": "gap",
+      "between": "perspectives",
+      "size": "absolute",
+      "levels": [
+        {
+          "gap": 0,
+          "finding": "aligned"
+        },
+        {
+          "gap": 1,
+          "finding": "discuss"
+        },
+        {
+          "gap": 2,
+          "finding": "investigate"
+        },
+        {
+          "gap": 3,
+          "finding": "high-priority investigation"
+        }
+      ],
+      "status": "approved by Ricardo for the example on 2026-12-16; client to confirm",
+      "missing": [
+        {
+          "pair": [
+            "N/O",
+            "numeric"
+          ],
+          "finding": "evidence gap"
+        },
+        {
+          "pair": [
+            "N/A",
+            "numeric"
+          ],
+          "finding": "applicability disagreement"
+        }
+      ],
+      "explain": "Compare the two ratings on each shared item. A gap of 1 means discuss, 2 investigate, 3 high-priority investigation. A number against Not observed is an evidence gap; against Not applicable, an applicability disagreement."
+    },
+    {
+      "id": "shared-strength",
+      "kind": "flag",
+      "scope": "item",
+      "when": {
+        "allPerspectives": {
+          "answer": {
+            "gte": 4
+          }
+        }
+      },
+      "then": {
+        "finding": "shared-strength"
+      },
+      "explain": "When both sides rate an item 4, it is a shared strength."
+    },
+    {
+      "id": "shared-development-need",
+      "kind": "flag",
+      "scope": "item",
+      "when": {
+        "allPerspectives": {
+          "answer": {
+            "lte": 2
+          }
+        }
+      },
+      "then": {
+        "finding": "shared-development-need",
+        "recommend": "development",
+        "autoAssign": false
+      },
+      "explain": "When both sides rate an item 2 or below, development is recommended. It is never assigned automatically."
+    },
+    {
+      "id": "critical-review",
+      "kind": "flag",
+      "scope": "item",
+      "where": {
+        "item": {
+          "critical": true
+        }
+      },
+      "by": "any-perspective",
+      "cases": [
+        {
+          "when": {
+            "answer": {
+              "eq": "1"
+            }
+          },
+          "then": {
+            "response": "Immediate management review"
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "2"
+            }
+          },
+          "then": {
+            "response": "Corrective coaching required"
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "3"
+            }
+          },
+          "then": {
+            "response": "Meets standard"
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "4"
+            }
+          },
+          "then": {
+            "response": "Exceeds standard"
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "N/O"
+            }
+          },
+          "then": {
+            "response": "Observation outstanding"
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "N/A"
+            }
+          },
+          "then": {
+            "response": "Justification required"
+          }
+        }
+      ],
+      "replaces": "In the client's original forms, a 1 on any critical item showed a follow-up message. The rules above replace it.",
+      "explain": "On a critical item, a rating from either side triggers the matching response, such as Immediate management review for a 1."
+    },
+    {
+      "id": "evidence",
+      "kind": "require",
+      "appliesTo": [
+        "observer",
+        "self"
+      ],
+      "status": "proposed",
+      "cases": [
+        {
+          "when": {
+            "answer": {
+              "in": [
+                "4",
+                "2",
+                "1"
+              ]
+            }
+          },
+          "then": {
+            "need": "evidence"
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "in": [
+                "3"
+              ]
+            }
+          },
+          "then": {
+            "need": "evidence",
+            "optional": true
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "N/O"
+            }
+          },
+          "then": {
+            "need": "evidence",
+            "optional": true,
+            "requiredWhen": {
+              "item": {
+                "critical": true
+              }
+            }
+          }
+        },
+        {
+          "when": {
+            "answer": {
+              "eq": "N/A"
+            }
+          },
+          "then": {
+            "need": "justification"
+          }
+        }
+      ],
+      "explain": "Ratings of 4, 2 and 1 need evidence; a 3 may have it. Not observed needs evidence only on critical items. Not applicable needs a justification. The same for both sides."
+    },
+    {
+      "id": "priority-order",
+      "kind": "tier",
+      "scope": "item",
+      "status": "decided 2026-12-19 (D22): default on every screen; each client can change it",
+      "tiers": [
+        {
+          "tier": 1,
+          "when": {
+            "all": [
+              {
+                "item": {
+                  "critical": true
+                }
+              },
+              {
+                "anyPerspective": {
+                  "answer": {
+                    "eq": 1
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tier": 2,
+          "when": {
+            "all": [
+              {
+                "item": {
+                  "critical": true
+                }
+              },
+              {
+                "anyPerspective": {
+                  "answer": {
+                    "eq": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tier": 3,
+          "when": {
+            "gap": {
+              "in": [
+                3,
+                2
+              ]
+            }
+          }
+        },
+        {
+          "tier": 4,
+          "when": {
+            "allPerspectives": {
+              "answer": {
+                "lte": 2
+              }
+            }
+          }
+        },
+        {
+          "tier": 5,
+          "when": {
+            "gap": {
+              "eq": 1
+            }
+          }
+        }
+      ],
+      "ties": [
+        {
+          "field": "gap",
+          "order": "desc"
+        },
+        {
+          "field": "answer.observer",
+          "order": "asc"
+        },
+        {
+          "field": "order",
+          "order": "asc"
+        }
+      ],
+      "unranked": {
+        "fromRule": "gap-levels",
+        "findings": [
+          "evidence gap",
+          "applicability disagreement"
+        ]
+      },
+      "keepAllReasons": true,
+      "explain": "Critical items rated 1 by either side come first, then critical items rated 2, then gaps of 3 and 2, then items both rated 2 or below, then gaps of 1. Ties go to the larger gap, then the lower observer rating, then list order. Evidence gaps and applicability disagreements are listed, not ranked."
+    }
+  ],
+  "reports": [
+    {
+      "id": "reviewer-queue",
+      "type": "work-queue",
+      "cards": [
+        "Observations in progress",
+        "Invitations awaiting sending",
+        "Outstanding self-assessments",
+        "Coaching sessions awaiting scheduling",
+        "Critical findings requiring review",
+        "Unresolved instructor requests",
+        "Overdue development actions",
+        "Follow-up observations due"
+      ]
+    }
+  ],
+  "actions": {
+    "owners": [
+      "Instructor",
+      "Manager",
+      "Senior manager",
+      "Curriculum development team",
+      "Facilities or equipment support",
+      "Consultant"
+    ]
+  },
+  "modules": [
+    {
+      "id": "coaching-workspace",
+      "enabled": true,
+      "settings": {
+        "separateComments": true,
+        "sharedActionPlan": true,
+        "guidedQuestions": [
+          "What evidence informed each rating?",
+          "Were both parties evaluating the same period of instruction?",
+          "Did they interpret the scoring standard differently?",
+          "What additional evidence would help explain the difference?"
+        ],
+        "contributingFactors": [
+          "Different interpretations of the rubric",
+          "Different observation windows",
+          "Evidence unavailable to one party",
+          "Inconsistent instructor behavior",
+          "Observer calibration opportunity",
+          "Course or environmental constraints",
+          "Other",
+          "Further investigation needed"
+        ],
+        "acknowledgment": {
+          "allowContinuedDisagreement": true,
+          "explain": "The instructor can acknowledge the discussion happened while recording continued disagreement."
+        }
+      }
+    },
+    {
+      "id": "coaching-suggestions",
+      "enabled": true,
+      "type": "add-on"
+    },
+    {
+      "id": "assessment-quality",
+      "enabled": true,
+      "settings": {
+        "detectObserverPatterns": true,
+        "example": "If 20 instructors consistently disagree with one manager on the same behavior, review the observer's scoring or the standard."
+      }
+    }
+  ]
+}
