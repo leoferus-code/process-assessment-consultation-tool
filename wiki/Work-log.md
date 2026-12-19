@@ -8,6 +8,7 @@ Newest first. One entry for each work session that changed something.
 - Ricardo approved them (D23). All four templates were moved to one shared shape. The check now reports 0 problems. No question wording, points or weights changed.
 - Recorded that the GitHub repository is public (D24, which replaces D13).
 - Started this wiki.
+- Merged all the work into main, so GitHub's front page shows the latest version.
 
 ## December 19, 2026: version 3 plan
 - Brought every earlier plan and the Training discovery into one plan, version 3.

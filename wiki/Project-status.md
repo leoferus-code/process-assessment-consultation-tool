@@ -12,6 +12,7 @@
 2. **Version 3 plan.** Brings together every earlier plan, the Training discovery and the v3 brief.
 3. **Saved examples.** Five examples are saved as starting points (see [Saved examples](Saved-examples)).
 4. **Modularity check.** A check that proves the templates don't force the tool to know about one subject. It reports **0 problems** today.
+5. **Everything is on main,** the copy GitHub shows first.
 
 ## Next step
 **Phase 1: architecture and a clickable prototype.**

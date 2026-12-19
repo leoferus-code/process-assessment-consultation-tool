@@ -6,17 +6,10 @@
 - A **branch** is a working copy. Agents work on a branch, so the official copy stays safe until the work is approved.
 - When work is approved, it is **merged**: copied into main. Then main shows it.
 
-## Why it can be confusing
-Right now **main is out of date**. It still shows the December 5 version.
-The newest work is on a working copy (a branch) that has not been merged yet.
+## Where the latest work is
+**main has everything.** On December 19, 2026, all the approved work was merged into main. You can ignore branches: open the project on GitHub, and you are looking at the latest version.
 
-**Recommendation:** merge the approved work into main. After that, everything you need is on the front page of GitHub, and you can ignore branches.
-
-## The copies that exist today
-1. **main (the official copy).** The December 5 version: plan version 1 and the setup guides.
-2. **The latest work.** Has everything: the version 3 plan, the saved examples, the modularity check, and this wiki's master copy. Branch name: `claude_sub-agent/awesome-wright-1a2wao`.
-   - [Open the latest work on GitHub](https://github.com/leoferus-code/process-assessment-consultation-tool/tree/claude_sub-agent/awesome-wright-1a2wao)
-3. **An older working copy.** The first version 3 planning work. Everything in it is also in the latest work, so you can ignore it. Branch name: `claude_sub-agent/dreamy-newton-x0wn8x`.
+Agents still use branches while they work. When you approve their work, they merge it into main, and the "Work log" page says so.
 
 ## Other places
 - **This wiki:** the plain-language guide. It is the same whichever copy you look at.
