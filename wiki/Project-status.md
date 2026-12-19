@@ -14,7 +14,7 @@
 4. **Modularity check.** A check that proves the templates don't force the tool to know about one subject. It reports **0 problems** today.
 5. **Everything is on main,** the copy GitHub shows first.
 6. **How PACT is shared is decided:** one master, many independent copies, hosted wherever each client wants (D25).
-7. **PACT is free for everyone** under the Apache 2.0 license. Client information is kept in a separate private repository (D26, D27).
+7. **PACT is free for everyone** under the Apache 2.0 license. Client information is kept in a separate private repository (D26, D27), and that is now a standing rule with an automatic check (D28).
 
 ## Next step
 **Phase 1: architecture and a clickable prototype.**

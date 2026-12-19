@@ -3,6 +3,8 @@
 ## The rule
 **The code is free for everyone. Client information is never public.**
 
+**Standing rule (D28): every client build goes in the private repository.** That means the client's kit and questions, names and contacts, documents, the settings for their copy, and their results. GitHub can't make a single branch private, so "private" always means the private repository, never a branch.
+
 ## Two repositories
 GitHub can't make part of a repository private. Each whole repository is either public or private. So PACT uses two.
 
@@ -29,6 +31,11 @@ GitHub can't make part of a repository private. Each whole repository is either 
 2. The Training example was rewritten in neutral words. Its numbers and rules didn't change.
 3. The original VMPI copy and the old plans were moved to the private repository.
 4. Client details were erased from the public repository's history.
+
+## How the rule is checked
+- An automatic **privacy check** looks for email addresses, Google Drive links, computer folder paths, and client names.
+- The list of client names is itself private, so it lives in the private repository. Agents add each new client's names to it when work starts.
+- The check runs on GitHub after every change, and agents run it before every save.
 
 ## Good to know
 - Anyone who downloaded the public repository before December 19 still has their copy. Nobody had forked it.

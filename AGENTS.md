@@ -5,7 +5,7 @@ Keep this file short (Codex reads about 32 KiB in total); put long procedures in
 
 ## Hard rules
 1. **Never change the VMPI tool.** Do not edit, rebuild or redeploy anything in the VMPI tool's source folder on the owner's computer (the folder named `VMPI Readiness Check`). Do not touch the Cloudflare Worker `check`, the D1 database `vmpi-readiness`, or check.vmpireadiness.workers.dev. Reading is fine.
-2. **Public code, private client material.** This repository is public. Client names, client documents and the frozen VMPI copy live only in the private repository `leoferus-code/pact-private-archive`. Never copy anything from there into this repository without removing client details first. Its `baseline/` folder is frozen: never edit it, and never deploy from it.
+2. **Client builds go in the private repository, never here.** This repository is public, and so is every branch in it. Anything specific to a client goes only in the private repository `leoferus-code/pact-private-archive`: client kits and intake rounds, names, contacts, documents, deploy settings for a client's copy, and results. Engine code stays here, free of client details. Run `npm run check:privacy` before every commit. Procedure: playbook section 10. The private repository's `baseline/` folder is frozen: never edit it or deploy from it.
 3. **This project uses its own names:** its own Cloudflare Worker, its own D1 database, and its own address. Decide these at kickoff.
 4. **No client or topic words in the engine.** Topic content belongs only in `kits/`.
 5. **No secrets in git.** Passwords and API tokens never go in the repository.

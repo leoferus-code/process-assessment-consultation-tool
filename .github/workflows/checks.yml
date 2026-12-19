@@ -1,0 +1,23 @@
+# Runs the modularity and privacy checks on every change. Reads only; changes nothing.
+# On GitHub the private client word list is not available, so the privacy check runs its patterns only.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Modularity check
+        run: node tools/check-modularity.mjs
+      - name: Privacy check
+        run: node tools/check-privacy.mjs

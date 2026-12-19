@@ -99,11 +99,12 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 3. **`pact-private-archive/baseline/` is frozen.** It is a reference copy of the VMPI source from December 5, 2026. Never edit it, and never deploy from it. Its deploy settings were removed on purpose.
 4. **Own names everywhere.** PACT uses its own Worker, database, address, credentials and deployment targets. Proposed sandbox names: `pact-sandbox` and `pact-sandbox-db` (open decision D10).
 5. **No client words in the engine.** Client branding and domain terms live only in templates in `kits/`.
-6. **No secrets in git** or in templates. Passwords and API tokens never go in the repository. Each owner sets their own.
-7. **Smallest permissions.** When signing in to Cloudflare or GitHub, ask only for what the task needs.
-8. **Made-up data only** for design and testing.
-9. **AI is optional throughout.** Every essential workflow, calculation and decision works with AI turned off.
-10. **VMPI is a usable example.** It contains no client data, so it can be shown and reused as an example (decision D19, 2026-12-19).
+6. **Client builds stay private** (D28). Anything specific to one client lives only in the private repository, never on any branch of the public one. The public repository holds the engine, neutral examples, plans and the wiki. `npm run check:privacy` checks this.
+7. **No secrets in git** or in templates. Passwords and API tokens never go in the repository. Each owner sets their own.
+8. **Smallest permissions.** When signing in to Cloudflare or GitHub, ask only for what the task needs.
+9. **Made-up data only** for design and testing.
+10. **AI is optional throughout.** Every essential workflow, calculation and decision works with AI turned off.
+11. **VMPI is a usable example.** It contains no client data, so it can be shown and reused as an example (decision D19, 2026-12-19).
 
 ---
 
@@ -583,7 +584,7 @@ Then recommend inclusion, revision or deferral, based on the evidence.
   - `PACT v2 - Complete guide.html` and `PACT v2.zip`. They were too large to open here.
 
 **Where things live.**
-- This folder: `C:\Users\Ricardo\Desktop\Process Assessment and Consultation Tool\`
+- This folder: the project folder on the owner's computer.
 - GitHub (public, D24): https://github.com/leoferus-code/process-assessment-consultation-tool
 - Google Drive: the "Process Assessment and Consultation Tool" folder, plus the "PACT - v2," "PACT v3" and "PACT - Planning archive" folders.
 - The VMPI tool, read-only: the source folder named in `AGENTS.md`.

@@ -30,6 +30,7 @@ They are examples, not modes. The engine never assumes any of them.
 **Bring one back later.** Every example has a version number and a `CHANGELOG.md`. To use an older version, check it out from git history by version.
 
 ## Rules for this folder
+- **No client builds here.** This folder is public. A kit built for a real client goes in the private repository (D28, playbook section 10). Only neutral examples belong here.
 - **Never change a saved example to fit one client.** Copy it first. Change the original only to improve the example itself. Record that in its changelog and raise the version.
 - **Made-up data only** in `demo-data.json`. No real people, customer records or results.
 - **No secrets** and no live access grants.

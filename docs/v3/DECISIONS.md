@@ -83,6 +83,13 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+**D28. Standing rule: client builds stay private.**
+- Decided 2026-12-19. Ricardo: "Make this a rule for PACT. Client specific build information goes into a private branch."
+- GitHub cannot make a branch private, only a whole repository. So the rule uses the private repository: anything specific to one client lives only in `leoferus-code/pact-private-archive`, never on any branch of the public repository.
+- Enforced by `AGENTS.md` rule 2, `PLAN.md` section 3, playbook section 10, and `npm run check:privacy`. The check reads the client word list from the private repository, and runs automatically on GitHub for every change.
+- The first client study's kit already follows this rule. It is in the private repository.
+
+
 **D26. The code is free for everyone: Apache License 2.0.**
 - Decided 2026-12-19. Ricardo: "I want this code to be available to everyone freely," and chose Apache 2.0.
 - Anyone may use, change, host and sell PACT, keeping the copyright and license notices. The license includes a patent grant. It replaces D14 ("all rights reserved").

@@ -20,3 +20,4 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 - **D25. One master, many independent copies.** Fixes happen in the master. Each copy is told about updates, and its owner decides. Copies can be self-hosted, hosted by Ricardo, or run in the client's own cloud. See [Copies and hosting](Copies-and-hosting).
 - **D26. PACT is free for everyone,** under the Apache 2.0 license. Anyone may use, change, host and share it. This replaces D14, "all rights reserved."
 - **D27. Public code, private client material.** Client names, client documents and the original VMPI copy are kept in a separate private repository, and were erased from the public history. See [Public and private](Public-and-private).
+- **D28. Client builds always go in the private repository.** This is a standing rule for every client, checked automatically.

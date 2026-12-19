@@ -2,6 +2,11 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 19, 2026: client builds stay private (rule)
+- New standing rule (D28): anything built for a specific client goes in the private repository, never in the public one.
+- Added an automatic privacy check. It runs on GitHub after every change.
+- Erased client details from the public history, after the other session working on a client study confirmed it had no unsaved work.
+
 ## December 19, 2026: free code, private client material
 - PACT is now free for everyone under the Apache 2.0 license (D26).
 - Client information moved to a new private repository, "pact-private-archive," after a full backup (D27).
