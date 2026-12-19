@@ -26,5 +26,5 @@ This package lets you, or anyone you share it with, build their own Process Asse
 - `docs/agents/PLAYBOOK.md`: the matching manual for agents
 - `docs/PACKAGING.md`: how this package is meant to grow
 - `tools/doctor.mjs`: the setup check (`npm run doctor`)
-- `baseline/`: a frozen reference copy of the first version (VMPI). Never deploy it.
+- The frozen reference copy of the first version (VMPI) is kept in the private repository `pact-private-archive`, not here.
 - `kits/`: saved examples you can demo or start from (see `kits/README.md`)

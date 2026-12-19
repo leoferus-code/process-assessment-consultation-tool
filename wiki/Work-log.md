@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 19, 2026: free code, private client material
+- PACT is now free for everyone under the Apache 2.0 license (D26).
+- Client information moved to a new private repository, "pact-private-archive," after a full backup (D27).
+- The Training example was rewritten in neutral words. Its numbers and rules didn't change.
+- Client details were erased from the public repository's history.
+- Added the "Public and private" page.
+
 ## December 19, 2026: one master, many copies
 - Ricardo decided how PACT is shared (D25). One master holds all fixes and upgrades. Each client gets their own independent copy and decides when to update.
 - Copies can run on the client's own server, be hosted by Ricardo, or run in the client's own cloud account.

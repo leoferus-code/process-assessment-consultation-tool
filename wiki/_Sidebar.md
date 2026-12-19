@@ -5,6 +5,7 @@
 - [Decisions](Decisions)
 - [How PACT stays modular](How-PACT-stays-modular)
 - [Copies and hosting](Copies-and-hosting)
+- [Public and private](Public-and-private)
 - [Saved examples](Saved-examples)
 - [Words explained](Words-explained)
 - [Work log](Work-log)

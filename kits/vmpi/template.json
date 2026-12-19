@@ -3,7 +3,7 @@
   "id": "vmpi-readiness",
   "version": "1.0.1",
   "status": "example",
-  "note": "Extracted mechanically from the frozen baseline/core.js (2026-12-05). Wording, points and flags are unchanged. Results made by the live VMPI tool are treated as this template's version 1.0.0; version 1.0.1 changes the file layout only and scores them identically. Content still hard-coded in the baseline pages is listed in README.md.",
+  "note": "Extracted mechanically from the frozen pact-private-archive/baseline/core.js (2026-12-05). Wording, points and flags are unchanged. Results made by the live VMPI tool are treated as this template's version 1.0.0; version 1.0.1 changes the file layout only and scores them identically. Content still hard-coded in the baseline pages is listed in README.md.",
   "identity": {
     "name": "VMPI Readiness Check",
     "purpose": "Measure how ready a service department is for video multipoint inspection, by role, and give fixes.",
@@ -698,7 +698,7 @@
       "id": "exchange",
       "lastDay": "2027-01-12",
       "audience": "managers",
-      "textSource": "baseline/dealer.src.html line 135",
+      "textSource": "pact-private-archive/baseline/dealer.src.html line 135",
       "type": "dated-panel"
     }
   ]

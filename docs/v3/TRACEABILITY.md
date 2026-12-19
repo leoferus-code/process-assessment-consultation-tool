@@ -13,8 +13,8 @@ Every requirement from every earlier source, where it lives in v3, how it will b
   - **checked:** verified on 2026-12-19
 
 **Sources:**
-- **BR:** first brief, 2026-12-05 (`docs/history/`)
-- **V1:** plan version 1, 2026-12-05 (`docs/history/`)
+- **BR:** first brief, 2026-12-05 (`pact-private-archive/docs/history/`)
+- **V1:** plan version 1, 2026-12-05 (`pact-private-archive/docs/history/`)
 - **PI:** v1 product pitch and roadmap, 2026-12-14 (Drive "PACT - v1")
 - **P1:** Phase 1 plan, 2026-12-14 (Drive "PACT - v1")
 - **RV:** VMPI review, 2026-12-14 (Drive "PACT - v1")
@@ -31,8 +31,8 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | ID | Requirement | Where | Proof | Status |
 |---|---|---|---|---|
 | BR-01 | Ricardo owns PACT. Clients use it and do not own it. | §3.1 | — | kept |
-| BR-02 | Never change the VMPI tool, Worker `check`, D1 `vmpi-readiness` or its address. | §3.2, AGENTS.md | `git status baseline/` is clean, and no deploy touches those names | kept. Checked 2026-12-19: baseline unchanged. |
-| BR-03 | `baseline/` is frozen, reference only, with deploy settings removed. | §3.3 | as BR-02 | kept |
+| BR-02 | Never change the VMPI tool, Worker `check`, D1 `vmpi-readiness` or its address. | §3.2, AGENTS.md | `git status pact-private-archive/baseline/` is clean, and no deploy touches those names | kept. Checked 2026-12-19: baseline unchanged. |
+| BR-03 | `pact-private-archive/baseline/` is frozen, reference only, with deploy settings removed. | §3.3 | as BR-02 | kept |
 | BR-04 | Confirm VMPI may be reused as an example. | DECISIONS D19 | — | decided 2026-12-19: VMPI holds no client data |
 | V1-01 | Own names: proposed `pact-sandbox` / `pact-sandbox-db`. | §3.4, P2.13 | Name-clash check before creating | decided (D10) |
 | V1-02 | No client or topic words in the engine. A check fails the build. | §2, §3.5, P2.10 | Automated word check | kept |
@@ -42,7 +42,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | decided (D10, D11, D14, D18; D13 replaced by D24) |
 | BR-05 | Name of the platform, and its public address. | Name: PACT. Address: D10. | — | changed. Name settled as PACT. |
 | V2-01 | Use made-up records for design and testing. | §3.8, kits/ | No real data in `demo-data.json` | kept |
-| V2-02 | Every new plan stands alone. Keep a dated archive with checksums, a change summary and approval status. | §15, docs/history/ | Checksums listed in §15 | kept. Checked 2026-12-19. |
+| V2-02 | Every new plan stands alone. Keep a dated archive with checksums, a change summary and approval status. | §15, pact-private-archive/docs/history/ | Checksums listed in §15 | kept. Checked 2026-12-19. |
 | V2-03 | Credentials and respondent information never go in planning archives. | §15 | — | kept |
 | V2-04 | Leadership: GPT-6.x team. | §15 | — | changed (D6): GPT models are now the backup when Claude is not available. |
 | V3-01 | Ricardo keeps scope, publication and release decisions. Claude Code manages integration, review and GitHub work. | §15 | — | kept (D6): Claude Code runs most of the work. |

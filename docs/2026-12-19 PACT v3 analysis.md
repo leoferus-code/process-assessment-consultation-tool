@@ -5,7 +5,7 @@ Prepared December 19, 2026, for Ricardo Gomez. Planning only. No code, commit, p
 > **Update, later on December 19.** Ricardo chose the full v3 platform (D2), asked to reconcile every Drive file and all the repository code into v3 (D1), and asked to keep each implementation as a saved example (D9). The result is the new `PLAN.md`, the files in `docs/v3/` and the examples in `kits/`.
 >
 > Corrections to this report:
-> - The "three demo dealers" are in `baseline/online/mockup.mjs`, not `tests.js`.
+> - The "three demo dealers" are in `pact-private-archive/baseline/online/mockup.mjs`, not `tests.js`.
 > - The Training instruments were found in a client sub-folder of the Drive project folder.
 > - The decision numbers in section 8 are superseded by `docs/v3/DECISIONS.md`.
 
@@ -18,7 +18,7 @@ Prepared December 19, 2026, for Ricardo Gomez. Planning only. No code, commit, p
 **Compared against:**
 - `PACT - v2 Plan and Discover Pitch.md` (December 14), from the "PACT - v2" folder.
 - The "PACT - Training Department Build" discovery doc (Google Doc, December 16). This is the Training discovery that v3 turns into general features. The brief calls it the "December 17 additions."
-- This repository: `PLAN.md` (version 1, December 5), `AGENTS.md`, the playbook, and the frozen `baseline/` code.
+- This repository: `PLAN.md` (version 1, December 5), `AGENTS.md`, the playbook, and the frozen `pact-private-archive/baseline/` code.
 
 **Not available to me (data gaps):**
 - `demo/PACT Demo.html` and its files (`rubric.js`, `data.js`, `survey.js`, `dashboard.js`, `app.js`).
@@ -200,8 +200,8 @@ The repository today is Phase 0: plans, the frozen baseline, and a setup check. 
 
 ### Step A. Planning documents (what the v3 prompt asks for)
 About half a day of agent time, and then your review.
-1. **Archive** the current `PLAN.md` as `docs/history/2026-12-05 PLAN v1.md`, and record its checksum.
-2. **Bring in v2:** add `docs/history/2026-12-14 PACT v2 plan.md` as the dated baseline.
+1. **Archive** the current `PLAN.md` as `pact-private-archive/docs/history/2026-12-05 PLAN v1.md`, and record its checksum.
+2. **Bring in v2:** add `pact-private-archive/docs/history/2026-12-14 PACT v2 plan.md` as the dated baseline.
 3. **Rewrite `PLAN.md` as a full, standalone v3 plan:** everything from v1 that is still in force, all of v2, the v3 additions, and the Training decisions in neutral terms. It must make sense without these chats.
 4. **New documents in `docs/v3/`:**
    - `ARCHITECTURE.md`: the four building blocks (section 7, step B).
@@ -209,7 +209,7 @@ About half a day of agent time, and then your review.
    - `CHANGES-v2-to-v3.md`: sections 3 to 5 of this report.
    - `DECISIONS.md`: section 8 below, with what you decide and the date.
 5. **Update** the playbook, `PACKAGING.md`, `kits/README.md` and `README.md` to use the new phase numbers.
-6. **Leave untouched:** `baseline/`, the VMPI tool, and any code.
+6. **Leave untouched:** `pact-private-archive/baseline/`, the VMPI tool, and any code.
 
 ### Step B. The shared data model
 This builds on the kit design in v1. The current database has one `results` table, holding one coded text per result.
@@ -271,7 +271,7 @@ Tests that apply to the whole engine:
 ## 8. Decisions for you
 
 **D1. Which plan wins in the repository?**
-- My recommendation: v3 replaces v1, and v1 and v2 are kept in `docs/history/`.
+- My recommendation: v3 replaces v1, and v1 and v2 are kept in `pact-private-archive/docs/history/`.
 - Cost: about half a day.
 - Risk: none if the archive is kept.
 

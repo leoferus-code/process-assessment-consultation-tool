@@ -1,8 +1,8 @@
 # VMPI example: expected results (the parity test)
 
-The new engine must give exactly these results with `template.json`. They come from `baseline/tests.js`, `baseline/online/report.test.js` and `baseline/online/mockup.mjs`, which are frozen.
+The new engine must give exactly these results with `template.json`. They come from `pact-private-archive/baseline/tests.js`, `pact-private-archive/baseline/online/report.test.js` and `pact-private-archive/baseline/online/mockup.mjs`, which are frozen.
 
-## The 14 scoring tests (`baseline/tests.js`)
+## The 14 scoring tests (`pact-private-archive/baseline/tests.js`)
 1. Running 90 days or more, everything "In place": 100, Green, 33 questions.
 2. Everything "Partly": 50, Yellow, no Red roles.
 3. Everything "Not sure": 0, Red. Every fix starts "Find out".
@@ -18,18 +18,18 @@ The new engine must give exactly these results with `template.json`. They come f
 13. A code survives email line wraps and reply marks, and a damaged code is refused.
 14. Staff codes never carry a name or a plan.
 
-## Report privacy tests (`baseline/online/report.test.js`)
+## Report privacy tests (`pact-private-archive/baseline/online/report.test.js`)
 - 511 team-size combinations: every staff column has 2 or more people, at most 1 person is hidden, the tallies add up, and nothing leaks.
 - Mixed stages: a one-person tally is hidden.
 - Averages equal each person's own scores.
 - The facts section is the same in every report, HTML is escaped, and the Service Manager's name does not leak.
 
 ## Demo stores
-- **Three generated dealers** (`baseline/online/mockup.mjs`). The answers are seeded (seed 20261203). The engine must give the same scores as the baseline for the same answers.
+- **Three generated dealers** (`pact-private-archive/baseline/online/mockup.mjs`). The answers are seeded (seed 20261203). The engine must give the same scores as the baseline for the same answers.
   - Green: Service Manager target 87, General Manager 90.
   - Yellow: Service Manager 62, General Manager 74.
   - Red: Service Manager 39, General Manager 52.
-- **Dashboard demo** (`baseline/online/build.js`): "Sample Motors" with 9 results, including two Service Manager attempts. "Example Motors" is at the not-started stage.
+- **Dashboard demo** (`pact-private-archive/baseline/online/build.js`): "Sample Motors" with 9 results, including two Service Manager attempts. "Example Motors" is at the not-started stage.
 
 ## New checks PACT adds for this template
 These come from the VMPI review of December 14.

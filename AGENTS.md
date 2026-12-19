@@ -4,8 +4,8 @@ Read `PLAN.md` before any work. Procedures: `docs/agents/PLAYBOOK.md`. Setup che
 Keep this file short (Codex reads about 32 KiB in total); put long procedures in the playbook.
 
 ## Hard rules
-1. **Never change the VMPI tool.** Do not edit, rebuild or redeploy anything in `the VMPI tool's source folder on the owner's computer`. Do not touch the Cloudflare Worker `check`, the D1 database `vmpi-readiness`, or check.vmpireadiness.workers.dev. Reading is fine.
-2. **`baseline/` is frozen.** It is a reference copy only. Never edit it, and never deploy from it. Its deploy settings were removed on purpose.
+1. **Never change the VMPI tool.** Do not edit, rebuild or redeploy anything in the VMPI tool's source folder on the owner's computer (the folder named `VMPI Readiness Check`). Do not touch the Cloudflare Worker `check`, the D1 database `vmpi-readiness`, or check.vmpireadiness.workers.dev. Reading is fine.
+2. **Public code, private client material.** This repository is public. Client names, client documents and the frozen VMPI copy live only in the private repository `leoferus-code/pact-private-archive`. Never copy anything from there into this repository without removing client details first. Its `baseline/` folder is frozen: never edit it, and never deploy from it.
 3. **This project uses its own names:** its own Cloudflare Worker, its own D1 database, and its own address. Decide these at kickoff.
 4. **No client or topic words in the engine.** Topic content belongs only in `kits/`.
 5. **No secrets in git.** Passwords and API tokens never go in the repository.

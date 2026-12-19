@@ -51,13 +51,13 @@ December 19, 2026. The full requirement-by-requirement list is in `TRACEABILITY.
 ## 4. Conflicts found, and how they were settled
 - **Gap trigger.** The v3 brief says 2 points. The Training decision says 1 point means discuss. It is now a setting, and the Training example uses the Training decision (D3).
 - **Onboarding.** v2 allowed ratings. The v3 blank-topic test needs no number scale. Both are kept, as two separate tests.
-- **"Three demo dealers."** They live in `baseline/online/mockup.mjs`, not `tests.js`.
+- **"Three demo dealers."** They live in `pact-private-archive/baseline/online/mockup.mjs`, not `tests.js`.
 - **Missing paths.** The v3 brief's paths (`Phase 1/v2/...`, `demo/`, `LinkedIn/Training-Department/`) are on Ricardo's computer, not in this repository. He will upload the demo and article (D7).
 
 ## 5. Training example: sample policy and test settings
 These are proposed test settings. The client approves the thresholds, which perspective carries authority, the priority order and the tie-breaking. The full template is `kits/training-department/template.json`, and the cases are in `kits/training-department/expected-results.md`.
 
-- **Scale:** 4 = Exceeds, 3 = Meets, 2 = Partially meets / coaching needed, 1 = Does not meet, N/O = Not observed, N/A = Not applicable.
+- **Scale:** 4 = Exceeds, 3 = Meets, 2 = Partly meets; coaching needed, 1 = Does not meet, N/O = Not observed, N/A = Not applicable.
 - **Gap:** self minus observer. 4 against 2 shows +2, and 2 against 4 shows −2.
 - **Gap levels:** 0 aligned, 1 discuss, 2 investigate, 3 high priority. N/O against a number is an evidence gap. N/A against a number is an applicability disagreement.
 - **Performance standard:** 3. Both at 4 or above is a shared strength. Both at 2 or below is a shared development need, recommended rather than assigned.
@@ -81,9 +81,9 @@ These are proposed test settings. The client approves the thresholds, which pers
 
 ## 6. Files changed in the repository
 - `PLAN.md`: rewritten as the standalone v3 plan.
-- `docs/history/`: plan v1 and the first brief, moved here with their history kept.
+- `pact-private-archive/docs/history/`: plan v1 and the first brief, moved here with their history kept.
 - `docs/v3/`: the roadmap, architecture, this file, the trace and the decisions.
 - `kits/`: the catalog and five example folders.
 - `README.md`, `START-HERE.md`, `docs/PACKAGING.md`, `docs/agents/PLAYBOOK.md` and `docs/human/SETUP-GUIDE.md`: phase numbers and links updated.
 - `AGENTS.md`: rule 4 now reads "No client or topic words in the engine" (D21).
-- **Unchanged:** `baseline/`, `tools/` and `package.json`.
+- **Unchanged:** `pact-private-archive/baseline/`, `tools/` and `package.json`.

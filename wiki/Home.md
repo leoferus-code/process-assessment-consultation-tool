@@ -14,9 +14,10 @@ PACT stands for **Process Assessment and Consultation Tool**.
 - **[Decisions](Decisions):** what has been decided, and what is still open.
 - **[How PACT stays modular](How-PACT-stays-modular):** the five rules that keep it able to build anything for anyone.
 - **[Copies and hosting](Copies-and-hosting):** one master, many independent copies, and where each copy can run.
+- **[Public and private](Public-and-private):** what is shared freely, and what stays private.
 - **[Saved examples](Saved-examples):** the templates built so far.
 - **[Words explained](Words-explained):** plain meanings for the technical words.
 - **[Work log](Work-log):** what happened in each work session, newest first.
 
-## Who owns it
-Ricardo Gomez owns PACT. He decides what is built, shared and released.
+## Who leads it
+Ricardo Gomez leads PACT. He decides what is built and released. The code is free for everyone under the Apache 2.0 license. Client information is never public.

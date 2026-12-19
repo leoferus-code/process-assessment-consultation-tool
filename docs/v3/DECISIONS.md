@@ -6,7 +6,7 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 
 **D1. v3 replaces the earlier plans.**
 - Decided 2026-12-19. Ricardo: "Reconcile everything into v3. The google drive files and the github code."
-- Plan v1 is kept in `docs/history/`. The v2 plan and the v1 planning folder stay in Google Drive.
+- Plan v1 is kept in `pact-private-archive/docs/history/`. The v2 plan and the v1 planning folder stay in Google Drive.
 
 **D2. Scope: the full v3 platform.**
 - Decided 2026-12-19. Ricardo chose "full v3" over the smaller "PACT pilot" slice.
@@ -65,7 +65,7 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 - Decided 2026-12-19. Paper forms, fillable PDFs and returned-form reading are out of scope. Printing or saving a report as PDF stays.
 
 **D21. No client names in the plans.**
-- Decided 2026-12-19. Client and manufacturer names are removed from the plan, the docs and the examples. They remain only where they are frozen (`baseline/`, `docs/history/`) and in the VMPI folder path in `AGENTS.md`, which agents need in order to avoid that folder.
+- Decided 2026-12-19. Client and manufacturer names are removed from the plan, the docs and the examples. They remain only where they are frozen (`pact-private-archive/baseline/`, `pact-private-archive/docs/history/`) Since D24 made the repository public, `AGENTS.md` names the VMPI folder without the client's name, and Google Drive file ids were removed.
 
 **Recommendations approved, 2026-12-19.** Ricardo: "I reviewed the decisions and agree with the recommendations." That settles D3, D4, D5 and D10 to D17 as recommended:
 - D3: the gap trigger is a setting. The Training example uses 1 = discuss, 2 = investigate, 3 = high priority.
@@ -75,13 +75,29 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 - D11: one copy per owner, in their own account.
 - D12: evaluate TypeScript, React, Workers, D1, R2 and a portable local server in Phase 1, then confirm at the Phase 1 gate.
 - D13: GitHub stays private until the Phase 5 release decision. *Replaced by D24: the repository is public.*
-- D14: private, all rights reserved, until a public release.
+- D14: private, all rights reserved, until a public release. *Replaced by D26: Apache License 2.0.*
 - D15 and D16: the proposed Training access, scope map and evidence rules stay as the example's values. The client confirms them.
 - D17: the onboarding group minimum is 5, set per project.
 
 The original wording of each is kept below for the record.
 
 ## Decided after review
+
+**D26. The code is free for everyone: Apache License 2.0.**
+- Decided 2026-12-19. Ricardo: "I want this code to be available to everyone freely," and chose Apache 2.0.
+- Anyone may use, change, host and sell PACT, keeping the copyright and license notices. The license includes a patent grant. It replaces D14 ("all rights reserved").
+- A grant under this license cannot be taken back for versions already released.
+- Clients who run their own copy need no extra permission. Clients Ricardo hosts still need a written hosting agreement that covers their data: privacy, backups, security and who can see what.
+
+**D27. Public code, private client material.**
+- Decided 2026-12-19. Ricardo: "I do not want client specific information to be made public," then chose to keep it in a private repository, rewrite the Training wording, and erase it from history.
+- Two repositories:
+  - **Public** `process-assessment-consultation-tool`: the engine, neutral examples, plans and wiki.
+  - **Private** `pact-private-archive`: the frozen VMPI copy (`baseline/`), the old plans, the client's original Training wording, and a full backup of every branch from before the history was rewritten.
+- The Training example now uses neutral wording. Item numbers and rules are unchanged.
+- Client details were erased from the public repository's history. Anyone who downloaded it before keeps their copy, and GitHub may hold cached copies until its support team clears them.
+- Risk, raised once: a mistake in a future change could put client material back in public. `AGENTS.md` rule 2 forbids copying from the private repository without removing client details.
+
 
 **D25. One engine, many independent copies.**
 - Decided 2026-12-19. Ricardo: "I want there to be one repository from which copies are made. ... Maintenance, upgrades, fixes, all happened on the repo and each one of the copies after they are deployed are notified of the changes and each user is then able to decide what action to take. I will not always be the one controlling the dashboard or have an access to it. There will be clients that will want to take full control of it."
@@ -92,7 +108,7 @@ The original wording of each is kept below for the record.
   - **A declined security fix stays unfixed.** Ricardo cannot force an update on a client's copy. Release notes must mark security fixes clearly.
   - **Edits to the engine inside a copy block clean updates.** Clients customize through templates and extensions instead.
   - **Licensing:** see D26.
-  - **Hosting for clients makes Ricardo responsible for their data.** It needs a written agreement (D26), backups and a security routine. Self-hosted copies with no internet need another way to learn about updates.
+  - **Hosting for clients makes Ricardo responsible for their data.** It needs a written hosting agreement (D26), backups and a security routine. Self-hosted copies with no internet need another way to learn about updates.
 
 
 **D23. Adopt the modularity contract.**
@@ -104,7 +120,7 @@ The original wording of each is kept below for the record.
 **D24. The GitHub repository is public. This replaces D13.**
 - Decided 2026-12-19. Ricardo: "The repo is public now and it is staying that way."
 - Risk, raised once: the public files include the owner's name, a Windows folder path that names the client, and Google Drive file ids. They stay as they are unless Ricardo asks.
-- D14 (license: all rights reserved) is unchanged. Public to read does not mean free to reuse.
+- D14 (license) was later replaced by D26, Apache License 2.0.
 
 
 **D18. Wholesale source documents.** Decided 2026-12-19. Ricardo: "D18 is just a generic demo. I don't have documents to provide."
@@ -119,16 +135,7 @@ The original wording of each is kept below for the record.
 
 ## Open
 
-**D26. License for client-owned copies.**
-- Raised 2026-12-19, because of D25. D14 says "all rights reserved," but a client who runs and controls their own copy needs written permission to do so.
-- Must be settled **before the first client copy**, not at public release.
-- For clients Ricardo hosts, the same agreement also covers their data: privacy, backups, security, and who can see what.
-- Options:
-  1. **A written agreement per client.** Ricardo keeps ownership. The client may run their copy, change templates, and take updates. Cost: a lawyer drafts one standard agreement. Risk: each client may negotiate changes.
-  2. **A "source-available" license** for everyone, which allows use and changes but limits resale. Cost: choosing and checking one license. Risk: less control over who uses it.
-  3. **An open-source license.** Anyone may use, change and resell it. Cost: little. Risk: competitors can sell it.
-- **Recommendation:** option 1 for the first clients, reviewed by a lawyer. Revisit option 2 before a public release.
-- What would change this: a client or partner who needs a standard public license.
+None, as of 2026-12-19.
 
 ## Recommendations as originally written (approved)
 
@@ -156,7 +163,7 @@ The original wording of each is kept below for the record.
 **D13. GitHub visibility.** *(Replaced by D24.)*
 - **Recommendation:** private until the Phase 5 release decision.
 
-**D14. License.**
+**D14. License.** *(Replaced by D26.)*
 - **Recommendation:** private, all rights reserved, until a public release. Choose an open or commercial license then.
 
 **D15. Training example: access for senior manager, director and consultant.**

@@ -37,4 +37,5 @@ Things to know:
 ## Good to know
 - **Clients change their copy through templates, not by changing the master's code.** That keeps updates simple and safe.
 - **If an owner skips a security fix, their copy stays unfixed.** Release notes mark security fixes clearly so owners can decide well.
-- **Before the first client gets a copy,** there must be a written agreement that says what they may do with it. For clients Ricardo hosts, it also covers how he looks after their data. This is open decision D26.
+- **PACT is free for everyone** (Apache 2.0), so clients need no permission to run their own copy.
+- **For clients Ricardo hosts,** a written hosting agreement covers how he looks after their data.

@@ -43,7 +43,7 @@ const RULE_KINDS = new Set(["band", "cap", "select", "sort", "tier", "flag", "ga
 const isSentence = s => typeof s === "string" && s.trim().split(/\s+/).length >= 4;
 
 // 3. Words that must never appear in engine code (plus every kit id, role and term, added below).
-const BANNED = ["the client", "vmpi", "dealer", "technician", "advisor", "service manager", "instructor", "wholesale"];
+const BANNED = ["vmpi", "dealer", "technician", "advisor", "service manager", "instructor", "wholesale"];
 const ENGINE_DIRS = ["engine", "src", "app", "worker", "packages", "server", "web"];
 
 const problems = [];

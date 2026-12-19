@@ -4,7 +4,7 @@
 Owner: Ricardo Gomez. Status: proposed scope, planning only. No engineering or deployment is approved.
 
 This plan stands alone. It replaces:
-- `PLAN.md` version 1 (December 5), now in `docs/history/2026-12-05 PLAN v1.md`
+- `PLAN.md` version 1 (December 5), now in `pact-private-archive/docs/history/2026-12-05 PLAN v1.md`
 - the PACT v2 plan (December 14), kept in Google Drive
 
 It brings together every PACT file in Google Drive and every relevant file in this repository:
@@ -94,9 +94,9 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 
 ## 3. Boundaries and hard rules
 
-1. **Ricardo owns this project.** He chooses where to share it. Clients use it; they do not own it.
+1. **Ricardo leads this project.** The code is free for everyone under the Apache License 2.0 (D26). Client-specific information is never public; it lives in a separate private repository (D27).
 2. **The VMPI tool is frozen.** Never edit, rebuild or redeploy anything in the VMPI tool's source folder (its path is in `AGENTS.md`). Never touch its Cloudflare Worker `check`, its D1 database `vmpi-readiness`, or check.vmpireadiness.workers.dev. Reading is fine.
-3. **`baseline/` is frozen.** It is a reference copy of the VMPI source from December 5, 2026. Never edit it, and never deploy from it. Its deploy settings were removed on purpose.
+3. **`pact-private-archive/baseline/` is frozen.** It is a reference copy of the VMPI source from December 5, 2026. Never edit it, and never deploy from it. Its deploy settings were removed on purpose.
 4. **Own names everywhere.** PACT uses its own Worker, database, address, credentials and deployment targets. Proposed sandbox names: `pact-sandbox` and `pact-sandbox-db` (open decision D10).
 5. **No client words in the engine.** Client branding and domain terms live only in templates in `kits/`.
 6. **No secrets in git** or in templates. Passwords and API tokens never go in the repository. Each owner sets their own.
@@ -129,7 +129,7 @@ PACT supports assessment and consultation **on any subject**. No reference proje
 Rules that hold in all three:
 - **The engine never assumes one host.** Anything host-specific (database, files, sign-in, scheduled work) sits behind a swappable connection.
 - **Self-hosted copies may have no internet.** They can still learn about updates from the release list by email or by downloading the release notes, and they can be updated from a downloaded release package.
-- **When Ricardo hosts,** he holds the client's data. That needs a written agreement covering privacy, backups, security and who can see what (D26).
+- **When Ricardo hosts,** he holds the client's data. That needs a written hosting agreement covering privacy, backups, security and who can see what (D26).
 
 
 - **Cloudflare is the first hosted option.** Business rules stay independent of the host.
@@ -485,7 +485,7 @@ None of them changes the engine, and none is the default. The catalog and the ru
 
 When a new client setup works well, it is saved the same way, with private details removed.
 
-- **VMPI process adoption** (`kits/vmpi/`): section 11. Its data was extracted unchanged from `baseline/core.js`.
+- **VMPI process adoption** (`kits/vmpi/`): section 11. Its data was extracted unchanged from `pact-private-archive/baseline/core.js`.
 - **Wholesale Parts operational analysis** (`kits/wholesale-parts/`). A generic demo, with no client and no source documents (D18). It is a skeleton, and its questions are drafted in the Kit Builder interview from general practice.
   - Unit: a dealer's wholesale parts operation.
   - Roles: Parts Director or Manager, Wholesale Manager, General Manager, counter staff, drivers, outside sales representatives, credit and accounts receivable.
@@ -496,7 +496,7 @@ When a new client setup works well, it is saved the same way, with private detai
 - **Training perspective comparison** (`kits/training-department/`).
   - The manager and the instructor independently rate the same 18 observable behaviors in 6 areas. 7 of them are critical.
   - The scale is four points, plus "not observed" and "not applicable."
-  - The wording and rating descriptions are copied exactly from the client's two instruments.
+  - The wording and rating descriptions are neutral, written for PACT from a client's two forms. The client's exact wording is kept privately (D27).
   - The sample settings are in `docs/v3/CHANGES-v2-to-v3.md`, section 5. The client approves every threshold.
 - **Employee onboarding (anonymous)** (`kits/onboarding-anonymous/`). Collects comments, and optionally ratings, with no required manager score, no traffic lights and no automotive words. Shows a one-time assessment and recurring rounds. Works without pairing or scoring.
 - **Blank project on an unfamiliar subject** (`kits/blank-unseen-topic/`): the topic-independence test in section 2.
@@ -508,7 +508,7 @@ When a new client setup works well, it is saved the same way, with private detai
 Full detail, dependencies and estimates are in `docs/v3/ROADMAP.md`. Every phase ends with a review by Ricardo before the next one starts.
 
 - **Phase 1: Architecture and clickable prototype.** Behavior map, specifications, sample definitions, privacy and versioning design, deployment proposal, and a clickable tour of all three parts. New in v3: prototype "Start with an existing assessment," with time and interventions recorded. Also mock-ups of the perspective-comparison screens.
-- **Phase 2: The common foundation.** The four building blocks, validation, modules, permissions and sign-in, versioned submissions, the calculation service, and provider connections. Rebuild VMPI as an isolated template that passes all 14 scoring tests and the report privacy tests, and matches the three generated demo dealers (`baseline/online/mockup.mjs`) and the dashboard demo exactly. Prove an unscored project works. Prove the word check passes.
+- **Phase 2: The common foundation.** The four building blocks, validation, modules, permissions and sign-in, versioned submissions, the calculation service, and provider connections. Rebuild VMPI as an isolated template that passes all 14 scoring tests and the report privacy tests, and matches the three generated demo dealers (`pact-private-archive/baseline/online/mockup.mjs`) and the dashboard demo exactly. Prove an unscored project works. Prove the word check passes.
 - **Phase 3: Build, collect and explore.** The wizard, the Kit Builder agent, question editor, template and module library, imports, branching, drafts, submissions, dashboard designer, comparisons, simulation and private publishing. The saved examples load as demos. New in v3: manual mapping with optional AI, independent submissions with release points, role previews, and pairing and coverage rules.
 - **Phase 4: Knowledge, consultation and action planning.** Approved sources, briefs, optional agents, evidence-linked findings, reports, actions, timelines, reminders and reassessment. New in v3: performance kept apart from alignment, the evidence chain to outcomes, the coaching workspace, support requests, and assessment-quality analytics. Required for the first pilot.
 - **Phase 5: Installation, migration and field pilot.** Hosted and self-managed setup, migration, restore, authorization, export, retention, deletion, and accessibility to WCAG 2.2 AA. Release package and guides. Pilot with an independent owner. New in v3: the one-session reuse test, and the three separate readiness results.
@@ -556,7 +556,7 @@ Then recommend inclusion, revision or deferral, based on the evidence.
 
 **Records.**
 - Every new plan stands alone, and carries forward all active decisions, requirements, examples, tests and gates before adding changes.
-- Superseded documents are kept in a dated archive (`docs/history/`), with checksums, a change summary and approval status. This supports rollback and audit.
+- Superseded documents are kept in a dated archive (`pact-private-archive/docs/history/`), with checksums, a change summary and approval status. This supports rollback and audit.
 - Credentials and respondent information never go into planning archives.
 
 **Working with Ricardo.**
@@ -567,16 +567,16 @@ Then recommend inclusion, revision or deferral, based on the evidence.
 - Commit and push only when he asks.
 
 **Sources merged into this plan:**
-- `docs/history/2026-12-05 PLAN v1.md`, plan version 1. SHA-256 `d893e8b051b8e33209f2218ad1998d55df8168d907703aee87671aba0ec2a642`.
-- `docs/history/2026-12-05 Readiness Platform Brief.md`, the first brief. SHA-256 `a2c3949d1ba49a00cbf9c5e0c13a29f5203d34a77dff761e5d9d350531544802`.
-- PACT v2 plan, "PACT - v2 Plan and Discover Pitch.md," December 14. Google Drive folder "PACT - v2," file id `[removed]`.
-- Training Department discovery, the "PACT - Training Department Build" discovery doc, December 16. Google Doc id `[removed]`.
+- `pact-private-archive/docs/history/2026-12-05 PLAN v1.md`, plan version 1. SHA-256 `d893e8b051b8e33209f2218ad1998d55df8168d907703aee87671aba0ec2a642`.
+- `pact-private-archive/docs/history/2026-12-05 Readiness Platform Brief.md`, the first brief. SHA-256 `a2c3949d1ba49a00cbf9c5e0c13a29f5203d34a77dff761e5d9d350531544802`.
+- PACT v2 plan, "PACT - v2 Plan and Discover Pitch.md," December 14. Google Drive folder "PACT - v2."
+- Training Department discovery, the "PACT - Training Department Build" discovery doc, December 16.
 - PACT v3 integration brief and Claude Code prompt, December 19. Google Drive folder "PACT v3."
 - v1 product pitch and roadmap, Phase 1 plan, and VMPI review, all December 14. Google Drive folder "PACT - v1."
 - v2 pre-consolidation draft, `15deb437`. Google Drive folder "PACT - Planning archive."
 - PACT visual standard, the v2 "How it works" visuals, the wholesale dashboard reference image, and the LinkedIn article. Google Drive.
-- The two Training instruments, "the client's observation form" and "the client's self-assessment form," December 16. the client sub-folder of the Google Drive project folder.
-- The frozen baseline code in `baseline/`, inventoried on December 19.
+- The client's two Training forms, December 16. Kept privately in the private archive; the public example uses neutral wording (D27).
+- The frozen baseline code in `pact-private-archive/baseline/`, inventoried on December 19.
 - The Training demo (`demo/`) and the Training article, uploaded to the "PACT v3" Drive folder on December 19. Read on December 19. Their priority logic is captured in `kits/training-department/regression/`.
 - `docs/2026-12-19 PACT v3 analysis.md`, the comparison report.
 - **Not yet reviewed:**

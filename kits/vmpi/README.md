@@ -6,7 +6,7 @@
 - Answers are grouped by role.
 - PACT gives Green, Yellow and Red, plus fixes.
 
-**Status.** Example and starting point, and the **parity test** for the engine. The live VMPI tool is frozen and is never changed. This folder holds a copy of its data, taken from `baseline/core.js`.
+**Status.** Example and starting point, and the **parity test** for the engine. The live VMPI tool is frozen and is never changed. This folder holds a copy of its data, taken from `pact-private-archive/baseline/core.js`.
 
 ## Files
 - `template.json`: 6 sections, 33 questions, 7 roles in 4 teams, 3 stages, and the speed meter. The bands, the two caps, the official result and the fix order are written as rules. Wording is unchanged.

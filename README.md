@@ -4,22 +4,25 @@ A reusable tool for assessing how ready a team is for a process change, and for 
 
 The framework stays the same. The topic, organization, roles, questions, and scoring live in a **kit**, which an agent helps the user build.
 
-- **Owner:** Ricardo Gomez. It is his personal project, and he chooses who to share it with.
+- **Owner:** Ricardo Gomez.
+- **License:** free for everyone under the [Apache License 2.0](LICENSE). Anyone may use, change, host and share it, keeping the copyright and license notices.
+- **Client information is never public.** It is kept in a separate private repository.
 - **Status:** planning. The v3 plan is written (December 19, 2026), and Phase 1, the prototype, waits for approval. See [PLAN.md](PLAN.md) and [docs/v3/DECISIONS.md](docs/v3/DECISIONS.md).
 - **GitHub (public):** https://github.com/leoferus-code/process-assessment-consultation-tool
-- **Google Drive copy:** https://drive.google.com/drive/folders/[removed]
-- **Started from:** a frozen copy of the VMPI Readiness Check in [baseline/](baseline/). It is reference only.
+- **Google Drive copy:** kept in the owner's Google Drive. It is not public.
+- **Started from:** a frozen copy of the VMPI Readiness Check in the private repository `pact-private-archive`, folder `baseline/`. It is reference only.
 
 **New here?** Open [START-HERE.md](START-HERE.md).
 
 ## Folders
 
+- `LICENSE` and `NOTICE`: the Apache 2.0 license.
+
 - `PLAN.md`: the project plan. Start here.
 - `AGENTS.md`: rules for any AI agent working in this repository.
-- `baseline/`: the frozen VMPI source. Never edit or deploy it.
 - `kits/`: saved examples and starting points (VMPI, Training Department, Wholesale Parts, anonymous onboarding), plus the blank-topic test. See [kits/README.md](kits/README.md).
 - `docs/v3/`: the roadmap, architecture, requirements trace, change summary and decisions.
-- `docs/history/`: earlier plans, kept for the record.
+- Earlier plans are kept for the record in the private repository `pact-private-archive`.
 - `docs/human/SETUP-GUIDE.md`: the manual for people.
 - `docs/agents/PLAYBOOK.md`: the matching manual for agents.
 - `docs/PACKAGING.md`: how this package is delivered and will grow.
