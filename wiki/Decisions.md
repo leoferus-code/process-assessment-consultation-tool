@@ -12,7 +12,7 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 - **D11. One copy per owner,** in their own account.
 - **D18. Wholesale Parts is a generic demo.** There are no client documents.
 - **D19. VMPI can be shown as an example.** It has no client data.
-- **D20. No paper forms.** Reports can still be printed or saved as PDF.
+- **D20. No paper forms.** PACT never depends on paper. A client may still choose paper as their own method, and those answers come in like any other source. Reports can still be printed or saved as PDF.
 - **D21. No client names** in the plans or examples.
 - **D22. One priority order on every screen.** Each client can change it for their project.
 - **D23. The modularity contract is approved.** See [How PACT stays modular](How-PACT-stays-modular).

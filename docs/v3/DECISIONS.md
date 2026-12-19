@@ -63,6 +63,7 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 
 **D20. Remove paper forms.**
 - Decided 2026-12-19. Paper forms, fillable PDFs and returned-form reading are out of scope. Printing or saving a report as PDF stays.
+- Clarified 2026-12-19 (Ricardo): "A client can decide to use paper forms but I would prefer for the platform to not depend on them. However, since the platform is modular, it really doesn't matter what the intake format is." So PACT never depends on paper. A client may still choose paper as their own method, and those answers enter like any other source, for example through an import.
 
 **D21. No client names in the plans.**
 - Decided 2026-12-19. Client and manufacturer names are removed from the plan, the docs and the examples. They remain only where they are frozen (`pact-private-archive/baseline/`, `pact-private-archive/docs/history/`) Since D24 made the repository public, `AGENTS.md` names the VMPI folder without the client's name, and Google Drive file ids were removed.

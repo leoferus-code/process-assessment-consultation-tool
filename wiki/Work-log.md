@@ -8,6 +8,7 @@ Newest first. One entry for each work session that changed something.
 - The website runs on its own Cloudflare site and database. The VMPI tool was not touched.
 - The first client's Round 1 was approved and sent. Its questions live in the private repository.
 - New standing rule: every interview works on phone, tablet and computer, unless the client picks one method.
+- Clarified the paper decision (D20): PACT never depends on paper, but a client may still choose it.
 
 ## December 19, 2026: client builds stay private (rule)
 - New standing rule (D28): anything built for a specific client goes in the private repository, never in the public one.

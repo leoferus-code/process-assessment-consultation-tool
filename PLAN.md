@@ -225,7 +225,7 @@ The installer creates the environment. The wizard prepares the first collection.
 - Answer types: choice, rating, number, date, checklist and free text.
 - Delivery: web Send, with email as the fallback.
 - **Any device:** every interview works on phone, tablet and computer, unless the client picks one method (Ricardo, 2026-12-19). Test all three sizes before publishing.
-- Paper forms are out of scope (Ricardo, 2026-12-19). Reports can still be printed or saved as PDF.
+- PACT does not build or depend on paper forms (D20). A client may still choose paper as their own method; those answers enter like any other source, for example through an import. Reports can still be printed or saved as PDF.
 - **Imports** preview the field mapping, duplicates, invalid rows and source dates before anything is saved.
 
 ### The respondent experience
