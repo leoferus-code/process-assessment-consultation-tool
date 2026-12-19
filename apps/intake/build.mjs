@@ -1,13 +1,15 @@
 // Build the intake site from a kit. Run: node build.mjs [path-to-kit]
-// Default kit: ../../kits/client-kit. Refuses a broken round with a plain reason.
+// Client kits live in the private repo, for example: node build.mjs ../../../pact-private-archive/kits/<name>
+// Refuses a broken round with a plain reason.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkRound } from "./src/rules.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const kitDir = resolve(process.argv[2] || process.env.KIT || join(here, "../../kits/client-kit"));
 const stop = msg => { console.error("Build stopped: " + msg); process.exit(1); };
+if (!process.argv[2] && !process.env.KIT) stop("say which kit to build: node build.mjs <path-to-kit>, or set KIT. Client kits live in the private repo.");
+const kitDir = resolve(process.argv[2] || process.env.KIT);
 const read = f => { try { return JSON.parse(readFileSync(f, "utf8")); } catch (e) { stop(f + " could not be read (" + e.message + ")."); } };
 
 // 1. The kit
@@ -26,8 +28,12 @@ const problems = rounds.flatMap((r, i) => checkRound(r, files[i]));
 const ids = rounds.map(r => r.id); if (new Set(ids).size !== ids.length) problems.push("two rounds share an id.");
 if (problems.length) stop("\n- " + problems.join("\n- "));
 
-// 3. The engine must not carry topic words (AGENTS.md rule 4)
-const banned = /the client|vmpi/i;
+// 3. The engine must not carry topic or client words (AGENTS.md rule 4).
+// Client names are kept out of public code: they are read from the private repo's private-words.txt when it is present.
+const wordsFile = process.env.PACT_PRIVATE_WORDS || process.env.PRIVATE_WORDS || join(here, "../../../pact-private-archive/private-words.txt");
+const words = ["vmpi", ...(existsSync(wordsFile) ? readFileSync(wordsFile, "utf8").split(/\r?\n/).map(w => w.trim()).filter(w => w && !w.startsWith("#")) : [])];
+if (!existsSync(wordsFile)) console.warn("Note: no private-words.txt found, so only the built-in words were checked.");
+const banned = new RegExp("\\b(" + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "i");
 for (const f of readdirSync(join(here, "src"))) if (f !== "kit.gen.js" && banned.test(readFileSync(join(here, "src", f), "utf8"))) stop("src/" + f + " contains a topic word. Topic words belong in the kit.");
 
 // 4. Write the built kit for the server, and the pages

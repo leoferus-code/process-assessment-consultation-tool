@@ -9,8 +9,8 @@ This is a proof of concept. It is separate from the VMPI tool and from `baseline
 The **engine** (see `PLAN.md`) is the reusable machinery: survey pages, dashboard, reports, server. It holds **no topic words**. A **kit** holds everything about one client and topic: the questions, roles, wording and sample screens. Change the kit and you get a different study, with no code changes.
 
 This intake site is a small engine piece built on that idea:
-- `src/` is engine. It knows about rounds, sections, questions, sample screens, saving and sending. It never says "service", "the client" or "the client". The build refuses to run if a topic word gets into `src/`.
-- The content lives in `kits/client-kit/intake/round-N.json`.
+- `src/` is engine. It knows about rounds, sections, questions, sample screens, saving and sending. It never names a client or a brand. The build refuses to run if a word from the private repo's `private-words.txt` (or "vmpi") gets into `src/`.
+- Client content lives in the **private** repo, `pact-private-archive`, at `kits/<name>/intake/round-N.json`. Clone it next to this repo, then build with `node build.mjs ../../../pact-private-archive/kits/<name>` (or set `KIT`).
 
 ## Files
 - `src/worker.js`: the server. Gives the client only published rounds, saves answers, and shows everything to the signed-in owner.
