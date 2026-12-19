@@ -21,7 +21,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 - **V2:** v2 plan, 2026-12-14 (Drive "PACT - v2"), plus its pre-consolidation draft (Drive "Planning archive")
 - **VS:** Visual standard (Drive)
 - **AR:** LinkedIn article and "How it works" visuals (Drive)
-- **TR:** Training discovery and the two instruments, 2026-12-16 (Drive "Jason")
+- **TR:** Training discovery and the two instruments, 2026-12-16 (client sub-folder of the Drive project folder)
 - **V3:** v3 brief and prompt, 2026-12-19 (Drive "PACT v3")
 - **BL:** baseline code in the repository
 - **DOC:** repository setup guide, playbook and packaging notes
@@ -34,12 +34,12 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | BR-02 | Never change the VMPI tool, Worker `check`, D1 `vmpi-readiness` or its address. | §3.2, AGENTS.md | `git status baseline/` is clean, and no deploy touches those names | kept. Checked 2026-12-19: baseline unchanged. |
 | BR-03 | `baseline/` is frozen, reference only, with deploy settings removed. | §3.3 | as BR-02 | kept |
 | BR-04 | Confirm VMPI may be reused as an example. | DECISIONS D19 | — | decided 2026-12-19: VMPI holds no client data |
-| V1-01 | Own names: proposed `pact-sandbox` / `pact-sandbox-db`. | §3.4, P2.13 | Name-clash check before creating | open (D10) |
+| V1-01 | Own names: proposed `pact-sandbox` / `pact-sandbox-db`. | §3.4, P2.13 | Name-clash check before creating | decided (D10) |
 | V1-02 | No client or topic words in the engine. A check fails the build. | §2, §3.5, P2.10 | Automated word check | kept |
 | V1-03 | No secrets in git. Each owner sets their own password. | §3.6 | Secret scan; password typed only into a prompt | kept |
 | V1-04 | Smallest sign-in permissions (`wrangler login --scopes ...`). | §3.7, PLAYBOOK §4 | — | kept |
 | V1-05 | Working with Ricardo: plain words, short lists, time estimates, "do it," commit only when asked. | §15, AGENTS.md | — | kept |
-| V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | open |
+| V1-06 | Kickoff decisions: who deploys, where the Kit Builder runs, names, GitHub visibility, license, wholesale sources. | DECISIONS D10, D11, D13, D14, D18; §5 (Kit Builder in Claude Code) | — | decided (D10, D11, D13, D14); D18 open |
 | BR-05 | Name of the platform, and its public address. | Name: PACT. Address: D10. | — | changed. Name settled as PACT. |
 | V2-01 | Use made-up records for design and testing. | §3.8, kits/ | No real data in `demo-data.json` | kept |
 | V2-02 | Every new plan stands alone. Keep a dated archive with checksums, a change summary and approval status. | §15, docs/history/ | Checksums listed in §15 | kept. Checked 2026-12-19. |
@@ -73,7 +73,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | V2-12 | Install in under 15 minutes with hosting ready. | §14 | Timed test | kept. Target, not validated. |
 | BR-06 | A new owner has a working copy in under 30 minutes using only the guide. | §14 (now under 15 for install) | Timed test | changed. v2 tightened this to 15 minutes for install. |
 | V1-07 | Deploy-your-own guide, and a setup script for Worker, database and password. | P5.3 | Fresh-account test | kept |
-| BR-07 | One copy per owner (recommended), or a hosted service. | §4, D11 | — | open (D11) |
+| BR-07 | One copy per owner (recommended), or a hosted service. | §4, D11 | — | decided (D11) |
 | DOC-01 | Setup guide: computer, accounts, costs (free hosting, domain $10 to $15 a year), time (1 to 2 hours, about 1 hour per kit). | docs/human/SETUP-GUIDE.md | Reviewed in Phase 5 | kept |
 | DOC-02 | Playbook outside checks: `/` returns 200, `/dashboard` 200, `/api/results` 401, a wrong password 401, another site 403, a bad code 400. | PLAYBOOK §4 | Run after each deploy | kept |
 | DOC-03 | `npm run doctor` setup check. | tools/doctor.mjs | `npm run doctor` | kept |
@@ -123,9 +123,9 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | TR-02 | Optional submit order. One perspective submits and locks first. | §6 | Training example | new (as an option) |
 | TR-03 | Blind until both submit, or until release. | §6 | Training example | new |
 | TR-04 | PACT generates the link and email. A person presses Send. | §6 | Training example | new |
-| TR-05 | The first perspective sets the scope, and the other sees it. Out-of-scope items are hidden, with a record kept. | §6 | Training scope test | new. Scope map open (D16). |
+| TR-05 | The first perspective sets the scope, and the other sees it. Out-of-scope items are hidden, with a record kept. | §6 | Training scope test | new. Example values approved; client confirms (D16). |
 | TR-06 | Drafts resume across devices, for both people. | §6 | Device test | new |
-| TR-07 | Evidence required for some ratings, the same for both perspectives. | §6 | Training example | new. Values open (D16). |
+| TR-07 | Evidence required for some ratings, the same for both perspectives. | §6 | Training example | new. Example values approved; client confirms (D16). |
 | TR-08 | Support requests from any item, tracked through received, assigned, approved, declined and completed. | §6 | Training demo E1 | new |
 | TR-09 | Several managers can assess the same instructor. | §6 | One-to-many test | new |
 | TR-10 | Cadence set by management (quarterly recommended), with completion targets. | §9 | — | new |
@@ -155,10 +155,11 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | V3-16 | Pair only compatible submitted numeric answers to shared items in the authorized event and round. Explicit mappings for changed scales. | §7, §8 | Pairing tests | new |
 | V3-17 | Coverage reported as two numbers: people with at least one valid pair, and the share of eligible items paired. | §7 | Training E1: 1 of 1, and 16 of 18 | new |
 | V3-18 | One approved rule set for every audience. One calculation service. | §10, ARCHITECTURE 3 | Same result in queue, detail and report | new |
+| V3-27 | Capture the demo's differing priority results as regression cases before consolidating. | kits/training-department/regression | 12 instructors; 4 of 9 paired differ | new. Checked 2026-12-19. Single rule open (D22). |
 | V3-19 | Show source, direction and size of differences. Explain missing evidence. | §7 | Training expected results | new |
-| V3-20 | Gap = self minus observer in the Training example. Magnitude sets the trigger. | kits/training-department | Expected results | new. Threshold open (D3). |
+| V3-20 | Gap = self minus observer in the Training example. Magnitude sets the trigger. | kits/training-department | Expected results | new. Threshold decided (D3). |
 | TR-11 | A disagreement is a finding to investigate. No winner, and no agreed third rating. | §7 | Must-not list in expected results | new |
-| TR-12 | Gap levels 0 / 1 / 2 / 3, evidence gap, and applicability disagreement. | kits/training-department | Expected results | new (D3) |
+| TR-12 | Gap levels 0 / 1 / 2 / 3, evidence gap, and applicability disagreement. | kits/training-department | Expected results | new. Decided (D3). |
 | TR-13 | The reviewer picks which items to examine. Critical items and requests always stay visible. | §7 | — | new |
 | TR-14 | Shared low scores are recommended, not auto-assigned. | §7 | Expected results 3.3 | new |
 | TR-15 | Critical rules: 1 = immediate review, 2 = corrective coaching, N/O = outstanding, N/A = justify. Either side triggers. | §7, kits/training-department | Expected results 5.1 | new |
@@ -166,7 +167,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | TR-17 | Assessment-quality analytics: observer patterns, and systemic requests. | §7, P4.7 | Made-up 20-instructor case | new |
 | TR-18 | Twelve measures over time (performance, self-perception, alignment and the rest). | kits/training-department `measuresOverTime` | — | new |
 | TR-19 | Reviewer work queue. | §7, P4.6 | — | new |
-| TR-20 | Access by role. Instructors see their own released results. The manager sees all. Leadership sees totals first. The consultant oversees. | kits/training-department `access`, §10 | Role tests | new. Partly open (D15). |
+| TR-20 | Access by role. Instructors see their own released results. The manager sees all. Leadership sees totals first. The consultant oversees. | kits/training-department `access`, §10 | Role tests | new. Example values approved; client confirms (D15). |
 | TR-21 | The consultant monitors continuously after launch. | §15 | — | new |
 
 ## Action planning and outcomes
@@ -193,7 +194,7 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 
 | ID | Requirement | Where | Proof | Status |
 |---|---|---|---|---|
-| V2-45 | One modular app. Evaluate TS, React, Workers, D1, R2 and versioned JSON. Portable server. | §10 | — | open (D12) |
+| V2-45 | One modular app. Evaluate TS, React, Workers, D1, R2 and versioned JSON. Portable server. | §10 | — | decided (D12): evaluate in Phase 1 |
 | V2-46 | Data flow: project, then collection, then submission, then analysis, then finding, then action. | §10, ARCHITECTURE | — | kept |
 | V3-24 | Four building blocks with the listed fields. Display order separate from identity. | §10, ARCHITECTURE 2 | Schema review (P1, P2.1) | new |
 | V2-47 | Access: separated rights, least privilege, strong sign-in, server checks, small-group checks after filtering, destructive controls kept apart. | §10 | Role and privacy tests | kept |

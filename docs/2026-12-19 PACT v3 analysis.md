@@ -6,7 +6,7 @@ Prepared December 19, 2026, for Ricardo Gomez. Planning only. No code, commit, p
 >
 > Corrections to this report:
 > - The "three demo dealers" are in `baseline/online/mockup.mjs`, not `tests.js`.
-> - The Training instruments were found in Drive (folder "Jason").
+> - The Training instruments were found in a client sub-folder of the Drive project folder.
 > - The decision numbers in section 8 are superseded by `docs/v3/DECISIONS.md`.
 
 ## 1. What I read

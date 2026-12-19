@@ -548,11 +548,11 @@ Then recommend inclusion, revision or deferral, based on the evidence.
 - v1 product pitch and roadmap, Phase 1 plan, and VMPI review, all December 14. Google Drive folder "PACT - v1."
 - v2 pre-consolidation draft, `15deb437`. Google Drive folder "PACT - Planning archive."
 - PACT visual standard, the v2 "How it works" visuals, the wholesale dashboard reference image, and the LinkedIn article. Google Drive.
-- The two Training instruments, "the client's observation form" and "the client's self-assessment form," December 16. Google Drive folder "Jason."
+- The two Training instruments, "the client's observation form" and "the client's self-assessment form," December 16. the client sub-folder of the Google Drive project folder.
 - The frozen baseline code in `baseline/`, inventoried on December 19.
+- The Training demo (`demo/`) and the Training article, uploaded to the "PACT v3" Drive folder on December 19. Read on December 19. Their priority logic is captured in `kits/training-department/regression/`.
 - `docs/2026-12-19 PACT v3 analysis.md`, the comparison report.
 - **Not yet reviewed:**
-  - The Training demo (`demo/`) and the Training article. Ricardo will upload them to the "PACT v3" Drive folder (D7).
   - `PACT v2 - Complete guide.html` and `PACT v2.zip`. They were too large to open here.
 
 **Where things live.**

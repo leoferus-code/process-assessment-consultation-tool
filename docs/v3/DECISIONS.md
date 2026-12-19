@@ -54,7 +54,8 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 - Claude Code runs most of the work. The GPT models named in v2 are the backup.
 
 **D7. Training demo and article.**
-- Decided 2026-12-19. Ricardo will upload `demo/` and `LinkedIn/Training-Department/` to the "PACT v3" Drive folder. Phase 1 package 10 waits for them.
+- Done 2026-12-19. Ricardo uploaded `demo/` (20 files) and `LinkedIn/Training-Department/` (10 files) to the "PACT v3" Drive folder.
+- Phase 1 package 10 is done: see `kits/training-department/regression/priority-cases.md`.
 
 **D19. VMPI as an example.**
 - Decided 2026-12-19. Ricardo: "VMPI can be used as an example because it doesn't contain client data."
@@ -66,7 +67,30 @@ Ricardo owns every decision here. Each one shows its status, the date, and the r
 **D21. No client names in the plans.**
 - Decided 2026-12-19. Client and manufacturer names are removed from the plan, the docs and the examples. They remain only where they are frozen (`baseline/`, `docs/history/`) and in the VMPI folder path in `AGENTS.md`, which agents need in order to avoid that folder.
 
+**Recommendations approved, 2026-12-19.** Ricardo: "I reviewed the decisions and agree with the recommendations." That settles D3, D4, D5 and D10 to D17 as recommended:
+- D3: the gap trigger is a setting. The Training example uses 1 = discuss, 2 = investigate, 3 = high priority.
+- D4: all Training decisions become neutral, optional settings.
+- D5: "template" in plans, and `kits/` as the folder.
+- D10: sandbox names `pact-sandbox` and `pact-sandbox-db`, after a name-clash check.
+- D11: one copy per owner, in their own account.
+- D12: evaluate TypeScript, React, Workers, D1, R2 and a portable local server in Phase 1, then confirm at the Phase 1 gate.
+- D13: GitHub stays private until the Phase 5 release decision.
+- D14: private, all rights reserved, until a public release.
+- D15 and D16: the proposed Training access, scope map and evidence rules stay as the example's values. The client confirms them.
+- D17: the onboarding group minimum is 5, set per project.
+
+The original wording of each is kept below for the record.
+
 ## Open, with recommendations
+
+**D18. Wholesale source documents.** Still open. See below.
+
+**D22. One priority order for every screen.**
+- The Training demo picks the "lead" item two different ways, and they disagree for 4 of 9 paired instructors.
+- **Recommendation:** use one order everywhere: critical 1, then critical 2, then gap 3 and 2, then shared low, then gap 1. Ties go to the larger gap. Every reason stays visible. See `kits/training-department/regression/priority-cases.md`.
+- The client approves it for their project.
+
+## Recommendations as originally written (approved)
 
 **D3. Gap that starts a discussion: 1 point or 2?**
 - The v3 brief says 2. The Training decision (December 16) says 1 = discuss, 2 = investigate, 3 = high priority.
