@@ -27,6 +27,7 @@ export function checkRound(r, file = "a round") {
       if (m.kind === "phone" && !m.question) at(where + ": phone sketch \"" + m.id + "\" needs a question.");
     }
     if (!(s.questions || []).length && !(s.mockups || []).length) at(where + " has no questions and no sketches.");
+    for (const l of s.links || []) if (!l || !l.text || !/^https:\/\/[^\s"<>]+$/.test(l.url || "")) at(where + ": each link needs words (text) and a web address that starts with https://.");
     for (const q of s.questions || []) {
       const qw = where + ", question \"" + (q.id || "?") + "\"";
       if (!/^[a-z0-9_]+$/.test(q.id || "")) at(qw + ": the id must be small letters, numbers and underscores.");

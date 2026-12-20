@@ -106,6 +106,7 @@ function draw() {
     const s = sections()[screen - 1];
     body.push(el("h1", {tabIndex:-1, text:s.title}));
     if (s.intro) body.push(el("p", {text:s.intro}));
+    if ((s.links || []).length) body.push(el("ul", {}, s.links.map(l => el("li", {}, el("a", {href:l.url, target:"_blank", rel:"noopener noreferrer", text:l.text})))));
     body.push((s.mockups || []).map(sketch));
     body.push((s.questions || []).map(field));
   } else body.push(review());

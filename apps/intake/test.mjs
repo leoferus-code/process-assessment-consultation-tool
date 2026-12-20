@@ -16,6 +16,9 @@ t("a good round passes", checkRound(base()).length === 0);
 { const r = base(); r.sections[0].mockups = [{id:"m", kind:"report", items:[{color:"Blue"}]}]; t("a report color other than Green, Yellow, Red is refused", checkRound(r).some(p => p.includes("color"))); }
 { const r = base(); r.sections[0].mockups = [{id:"m", kind:"chart", values:[1, "x"]}]; t("a chart with a non-number is refused", checkRound(r).some(p => p.includes("numbers"))); }
 
+{ const r = base(); r.sections[0].links = [{text:"Folder", url:"https://example.com/folder"}]; t("a link that starts with https:// passes", checkRound(r).length === 0); }
+{ const r = base(); r.sections[0].links = [{text:"Bad", url:"javascript:alert(1)"}]; t("a link that is not https:// is refused", checkRound(r).some(p => p.includes("https://"))); }
+
 const r = base();
 const c = cleanAnswers(r, {name:"the client", pick:"Maybe", many:["A", "B", "C", "Z"], pick__other:"x", junk:"drop me"});
 t("unknown answers are dropped", !("junk" in c));

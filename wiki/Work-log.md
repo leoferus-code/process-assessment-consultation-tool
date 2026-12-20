@@ -2,6 +2,11 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 20, 2026: intake website, second round
+- The first client sent their Round 1 answers. Ricardo reviewed the agent's draft reply and Round 2, and approved them.
+- The intake website can now show clickable links inside a round, for example to a private upload folder. Only secure (https) links are allowed.
+- Round 2 is live for the client. Its questions live in the private repository.
+
 ## December 19, 2026: client intake website
 - Built a private intake website. A client answers rounds of questions on any device, sees sample screens, and taps Send. Ricardo sees the answers on a private dashboard.
 - Ricardo approves every round, and every reply, before the client sees it.
