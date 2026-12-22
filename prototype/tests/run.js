@@ -2,7 +2,12 @@
 // (expected-results.md and regression/priority-cases.md), not typed in again here.
 // A line in those documents that no test covers counts as a FAILURE, so nothing is skipped quietly.
 // This file may name example items. The application code in prototype/src may not.
-import { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion } from "../src/logic.js";
+import { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion, byUrgency, scoreOne, officialOf, levelRule, levelOf, questionsFor, runBrief, changeCard, sampleChange, validateTemplate } from "../src/logic.js";
+import { formsOf, formScreen, collectHome, collectActs, collectInputs } from "../src/collect.js";
+import { queueView, compareView, setupView, totalsView, compareActs } from "../src/compare.js";
+import { resultsView, reviewView, themesView, ownView, dashboardView, groupReport, resultActs } from "../src/results.js";
+import { waysView, surveyView, applyChange, buildActs } from "../src/build-screens.js";
+import { planView, planActs } from "../src/plan.js";
 import { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } from "../src/start.js";
 
 const plain = s => s.replace(/\*\*/g, "").replace(/−/g, "-").trim();
@@ -20,6 +25,7 @@ export function runTests(kits) {
   const results = [];
   let group = "";
   const check = (name, got, want) => results.push({ group, name, pass: say(got) === say(want), got: say(got), want: say(want) });
+  const skip = (name, why) => results.push({ group, name, pass: true, skip: why });
   const guard = (name, fn) => { try { fn(); } catch (e) { results.push({ group, name, pass: false, got: `Error: ${e.message}`, want: "no error" }); } };
 
   const kit = kits.find(k => k.docs.priority);
@@ -212,6 +218,134 @@ export function runTests(kits) {
     check("Two roles with one name stay two roles", toTemplate({ ...blankAnswers(), who: "roles", names: ["Lead", "Lead"] }, "my-x").organization.roles.map(r => r.id), ["lead", "lead-2"]);
     const own = JSON.stringify(toTemplate({ ...blankAnswers(), topic: "Zzz", who: "anon", how: "words", questions: ["Yyy?"], after: ["themes"] }, "my-zzz")).toLowerCase();
     check("Nothing is borrowed from a sample", kits.flatMap(k => Object.values(k.template.terms || {})).filter(w => own.includes(String(w).toLowerCase())), []);
+  });
+
+  // ---- 7. Scores: the example's own list of scoring tests ----
+  const words = html => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  const fresh = k => { const c = JSON.parse(JSON.stringify(k)); c.ui = {}; c.demo ||= {}; return c; };
+  const ctxFor = (k, role = "owner") => ({ kit: k, state: { role }, samples: kits, common: { helper: { ask: "", setting: "Welcome note", text: "Hello.", why: "" }, file: { setting: "Note", text: "Discuss." }, addon: { id: "chart", name: "Chart", version: "1.0.0", bars: [["a", 1]], needs: [], may: [], mayNot: [], tests: [] } }, link: () => "#", open() {} });
+  const scored = kits.find(k => k.docs.expected?.includes("## The 14 scoring tests"));
+  if (scored) guard("Scores", () => {
+    group = "Scores and score levels";
+    const st = scored.template, fill = (v, more = {}) => ({ ...Object.fromEntries(st.items.map(i => [i.id, v])), ...more }), run = (a, stage = "run") => scoreOne(st, a, stage), part = (x, id) => x.sections.find(q => q.id === id);
+    const must = st.items.filter(i => i.mustHave).map(i => i.id);
+    const T = {
+      1: n => { const x = run(fill("2")); check(n, [x.overall, x.level, x.questions], [100, "green", 33]); },
+      2: n => { const x = run(fill("1")); check(n, [x.overall, x.level, x.teams.filter(q => q.level === "red").length], [50, "yellow", 0]); },
+      3: n => { const x = run(fill("x")); check(n, [x.overall, x.level, x.fixes.length, x.fixes.every(f => f.text.startsWith("Find out"))], [0, "red", 33, true]); },
+      4: n => { const x = run(fill("2", { A1: "0" })); check(n, [part(x, "A").score * 15 / 100, Math.round(x.overall), x.level, x.reasons[0].because], [12, 97, "yellow", ["A1"]]); },
+      5: n => { const x = run(fill("2"), "none"); check(n, [x.questions, x.overall, x.level, st.items.filter(i => i.hiddenAt).map(i => i.id)], [30, 100, "green", ["C6", "F2", "F3"]]); },
+      6: n => { const x = run(fill("2", { B1: "0" })); check(n, [(part(x, "B").score * 20 / 100).toFixed(1), Math.round(x.overall), x.level], ["17.1", 97, "green"]); },
+      7: n => { const x = run(fill("2", { D2: "0", D3: "0", D4: "0" })); check(n, [x.overall >= 80, x.level, x.reasons.at(-1).because], [true, "yellow", ["Parts"]]); },
+      8: n => check(n, [79.96, 80, 49.99, 50].map(v => levelOf(levelRule(st), v)), ["yellow", "green", "red", "yellow"]),
+      9: n => { const x = run({ ...fill("2"), D3: undefined }); check(n, [x.complete, x.overall, x.missing], [false, null, ["D3"]]); },
+      10: n => { skip(n, "The document doesn't say which answers produce this list, so only the order's rules are tested.");
+        const x = run(fill("2", { F1: "1", C2: "0", A2: "1", A1: "0" })).fixes; check("Fix order: must-haves in question order, then most points lost", x.map(f => f.id), ["A1", "F1", "C2", "A2"]); },
+      11: n => check(n, [must, st.sections.reduce((a, q) => a + q.weight, 0)], [["A1", "C1", "D1", "E1", "E2", "F1"], 100]),
+    };
+    for (const line of section(scored.docs.expected, "## The 14 scoring tests").split("\n").filter(l => /^\d+\. /.test(l)).map(plain)) { const n = parseInt(line, 10); if (T[n]) guard(line, () => T[n](line)); else skip(line, "Result codes belong to the real engine (Phase 2)."); }
+    for (const b of bullets(section(scored.docs.expected, "## Report privacy tests"))) skip(b, "Runs against the frozen original's reports in Phase 2.");
+    for (const b of bullets(section(scored.docs.expected, "## Demo stores")).filter(b => !/^(Green|Yellow|Red):/.test(b))) skip(b, "Needs the private original's answers, so it runs in Phase 2.");
+
+    group = "The five review tests";
+    const k = fresh(scored), c = ctxFor(k), H = {
+      "Changing the stage": b => check(b, ["none", "run"].map(stage => questionsFor(st, { stage }).length), [30, 33]),
+      "Compare across stages": b => { const html = words(reviewView(c)); check(b, [/Only the 30 questions both rounds share/.test(html), /The 3 that come later/.test(html)], [true, true]); },
+      "A shared report with one staff response": b => {
+        const show = n => { resultActs["r-people"](c, n); return words(reviewView(c)).split("Test 3 of 5")[1].split("Test 4 of 5")[0]; }, seen = x => /average|2 people \D*Exported/.test(x);
+        check(b, [seen(show("1")), seen(show("2")), seen(show("back"))], [false, true, false]);
+      },
+      "Changing a rule leaves old reports": b => { resultActs["r-best"](c, "95"); const [, x] = words(reviewView(c)).split("Test 4 of 5"), [f, l] = x.split("Test 5 of 5")[0].split("Live view"); check(b, [/meant 80 or more/.test(f), /means 95 or more/.test(l), st.rules[0].bands[0].from], [true, true, 80]); },
+      "Old live results have no template version": b => skip(b, "Needs the live tool's stored results (Phase 2)."),
+    };
+    for (const b of bullets(section(scored.docs.expected, "## New checks PACT adds"))) guard(b, () => { const key = Object.keys(H).find(x => b.startsWith(x)); if (key) H[key](b); else check(b, "no test covers this line", "covered"); });
+    check("Advice with no source is flagged", /No source/.test(words(reviewView(c))), true);
+    check("The newest form from the named role is official", officialOf(st, scored.demo.responses).date, "2026-12-04");
+    check("A group of one never shows its number, alone or by subtraction", groupReport(k, scored.demo.responses).groups.map(g => [g.label, g.hidden, "count" in g]), [["Technician", false, true], ["Advisor", true, false], ["Parts team member", true, false]]);
+  });
+
+  // ---- 8. Comments, with no scores ----
+  const open = kits.find(k => k.demo?.rounds);
+  if (open) guard("Comments", () => {
+    group = "Comments with no scores";
+    const k = fresh(open), c = ctxFor(k), pages = k.demo.rounds.map((_, i) => { k.ui.round = i; return themesView(c); }).join("");
+    check("Quotes and themes from fewer than 5 people never reach the page", [/HIDDEN QUOTE/.test(pages), /Too much on the first day|First-week schedule/.test(pages)], [false, false]);
+    check("No score, color or empty score card", /status-(good|bad)|class="number"|barline/.test(pages + formHtml(k)) || /\d%/.test(words(pages + formHtml(k))), false);
+    check("People are never matched between rounds", /never matches a person/.test(pages), true);
+  });
+  function formHtml(k) { k.ui.form = "all"; k.forms = null; const c = ctxFor(k); let out = formScreen(c); collectActs["form-go"](c, 3); out += formScreen(c); k.ui.form = null; return out; }
+
+  // ---- 9. One dashboard, two decisions, and the plan ----
+  const dash = kits.find(k => k.demo?.dashboard);
+  if (dash) guard("Dashboard", () => {
+    group = "Dashboard and plan";
+    const k = fresh(dash), c = ctxFor(k), d = k.demo.dashboard, at = n => { resultActs.count(c, `returns:${n}`); return words(dashboardView(c)); };
+    let page = words(dashboardView(c));
+    const H = {
+      "Brief A": b => { check(b, [d.areas.filter(a => a.score < 50).map(a => a.score), /don't act yet/.test(page), /can't stand in for it/.test(page), /Review a sample of returns/.test(page)], [[43], true, true, false]); check("With 6 answers: still no; with 12: a review of returns", [/Not enough answers yet/.test(at(6)), /Review a sample of returns/.test(at(12))], [true, true]); at("null"); },
+      "Brief B": b => { check(b, [/25 points apart/.test(page), /Facilitated review/.test(page), /can't show which area caused it/.test(page)], [true, true, true]); resultActs.check(c, "scoring"); check("One check not done: no discussion yet", /Check the groups first/.test(words(dashboardView(c))), true); resultActs.check(c, "scoring"); },
+      "Both briefs run side by side": b => check(b, /Both questions, side by side/.test(page), true),
+      'The "+8%" change card': b => check(b, [changeCard(d.change).available, /Change unavailable/.test(page), changeCard({ baseline: 1, from: 1, to: 1, unit: 1 }).available], [false, true, true]),
+      "Follow-up.": b => { const x = sampleChange(d.followUp.before, d.followUp.after); check(b, [x.from, x.to, x.points, x.small], [60, 80, 20, true]); },
+      "Knowledge example": b => check(b, [d.knowledge.share, Math.round(1500 / 22), /15 of 22/.test(page), /section 4.2/.test(page), /Hypothesis/.test(page)], [68, 68, true, true, true]),
+      "Action plan": b => {
+        const text = () => words(planView(c)), has = x => text().includes(x);
+        text(); planActs["plan-edit"](c, "t4:reject"); check(b, [has("Check a new sample of returns"), has("From your imported file"), has("From the ready-made list"), has("Written by you")], [true, true, true, true]);
+        planActs["plan-ai"](c); planActs["plan-library"](c, 0); k.ui.plan.ownText = "My own"; planActs["plan-add-own"](c); planActs["plan-import"](c, "yes");
+        check("With AI off, all three other sources still work", [has("Name one owner"), has("My own"), has("Photograph each returned part"), has("AI suggests")], [true, true, true, false]);
+        planActs["plan-ai"](c); planActs["plan-draft"](c, "yes"); check("Four sources in one plan", [...new Set(k.ui.plan.tasks.map(x => x.source))].sort(), ["agent", "import", "library", "own"]);
+        planActs["plan-edit"](c, "t4:undo"); planActs["plan-edit"](c, "t4:accept"); planActs["plan-edit"](c, "t4:undo"); check("Accept, then undo, gives back the first wording", k.ui.plan.tasks.find(x => x.id === "t4").text, "Check a new sample of returns");
+      },
+    };
+    for (const b of bullets(dash.docs.expected)) guard(b, () => { const key = Object.keys(H).find(x => b.startsWith(x)); if (key) H[key](b); else check(b, "no test covers this line", "covered"); });
+  });
+
+  // ---- 10. Screens that must agree, and forms that must stay private ----
+  group = "Screens and forms";
+  guard("Screens", () => {
+    const k = fresh(kit), c = ctxFor(k), lead = () => k.collections.filter(x => x.details).map(x => compare(k.template, x)).map(x => x.lead?.id).filter(Boolean);
+    const pages = () => [...queueView(c).matchAll(/data-act="person" data-arg="(I\d+)".*?<span>([\d.]+) /g)].map(([, id, item]) => { k.ui.person = id; k.ui.item = null; return [item, compareView(c).split('id="detail"')[1].match(/<h2>([\d.]+)/)[1]]; });
+    let both = pages(); check("The list and each person's page lead with the same item", [both.length, both.filter(([a, b]) => a !== b)], [9, []]);
+    const listed = [...queueView(c).matchAll(/data-act="person" data-arg="(I\d+)"/g)].map(m => m[1]), leads = listed.map(id => compare(k.template, k.collections.find(x => x.id === id)).lead);
+    check("The list runs from most to least urgent", [listed, leads.every((x, i) => !i || leads[i - 1].tier < x.tier || (leads[i - 1].tier === x.tier && leads[i - 1].gap >= x.gap))], [["I5", "I9", "I2", "I8", "I6", "I7", "I4", "I3", "I1"], true]);
+    setupView(c); const before = lead(); compareActs.level(c, 2); compareActs.level(c, 1); compareActs["order-save"](c); both = pages();
+    check("After the owner changes the order, they still agree", [both.filter(([a, b]) => a !== b), String(lead()) !== String(before)], [[], true]);
+    compareActs["order-reset"](c); check("Going back restores the first order", lead(), before);
+    check("Coverage shows both numbers", [/9 of 12/.test(words(queueView(c))), /\d+ of 216 questions paired/.test(words(queueView(c)))], [true, true]);
+    check("Small groups are hidden in the totals", (() => { k.ui.by = "course"; return /hidden, because the group is too small/.test(words(totalsView(c))); })(), true);
+
+    // Fill in both forms the way a person would.
+    const as = role => { c.state.role = role; }, [first, second] = formsOf(k);
+    collectHome(c); as(second.role); check("The second form waits for the first", /data-act="form-open"/.test(collectHome(c)), false);
+    collectActs["form-open"](c, first.key); collectInputs["form-scope"](c, "", "shop"); collectActs["form-demo"](c); collectActs["form-send"](c);
+    check("Sent, and hidden from the other side", [k.live.submissions.length, canOpen(k.template, k.live, { role: second.role, as: "form" }, first.key)], [1, false]);
+    collectActs["form-open"](c, second.key); const start = words(formScreen(c)); check("The second person sees the same scope, and what was left out", [/Shop only/.test(start), /4 questions are left out/.test(start), /14 questions\./.test(start)], [true, true, true]);
+    collectActs["form-go"](c, 0); collectInputs["form-answer"](c, "1.1", "1"); collectActs["form-go"](c, 99); collectActs["form-send"](c); check("A rating that needs a note can't be sent without one", k.live.submissions.length, 1);
+    collectInputs["form-note"](c, "1.1", "Late start"); collectInputs["form-request-type"](c, "1.1", "equipment"); collectInputs["form-request"](c, "1.1", "Two stations are down"); collectActs["form-send"](c);
+    const live = compare(k.template, k.live), one = live.rows.find(x => x.id === "1.1"); check("Both in: compared, with the note and the request for help", [live.status, live.rows.length, one.gap, k.live.submissions[1].evidence["1.1"], one.supportRequests[0].type], ["compared", 14, -3, "Late start", "equipment"]);
+    as(second.role); k.ui.person = null; check("Not released: the second person sees nothing", /Nothing is released to you yet/.test(compareView(c)), true);
+    compareActs.release(c, "live"); check("Only the releasing role can release", k.live.released, false); as(first.role); compareActs.release(c, "live"); as(second.role); check("After release, both sides are visible", [k.live.released, /id="detail"/.test(compareView(c))], [true, true]);
+    if (scored) { const v = fresh(scored), cv = ctxFor(v); collectActs["form-open"](cv, "te"); collectActs["form-go"](cv, 0); collectInputs["form-note"](cv, "A1", "MY PRIVATE NOTE"); collectActs["form-demo"](cv); collectActs["form-send"](cv); check("Private notes stay on the device", [v.sentIn.length, JSON.stringify(v.sentIn).includes("PRIVATE")], [1, false]); }
+  });
+
+  // ---- 11. One project, three ways ----
+  group = "One project, three ways";
+  for (const src of kits) guard(src.template.identity.name, () => {
+    const k = fresh(src), c = ctxFor(k), was = JSON.stringify(k.template); waysView(c);
+    buildActs["way-min"](c, 6); buildActs["way-helper"](c, "yes"); buildActs["way-file"](c, "good"); buildActs.addon(c, "yes"); const t3 = k.template;
+    check(`${src.template.identity.name}: all changes are kept, and the file is still sound`, [t3.privacy.minGroup, t3.content.at(-1).text, t3.identity.disclaimer, t3.modules.at(-1).id, validateTemplate(t3)], [6, "Hello.", "Discuss.", "chart", []]);
+    buildActs["way-file"](c, "bad"); check(`${src.template.identity.name}: a bad edit is refused and changes nothing`, [k.template === t3, k.ui.ways.problems.length > 1], [true, true]);
+    buildActs.addon(c, "remove"); check(`${src.template.identity.name}: removing the add-on undoes it`, (k.template.modules || []).some(m => m.id === "chart"), false);
+    check(`${src.template.identity.name}: the sample itself is sound`, validateTemplate(JSON.parse(was)), []);
+  });
+  guard("Saved files", () => {
+    const k = { template: toTemplate({ ...blankAnswers(), topic: "A", who: "anon", how: "scale", questions: ["One?"] }, "my-a"), ui: {}, demo: {} }, c = ctxFor(k);
+    buildActs["way-min"](c, 4); waysView(c); buildActs["way-helper"](c, "yes"); buildActs["way-file"](c, "good"); buildActs.addon(c, "yes"); applyChange(k, { way: "wizard", setting: "ratings", value: [{ value: "1", label: "Never" }, { value: "2", label: "Always" }], label: "" });
+    const back = readFile(JSON.stringify(k.template)), again = { template: toTemplate(back.answers, "my-a") }; for (const x of back.changes) applyChange(again, x);
+    const sorted = o => JSON.stringify(o, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+    check("A saved project with every setting changed loads back the same", sorted(again.template) === sorted(k.template), true);
+    check("A saved file with an unsafe group size is refused", Boolean(readFile(JSON.stringify({ ...k.template, privacy: { ...k.template.privacy, minGroup: 1 } })).problem), true);
+    k.sentIn = [{ answers: { Q1: "1" } }]; check("A new project hides results until enough people answer", /1 of 4 needed/.test(words(ownView(c))), true);
   });
   return results;
 }

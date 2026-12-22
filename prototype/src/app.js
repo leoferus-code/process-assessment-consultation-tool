@@ -1,24 +1,26 @@
 // PACT prototype: the page frame. A design tool, not the engine.
 // Every word about a subject on screen comes from the template that is loaded.
 // This file never checks which template is running. If a screen differs, a setting in the template says so.
-import { orderOf, describe, compare, programCoverage, groupMinimum } from "./logic.js";
+import { orderOf, describe, compare, programCoverage, groupMinimum, levelRule } from "./logic.js";
 import { blankAnswers, toTemplate, projectId, uniqueId, readFile } from "./start.js";
+import { esc, list, count, card, quiet, upper, copyOf } from "./ui.js";
+import { collectHome, formScreen, collectActs, collectInputs } from "./collect.js";
+import { queueView, compareView, coachingView, historyView, totalsView, setupView, mayOpen, startFor, compareActs, compareInputs } from "./compare.js";
+import { resultsView, reviewView, themesView, ownView, dashboardView, resultActs } from "./results.js";
+import { surveyView, waysView, addonView, applyChange, buildActs, buildInputs } from "./build-screens.js";
+import { planView, outcomeView, hasPlan, hasOutcome, planActs, planInputs } from "./plan.js";
 import { START_STEPS, questionScreen, reviewScreen, soFar } from "./start-screens.js";
 import { runTests } from "../tests/run.js";
 
-const kits = JSON.parse(document.getElementById("kits").textContent);
+const readSamples = () => JSON.parse(document.getElementById("kits").textContent);
+const kits = readSamples();
 const samples = [...kits];
 const example = JSON.parse(document.getElementById("example").textContent);
 const app = document.getElementById("app");
 
 // ---------- Small helpers ----------
 
-const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const list = (items, cls = "") => `<ul class="${cls}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
-const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-const fact = (label, body) => `<section class="card"><h2>${label}</h2>${body}</section>`;
-const nothing = text => `<p class="quiet">${text}</p>`;
-const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
+const fact = card, nothing = quiet;
 
 const PAGES = [["home", "Home"], ["build", "Build"], ["collect", "Collect"], ["discover", "Discover"], ["act", "Act"], ["self-test", "Self-test"]];
 const STEPS = {
@@ -27,18 +29,11 @@ const STEPS = {
   discover: { n: 3, line: "See where people agree, where they don't, and what to talk about first." },
   act: { n: 4, line: "Agree on a next step, then go back and check whether it helped." },
 };
-const NEXT = {
-  build: ["Start from a survey you already have: your wording, PACT's suggestions and the open questions, kept apart.", "One project edited three ways: the wizard, an AI helper and GitHub. Nothing is lost.", "An add-on asking for approval before it is installed."],
-  collect: ["Phone forms you can fill in.", "Answers hidden from the other side until they are released.", "Drafts, and asking for help from any question."],
-  discover: ["A list of who to talk to first, with the reason.", "Two views side by side.", "A dashboard that answers two different questions from the same numbers.", "Small groups staying hidden after a filter."],
-  act: ["One plan built from four sources: imported, ready-made, your own and AI drafts.", "Rejecting an AI edit without losing your words.", "Done, target met and improved, tracked as three separate things."],
-};
-
 // ---------- What is open now. Nothing is saved. ----------
 
 // Start on the project with the most demo data, whichever that is.
 const fullest = [...kits].sort((a, b) => b.collections.length - a.collections.length)[0];
-const state = { kit: fullest, role: "owner", page: "home", step: "", printing: false };
+const state = { kit: fullest, role: "owner", page: "home", step: "", view: "", printing: false };
 const OWNER = { id: "owner", label: "Project owner" };
 const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles || (kit.template.privacy?.anonymous ? [{ id: "respondent", label: "Person answering (anonymous)" }] : []))];
 
@@ -46,17 +41,21 @@ const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles || (kit.temp
 let draft = { answers: blankAnswers(), kit: null };
 let message = "";
 const typed = () => JSON.stringify(draft.answers) !== JSON.stringify(blankAnswers());
-const copyOf = value => JSON.parse(JSON.stringify(value));
 
 function keepProject() {
   const { answers } = draft;
   if (!draft.kit) {
-    draft.kit = { id: projectId(answers, kits.map(k => k.id)), own: true, collections: [], followUps: [], docs: {} };
+    draft.kit = { id: projectId(answers, kits.map(k => k.id)), own: true, collections: [], followUps: [], docs: {}, demo: {} };
     kits.push(draft.kit);
     draft.kit.unsaved = true;
   }
   draft.kit.answers = answers;
   draft.kit.template = toTemplate(answers, draft.kit.id);
+  // Settings changed in Build sit on top of the five answers, so changing an answer never loses them.
+  const kit = draft.kit, changes = kit.changes || [];
+  kit.changes = [];
+  for (const c of changes) if (c.setting !== "ratings" || kit.template.scales?.[0]?.id === "rating") applyChange(kit, c);
+  kit.touched = () => { kit.unsaved = true; };
   listProjects();
 }
 function changed() { if (draft.kit) { draft.kit.unsaved = true; keepProject(); } }
@@ -64,7 +63,7 @@ function changed() { if (draft.kit) { draft.kit.unsaved = true; keepProject(); }
 function setAside() { if (!draft.kit && typed()) keepProject(); }
 
 function readAddress() {
-  const [, kitId, page] = location.hash.split("/");
+  const [, kitId, page, view] = location.hash.split("/");
   if (kitId === "new") {
     state.page = "new";
     state.step = START_STEPS.includes(page) ? page : page === "review" ? "review" : "about";
@@ -79,6 +78,7 @@ function readAddress() {
   if (kit !== state.kit) state.role = OWNER.id;
   state.kit = kit;
   state.page = PAGES.some(([id]) => id === page) ? page : "home";
+  state.view = view || "";
 }
 const link = (page, kit = state.kit) => `#/${encodeURIComponent(kit.id)}/${page}`;
 
@@ -119,7 +119,7 @@ function home() {
   const t = state.kit.template;
   return `<div class="hero"><header>
       <h1 tabindex="-1">Ask the right people. Decide what to do. See if it worked.</h1>
-      <p class="lead">This is the Phase 1 prototype. The frame and the shared rules work now. The screens inside each step come next.</p>
+      <p class="lead">This is the Phase 1 prototype. Every step now has working screens, on made-up data.</p>
       ${topicNote(t)}
       <p class="moves"><a class="button main" href="#/new/about" data-do="new">Start from scratch</a><a class="button" href="${link("build")}">Look around this sample</a></p>
     </header>${hub()}</div>
@@ -188,28 +188,52 @@ const facts = {
   },
 };
 
+// ---------- The screens inside each step. What a project offers comes from what its template and data hold. ----------
+
+const VIEWS = {
+  build: [["survey", "Start from a survey", k => k.demo.survey, surveyView], ["ways", "Edit it three ways", () => true, waysView], ["addon", "Add-ons", () => true, addonView]],
+  collect: [["forms", "Forms", () => true, collectHome]],
+  discover: [["results", "Results", k => levelRule(k.template), resultsView], ["dashboard", "Dashboard", k => k.demo.dashboard, dashboardView], ["themes", "Themes", k => k.demo.rounds, themesView], ["own", "Answers", k => k.own, ownView],
+    ["queue", "Who to talk to first", k => k.template.comparison, queueView], ["compare", "Side by side", k => k.template.comparison, compareView], ["coaching", "Coaching", k => k.template.comparison, coachingView],
+    ["history", "History", k => k.demo.history, historyView], ["leaders", "Totals", k => k.template.comparison, totalsView], ["setup", "Setup", k => k.template.comparison, setupView], ["review", "Five review tests", k => k.demo.privacyDemo, reviewView]],
+  act: [["plan", "Action plan", hasPlan, planView], ["outcome", "Did it help?", hasOutcome, outcomeView]],
+};
+const ctx = {
+  state, samples, common: example.common,
+  get kit() { return state.kit; },
+  link: (page, view) => `${link(page)}/${view}`,
+  open(page, view) { location.hash = ctx.link(page, view); },
+};
+const aboutView = id => { const t = state.kit.template; return `<div class="grid wide">${facts[id](t, state.kit)}${(t.content || []).filter(c => c.type === "verbatim").map(c => fact("The client's exact words", `<blockquote>${c.text.trim() ? esc(c.text) : "Empty"}</blockquote>`)).join("")}</div>`; };
+
 function step(id) {
-  const t = state.kit.template, role = rolesOf(state.kit).find(r => r.id === state.role);
+  const { kit } = state, t = kit.template, role = rolesOf(kit).find(r => r.id === state.role);
+  if (id === "collect" && kit.ui.form) return formScreen(ctx);
+  const views = [...VIEWS[id].filter(v => v[2](kit)), ["about", "What it says now", null, () => aboutView(id)]];
+  const wanted = state.view || (id === "discover" && startFor(kit, state.role)) || views[0][0];
+  const view = views.find(v => v[0] === wanted) || views[0];
+  const allowed = id !== "discover" || view[0] === "about" || mayOpen(kit, state.role, view[0]);
   const access = (t.privacy?.access || []).find(a => a.role === role.id);
-  return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n}. ${upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${state.kit.own ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
-    <section class="card chosen"><h2>Coming in the next wave</h2><p>This screen isn't built yet. It will show:</p>${list(NEXT[id], "spaced")}</section>
-    <p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : role.id === OWNER.id ? "The owner sets the project up." : "The template doesn't say yet what this role can see."}</p>
-    <h2 class="big">What this project's template already says</h2>
-    <div class="grid wide">${facts[id](t, state.kit)}${(t.content || []).filter(c => c.type === "verbatim").map(c => fact("The client's exact words", `<blockquote>${c.text.trim() ? esc(c.text) : "Empty"}</blockquote>`)).join("")}</div>`;
+  return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n}. ${upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${kit.own ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
+    <div class="tabs" role="navigation" aria-label="${upper(id)} screens">${views.map(v => `<a href="${ctx.link(id, v[0])}" ${v === view ? 'aria-current="page"' : ""}>${v[1]}</a>`).join("")}</div>
+    ${role.id === OWNER.id ? "" : `<p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : "The template doesn't say yet what this role can see."}</p>`}
+    ${allowed ? view[3](ctx) : card("This role can't open this page", `<p>${esc(role.label)} doesn't have permission. ${esc(kit.demo.views.status)}</p><p><button type="button" class="button main" data-act="as-owner">View as the project owner</button></p>`, "chosen")}
+    ${t.identity.disclaimer ? `<p class="note">${esc(t.identity.disclaimer)}</p>` : ""}`;
 }
 
 let tests; // run once, in this browser
 function selfTest() {
-  tests ||= samples.some(k => k.docs.priority) ? runTests(samples) : [];
+  tests ||= samples.some(k => k.docs.priority) ? runTests(readSamples()) : [];
   if (!tests.length) return `<h1 tabindex="-1">Self-test</h1><p class="lead">The test cases aren't in this build.</p>`;
-  const failed = tests.filter(r => !r.pass), groups = [...new Set(tests.map(r => r.group))];
+  const ran = tests.filter(r => !r.skip), skipped = tests.filter(r => r.skip), failed = ran.filter(r => !r.pass), groups = [...new Set(ran.map(r => r.group))];
   const mark = ok => `<strong class="${ok ? "pass" : "fail"}">${ok ? "✓ Pass" : "✕ Fail"}</strong>`;
   return `<h1 tabindex="-1">Self-test</h1>
-    <section class="card chosen"><p class="number">${failed.length ? `✕ ${failed.length} of ${tests.length} checks fail` : `✓ All ${tests.length} checks pass`}</p>
+    <section class="card chosen"><p class="number">${failed.length ? `✕ ${failed.length} of ${ran.length} checks fail` : `✓ All ${ran.length} checks pass`}</p>
     <p>These ran just now, in this browser. The expected answers are read from the example's own documents. A line in the listed sections that no check covers counts as a fail.</p></section>
-    ${groups.map(g => { const rows = tests.filter(r => r.group === g), bad = rows.filter(r => !r.pass).length;
+    ${groups.map(g => { const rows = ran.filter(r => r.group === g), bad = rows.filter(r => !r.pass).length;
       return `<details class="card" ${bad ? "open" : ""}><summary><span class="title">${esc(g)}</span> ${mark(!bad)} <span class="quiet">${rows.length - bad} of ${rows.length}</span></summary>
-        <ul class="results">${rows.map(r => `<li>${mark(r.pass)} ${esc(r.name)}${r.pass ? "" : `<br>Expected ${esc(r.want)}. Got ${esc(r.got)}.`}</li>`).join("")}</ul></details>`; }).join("")}`;
+        <ul class="results">${rows.map(r => `<li>${mark(r.pass)} ${esc(r.name)}${r.pass ? "" : `<br>Expected ${esc(r.want)}. Got ${esc(r.got)}.`}</li>`).join("")}</ul></details>`; }).join("")}
+    ${skipped.length ? card("Written down, but not tested here", list(skipped.map(r => `${esc(r.name)} <span class="quiet">${esc(r.skip)}</span>`))) : ""}`;
 }
 
 // ---------- The frame ----------
@@ -228,6 +252,7 @@ function listProjects() {
 listProjects();
 
 function draw() {
+  for (const k of kits) { k.ui ||= {}; k.demo ||= {}; }
   $("menu").innerHTML = PAGES.map(([id, label]) => `<a href="${link(id)}" ${id === state.page ? 'aria-current="page"' : ""}>${label}</a>`).join("");
   $("demo").textContent = state.page === "new" || state.kit.own ? "! Demo: use made-up data. Nothing is saved." : "! Demo: made-up data";
   $("project").value = state.kit.id;
@@ -245,13 +270,13 @@ function draw() {
 
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return $("main").querySelector("h1").focus();
-  const before = state.page + state.step;
+  const before = state.page + state.step + state.view + state.kit.id;
   readAddress(); draw();
   message = "";
-  if (before !== state.page + state.step) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
+  if (before !== state.page + state.step + state.view + state.kit.id) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
 });
 $("project").onchange = e => { location.hash = link(state.page, kits.find(k => k.id === e.target.value)); };
-$("role").onchange = e => { state.role = e.target.value; draw(); };
+$("role").onchange = e => { state.role = e.target.value; state.kit.ui.form = null; draw(); };
 $("print").onclick = () => { state.printing = !state.printing; draw(); };
 $("paper").onclick = () => print();
 
@@ -281,6 +306,32 @@ const DO = {
   },
   load() { $("file").click(); },
 };
+// Screens name an action in data-act or data-in. The screen files say what it does.
+const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...buildActs, ...planActs, "as-owner"() { state.role = OWNER.id; } };
+const INPUTS = { ...collectInputs, ...compareInputs, ...buildInputs, ...planInputs };
+const toTop = () => { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); };
+$("main").addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const { act, arg } = el.dataset, hash = location.hash, opened = [...document.querySelectorAll("#main details")].map(d => d.open), y = scrollY;
+  const then = ACTS[act](ctx, arg);
+  if (location.hash !== hash) return; // the address changed, so the page draws itself
+  draw();
+  if (then === "top") return toTop();
+  const all = document.querySelectorAll("#main details");
+  if (all.length === opened.length) all.forEach((d, i) => (d.open = opened[i]));
+  scrollTo(0, y);
+  if (then === "detail" && innerWidth < 761) $("detail").scrollIntoView();
+  const same = then && $(then) || [...document.querySelectorAll(`[data-act="${act}"]`)].find(x => x.dataset.arg === arg);
+  (same || $("main").querySelector("h1")).focus({ preventScroll: true });
+});
+$("main").addEventListener("input", e => {
+  const { in: name, arg } = e.target.dataset;
+  if (!name || INPUTS[name](ctx, arg, e.target.value) !== "draw") return;
+  const { id, value } = e.target, y = scrollY;
+  draw(); scrollTo(0, y);
+  (id ? $(id) : [...document.querySelectorAll(`[data-in="${name}"]`)].find(x => x.value === value))?.focus({ preventScroll: true });
+});
 $("main").addEventListener("click", e => {
   const el = e.target.closest("[data-do],[data-pick],[data-add]");
   if (!el) return;
@@ -309,9 +360,9 @@ $("main").addEventListener("change", async e => {
   if (file.problem) { message = file.problem; draw(); return $("message").scrollIntoView({ block: "center" }); }
   setAside();
   const id = uniqueId(file.id, kits.map(k => k.id));
-  draft = { answers: file.answers, kit: { id, own: true, collections: [], followUps: [], docs: {}, template: toTemplate(file.answers, id) } };
+  draft = { answers: file.answers, kit: { id, own: true, collections: [], followUps: [], docs: {}, demo: {}, answers: file.answers, changes: file.changes } };
   kits.push(draft.kit);
-  listProjects();
+  keepProject();
   go("#/new/review");
 });
 // Nothing is stored, so the browser asks before a project that was not saved is lost.

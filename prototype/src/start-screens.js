@@ -1,7 +1,8 @@
 // Start from scratch: the five questions and the review page, as Ricardo approved them on 2026-12-21.
 import { VERBATIM, pickedVerbatim, clientWords, namesIn, questionsIn, emptyParts, beforePublishing, leftOut } from "./start.js";
 
-const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+import { esc } from "./ui.js";
+
 const bullets = items => `<ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`;
 
 export const START_STEPS = ["about", "who", "how", "questions", "after"];
@@ -65,7 +66,7 @@ export function reviewScreen(a, links) {
     <div class="grid wide">
       <section class="card"><h2>Save it as a file</h2><p>This prototype keeps nothing. Refreshing or closing the page clears your project, so save it to keep it.</p>
         <p><strong>! Real client words?</strong> Keep that file in the private repository. Never put it in the public one.</p><p><button type="button" class="button main" data-do="save">Save as a file</button></p></section>
-      <section class="card"><h2>Keep building</h2><p>See your project in Build. The full settings come later in Wave B.</p><p><a class="button" href="${links.build}">Open Build</a></p></section>
-      <section class="card"><h2>See what people will be asked</h2><p>Opens Collect. The phone form comes later in Wave B.</p><p><a class="button" href="${links.collect}">Open Collect</a></p></section>
+      <section class="card"><h2>Keep building</h2><p>See your project in Build. Change settings there in three different ways.</p><p><a class="button" href="${links.build}">Open Build</a></p></section>
+      <section class="card"><h2>See what people will be asked</h2><p>Opens the phone form, with your own questions.</p><p><a class="button" href="${links.collect}">Open Collect</a></p></section>
     </div>`;
 }

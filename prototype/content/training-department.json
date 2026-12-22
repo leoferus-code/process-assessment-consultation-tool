@@ -1,0 +1,55 @@
+{
+  "note": "Made-up demo material for this sample. Topic words are fine here: this is data, not code.",
+  "worked": "E1",
+  "views": { "status": "Proposed. The template describes access in sentences, so this list stands in for it.",
+    "roles": [
+      { "role": "instructor", "opens": ["compare", "coaching", "history"], "onlyReleased": true },
+      { "role": "manager", "opens": ["queue", "compare", "coaching", "history", "leaders"] },
+      { "role": "senior-manager", "opens": ["leaders"], "start": "leaders" },
+      { "role": "director", "opens": ["leaders"], "start": "leaders" },
+      { "role": "consultant", "opens": ["setup", "leaders"], "start": "setup" }
+    ] },
+  "evidence": {
+    "I1": { "observer": { "3.3": "Picked up the meter and finished the test for two of the four teams.", "6.2": "The same meter failed again. Nobody wrote it down." }, "self": { "3.3": "I had learners predict each reading before they measured.", "6.2": "I swapped the meter and kept going. I didn't report it." } },
+    "I5": { "observer": { "5.1": "One learner began cutting without eye protection, and work went on." }, "self": { "5.1": "I covered safety gear at the start of the day." } },
+    "I9": { "observer": { "4.1": "Covered the full outline, a little rushed at the end." }, "self": { "4.1": "I skipped the last lab because we ran out of time." } }
+  },
+  "queue": [
+    { "card": "Observations in progress", "from": { "perspective": "observer", "state": "draft" } },
+    { "card": "Outstanding self-assessments", "from": { "perspective": "self", "state": "draft" } },
+    { "card": "Critical findings requiring review", "from": { "tier": 1 } },
+    { "card": "Invitations awaiting sending", "count": 1 },
+    { "card": "Coaching sessions awaiting scheduling", "count": 4 },
+    { "card": "Unresolved instructor requests", "count": 2 },
+    { "card": "Overdue development actions", "count": 1 },
+    { "card": "Follow-up observations due", "count": 3 }
+  ],
+  "coaching": {
+    "I1": { "observer": "I want to see the meter stay in the learners' hands.", "self": "Two teams were stuck and time was short.", "step": "Try two prompts before demonstrating, then hand the meter back.", "owner": "Instructor", "due": "Next observation" }
+  },
+  "history": { "subject": "I1", "item": "3.3", "rounds": [
+    { "label": "March 2026", "observer": "1", "self": "4", "step": "Watch a colleague coach one session." },
+    { "label": "June 2026", "observer": "2", "self": "4", "step": "Ask one question before helping." },
+    { "label": "September 2026", "observer": "N/O", "self": "3", "step": "Plan a visit during hands-on practice." },
+    { "label": "December 2026", "observer": "2", "self": "4", "step": "Try two prompts before demonstrating, then hand the meter back." }
+  ] },
+  "survey": {
+    "title": "Two blank forms: an observation form and a self-assessment form",
+    "decision": "Which coaching conversation to have first with each instructor",
+    "people": "Instructors and the managers who observe them",
+    "success": "Each instructor leaves with one agreed next step, checked at the next visit",
+    "items": ["3.1", "3.3", "4.2"],
+    "suggestions": [
+      { "id": "shared", "item": "3.3", "setting": "Who answers", "value": "Both people", "why": "The same behavior is on both forms.", "sure": "Sure" },
+      { "id": "critical", "item": "3.1", "setting": "Critical", "value": "Yes", "why": "The wording includes safety steps before work starts.", "sure": "Likely" },
+      { "id": "section", "item": "4.2", "setting": "Section", "value": "Guiding hands-on practice", "pick": "sections", "right": "Keeping the course sound", "why": "The wording says \"watches them do the work,\" so PACT guessed hands-on practice.", "sure": "A guess" },
+      { "id": "threshold", "setting": "Needs coaching when", "value": "the average of all 18 ratings is below 3", "threshold": true, "why": "Neither form gives a limit, so PACT made this one up.", "warn": "An average can hide one serious problem.", "sure": "A guess" }
+    ],
+    "questions": [
+      { "id": "release", "ask": "Who releases the two sets of ratings?", "options": ["The manager", "Both people together", "Someone else"] },
+      { "id": "access", "ask": "What can senior managers and directors see?", "options": ["Totals only", "Totals, then names with permission", "Decide later"] },
+      { "id": "again", "ask": "Will you ask again to see if things changed?", "options": ["Yes, a second collection", "No, just once"], "followUp": 0 }
+    ],
+    "second": "Second collection: the next observation, about three months later. Same 18 behaviors, same scale, linked to the agreed step."
+  }
+}

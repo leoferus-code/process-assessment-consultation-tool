@@ -25,7 +25,7 @@ function collectionsFrom(data, template) {
     if (entry.submissions) return [entry];
     if (!perspectives.some(p => entry[p]?.state)) return [];
     const details = Object.entries(entry).filter(([k, v]) => k !== "label" && typeof v === "string").map(([, v]) => v);
-    return [{ id: entry.label, label: entry.label, details, scope: "full", submissions: perspectives.filter(p => entry[p]).map(p => ({ perspective: p, ...entry[p] })) }];
+    return [{ id: entry.label, label: entry.label, details, groups: Object.fromEntries(Object.entries(entry).filter(([k, v]) => k !== "label" && typeof v === "string")), scope: "full", submissions: perspectives.filter(p => entry[p]).map(p => ({ perspective: p, ...entry[p] })) }];
   });
 }
 // "4 of 4 teams" style results become numbers. Anything else means there was not enough evidence.
@@ -36,6 +36,15 @@ function followUpsFrom(data) {
   });
 }
 
+// Extra made-up material for one example lives in prototype/content/<folder>.json. "@a.b" is read from the example's own demo data.
+function materialFor(folder, demo) {
+  const resolve = v => typeof v === "string" && v.startsWith("@") ? v.slice(1).split(".").reduce((o, k) => { if (!(k in o)) throw new Error(`${folder}: ${v} is not in the demo data`); return o[k]; }, demo)
+    : Array.isArray(v) ? v.map(resolve) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v;
+  return resolve(json(join(HERE, "content", folder + ".json")) || {});
+}
+// Answers written as "everyone said this, except here" become full answers.
+const spread = (template, r) => ({ ...r, answers: Object.fromEntries(template.items.map(i => [i.id, r.except?.[i.id] ?? r.base])) });
+
 const chosen = process.argv.slice(2);
 const folders = readdirSync(KITS).filter(d => existsSync(join(KITS, d, "template.json")) && (!chosen.length || chosen.includes(d)));
 const missing = chosen.filter(c => !folders.includes(c));
@@ -44,9 +53,13 @@ if (missing.length) { console.error(`\nNo template found in kits/ for: ${missing
 const kits = folders.map(d => {
   const at = f => join(KITS, d, f), template = json(at("template.json")), demo = json(at("demo-data.json"));
   const regression = existsSync(at("regression")) ? readdirSync(at("regression")).filter(f => f.endsWith(".json")).map(f => json(at("regression/" + f))) : [];
+  const demoText = materialFor(d, demo);
+  const collections = [demo, ...regression].flatMap(x => collectionsFrom(x, template));
+  for (const c of collections) for (const s of c.submissions) s.evidence = { ...s.evidence, ...demoText.evidence?.[c.id]?.[s.perspective] };
+  if (demoText.responses) demoText.responses = demoText.responses.map(r => spread(template, r));
+  if (demoText.sharedOnly) demoText.sharedOnly.earlier = spread(template, demoText.sharedOnly.earlier);
   return {
-    id: template.id, template,
-    collections: [demo, ...regression].flatMap(x => collectionsFrom(x, template)),
+    id: template.id, template, demo: demoText, collections,
     followUps: followUpsFrom(demo),
     hasDemoData: Boolean(demo),
     docs: { expected: read(at("expected-results.md")), priority: read(at("regression/priority-cases.md")) },
@@ -77,11 +90,11 @@ for (const f of readdirSync(join(HERE, "src"))) {
 
 const tested = kits.some(k => k.docs.priority);
 const results = tested ? runTests(kits) : [];
-const failed = results.filter(r => !r.pass);
+const ran = results.filter(r => !r.skip), failed = ran.filter(r => !r.pass);
 
 // ---------- 4. One self-contained page ----------
 
-const script = [["src", "logic.js"], ["src", "start.js"], ["src", "start-screens.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+const script = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
   `(() => {\n${text(join(HERE, dir, f))
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
     .replace(/^export (function|const) (\w+)/gm, (_, kind, name) => (kind === "function" ? `window.PACT.${name} = ${name};\nfunction ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`).join("\n");
@@ -89,12 +102,12 @@ const inline = s => s.replaceAll("</script", "<\\/script").replaceAll("<!--", "<
 const page = text(join(HERE, "src/index.html"))
   .replace("/*STYLE*/", () => text(join(HERE, "src/style.css")))
   .replace("/*KITS*/", () => JSON.stringify(kits).replaceAll("<", "\\u003c"))
-  .replace("/*EXAMPLE*/", () => JSON.stringify(json(join(HERE, "content/start-example.json"))).replaceAll("<", "\\u003c"))
+  .replace("/*EXAMPLE*/", () => JSON.stringify({ ...json(join(HERE, "content/start-example.json")), common: json(join(HERE, "content/common.json")) }).replaceAll("<", "\\u003c"))
   .replace("/*SCRIPT*/", () => inline(script));
 
 console.log("\nPACT prototype\n");
 console.log(`Examples loaded: ${kits.length} (${folders.join(", ")})`);
-console.log(tested ? `Self-test: ${results.length - failed.length} of ${results.length} checks pass` : "Self-test: not run, because the example that holds the test cases was not chosen.");
+console.log(tested ? `Self-test: ${ran.length - failed.length} of ${ran.length} checks pass (${results.length - ran.length} lines listed as not tested here)` : "Self-test: not run, because the example that holds the test cases was not chosen.");
 for (const r of failed) console.log(`  FAIL  ${r.group} | ${r.name}\n        got:  ${r.got}\n        want: ${r.want}`);
 console.log(topicHits.length ? `Topic words in prototype/src: ${topicHits.length}` : `Topic words in prototype/src: none (${words.size} words checked)`);
 for (const h of topicHits) console.log("  " + h);

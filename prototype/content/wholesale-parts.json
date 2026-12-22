@@ -1,0 +1,37 @@
+{
+  "note": "Made-up. A value that starts with @ is read from this sample's demo-data.json at build time, so no figure is typed twice.",
+  "dashboard": {
+    "overall": "@overall", "responded": "@participation.responded", "invited": "@participation.invited",
+    "areas": [
+      { "id": "ordering", "label": "Ordering", "score": "@areas.ordering", "validResponses": 22 },
+      { "id": "delivery", "label": "Delivery", "score": "@areas.delivery", "validResponses": 19 },
+      { "id": "returns", "label": "Returns", "score": "@areas.returns", "validResponses": "@returnsValidResponses" }
+    ],
+    "groups": [ { "id": "management", "label": "Management", "score": "@groups.management", "count": 6 }, { "id": "staff", "label": "Staff", "score": "@groups.staff", "count": 18 } ],
+    "tryCounts": [null, 6, 12],
+    "checks": [
+      { "id": "group-sizes", "label": "Both groups are large enough", "note": "6 and 18 people answered." },
+      { "id": "question-overlap", "label": "Both groups answered the same questions", "note": "All 24 saw the same list." },
+      { "id": "scoring", "label": "Both groups were scored the same way", "note": "Same scale, same version." }
+    ],
+    "change": { "claimed": "@changeShownInReference" },
+    "followUp": { "measure": "@followUp.measure", "before": "@followUp.baseline", "after": "@followUp.afterThreeMonths" },
+    "knowledge": { "share": "@knowledgeExample.share", "statement": "@knowledgeExample.statement", "target": "@knowledgeExample.procedureTarget", "count": "15 of 22 valid responses", "question": "Question 6.3 (made up): \"How long does a return take to be credited?\"", "source": "Returns procedure, section 4.2 (made up): credit within 48 hours", "hypothesis": "Nobody clearly owns the returns queue.", "option": "Review the queue every day.", "notYet": "Real volumes, costs and processing times are needed before anyone estimates savings." }
+  },
+  "plan": {
+    "goal": "Get returns credited sooner",
+    "tasks": [
+      { "id": "t1", "source": "import", "text": "Log every pickup on the returns checklist", "owner": "Drivers", "when": { "amount": 0, "unit": "days" } },
+      { "id": "t2", "source": "library", "text": "Review the open credit queue", "owner": "Returns lead", "when": { "amount": 2, "unit": "hours" } },
+      { "id": "t3", "source": "own", "text": "Send credits older than 48 hours to the parts manager", "owner": "Returns lead", "when": { "amount": 7, "unit": "days" } },
+      { "id": "t4", "source": "own", "text": "Check a new sample of returns", "owner": "Parts director", "when": { "amount": 3, "unit": "months" },
+        "suggestion": { "text": "Check 10 returns again, picked the same way, and count how many were credited within 48 hours", "why": "The same count as last time makes the two results easy to compare." } }
+    ],
+    "library": [ { "text": "Name one owner for the returns queue", "owner": "Parts director", "when": { "amount": 1, "unit": "days" } }, { "text": "Post the returns procedure at the counter", "owner": "Returns lead", "when": { "amount": 3, "unit": "days" } } ],
+    "import": { "file": "returns-checklist.csv (made up)", "columns": [["Task", "What to do"], ["Who", "Owner"], ["Days", "When"]], "rows": [
+      { "text": "Photograph each returned part", "owner": "Drivers", "when": { "amount": 1, "unit": "days" }, "status": "new" },
+      { "text": "Log every pickup on the returns checklist", "owner": "Drivers", "when": { "amount": 0, "unit": "days" }, "status": "duplicate" },
+      { "text": "", "owner": "Counter staff", "when": { "amount": 2, "unit": "days" }, "status": "invalid" } ] },
+    "draft": { "text": "Count credits posted within 48 hours every week", "owner": "Returns lead", "when": { "amount": 1, "unit": "weeks" }, "why": "It shows progress between the two samples." }
+  }
+}

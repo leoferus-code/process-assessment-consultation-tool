@@ -10,6 +10,7 @@ function matches(test, raw) {
   return Object.entries(test).every(([op, want]) => {
     const n = asNumber(raw);
     switch (op) {
+      case "not": return String(raw) !== String(want);
       case "eq": return raw !== null && raw !== undefined && String(raw) === String(want);
       case "in": return raw !== null && raw !== undefined && want.map(String).includes(String(raw));
       case "gte": return n !== null && n >= want;
@@ -89,13 +90,19 @@ export function priority(items, ratings, order) {
     const reasons = order.tiers.filter(t => holds(t.when, { item, answers, gap })).map(t => ({ tier: t.tier, why: t.label || describe(t.when) }));
     if (reasons.length) ranked.push({ id: item.id, item, index, answers, gap, tier: Math.min(...reasons.map(r => r.tier)), reasons });
   });
+  return ranked.sort(byUrgency(order));
+}
+
+// Puts ranked entries in order. The list of people and each person's own page both use this,
+// so the lead item can never differ between them.
+export function byUrgency(order) {
   const read = (entry, field) => {
     if (field === "gap") return entry.gap;
     if (field === "order") return entry.item.order ?? entry.index;
     if (field.startsWith("answer.")) return entry.answers[field.slice(7)] ?? null;
     throw new Error(`Unknown tie-break "${field}"`);
   };
-  return ranked.sort((a, b) => {
+  return (a, b) => {
     if (a.tier !== b.tier) return a.tier - b.tier;
     for (const { field, order: way } of order.ties) {
       const x = read(a, field), y = read(b, field);
@@ -105,7 +112,7 @@ export function priority(items, ratings, order) {
       return way === "desc" ? y - x : x - y;
     }
     return a.index - b.index;
-  });
+  };
 }
 
 // ---------- Group privacy ----------
@@ -270,4 +277,124 @@ export const canClaimChange = (action, visit) => Boolean(action.baseline?.of && 
 export function decideSuggestion(task, suggestion, decision) {
   const history = [...(task.history || []), { suggestion, decision }];
   return decision === "accept" ? { ...task, text: suggestion, original: task.original ?? task.text, history } : { ...task, history };
+}
+
+// ---------- Questions a person sees ----------
+
+// stage and scope are optional. A stage can hide questions or use other wording.
+export function questionsFor(kit, { stage, scope, perspective } = {}) {
+  return (kit.items || [])
+    .filter(i => !(i.hiddenAt || []).includes(stage) && (!i.scopes || !scope || i.scopes.includes(scope)) && (!i.perspectives || !perspective || i.perspectives.includes(perspective)))
+    .map(i => ({ ...i, text: i.textAt?.[stage] || i.text }));
+}
+export function scaleOf(kit, item) {
+  if (!item.scale && item.type === "text") return null;
+  const scales = kit.scales || [];
+  return scales.find(s => s.id === item.scale) || (item.type ? null : scales.find(s => s.default)) || null;
+}
+
+// ---------- Scores (projects that have weights and score levels) ----------
+
+const percent = (got, max) => (max ? (100 * got) / max : null);
+export const levelRule = kit => ruleOf(kit, "band", r => (r.appliesTo || []).includes("overall"));
+// The unrounded score decides the level. The first level listed is the best one.
+export function levelOf(rule, score) {
+  return score === null || !rule ? null : rule.bands.find(b => (b.from !== undefined ? score >= b.from : score < b.below)).band;
+}
+
+export function scoreOne(kit, answers, stage) {
+  const rule = levelRule(kit), items = questionsFor(kit, { stage });
+  const missing = items.filter(i => answers[i.id] === undefined || answers[i.id] === null).map(i => i.id);
+  if (!rule || missing.length) return { complete: false, missing, questions: items.length, overall: null, level: null, sections: [], teams: [], reasons: [], fixes: [] };
+  const optionOf = i => scaleOf(kit, i).options.find(o => o.value === answers[i.id]);
+  const top = i => Math.max(...scaleOf(kit, i).options.map(o => o.points ?? 0));
+  const share = list => percent(list.reduce((n, i) => n + (optionOf(i).points ?? 0), 0), list.reduce((n, i) => n + top(i), 0));
+  const measured = (list, extra) => { const score = share(list); return { ...extra, score, level: levelOf(rule, score) }; };
+  const sections = kit.sections.map(s => measured(items.filter(i => i.section === s.id), { id: s.id, name: s.name, weight: s.weight })).filter(s => s.score !== null);
+  const teams = (kit.organization?.teams || []).map(t => measured(items.filter(i => i.team === t.id), { id: t.id, name: t.label })).filter(t => t.score !== null);
+  const overall = sections.reduce((n, s) => n + s.score * s.weight, 0) / sections.reduce((n, s) => n + s.weight, 0);
+
+  let level = levelOf(rule, overall);
+  const order = rule.bands.map(b => b.band), reasons = [];
+  for (const cap of (kit.rules || []).filter(r => r.kind === "cap" && r.enabled !== false)) {
+    const { item, answer, measure, band } = cap.when.any;
+    const hits = measure ? { [measure]: { team: teams, section: sections }[measure] }[measure].filter(m => m.level === band).map(m => m.name)
+      : items.filter(i => holds({ item }, { item: i, answers: {}, gap: null }) && matches(answer, answers[i.id])).map(i => i.id);
+    if (!hits.length) continue;
+    reasons.push({ rule: cap.id, explain: cap.explain, because: hits, changed: order.indexOf(level) < order.indexOf(cap.then.bestBand) });
+    if (order.indexOf(level) < order.indexOf(cap.then.bestBand)) level = cap.then.bestBand;
+  }
+
+  const sort = ruleOf(kit, "sort", r => r.target === "fixes");
+  const fixes = !sort ? [] : items.filter(i => matches(sort.where.answer, answers[i.id])).map(i => {
+    const s = sections.find(x => x.id === i.section), size = items.filter(x => x.section === i.section).length;
+    const prefix = (kit.content || []).find(c => c.type === "fix-prefix" && c.forAnswer === answers[i.id]);
+    return { id: i.id, mustHave: i.mustHave === true, order: i.order, pointsLost: (s.weight / size) * (1 - (optionOf(i).points ?? 0) / top(i)), text: `${prefix ? prefix.text + " " : ""}${i.fixAt?.[stage] || i.fix}` };
+  }).sort((a, b) => {
+    for (const k of sort.keys) {
+      if (k.onlyWhen && !Object.entries(k.onlyWhen).every(([f, v]) => a[f] === v && b[f] === v)) continue;
+      const d = k.order === "true-first" ? b[k.field] - a[k.field] : k.order === "desc" ? b[k.field] - a[k.field] : a[k.field] - b[k.field];
+      if (Math.abs(d) > 1e-9) return d;
+    }
+    return 0;
+  });
+  return { complete: true, missing, questions: items.length, overall, level, sections, teams, reasons, fixes };
+}
+
+// Which submission counts as the official one, from the template's "select" rule.
+export function officialOf(kit, responses) {
+  const rule = ruleOf(kit, "select");
+  const from = rule ? responses.filter(r => r.role === rule.from.role) : [];
+  return from.sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+}
+
+// ---------- Analysis briefs: one set of numbers, different decisions ----------
+
+// figures: { areas: [{ id, label, score, validResponses }], groups: [{ id, label, score, count }], checks: { name: true or false } }
+export function runBrief(brief, figures) {
+  return (brief.rules || []).map(rule => {
+    if (rule.kind === "flag" && rule.scope === "section") {
+      const tests = rule.when.all, scoreTest = tests.find(p => p.score).score, countTest = tests.find(p => p.validResponses).validResponses;
+      return { rule, kind: "areas", scoreTest, countTest, areas: figures.areas.map(a => ({
+        ...a, status: !matches(scoreTest, a.score) ? "clear" : a.validResponses === null ? "count-missing" : matches(countTest, a.validResponses) ? "flagged" : "too-few",
+      })) };
+    }
+    if (rule.kind === "gap" && rule.between === "groups") {
+      const sorted = [...figures.groups].sort((a, b) => b.score - a.score), gap = sorted[0].score - sorted.at(-1).score;
+      const level = [...rule.levels].sort((a, b) => b.gap - a.gap).find(l => gap >= l.gap) || null;
+      const unchecked = (rule.checkFirst || []).filter(c => figures.checks[c] !== true);
+      return { rule, kind: "groups", gap, high: sorted[0], low: sorted.at(-1), level, unchecked, status: !level ? "clear" : unchecked.length ? "check-first" : "flagged" };
+    }
+    throw new Error(`No way to run a "${rule.kind}" rule in a brief`);
+  });
+}
+
+// A change needs a baseline, dates and a unit. Until then it is not shown as a number.
+export function changeCard(change) {
+  const missing = ["baseline", "from", "to", "unit"].filter(k => !change?.[k]);
+  return missing.length ? { available: false, missing } : { available: true, missing };
+}
+// "6 of 10" then "8 of 10". Never called a trend, never given a cause.
+export function sampleChange(before, after) {
+  const read = t => { const m = String(t).match(/^(\d+) of (\d+)$/); return { met: Number(m[1]), of: Number(m[2]) }; };
+  const a = read(before), b = read(after);
+  return { from: percent(a.met, a.of), to: percent(b.met, b.of), points: Math.round(percent(b.met, b.of) - percent(a.met, a.of)), small: a.of < 30 || b.of < 30 };
+}
+
+// ---------- Is this template sound? (the owner sees the answer in plain words) ----------
+
+export const SHARED_SECTIONS = ["schema", "id", "version", "status", "note", "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items", "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions", "content", "modules"];
+const RULE_KINDS = ["band", "cap", "select", "sort", "tier", "flag", "gap", "require", "suppress"];
+export function validateTemplate(t) {
+  const out = [];
+  for (const k of Object.keys(t)) if (!SHARED_SECTIONS.includes(k)) out.push(`"${k}" is not one of the shared sections. Move it into one of them.`);
+  const ids = (t.items || []).map(i => i.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) out.push(`Two questions share the id "${id}". Each needs its own.`);
+  for (const rule of t.rules || []) {
+    if (!RULE_KINDS.includes(rule.kind)) out.push(`The rule "${rule.id}" uses a kind PACT doesn't know: "${rule.kind}".`);
+    if (!rule.explain) out.push(`The rule "${rule.id}" has no plain sentence that explains it.`);
+  }
+  for (const i of t.items || []) if (i.section && !(t.sections || []).some(x => x.id === i.section)) out.push(`Question ${i.id} names a section that doesn't exist.`);
+  if (t.privacy?.minGroup !== undefined && !(Number.isInteger(t.privacy.minGroup) && t.privacy.minGroup >= PRIVACY_FLOOR)) out.push(`The smallest group must be ${PRIVACY_FLOOR} or more.`);
+  return out;
 }

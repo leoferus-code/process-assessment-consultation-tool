@@ -1,0 +1,14 @@
+{
+  "note": "Made-up comments. Nobody wrote these.",
+  "rounds": [
+    { "label": "Spring round", "count": 7, "themes": [
+      { "name": "A named person to ask", "count": 6, "quote": "Having one person I could ask anything made the first week easy." },
+      { "name": "Logins took too long", "count": 5, "quote": "I waited days for a login I needed on day one." },
+      { "name": "Too much on the first day", "count": 2, "quote": "HIDDEN QUOTE SPRING" } ] },
+    { "label": "Fall round", "count": 9, "themes": [
+      { "name": "A named person to ask", "count": 7, "quote": "My buddy checked on me every morning." },
+      { "name": "Logins took too long", "count": 1, "quote": "HIDDEN QUOTE FALL" },
+      { "name": "Unclear who approves time off", "count": 5, "quote": "Three people gave me three different answers." } ] },
+    { "label": "Pilot round", "count": 3, "themes": [ { "name": "First-week schedule", "count": 3, "quote": "HIDDEN QUOTE PILOT" } ] }
+  ]
+}

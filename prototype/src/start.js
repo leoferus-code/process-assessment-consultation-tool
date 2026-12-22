@@ -74,15 +74,31 @@ export function toAnswers(t) {
   return a;
 }
 
+// Takes the settings that Build can add off a saved template, checking each one. What is left must be the five answers.
+function takeSettings(t) {
+  const out = [], take = (setting, value, label, more) => out.push({ way: "file", setting, value, label: `From your saved file: ${label}`, ...more }), words = v => typeof v === "string" && v.length > 0;
+  const n = t.privacy?.minGroup;
+  if (Number.isInteger(n) && n >= 2 && n <= 50) { take("minGroup", n, `smallest group shown is ${n}`); delete t.privacy.minGroup; if (!Object.keys(t.privacy).length) delete t.privacy; }
+  const intro = t.content?.find(c => c.id === "intro" && c.type === "intro" && Object.keys(c).length === 3);
+  if (intro && words(intro.text)) { take("intro", intro.text, "welcome note"); t.content = t.content.filter(c => c !== intro); if (!t.content.length) delete t.content; }
+  if (words(t.identity.disclaimer)) { take("disclaimer", t.identity.disclaimer, "note on every report"); delete t.identity.disclaimer; }
+  const m = t.modules?.length === 1 && t.modules[0];
+  if (m && /^[a-z-]+$/.test(m.id) && m.enabled === true && words(m.version) && Object.keys(m).length === 3) { take("addon", m.version, "add-on", { id: m.id }); delete t.modules; }
+  const s = t.scales?.[0];
+  if (s?.id === "rating" && s.options.length && s.options.every((o, i) => o.value === String(i + 1) && words(o.label) && Object.keys(o).length === 2)) { take("ratings", s.options, "what the ratings mean"); s.options = []; }
+  return out;
+}
+
 // Reads a saved file. It is accepted only if writing it out again gives exactly the same template,
 // so a damaged file, or one with settings this screen would drop, is refused instead of half-loaded.
 export function readFile(text) {
   let t;
   try { t = JSON.parse(text); } catch { return { problem: "This isn't a PACT project file, or it's damaged. Nothing was loaded." }; }
   try {
+    const changes = takeSettings(t);
     if (/^my-[a-z0-9-]+$/.test(t.id)) {
       const answers = toAnswers(t);
-      if (JSON.stringify(toTemplate(answers, t.id)) === JSON.stringify(t)) return { answers, id: t.id };
+      if (JSON.stringify(toTemplate(answers, t.id)) === JSON.stringify(t)) return { answers, id: t.id, changes };
     }
   } catch { /* falls through to the same plain message */ }
   return { problem: "This file wasn't made by Start from scratch, or it was changed since. Nothing was loaded." };
