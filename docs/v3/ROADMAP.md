@@ -61,6 +61,8 @@ flowchart LR
 
 ## Phase 2: The common foundation
 
+**Build order, progress and estimate:** `docs/v3/phase-2/PLAN.md`.
+
 **Goal.** One engine, with no topic words, that reproduces VMPI exactly and runs an unscored project.
 
 **Work packages:**

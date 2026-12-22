@@ -1,0 +1,13 @@
+// The one calculation service. Every screen, report, export and AI request calls these functions.
+// The same input always gives the same output. There is no host, no screen code and no AI in this folder.
+export * from "./types.ts";
+export * from "./conditions.ts";
+export * from "./privacy.ts";
+export * from "./priority.ts";
+export * from "./template.ts";
+export * from "./compare.ts";
+export * from "./actions.ts";
+export * from "./scores.ts";
+export * from "./teams.ts";
+export * from "./briefs.ts";
+export * from "./codes.ts";

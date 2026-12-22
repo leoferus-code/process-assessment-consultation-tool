@@ -1,4 +1,4 @@
-# Runs the modularity and privacy checks on every change. Reads only; changes nothing.
+# Runs every check on every change: modularity, privacy, types, engine tests and the prototype's self-test. Changes nothing.
 # On GitHub the private client word list is not available, so the privacy check runs its patterns only.
 name: Checks
 
@@ -16,8 +16,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Modularity check
         run: node tools/check-modularity.mjs
       - name: Privacy check
         run: node tools/check-privacy.mjs
+      - name: Install the type checker
+        run: npm ci --ignore-scripts
+      - name: Type check
+        run: npm run check:types
+      - name: Engine and example tests
+        run: npm test
+      - name: Prototype self-test
+        run: npm run prototype

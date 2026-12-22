@@ -5,7 +5,7 @@
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
 - **Phase 1 is finished.** **Ricardo approved Phase 1 on December 21, 2026.** One part, a test with a first-time person, is on hold until before Phase 3.
-- **The real tool does not exist yet.** Phase 1 makes a clickable prototype and written specifications only.
+- **Phase 2 has started.** The part that calculates scores is built, and matches the original VMPI tool. There is no real sign-in, database or website yet.
 - **Every decision is made.** None are open (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
 
@@ -53,11 +53,10 @@
 
 ## Next step
 **Phase 2: the foundation.** Real sign-in, real data, and scores that match the original VMPI tool exactly.
-- It starts when Ricardo says go.
-- It needs access to the private repository.
+- Ricardo reviews the plan and chooses the sign-in library.
+- Then come the template checker, the database, sign-in and privacy.
+- Nothing goes online without Ricardo's yes.
 - The first-time owner test must be done before Phase 3.
-- Still no real building, sign-in or deployment.
-- Phase 1 ends with Ricardo's review.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo

@@ -10,9 +10,9 @@ const bad = (name, detail, fix) => results.push({ pass: false, name, detail, fix
 const run = cmd => { try { return execSync(cmd, { stdio: ["ignore", "pipe", "ignore"], timeout: 15000 }).toString().trim(); } catch { return null; } };
 
 // Node.js
-const major = Number(process.versions.node.split(".")[0]);
-major >= 20 ? ok("Node.js", "version " + process.versions.node)
-  : bad("Node.js", "version " + process.versions.node + " is too old", "Install Node.js LTS (20 or newer) from nodejs.org.");
+const [major, minor] = process.versions.node.split(".").map(Number);
+major > 22 || (major === 22 && minor >= 18) ? ok("Node.js", "version " + process.versions.node)
+  : bad("Node.js", "version " + process.versions.node + " is too old", "Install Node.js LTS (24 is best; 22.18 is the oldest that works) from nodejs.org.");
 
 // npm
 const npm = run("npm --version");

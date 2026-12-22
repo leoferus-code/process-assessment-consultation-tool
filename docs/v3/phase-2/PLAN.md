@@ -1,0 +1,115 @@
+# Phase 2 plan: the common foundation
+
+**Status:** first deliverable ready. Waiting for Ricardo's review.
+**Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
+
+## What Phase 2 makes
+One engine, with no topic words, that gives the original VMPI scores exactly, keeps real data safely, and lets the right people in. **You won't see new screens.** The real screens come in Phase 3. The prototype stays as the picture of what we are building.
+
+```mermaid
+flowchart LR
+  A["1 to 4<br/>Scores, templates<br/>and building blocks"] --> B["5 to 8<br/>Database, versions,<br/>sign-in and privacy"]
+  B --> C["9 to 13<br/>Add-ons, export,<br/>separate copies"]
+  C --> D["14 to 16<br/>Word check, sandbox,<br/>final match"]
+  D --> G{"Ricardo's<br/>review"}
+```
+
+**In words:** first the scores and templates, then the database, sign-in and privacy, then add-ons and separate copies, then a private test site and the final match. It ends with your review.
+
+## Time
+- **My work left: about 2 to 4 hours.** This is my judgment, not measured. The older guess for all of Phase 2 was 6 to 15 hours.
+- **Your time: about 2 hours,** in short reviews.
+- The largest unknowns are sign-in and server privacy (steps 7 and 8). I would not rush those.
+
+## The steps, in build order
+The number in brackets is the package number in the roadmap. "Gate" marks what was added at the Phase 1 gate.
+
+### 1. One calculation service [6]. Built.
+- **Done means:** every calculation is in one place, in TypeScript, with no host and no screen code. Screens, reports and exports all use it.
+- **Now:** it is in `engine/src`. The prototype uses this same copy, so there are not two versions.
+- **Left:** connect exports when they exist (step 12).
+
+### 2. VMPI match, scores and codes [8, first part]. Built.
+- **Done means:** the 14 scoring tests and the report privacy tests pass, and the engine gives the same answers as the frozen original.
+- **Now:** all 14 pass, including the three about results codes. The private comparison found no differences.
+- **The VMPI example already covered:** the wording, team reports, plan owners, and 11 of the 14 tests.
+- **Left:** the same match through the real server (step 16).
+
+### 3. Template format and validator [2], with the five neutral additions [Gate, D36]
+- **Done means:** a broken template is refused, with a plain message beside the setting that is wrong. Every kit passes. Adding a kit changes no engine file.
+- **The five additions:**
+  1. what each role may see, as data
+  2. a label for each priority level
+  3. one shape for sample data
+  4. what each task-list card counts
+  5. a welcome note
+- **The VMPI example covers in part:** it has a welcome note, and says in sentences what each role may see. Sentences can't be enforced, so they become data.
+
+### 4. The four building blocks [1]
+- **Done means:** project, collection with answers, comparison, and finding with action each have one written shape, checked on the way in. All four public kits fit them.
+- **The VMPI example covers in part:** places, answers, results and an action plan, in the prototype's own shapes.
+
+### 5. Provider connections [7]
+- **Done means:** the database, files, sign-in, scheduled work and AI each sit behind a small connector. The same tests pass on Cloudflare's database and on SQLite. Files and AI are empty slots for now (D32, D33).
+
+### 6. Versioned answers [5]
+- **Done means:** every result records its template and version. A rule change never rewrites an old result. The six reasons for a missing answer stay apart.
+- **Now:** results codes from the live tool are read as version 1.0.0.
+
+### 7. Sign-in and permissions [4]
+- **Done means:** people sign in through the chosen library, with two-step sign-in for owners. The server decides what each person gets. Tests ask for hidden things directly, not only through a screen, and are refused.
+- **First:** your yes to the library. See `SIGN-IN.md`.
+
+### 8. Privacy on the server, with the same-answer rule [Gate, D35]
+- **Done means:** the six D35 rules run on the server. When everyone in a group gives the same answer, it shows only if the group is at least twice the smallest size. Averages must not give it away either. Several filters used one after another reveal nobody.
+- **A choice for you when we get there:** the original VMPI reports do show such answers for teams of two or three. With the new rule, PACT hides them. The scores stay the same, but those reports would show less than the original. I recommend keeping the new rule.
+
+### 9. Add-ons [3]
+- **Done means:** an add-on declares what it needs, its settings and what it produces. Turning it off is safe, and old reports still open.
+
+### 10. Templates carry no private data [12]
+- **Done means:** exporting a template with answers, passwords, assignments or access in the project gives a file with none of them. A test plants each one and looks for it.
+
+### 11. A project with no scores works [9]
+- **Done means:** the onboarding example collects comments and shows themes, with a smallest group of 5, and no score or color anywhere.
+- **Now:** the engine invents no score for it. The server part is left.
+
+### 12. Old behavior stays [11]
+- **Done means:** new features stay off when their settings are missing. Old reports and drafts are kept. Export, bring back and undo give the same results as before.
+
+### 13. Separate copies from one engine [14]
+- **Done means:** one step makes a copy from the engine and a template. Each copy records its engine version. Two copies run side by side, and a test proves neither can see the other.
+
+### 14. Word check [10]
+- **Done means:** no example words in the engine, and the engine's tests pass with every kit removed.
+- **Now:** both are true today, and run on every change.
+- **To fix here:** the check finds "store" inside "restore". The database code will need that word, so the check should look for whole words.
+
+### 15. A private sandbox [13]
+- **Done means:** PACT runs on its own Cloudflare names, `pact-sandbox` and `pact-sandbox-db`, with made-up data only.
+- **Needs your yes first.** I create no account and publish nothing before that.
+
+### 16. The final VMPI match, and your review [8, last part]
+- **Done means:** the three made-up dealers and the dashboard demo match the original through the real server, in both places. Then the gate below.
+
+## The gate
+1. Every VMPI score matches the original exactly.
+2. The word check finds nothing.
+3. The onboarding example runs.
+4. A broken template is refused clearly.
+5. You approve.
+
+**Not part of Phase 2:** the first-time owner test. It must be done before Phase 3 (D37).
+
+## Checks before every commit
+- `npm run check:privacy`
+- `npm run check:modularity`
+- `npm run check:types`
+- `npm test`
+- `npm run prototype`
+
+## Where things are
+- `engine/src`: the calculations. `engine/tests`: tests with a made-up subject.
+- `kits/<name>/tests`: each example's own tests. They read that kit's `expected-results.md`, and fail if a line has no test.
+- `kits/vmpi/results-code.json`: how the original writes a results code, as data.
+- The private comparison with the original stays outside this repository.

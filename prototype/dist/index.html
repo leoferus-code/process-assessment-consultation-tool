@@ -163,41 +163,41 @@ pre{max-height:340px;overflow:auto;background:#04102A;border:1px solid var(--lin
 <script id="example" type="application/json">{"note":"Made-up example text for Start from scratch. It lives here, as data, so the prototype's code stays free of topics.","hints":{"topic":"For example: our volunteer program","decision":"For example: what to change before spring","roles":["For example: team lead","For example: volunteer"],"sides":["For example: coach","For example: player"],"questions":["For example: What almost made you stop coming?"]},"answers":{"topic":"Community garden volunteers","decision":"What to change before spring, so more people stay","who":"anon","names":["",""],"how":"words","questions":["What keeps you coming back?","What almost made you stop coming?"],"after":["themes","again"],"verbatim":{"who":"","how":"","after":""}},"common":{"note":"Canned text for the simulated helper, GitHub edit and add-on. No AI runs.","helper":{"setting":"Welcome note","requests":[{"id":"friendly","ask":"Make the start of the form friendlier.","setting":"intro","text":"Thank you for taking part. Answer from your own experience. There are no wrong answers.","does":"Adds this welcome note at the start of every form."},{"id":"safer","ask":"I'm worried people won't be honest. Can you help?","setting":"minGroup","text":"People are more honest when they can't be picked out. I suggest waiting for one more person before showing a group's results.","does":"Raises the number of people needed by one."},{"id":"names","ask":"Show me who gave each answer.","setting":null,"text":"I can't do that. PACT keeps small groups hidden, and no request to an AI can change it.","does":"Nothing. This shows where the helper has to stop."}]},"file":{"setting":"Note on every report","text":"For discussion only. Not a performance review.","good":"Adds one line to the bottom of every report.","bad":"Adds a setting and a rule that PACT has never heard of."},"addon":{"id":"waiting-time-chart","name":"Waiting-time chart","version":"1.2.0","does":"Groups open items by how long they have waited.","needs":["Action records with a start date","PACT 3.0 or later"],"may":["Read action titles and dates"],"mayNot":["Read answers, comments or names","Change anything","Send anything out"],"tests":["Runs on made-up data","Shows an empty chart when there are no actions","Hides nothing a reader needs without color","Works with every sample project"],"undo":"One step. The chart goes away. Your answers, plans and reports stay.","bars":[["Under 1 day",6],["1 to 2 days",3],["Over 2 days",2]]}},"setup":{"note":"Words for the setup, update and AI screens. Everything here is pretend: no account, password, key or payment is ever asked for.","host":"Ricardo","modes":[{"id":"own","name":"Your own computer or server","plain":"PACT runs on a machine you control.","good":"Your data stays on your own machine.","hard":"You keep it running and make the backups. Other people can't reach it until someone sets up a safe way in.","who":["You","You","You","You"],"pay":"Nothing extra, if you already have the machine.","steps":["Download PACT to the machine.","Open the setup page on that machine.","Choose \"this machine\". PACT checks that it has room and stays on.","Choose an AI, or carry on without one.","Make the first sign-in. It belongs to you.","Pick a sample to start from, or start from scratch.","Look at a private preview. Only you can open it."],"checks":[["good","There is room for the data"],["good","Backups have a place to go"],["watch","Only you can reach it. Other people need a safe way in first."]]},{"id":"host","name":"Hosted by @host","plain":"@host runs a separate copy just for you.","good":"The least work for you.","hard":"@host holds your data, so you both sign a written agreement first.","who":["@host","@host","You and @host","You decide, @host does it"],"pay":"Whatever the agreement says.","steps":["Ask @host for your own copy.","Open the private setup page you are sent.","Read and sign the hosting agreement. Nothing is set up before that.","Choose an AI, or carry on without one. The AI account must be yours.","Make the first sign-in. It belongs to you.","Pick a sample to start from, or start from scratch.","Look at a private preview. Only you can open it."],"checks":[["good","Your copy is separate from every other client's"],["good","Backups are on"],["good","The agreement is signed"]]},{"id":"cloud","name":"Your own cloud account","plain":"PACT runs online, in an account you own.","good":"People can reach it from anywhere, and it stays yours.","hard":"You own the account and the bill. You need a company that offers this, such as Cloudflare.","who":["Your cloud company","You","You","You"],"pay":"Your cloud company may charge. Check its prices before you start.","steps":["Make your own copy of PACT.","Open the setup page.","Connect your cloud account. PACT asks only for what it needs.","Choose an AI, or carry on without one.","Make the first sign-in. It belongs to you.","Pick a sample to start from, or start from scratch.","Look at a private preview. Only you can open it."],"checks":[["good","The account is connected"],["good","Backups have a place to go"],["watch","Look at your cloud company's prices before inviting people"]]}],"duties":["Keeps it running","Makes backups","Decides who gets in","Decides when to update"],"agreement":["Who can see your data, and when","How it is kept safe","How often it is backed up, and who can restore it","What happens if something goes wrong","How you get your data back, and when it is deleted, if you leave"],"updates":[{"id":"fix","version":"3.1.1","security":true,"changes":"Closes a hole that could let someone guess a private link.","results":"No. Every score and report stays the same.","backup":"PACT saves a backup first, by itself."},{"id":"new","version":"3.2.0","security":false,"changes":"Adds larger text on phone forms, and a new way to handle \"not sure\" answers.","results":"Yes, for new reports. Reports you already saved keep their old numbers.","backup":"PACT saves a backup first, by itself."}],"move":{"steps":["Make a full backup of the old copy.","Set up an empty new copy in the new place.","Load the backup into the new copy.","Connect the sign-in, AI and email again. Passwords and keys are never inside a backup.","Check the five things below.","Send people to the new address.","Keep the old copy, switched off, until you are sure."],"checks":[["Questions and rules","Same count, same wording, same version"],["Answers","Same number, including unanswered ones"],["Files and notes","Every one opens"],["Who can see what","Each role sees the same pages as before"],["Results","Every score and every hidden group is the same"]]}},"review":{"approved":true,"intro":"\u003cp>\u003cstrong>Approved by Ricardo on December 21, 2026: yes to all eight decisions.\u003c/strong> They are recorded as D30 to D37 in the decision list. The text below is kept as he read it.\u003c/p>\u003cp>For Ricardo. December 21, 2026. You can have this read aloud. You don't need any other document.\u003c/p>","sections":[{"title":"The short version","html":"\u003cp>Phase 1 is finished, except for one test that needs an outside person. You have a clickable prototype and written specifications. Nothing real has been built yet: no accounts, no server, no AI.\u003c/p>\u003cp>I recommend that you approve Phase 1 and move to Phase 2. There are eight decisions below. Each has my recommendation, so you can say yes to all eight, or stop at any one.\u003c/p>","decisions":[]},{"title":"What was built","html":"\u003cul>\u003cli>\u003cstrong>Start:\u003c/strong> begin from scratch with five questions, upload questions you already have, open a sample, or load a saved project.\u003c/li>\u003cli>\u003cstrong>Build:\u003c/strong> bring in a survey you already have, change settings, and approve add-ons.\u003c/li>\u003cli>\u003cstrong>Collect:\u003c/strong> forms made for a phone, with each side hidden from the other until release.\u003c/li>\u003cli>\u003cstrong>Discover:\u003c/strong> an overview, two views side by side, a coaching plan, scores, themes, and a dashboard that answers two different questions.\u003c/li>\u003cli>\u003cstrong>Act:\u003c/strong> one plan from four sources, and an honest look at whether it helped.\u003c/li>\u003cli>\u003cstrong>Setup:\u003c/strong> where a copy runs, updates, and moving a copy.\u003c/li>\u003cli>\u003cstrong>AI:\u003c/strong> three choices, and the exact list of what would be sent.\u003c/li>\u003cli>\u003cstrong>Your full instructor demo,\u003c/strong> with made-up people, a guided tour and a coaching plan.\u003c/li>\u003cli>\u003cstrong>Written specifications\u003c/strong> for templates, projects, privacy and hosting.\u003c/li>\u003c/ul>","decisions":[]},{"title":"How to open it","html":"\u003cp>This review is also inside the prototype, with buttons for each decision. It is linked at the top of Home.\u003c/p>\u003col>\u003cli>Open the folder named PACT on your Desktop.\u003c/li>\u003cli>Open the folder named prototype, then the one named dist.\u003c/li>\u003cli>Open the file named index. It opens in your browser.\u003c/li>\u003c/ol>\u003cp>It should also work without the internet, with plainer lettering. That was not tested.\u003c/p>","decisions":[]},{"title":"A 10-minute tour","html":"\u003col>\u003cli>\u003cstrong>Home, 1 minute.\u003c/strong> Press \"Start from scratch\", then \"Fill in an example\". Look at what is empty, left out, and still to decide.\u003c/li>\u003cli>\u003cstrong>The instructor sample, 3 minutes.\u003c/strong> Choose it in the Project menu. Open Discover and press \"Start the tour\". Follow the seven steps with the buttons at the bottom.\u003c/li>\u003cli>\u003cstrong>What comes first, 1 minute.\u003c/strong> Still in Discover, open \"What comes first\". Move a line up and see who it would affect. Don't save it.\u003c/li>\u003cli>\u003cstrong>The dashboard, 1 minute.\u003c/strong> Choose the wholesale sample and open Discover. Change how many people answered, and watch the advice change.\u003c/li>\u003cli>\u003cstrong>Privacy, 2 minutes.\u003c/strong> Choose the VMPI sample. Open Discover, then \"Five review tests\". In test 3, press each button and watch what stays hidden.\u003c/li>\u003cli>\u003cstrong>AI, 1 minute.\u003c/strong> Open the AI page. Choose \"Your own AI account\". Read what would be sent.\u003c/li>\u003cli>\u003cstrong>The self-test, 1 minute.\u003c/strong> Open \"Self-test\". Every check should pass.\u003c/li>\u003c/ol>","decisions":[]},{"title":"What was tested","html":"\u003cul>\u003cli>267 automatic checks, on the code and again on the finished page. The scoring matches the VMPI example's own list for ten of its fourteen tests.\u003c/li>\u003cli>The rules were broken on purpose many times, to prove the checks notice. Where they didn't, a check was added or a second safeguard was confirmed.\u003c/li>\u003cli>Every page was opened at phone size and desktop size, in one browser.\u003c/li>\u003c/ul>","decisions":[]},{"title":"What was not tested","html":"\u003cul>\u003cli>\u003cstrong>Nobody outside has used it.\u003c/strong> The first-time owner test is ready, but on hold.\u003c/li>\u003cli>\u003cstrong>No real phone, no screen reader, and no other browser.\u003c/strong> Only one browser, at two sizes.\u003c/li>\u003cli>\u003cstrong>No printing on paper,\u003c/strong> and no real email app.\u003c/li>\u003cli>\u003cstrong>Four VMPI scoring tests,\u003c/strong> and its report privacy tests. They need the private original, so they belong to Phase 2.\u003c/li>\u003cli>\u003cstrong>Nothing about real security.\u003c/strong> The prototype only shows how privacy will work. It doesn't protect anything.\u003c/li>\u003cli>\u003cstrong>The private list of client words was not on this computer,\u003c/strong> so the privacy check looked for patterns only.\u003c/li>\u003c/ul>","decisions":[]},{"title":"Decisions for you","html":"\u003cp>\u003c/p>","decisions":[{"no":1,"title":"Are the screens right?","html":"\u003cp>These screens become the plan for the real product.\u003c/p>\u003cp>\u003cstrong>I recommend:\u003c/strong> yes. You shaped them yourself as we went. Small changes stay cheap until Phase 3.\u003c/p>\u003cp>\u003cstrong>If you say no:\u003c/strong> tell me which page, and I'll change it before anything real is built.\u003c/p>"},{"no":2,"title":"Which parts go in the first version?","html":"\u003cp>\u003cstrong>I recommend:\u003c/strong> everything in the prototype except AI. That means forms, scores, comparison, coaching, overview, themes, dashboard questions, action plan, requests, and starting from a survey. AI, attachments, scheduled emails and a public add-on catalog come later.\u003c/p>\u003cp>\u003cstrong>Why:\u003c/strong> every sample needs these parts, and none of them needs AI.\u003c/p>\u003cp>\u003cstrong>The other choice:\u003c/strong> start with only what one client needs. That is faster, but you would have less to show.\u003c/p>"},{"no":3,"title":"Where should copies run first?","html":"\u003cp>\u003cstrong>I recommend:\u003c/strong> a cloud account first, then a client's own server. Copies you host yourself use the cloud version, so they come free with it.\u003c/p>\u003cp>\u003cstrong>Cost:\u003c/strong> PACT is free. Cloudflare has a free plan, but since September its free database stops with errors after a daily limit. For real clients, use the paid plan, from 5 dollars a month for each account.\u003c/p>\u003cp>\u003cstrong>Before you host anyone's data:\u003c/strong> you need a written agreement, checked by a lawyer.\u003c/p>"},{"no":4,"title":"Which AI connections, and when?","html":"\u003cp>\u003cstrong>I recommend:\u003c/strong> none until Phase 4. Then build the \"Explain this\" button first, with Claude as the first AI, made so others can be added. Connect to people's own AI apps after the first real pilot.\u003c/p>\u003cp>\u003cstrong>Why:\u003c/strong> PACT has to work fully without AI. The rules for AI apps also keep changing. Claude allows this kind of connection on all its plans today. For ChatGPT, the sources I found disagree.\u003c/p>"},{"no":5,"title":"What should it be built with?","html":"\u003cp>\u003cstrong>I recommend:\u003c/strong> TypeScript for the code, React for the screens, and Cloudflare for the first host. The same program would also run on a client's own server.\u003c/p>\u003cp>\u003cstrong>What this means for you:\u003c/strong> nothing you will see. It makes the product easier for any agent to continue, and it avoids being tied to one company.\u003c/p>"},{"no":6,"title":"Are these privacy rules right?","html":"\u003cul>\u003cli>The person who releases results can see both forms once both are sent.\u003c/li>\u003cli>A release is taken back if a form is reopened.\u003c/li>\u003cli>Themes show \"5 or more people\", never the exact number.\u003c/li>\u003cli>An AI sees one person's result only if names are switched on.\u003c/li>\u003cli>A project's official result may go to an AI, because it stands for the whole place.\u003c/li>\u003cli>New: if everyone in a group gives the same answer, it shows only when the group is at least twice the smallest size. Otherwise the result gives everyone away.\u003c/li>\u003c/ul>\u003cp>\u003cstrong>I recommend:\u003c/strong> yes to all six. The last one is new, and gets built and tested in Phase 2.\u003c/p>"},{"no":7,"title":"May I add five small fields to the shared template?","html":"\u003cp>They fix gaps the prototype found. Each one works for any subject:\u003c/p>\u003cul>\u003cli>what each role may see, as a list instead of a sentence\u003c/li>\u003cli>a short name for each level in \"what comes first\"\u003c/li>\u003cli>one shape for sample data\u003c/li>\u003cli>what each card in a task list counts\u003c/li>\u003cli>a welcome note at the start of a form\u003c/li>\u003c/ul>\u003cp>\u003cstrong>I recommend:\u003c/strong> yes. Without the first one, the real product can't enforce who sees what.\u003c/p>"},{"no":8,"title":"Move on without the outside test?","html":"\u003cp>\u003cstrong>I recommend:\u003c/strong> yes, start Phase 2 now. But run the first-time owner test before Phase 3 begins. Phase 2 builds the parts nobody sees, so the test can't change much of it. Phase 3 builds the screens, and there it matters.\u003c/p>\u003cp>\u003cstrong>The risk:\u003c/strong> you found several confusing spots yourself, and a newcomer would likely find more. The later we learn that, the more it costs to change.\u003c/p>"}]},{"title":"New estimate for Phases 2 to 5","html":"\u003cp>These are my judgment, not measured. Two kinds of time matter: mine, and yours.\u003c/p>\u003cp>\u003cstrong>What we learned:\u003c/strong> Phase 1 was guessed at 3 and a half to 6 working days. It took a little over 2 hours on the clock, including your reviews. The later phases won't go that fast. They have real sign-in, real data and real security, and mistakes there cost more.\u003c/p>\u003cul>\u003cli>\u003cstrong>Phase 2, the foundation:\u003c/strong> 6 to 15 hours of my work. About 2 hours of yours.\u003c/li>\u003cli>\u003cstrong>Phase 3, the real screens:\u003c/strong> 8 to 18 hours of mine. About 4 hours of yours.\u003c/li>\u003cli>\u003cstrong>Phase 4, advice, actions and AI:\u003c/strong> 8 to 20 hours of mine. About 3 hours of yours.\u003c/li>\u003cli>\u003cstrong>Phase 5, installing and a real pilot:\u003c/strong> 5 to 12 hours of mine. About 5 hours of yours.\u003c/li>\u003c/ul>\u003cp>\u003cstrong>In total:\u003c/strong> about 27 to 65 hours of my work, and about 14 of yours.\u003c/p>\u003cp>\u003cstrong>The calendar will be longer than that.\u003c/strong> The pilot has to wait for real people, and a security review and a lawyer take their own time. I can't estimate those.\u003c/p>\u003cp>\u003cstrong>The old plan\u003c/strong> said 50 to 109 agent days for everything.\u003c/p>\u003cp>\u003cstrong>Still unknown:\u003c/strong>\u003c/p>\u003cul>\u003cli>what your AI plan costs per month for this much work\u003c/li>\u003cli>what one client would be worth to you\u003c/li>\u003cli>how many clients you expect in the first year\u003c/li>\u003c/ul>","decisions":[]},{"title":"What happens after you decide","html":"\u003col>\u003cli>I write your decisions into the plan.\u003c/li>\u003cli>With your yes, I merge Phase 1 into main. The wiki then updates by itself.\u003c/li>\u003cli>Phase 2 starts when you say go. Its first tasks are the sign-in choice and the exact match with the VMPI scores. For that I need access to your private repository.\u003c/li>\u003c/ol>","decisions":[]}]}}</script>
 <script>window.PACT = {};
 (() => {
-// PACT shared logic. Every screen calls these functions; no screen keeps its own copy.
-// Nothing here names a topic. Words, scales, thresholds and orders all arrive from the template.
-// The same input always gives the same output. No AI is called or needed.
+// Conditions: the "when" part of a rule. An unknown condition stops with an error. It is never skipped quietly.
+                                                           
 
-// ---------- Conditions (the "when" part of a rule) ----------
+                                                                                                               
 
-const asNumber = v => (typeof v === "number" ? v : v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
+const asNumber = (v         )                => (typeof v === "number" ? v : v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
 
-function matches(test, raw) {
+window.PACT.matches = matches;
+function matches(test      , raw         )          {
   return Object.entries(test).every(([op, want]) => {
     const n = asNumber(raw);
     switch (op) {
       case "not": return String(raw) !== String(want);
       case "eq": return raw !== null && raw !== undefined && String(raw) === String(want);
-      case "in": return raw !== null && raw !== undefined && want.map(String).includes(String(raw));
-      case "gte": return n !== null && n >= want;
-      case "lte": return n !== null && n <= want;
-      case "gt": return n !== null && n > want;
-      case "lt": return n !== null && n < want;
+      case "in": return raw !== null && raw !== undefined && (want            ).map(String).includes(String(raw));
+      case "gte": return n !== null && n >= (want          );
+      case "lte": return n !== null && n <= (want          );
+      case "gt": return n !== null && n > (want          );
+      case "lt": return n !== null && n < (want          );
       default: throw new Error(`Unknown test "${op}"`);
     }
   });
 }
 
-// context: { item, answers: { perspectiveId: value or null }, gap: number or null }
-function holds(when, context) {
+window.PACT.holds = holds;
+function holds(when      , context         )          {
   return Object.entries(when).every(([key, value]) => {
     const answers = Object.values(context.answers);
     switch (key) {
-      case "all": return value.every(w => holds(w, context));
-      case "any": return value.some(w => holds(w, context));
-      case "item": return Object.entries(value).every(([field, want]) => context.item[field] === want);
-      case "anyPerspective": return answers.some(a => matches(value.answer, a));
-      case "allPerspectives": return answers.length > 0 && answers.every(a => matches(value.answer, a));
-      case "gap": return context.gap !== null && matches(value, Math.abs(context.gap));
+      case "all": return (value          ).every(w => holds(w, context));
+      case "any": return (value          ).some(w => holds(w, context));
+      case "item": return Object.entries(value                           ).every(([field, want]) => context.item[field] === want);
+      case "anyPerspective": return answers.some(a => matches((value                    ).answer, a));
+      case "allPerspectives": return answers.length > 0 && answers.every(a => matches((value                    ).answer, a));
+      case "gap": return context.gap !== null && matches(value        , Math.abs(context.gap));
       default: throw new Error(`Unknown condition "${key}"`);
     }
   });
@@ -205,28 +205,73 @@ function holds(when, context) {
 
 // Says a condition in words, so a reason can always be read aloud.
 window.PACT.describe = describe;
-function describe(when) {
-  const list = v => v.join(" or ");
-  const answer = t => t.eq !== undefined ? `${t.eq}` : t.in ? list(t.in) : t.lte !== undefined ? `${t.lte} or below` : t.gte !== undefined ? `${t.gte} or above` : "a matching value";
+function describe(when      )         {
+  const list = (v          ) => v.join(" or ");
+  const answer = (t      ) => t.eq !== undefined ? `${t.eq}` : t.in ? list(t.in) : t.lte !== undefined ? `${t.lte} or below` : t.gte !== undefined ? `${t.gte} or above` : "a matching value";
   return Object.entries(when).map(([key, value]) => {
     switch (key) {
-      case "all": return value.map(describe).join(", ");
-      case "any": return value.map(describe).join(", or ");
-      case "item": return Object.keys(value).map(k => `${k} item`).join(", ");
-      case "anyPerspective": return `at least one side answered ${answer(value.answer)}`;
-      case "allPerspectives": return `every side answered ${answer(value.answer)}`;
-      case "gap": return `a gap of ${answer(value)}`;
+      case "all": return (value          ).map(describe).join(", ");
+      case "any": return (value          ).map(describe).join(", or ");
+      case "item": return Object.keys(value          ).map(k => `${k} item`).join(", ");
+      case "anyPerspective": return `at least one side answered ${answer((value                    ).answer)}`;
+      case "allPerspectives": return `every side answered ${answer((value                    ).answer)}`;
+      case "gap": return `a gap of ${answer(value        )}`;
       default: return key;
     }
   }).join(", ");
 }
 
-// ---------- The one priority order (decision D22) ----------
+})();
+(() => {
+// Group privacy. These are safeguards, not settings: a template can ask for a larger group, never a smaller one.
+                                           
+
+const PRIVACY_FLOOR = window.PACT.PRIVACY_FLOOR = 2;
+const groupMinimum = window.PACT.groupMinimum = (kit          )         => Math.max(PRIVACY_FLOOR, kit.privacy?.minGroup || 0);
+
+                                                                                             
+                                                                                                   
+
+// Hides each group below the minimum, and then as many more as it takes that nobody can
+// work out a hidden group by subtracting the visible ones from the total.
+window.PACT.suppress = suppress;
+function suppress(groups         , minimum         )                                                                  {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0);
+  const hidden = new Set(groups.filter(g => g.count > 0 && g.count < floor));
+  const hiddenCount = () => [...hidden].reduce((sum, g) => sum + g.count, 0);
+  while (hidden.size && hiddenCount() < floor) {
+    const next = groups.filter(g => g.count > 0 && !hidden.has(g)).sort((a, b) => a.count - b.count)[0];
+    if (!next) break;
+    hidden.add(next);
+  }
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
+  return {
+    minimum: floor,
+    // Nothing but the name survives on a hidden group: no count, no values.
+    groups: groups.map((g)             => hidden.has(g) ? { id: g.id, label: g.label, hidden: true } : { ...g, hidden: false }),
+    total: total > 0 && total < floor ? null : total,
+  };
+}
+
+// A filter can expose someone two ways: by leaving too few people in view, or too few out of it.
+window.PACT.filterIsSafe = filterIsSafe;
+function filterIsSafe(everyone        , selected        , minimum         )          {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0), left = everyone - selected;
+  return (selected === 0 || selected >= floor) && (left === 0 || left >= floor);
+}
+
+})();
+(() => {
+// The one priority order (decision D22). Every list and every page uses it, so the lead item can never differ between them.
+const { holds, describe } = window.PACT;
+                                                             
+
+                                                                                                                                                               
 
 // The default. A template can carry its own "tier" rule, which replaces it.
 window.PACT.defaultOrder = defaultOrder;
-function defaultOrder(referencePerspective) {
-  const critical = { item: { critical: true } };
+function defaultOrder(referencePerspective        )        {
+  const critical       = { item: { critical: true } };
   return {
     tiers: [
       { tier: 1, when: { all: [critical, { anyPerspective: { answer: { eq: 1 } } }] } },
@@ -243,29 +288,24 @@ function defaultOrder(referencePerspective) {
   };
 }
 
-// items:   [{ id, order, critical }]
-// ratings: { itemId: { perspectiveId: number, or null when there is no number } }
-// order:   { tiers, ties }
 // Returns every item that has a reason, most urgent first, with ALL its reasons.
 window.PACT.priority = priority;
-function priority(items, ratings, order) {
-  const ranked = [];
+function priority(items        , ratings                         , order       )           {
+  const ranked           = [];
   items.forEach((item, index) => {
     const answers = ratings[item.id] || {};
     const numbers = Object.values(answers).filter(n => n !== null);
     // A gap needs exactly two numbers. With one missing there is no gap, never a zero.
-    const gap = numbers.length === 2 ? Math.abs(numbers[0] - numbers[1]) : null;
+    const gap = numbers.length === 2 ? Math.abs(numbers[0]  - numbers[1] ) : null;
     const reasons = order.tiers.filter(t => holds(t.when, { item, answers, gap })).map(t => ({ tier: t.tier, why: t.label || describe(t.when) }));
     if (reasons.length) ranked.push({ id: item.id, item, index, answers, gap, tier: Math.min(...reasons.map(r => r.tier)), reasons });
   });
   return ranked.sort(byUrgency(order));
 }
 
-// Puts ranked entries in order. The list of people and each person's own page both use this,
-// so the lead item can never differ between them.
 window.PACT.byUrgency = byUrgency;
-function byUrgency(order) {
-  const read = (entry, field) => {
+function byUrgency(order       )                                   {
+  const read = (entry        , field        )                => {
     if (field === "gap") return entry.gap;
     if (field === "order") return entry.item.order ?? entry.index;
     if (field.startsWith("answer.")) return entry.answers[field.slice(7)] ?? null;
@@ -284,47 +324,22 @@ function byUrgency(order) {
   };
 }
 
-// ---------- Group privacy ----------
+})();
+(() => {
+// Reading a template, and checking that it is sound.
+const { matches, holds } = window.PACT;
+const { defaultOrder } = window.PACT;
+const { PRIVACY_FLOOR } = window.PACT;
+                                                                                                    
 
-// A template can ask for a larger group, never a smaller one.
-const PRIVACY_FLOOR = window.PACT.PRIVACY_FLOOR = 2;
-const groupMinimum = window.PACT.groupMinimum = kit => Math.max(PRIVACY_FLOOR, kit.privacy?.minGroup || 0);
-
-// groups: [{ id, label, count, ...values }]
-// Hides each group below the minimum, and then as many more as it takes that nobody can
-// work out a hidden group by subtracting the visible ones from the total.
-window.PACT.suppress = suppress;
-function suppress(groups, minimum) {
-  const floor = Math.max(PRIVACY_FLOOR, minimum || 0);
-  const hidden = new Set(groups.filter(g => g.count > 0 && g.count < floor));
-  const hiddenCount = () => [...hidden].reduce((sum, g) => sum + g.count, 0);
-  while (hidden.size && hiddenCount() < floor) {
-    const next = groups.filter(g => g.count > 0 && !hidden.has(g)).sort((a, b) => a.count - b.count)[0];
-    if (!next) break;
-    hidden.add(next);
-  }
-  const total = groups.reduce((sum, g) => sum + g.count, 0);
-  return {
-    minimum: floor,
-    // Nothing but the name survives on a hidden group: no count, no values.
-    groups: groups.map(g => hidden.has(g) ? { id: g.id, label: g.label, hidden: true } : { ...g, hidden: false }),
-    total: total > 0 && total < floor ? null : total,
-  };
+window.PACT.ruleOf = ruleOf;
+function ruleOf                        (kit          , kind   , test                                                = () => true)                                         {
+  return (kit.rules || []).find((r)                                  => r.kind === kind && r.enabled !== false && test(r                              ));
 }
+const orderOf = window.PACT.orderOf = (kit          )               => ruleOf(kit, "tier") || (kit.comparison ? defaultOrder(kit.comparison.direction.minus) : null);
 
-// A filter can expose someone two ways: by leaving too few people in view, or too few out of it.
-window.PACT.filterIsSafe = filterIsSafe;
-function filterIsSafe(everyone, selected, minimum) {
-  const floor = Math.max(PRIVACY_FLOOR, minimum || 0), left = everyone - selected;
-  return (selected === 0 || selected >= floor) && (left === 0 || left >= floor);
-}
-
-// ---------- Reading a template ----------
-
-const ruleOf = (kit, kind, test = () => true) => (kit.rules || []).find(r => r.kind === kind && r.enabled !== false && test(r));
-const orderOf = window.PACT.orderOf = kit => ruleOf(kit, "tier") || (kit.comparison ? defaultOrder(kit.comparison.direction.minus) : null);
-
-function pointsOf(kit, item, value) {
+window.PACT.pointsOf = pointsOf;
+function pointsOf(kit          , item      , value        )                {
   const scales = kit.scales || [];
   const scale = scales.find(s => s.id === item.scale) || scales.find(s => s.default) || scales[0];
   const option = scale?.options.find(o => o.value === value);
@@ -333,19 +348,83 @@ function pointsOf(kit, item, value) {
 
 // What an answer still needs, from the template's "require" rule, such as evidence or a justification.
 window.PACT.needsFor = needsFor;
-function needsFor(kit, item, perspectiveId, value) {
+function needsFor(kit          , item      , perspectiveId        , value               )                                                             {
   if (value === null) return [];
-  return (kit.rules || []).filter(r => r.kind === "require" && r.enabled !== false && (!r.appliesTo || r.appliesTo.includes(perspectiveId)))
+  return (kit.rules || []).filter((r)                   => r.kind === "require" && r.enabled !== false && (!r.appliesTo || r.appliesTo.includes(perspectiveId)))
     .flatMap(r => r.cases.filter(c => matches(c.when.answer, value)))
     .map(c => ({ perspective: perspectiveId, need: c.then.need, required: !c.then.optional || Boolean(c.then.requiredWhen && holds(c.then.requiredWhen, { item, answers: {}, gap: null })) }));
 }
 
+// The questions a person sees. A stage can hide questions or use other wording.
+window.PACT.questionsFor = questionsFor;
+function questionsFor(kit          , { stage, scope, perspective }                                                           = {})         {
+  return (kit.items || [])
+    .filter(i => !(stage && i.hiddenAt?.includes(stage)) && (!i.scopes || !scope || i.scopes.includes(scope)) && (!i.perspectives || !perspective || i.perspectives.includes(perspective)))
+    .map(i => ({ ...i, text: (stage && i.textAt?.[stage]) || i.text }));
+}
+window.PACT.scaleOf = scaleOf;
+function scaleOf(kit          , item      )               {
+  if (!item.scale && item.type === "text") return null;
+  const scales = kit.scales || [];
+  return scales.find(s => s.id === item.scale) || (item.type ? null : scales.find(s => s.default)) || null;
+}
+
+const levelRule = window.PACT.levelRule = (kit          )                       => ruleOf(kit, "band", r => (r.appliesTo || []).includes("overall"));
+
+// The unrounded score decides the level. The first level listed is the best one.
+// Computers keep some fractions a hair too low, so a true 80 can arrive as 79.99999999999999. The tiny allowance puts it right.
+const HAIR = 1e-9;
+window.PACT.levelOf = levelOf;
+function levelOf(rule                             , score               )                {
+  if (score === null || !rule) return null;
+  const level = rule.bands.find(b => (b.from !== undefined ? score >= b.from - HAIR : score < (b.below ?? -Infinity)));
+  if (!level) throw new Error(`The rule "${rule.id}" has no level for a score of ${score}`);
+  return level.band;
+}
+
+const SHARED_SECTIONS = window.PACT.SHARED_SECTIONS = ["schema", "id", "version", "status", "note", "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items", "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions", "content", "modules"];
+const RULE_KINDS = ["band", "cap", "select", "sort", "tier", "flag", "gap", "require", "suppress"];
+
+// Is this template sound? The owner sees the answer in plain words.
+window.PACT.validateTemplate = validateTemplate;
+function validateTemplate(t          )           {
+  const out           = [];
+  for (const k of Object.keys(t)) if (!SHARED_SECTIONS.includes(k)) out.push(`PACT doesn't recognize the setting "${k}".`);
+  const ids = (t.items || []).map(i => i.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) out.push(`Two questions share the id "${id}". Each needs its own.`);
+  for (const rule of t.rules || []) {
+    if (!RULE_KINDS.includes(rule.kind)) out.push(`PACT doesn't know how to run the rule "${rule.id}".`);
+    if (!rule.explain) out.push(`The rule "${rule.id}" doesn't say, in plain words, what it does.`);
+  }
+  for (const i of t.items || []) if (i.section && !(t.sections || []).some(x => x.id === i.section)) out.push(`Question ${i.id} names a section that doesn't exist.`);
+  if (t.privacy?.minGroup !== undefined && !(Number.isInteger(t.privacy.minGroup) && t.privacy.minGroup >= PRIVACY_FLOOR)) out.push(`The smallest group must be ${PRIVACY_FLOOR} or more.`);
+  return out;
+}
+
+})();
+(() => {
+// Comparing two perspectives on one subject, and who may open what.
+const { matches, holds } = window.PACT;
+const { priority } = window.PACT;
+const { needsFor, orderOf, pointsOf, ruleOf } = window.PACT;
+                                            
+                                                                                                                    
+
+                                                                        
+                      
+                                                                                                                   
+                                                                                                                 
+                                                             
+ 
+                             
+                                                                                                   
+                                                                                                          
+ 
+
 const SENT = new Set(["submitted", "locked", "released"]);
 
-// ---------- Comparing two perspectives on one subject ----------
-
 // Reasons are fixed sentences, so they can never carry private content.
-function whyExcluded(collection, submission) {
+function whyExcluded(collection            , submission                        )                {
   if (!submission) return "Not started.";
   if (!SENT.has(submission.state)) return "Not sent yet.";
   if (submission.event && submission.event !== collection.id) return "Belongs to a different event.";
@@ -354,62 +433,62 @@ function whyExcluded(collection, submission) {
 }
 
 window.PACT.compare = compare;
-function compare(kit, collection) {
-  const perspectives = kit.organization.perspectives;
-  const { value: high, minus: low } = kit.comparison.direction;
-  const usable = {}, excluded = [];
+function compare(kit          , collection            )             {
+  const perspectives = kit.organization?.perspectives, order = orderOf(kit);
+  if (!perspectives || !kit.comparison || !order) throw new Error("This template does not compare perspectives");
+  const { value: high, minus: low } = kit.comparison.direction, visible = kit.comparison.alwaysVisible || [];
+  const usable                             = {}, excluded                         = [];
   for (const p of perspectives) {
     const submission = (collection.submissions || []).find(s => s.perspective === p.id);
     const reason = whyExcluded(collection, submission);
     if (reason) excluded.push({ perspective: p.id, reason });
-    else usable[p.id] = submission;
+    else usable[p.id] = submission ;
   }
   const waiting = excluded.length > 0;
-  const items = kit.items.filter(i => i.shared !== false && (!i.scopes || !collection.scope || i.scopes.includes(collection.scope)));
+  const items = (kit.items || []).filter(i => i.shared !== false && (!i.scopes || !collection.scope || i.scopes.includes(collection.scope)));
   const gapRule = ruleOf(kit, "gap", r => r.between === "perspectives");
-  const flags = (kit.rules || []).filter(r => r.kind === "flag" && r.scope === "item" && r.enabled !== false);
+  const flags = (kit.rules || []).filter((r)                => r.kind === "flag" && r.scope === "item" && r.enabled !== false);
 
-  const ratings = {};
-  const rows = items.map(item => {
-    const raw = {}, points = {};
+  const ratings                          = {};
+  const rows = items.map((item)      => {
+    const raw             = {}, points          = {};
     for (const p of perspectives) {
-      raw[p.id] = usable[p.id]?.answers?.[item.id] ?? null;
-      points[p.id] = raw[p.id] === null ? null : pointsOf(kit, item, raw[p.id]);
+      const value = usable[p.id]?.answers?.[item.id] ?? null;
+      raw[p.id] = value;
+      points[p.id] = value === null ? null : pointsOf(kit, item, value);
     }
     ratings[item.id] = points;
-    const paired = points[high] !== null && points[low] !== null;
-    const gap = paired ? points[high] - points[low] : null; // keeps its direction
-    const findings = [];
-    if (paired && gapRule) {
-      const level = [...gapRule.levels].sort((a, b) => b.gap - a.gap).find(l => Math.abs(gap) >= l.gap);
-      if (level) findings.push(level.finding);
+    const a = points[high] ?? null, b = points[low] ?? null, paired = a !== null && b !== null;
+    const gap = paired ? a - b : null; // keeps its direction
+    const findings            = [], note = (finding        ) => findings.push({ finding, autoAssign: null });
+    if (gap !== null && gapRule) {
+      const level = [...gapRule.levels].sort((x, y) => y.gap - x.gap).find(l => Math.abs(gap) >= l.gap);
+      if (level) note(level.finding);
     }
     if (!paired && !waiting && gapRule) for (const m of gapRule.missing || []) {
-      const fits = (want, id) => (want === "numeric" ? points[id] !== null : raw[id] === want);
-      const [a, b] = m.pair;
-      if ((fits(a, high) && fits(b, low)) || (fits(a, low) && fits(b, high))) findings.push(m.finding);
+      const fits = (want        , id        ) => (want === "numeric" ? points[id] !== null : raw[id] === want);
+      const [x, y] = m.pair;
+      if ((fits(x, high) && fits(y, low)) || (fits(x, low) && fits(y, high))) note(m.finding);
     }
-    const responses = [];
+    const responses                   = [];
     for (const rule of flags) {
       if (rule.where && !holds(rule.where, { item, answers: raw, gap })) continue;
       if (rule.cases) {
         for (const p of perspectives) for (const c of rule.cases)
           if (matches(c.when.answer, raw[p.id])) responses.push({ perspective: p.id, response: c.then.response });
-      } else if (holds(rule.when, { item, answers: raw, gap })) {
-        findings.push({ finding: rule.then.finding, autoAssign: rule.then.autoAssign !== undefined ? rule.then.autoAssign : null });
+      } else if (rule.when && rule.then && holds(rule.when, { item, answers: raw, gap })) {
+        findings.push({ finding: rule.then.finding, autoAssign: rule.then.autoAssign ?? null });
       }
     }
     const supportRequests = Object.values(usable).flatMap(s => s.supportRequests || []).filter(r => r.item === item.id);
-    const alwaysVisible = (kit.comparison.alwaysVisible || []).some(k => (k === "supportRequests" ? supportRequests.length > 0 : item[k] === true));
     return {
-      id: item.id, item, raw, points, gap, paired,
-      findings: findings.map(f => (typeof f === "string" ? { finding: f, autoAssign: null } : f)),
-      responses, supportRequests, alwaysVisible,
-      needs: perspectives.flatMap(p => needsFor(kit, item, p.id, raw[p.id])),
+      id: item.id, item, raw, points, gap, paired, findings, responses, supportRequests,
+      alwaysVisible: visible.some(k => (k === "supportRequests" ? supportRequests.length > 0 : item[k] === true)),
+      needs: perspectives.flatMap(p => needsFor(kit, item, p.id, raw[p.id] ?? null)),
     };
   });
 
-  const ranked = priority(items, ratings, orderOf(kit));
+  const ranked = priority(items, ratings, order);
   return {
     status: waiting ? "waiting" : "compared",
     excluded, rows, ranked,
@@ -421,131 +500,165 @@ function compare(kit, collection) {
 }
 
 window.PACT.programCoverage = programCoverage;
-function programCoverage(results) {
+function programCoverage(results              )                                    {
   return { paired: results.filter(r => r.coverage.paired > 0).length, total: results.length };
 }
-
-// ---------- Release ----------
 
 // "form": a person filling in one side. They see the other side only after release.
 // "review": the role the template names to release results. It opens once every side is locked in.
 window.PACT.canOpen = canOpen;
-function canOpen(kit, collection, { role, as }, perspectiveId) {
-  const own = kit.organization.perspectives.find(p => p.id === perspectiveId).role === role;
-  if (collection.released) return own || kit.organization.perspectives.some(p => p.role === role);
-  if (as === "review") return role === kit.collection.release.by && kit.organization.perspectives.every(p => !whyExcluded(collection, collection.submissions.find(s => s.perspective === p.id)));
+function canOpen(kit          , collection            , { role, as }                               , perspectiveId        )          {
+  const perspectives = kit.organization?.perspectives || [];
+  const own = perspectives.find(p => p.id === perspectiveId)?.role === role;
+  if (collection.released) return own || perspectives.some(p => p.role === role);
+  if (as === "review") return perspectives.length > 0 && role === kit.collection?.release?.by && perspectives.every(p => !whyExcluded(collection, (collection.submissions || []).find(s => s.perspective === p.id)));
   return own;
 }
 
-// ---------- Actions: done, target met, and improved are three different things ----------
+})();
+(() => {
+// Actions. Done, target met, and improved are three different things.
+
+                                                  
+                                                                
+                                                                                       
+                                                                                                                     
 
 window.PACT.judge = judge;
-function judge(action, visit) {
+function judge(action        , visit               )           {
   const done = action.status === "completed";
   if (!visit) return { done, target: "unverified", next: [] };
-  if (!visit.of) return { done, target: "inconclusive", next: ["adjust", "continue"] };
+  if (!visit.of || visit.met === null) return { done, target: "inconclusive", next: ["adjust", "continue"] };
   return { done, target: visit.met >= visit.of ? "met" : "missed", next: ["close", "adjust", "continue"] };
 }
 // A change needs a number from before as well as after.
-const canClaimChange = window.PACT.canClaimChange = (action, visit) => Boolean(action.baseline?.of && visit?.of);
+const canClaimChange = window.PACT.canClaimChange = (action        , visit               )          => Boolean(action.baseline?.of && visit?.of);
 
+                                                                                                                                         
 // A rejected or edited suggestion never overwrites what the person wrote.
 window.PACT.decideSuggestion = decideSuggestion;
-function decideSuggestion(task, suggestion, decision) {
+function decideSuggestion(task      , suggestion        , decision        )       {
   const history = [...(task.history || []), { suggestion, decision }];
   return decision === "accept" ? { ...task, text: suggestion, original: task.original ?? task.text, history } : { ...task, history };
 }
 
-// ---------- Questions a person sees ----------
+})();
+(() => {
+// Scores, for projects that have weights and score levels.
+const { matches, holds } = window.PACT;
+const { levelOf, levelRule, questionsFor, ruleOf, scaleOf } = window.PACT;
+                                                                                            
 
-// stage and scope are optional. A stage can hide questions or use other wording.
-window.PACT.questionsFor = questionsFor;
-function questionsFor(kit, { stage, scope, perspective } = {}) {
-  return (kit.items || [])
-    .filter(i => !(i.hiddenAt || []).includes(stage) && (!i.scopes || !scope || i.scopes.includes(scope)) && (!i.perspectives || !perspective || i.perspectives.includes(perspective)))
-    .map(i => ({ ...i, text: i.textAt?.[stage] || i.text }));
-}
-window.PACT.scaleOf = scaleOf;
-function scaleOf(kit, item) {
-  if (!item.scale && item.type === "text") return null;
-  const scales = kit.scales || [];
-  return scales.find(s => s.id === item.scale) || (item.type ? null : scales.find(s => s.default)) || null;
-}
+                                                                                                                   
+                                                                                                       
+                                                                                               
+                        
+                                                                                                        
+                                                                                               
+ 
 
-// ---------- Scores (projects that have weights and score levels) ----------
+const percent = window.PACT.percent = (got        , max        )                => (max ? (100 * got) / max : null);
+const topPoints = window.PACT.topPoints = (scale       )         => Math.max(...scale.options.map(o => o.points ?? 0));
+const total =    (list     , of                      )         => list.reduce((n, x) => n + of(x), 0);
 
-const percent = (got, max) => (max ? (100 * got) / max : null);
-const levelRule = window.PACT.levelRule = kit => ruleOf(kit, "band", r => (r.appliesTo || []).includes("overall"));
-// The unrounded score decides the level. The first level listed is the best one.
-window.PACT.levelOf = levelOf;
-function levelOf(rule, score) {
-  return score === null || !rule ? null : rule.bands.find(b => (b.from !== undefined ? score >= b.from : score < b.below)).band;
+window.PACT.scaleFor = scaleFor;
+function scaleFor(kit          , item      )        {
+  const scale = scaleOf(kit, item);
+  if (!scale) throw new Error(`Question ${item.id} has no answer scale, so it can't be scored`);
+  return scale;
 }
 
 window.PACT.scoreOne = scoreOne;
-function scoreOne(kit, answers, stage) {
+function scoreOne(kit          , answers         , stage         )        {
   const rule = levelRule(kit), items = questionsFor(kit, { stage });
-  const missing = items.filter(i => answers[i.id] === undefined || answers[i.id] === null).map(i => i.id);
+  // An answer that is not on the scale counts as missing. It never becomes a zero.
+  const chosen = (i      )                     => scaleOf(kit, i)?.options.find(o => o.value === answers[i.id]);
+  const missing = items.filter(i => answers[i.id] === undefined || answers[i.id] === null || (rule && !chosen(i))).map(i => i.id);
   if (!rule || missing.length) return { complete: false, missing, questions: items.length, overall: null, level: null, sections: [], teams: [], meters: [], reasons: [], fixes: [] };
-  const optionOf = i => scaleOf(kit, i).options.find(o => o.value === answers[i.id]);
-  const top = i => Math.max(...scaleOf(kit, i).options.map(o => o.points ?? 0));
-  const share = list => percent(list.reduce((n, i) => n + (optionOf(i).points ?? 0), 0), list.reduce((n, i) => n + top(i), 0));
-  const measured = (list, extra) => { const score = share(list); return { ...extra, score, level: levelOf(rule, score) }; };
-  const sections = kit.sections.map(s => measured(items.filter(i => i.section === s.id), { id: s.id, name: s.name, weight: s.weight })).filter(s => s.score !== null);
-  const teams = (kit.organization?.teams || []).map(t => measured(items.filter(i => i.team === t.id), { id: t.id, name: t.label })).filter(t => t.score !== null);
+  const points = (i      ) => chosen(i)?.points ?? 0, top = (i      ) => topPoints(scaleFor(kit, i));
+  const measured = (list        , about                                               )           => {
+    const score = percent(total(list, points), total(list, top));
+    return { ...about, score, level: levelOf(rule, score) };
+  };
+  const has = (m          ) => m.score !== null;
+  const sections = (kit.sections || []).map(s => measured(items.filter(i => i.section === s.id), { id: s.id, name: s.name, weight: s.weight })).filter(has);
+  const teams = (kit.organization?.teams || []).map(t => measured(items.filter(i => i.team === t.id), { id: t.id, name: t.label })).filter(has);
   // A meter is a score for a few chosen questions, such as one thing the project cares about most. It never changes the total.
-  const meters = (kit.measures || []).filter(m => m.items).map(m => measured(items.filter(i => m.items.includes(i.id)), { id: m.id, name: m.label })).filter(m => m.score !== null);
-  const overall = sections.reduce((n, s) => n + s.score * s.weight, 0) / sections.reduce((n, s) => n + s.weight, 0);
+  const meters = (kit.measures || []).filter(m => m.items).map(m => measured(items.filter(i => m.items .includes(i.id)), { id: m.id, name: m.label ?? m.id })).filter(has);
+  const weights = total(sections, s => s.weight ?? 0);
+  if (!weights) throw new Error("The sections have no weights, so there is no overall score");
+  const overall = total(sections, s => s.score  * (s.weight ?? 0)) / weights;
 
-  let level = levelOf(rule, overall);
-  const order = rule.bands.map(b => b.band), reasons = [];
-  for (const cap of (kit.rules || []).filter(r => r.kind === "cap" && r.enabled !== false)) {
+  let level = levelOf(rule, overall) ;
+  const order = rule.bands.map(b => b.band), reasons           = [];
+  for (const cap of (kit.rules || []).filter((r)               => r.kind === "cap" && r.enabled !== false)) {
     const { item, answer, measure, band } = cap.when.any;
-    const hits = measure ? { [measure]: { team: teams, section: sections }[measure] }[measure].filter(m => m.level === band).map(m => m.name)
-      : items.filter(i => holds({ item }, { item: i, answers: {}, gap: null }) && matches(answer, answers[i.id])).map(i => i.id);
+    let hits          ;
+    if (measure) {
+      const list = measure === "team" ? teams : measure === "section" ? sections : null;
+      if (!list) throw new Error(`The rule "${cap.id}" looks at "${measure}", which PACT can't check`);
+      hits = list.filter(m => m.level === band).map(m => m.name);
+    } else hits = items.filter(i => holds({ item }, { item: i, answers: {}, gap: null }) && matches(answer || {}, answers[i.id])).map(i => i.id);
     if (!hits.length) continue;
-    reasons.push({ rule: cap.id, explain: cap.explain, because: hits, changed: order.indexOf(level) < order.indexOf(cap.then.bestBand) });
-    if (order.indexOf(level) < order.indexOf(cap.then.bestBand)) level = cap.then.bestBand;
+    const changed = order.indexOf(level) < order.indexOf(cap.then.bestBand);
+    reasons.push({ rule: cap.id, explain: cap.explain, because: hits, changed });
+    if (changed) level = cap.then.bestBand;
   }
+  return { complete: true, missing, questions: items.length, overall, level, sections, teams, meters, reasons, fixes: fixesFor(kit, items, answers, stage) };
 
-  const sort = ruleOf(kit, "sort", r => r.target === "fixes");
-  const fixes = !sort ? [] : items.filter(i => matches(sort.where.answer, answers[i.id])).map(i => {
-    const s = sections.find(x => x.id === i.section), size = items.filter(x => x.section === i.section).length;
-    const prefix = (kit.content || []).find(c => c.type === "fix-prefix" && c.forAnswer === answers[i.id]);
-    return { id: i.id, mustHave: i.mustHave === true, order: i.order, pointsLost: (s.weight / size) * (1 - (optionOf(i).points ?? 0) / top(i)), text: `${prefix ? prefix.text + " " : ""}${i.fixAt?.[stage] || i.fix}` };
-  }).sort((a, b) => {
-    for (const k of sort.keys) {
-      if (k.onlyWhen && !Object.entries(k.onlyWhen).every(([f, v]) => a[f] === v && b[f] === v)) continue;
-      const d = k.order === "true-first" ? b[k.field] - a[k.field] : k.order === "desc" ? b[k.field] - a[k.field] : a[k.field] - b[k.field];
-      if (Math.abs(d) > 1e-9) return d;
-    }
-    return 0;
-  });
-  return { complete: true, missing, questions: items.length, overall, level, sections, teams, meters, reasons, fixes };
+  function fixesFor(kit          , items        , answers         , stage         )        {
+    const sort = ruleOf(kit, "sort", r => r.target === "fixes");
+    if (!sort) return [];
+    const list = items.filter(i => matches(sort.where.answer, answers[i.id])).map((i)      => {
+      const weight = (kit.sections || []).find(s => s.id === i.section)?.weight ?? 0, size = items.filter(x => x.section === i.section).length;
+      const prefix = (kit.content || []).find(c => c.type === "fix-prefix" && c.forAnswer === answers[i.id]);
+      return { id: i.id, mustHave: i.mustHave === true, order: i.order ?? items.indexOf(i), pointsLost: (weight / size) * (1 - points(i) / top(i)), text: `${prefix ? prefix.text + " " : ""}${(stage && i.fixAt?.[stage]) || i.fix}` };
+    });
+    const read = (f     , field        ) => Number(f[field             ]);
+    return list.sort((a, b) => {
+      for (const k of sort.keys) {
+        const applies = (f     ) => Object.entries(k.onlyWhen || {}).every(([field, v]) => f[field             ] === v);
+        if (!applies(a) || !applies(b)) continue;
+        const d = k.order === "asc" ? read(a, k.field) - read(b, k.field) : read(b, k.field) - read(a, k.field); // "desc" and "true-first"
+        if (Math.abs(d) > 1e-9) return d;
+      }
+      return 0;
+    });
+  }
 }
 
 // Which submission counts as the official one, from the template's "select" rule.
 window.PACT.officialOf = officialOf;
-function officialOf(kit, responses) {
+function officialOf                    (kit          , responses     )           {
   const rule = ruleOf(kit, "select");
   const from = rule ? responses.filter(r => r.role === rule.from.role) : [];
-  return from.sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+  return from.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0] || null;
 }
 
 // Someone who answers again replaces their own earlier answers.
-const latestOf = window.PACT.latestOf = responses => responses.filter(r => !r.person || !responses.some(x => x.person === r.person && x.date > r.date));
+const latestOf = window.PACT.latestOf =                     (responses     )      => responses.filter(r => !r.person || !responses.some(x => x.person === r.person && x.date > r.date));
 
-// ---------- Teams side by side, with nobody standing alone ----------
+})();
+(() => {
+// Teams side by side, with nobody standing alone. Every number in a team report comes from these columns.
+const { groupMinimum } = window.PACT;
+const { questionsFor } = window.PACT;
+const { latestOf, officialOf, percent, scaleFor, scoreOne, topPoints } = window.PACT;
+                                                           
+
+                                                                                                  
+                                                                                                                     
 
 // The template's team reports say which roles belong together. The official form stands by itself, because it speaks for the place.
 // A team that is too small is joined with another small team, or with the smallest team that is large enough.
-// If there is nobody to join, it is left out and only counted. Every number in a team report comes from these columns.
+// If there is nobody to join, it is left out and only counted.
 window.PACT.teamColumns = teamColumns;
-function teamColumns(kit, responses) {
+function teamColumns(kit          , responses            )                                                                                  {
   const floor = groupMinimum(kit), now = latestOf(responses.filter(r => scoreOne(kit, r.answers, r.stage).complete)), official = officialOf(kit, now);
-  const place = r => kit.organization.teams.findIndex(t => t.id === r.team); // the template's own team order settles ties
-  const teams = (kit.reports || []).filter(r => r.type === "team-report").sort((a, b) => place(a) - place(b)).map(r => ({ ids: [r.id], names: [r.column], people: now.filter(x => x !== official && r.roles.includes(x.role)) })).filter(g => g.people.length);
-  const join = list => ({ ids: list.flatMap(g => g.ids), names: list.flatMap(g => g.names), people: list.flatMap(g => g.people) });
+  const place = (r                  ) => (kit.organization?.teams || []).findIndex(t => t.id === r.team); // the template's own team order settles ties
+  const teams = (kit.reports || []).filter(r => r.type === "team-report").sort((a, b) => place(a) - place(b))
+    .map((r)         => ({ ids: [r.id], names: [r.column], people: now.filter(x => x !== official && r.roles.includes(x.role)) })).filter(g => g.people.length);
+  const join = (list          )         => ({ ids: list.flatMap(g => g.ids), names: list.flatMap(g => g.names), people: list.flatMap(g => g.people) });
   const small = teams.filter(g => g.people.length < floor), columns = teams.filter(g => g.people.length >= floor);
   let hidden = 0;
   if (small.length) {
@@ -554,90 +667,221 @@ function teamColumns(kit, responses) {
     else if (columns.length) { const least = columns.reduce((a, b) => (b.people.length < a.people.length ? b : a)); columns.splice(columns.indexOf(least), 1, join([least, joined])); }
     else hidden = joined.people.length;
   }
-  if (official) columns.unshift({ ids: ["official"], names: [kit.organization.roles.find(r => r.id === official.role).label], people: [official], official: true });
+  if (official) columns.unshift({ ids: ["official"], names: [kit.organization?.roles?.find(r => r.id === official.role)?.label ?? official.role], people: [official], official: true });
   return { columns, hidden, count: columns.reduce((n, g) => n + g.people.length, 0), official };
 }
 
 // How many people gave each answer to one question, or null when too few were asked it.
 window.PACT.tallyOf = tallyOf;
-function tallyOf(kit, column, item) {
-  const said = column.people.filter(r => !(item.hiddenAt || []).includes(r.stage)).map(r => r.answers[item.id]).filter(Boolean);
-  return !said.length || (!column.official && said.length < groupMinimum(kit)) ? null : scaleOf(kit, item).options.map(o => said.filter(v => v === o.value).length);
+function tallyOf(kit          , column        , item      )                  {
+  const said = column.people.filter(r => !(r.stage && item.hiddenAt?.includes(r.stage))).map(r => r.answers[item.id]).filter(v => v !== undefined && v !== null && v !== "");
+  return !said.length || (!column.official && said.length < groupMinimum(kit)) ? null : scaleFor(kit, item).options.map(o => said.filter(v => v === o.value).length);
 }
+
 // Several columns together. "percent" counts not knowing as nothing in place. "firm" leaves it out, so it never looks like disagreement.
 window.PACT.sumOf = sumOf;
-function sumOf(kit, columns, item) {
-  const tallies = columns.map(c => tallyOf(kit, c, item)).filter(Boolean);
+function sumOf(kit          , columns          , item      )             {
+  const tallies = columns.map(c => tallyOf(kit, c, item)).filter(t => t !== null);
   if (!tallies.length) return null;
-  const options = scaleOf(kit, item).options, top = Math.max(...options.map(o => o.points ?? 0)), counts = options.map((_, i) => tallies.reduce((n, t) => n + t[i], 0));
-  const total = counts.reduce((a, b) => a + b, 0), sure = counts.reduce((n, c, i) => n + (options[i].missing ? 0 : c), 0), got = counts.reduce((n, c, i) => n + (options[i].missing ? 0 : c * (options[i].points ?? 0)), 0);
+  const scale = scaleFor(kit, item), options = scale.options, top = topPoints(scale), counts = options.map((_, i) => tallies.reduce((n, t) => n + t[i] , 0));
+  let total = 0, sure = 0, got = 0;
+  options.forEach((o, i) => { const c = counts[i] ; total += c; if (!o.missing) { sure += c; got += c * (o.points ?? 0); } });
   return { counts, total, unsure: total - sure, percent: percent(got, total * top), firm: percent(got, sure * top) };
 }
+
 // The scores of one or more columns: each section, each team's work, each meter, and the total.
 window.PACT.columnScores = columnScores;
-function columnScores(kit, columns) {
-  const average = items => { const l = items.map(i => sumOf(kit, columns, i)).filter(Boolean).map(x => x.percent); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
-  const sections = kit.sections.map(s => ({ id: s.id, name: s.name, weight: s.weight, score: average(kit.items.filter(i => i.section === s.id)) }));
+function columnScores(kit          , columns          ) {
+  const all = kit.items || [];
+  const average = (items        )                => { const l = items.map(i => sumOf(kit, columns, i)?.percent).filter(x => typeof x === "number"); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
+  const sections = (kit.sections || []).map(s => ({ id: s.id, name: s.name, weight: s.weight, score: average(all.filter(i => i.section === s.id)) }));
+  const weights = sections.reduce((n, s) => n + s.weight, 0);
   return {
-    sections, overall: sections.every(s => s.score !== null) ? sections.reduce((n, s) => n + s.score * s.weight, 0) / sections.reduce((n, s) => n + s.weight, 0) : null,
-    teams: (kit.organization?.teams || []).map(t => ({ id: t.id, name: t.label, score: average(kit.items.filter(i => i.team === t.id)) })),
-    meters: (kit.measures || []).filter(m => m.items).map(m => ({ id: m.id, name: m.label, score: average(kit.items.filter(i => m.items.includes(i.id))) })),
+    sections, overall: weights && sections.every(s => s.score !== null) ? sections.reduce((n, s) => n + s.score  * s.weight, 0) / weights : null,
+    teams: (kit.organization?.teams || []).map(t => ({ id: t.id, name: t.label, score: average(all.filter(i => i.team === t.id)) })),
+    meters: (kit.measures || []).filter(m => m.items).map(m => ({ id: m.id, name: m.label, score: average(all.filter(i => m.items .includes(i.id))) })),
   };
 }
 
-// ---------- Analysis briefs: one set of numbers, different decisions ----------
+// Everything a team report may show, ready to leave the server. It holds counts and averages only:
+// no person, no name, no note and no single form, except the official one, which speaks for the place.
+// Every report gets this same object, so no two reports can be compared to work out who said what.
+window.PACT.teamFacts = teamFacts;
+function teamFacts(kit          , responses            ) {
+  const { columns, hidden, count, official } = teamColumns(kit, responses), people = columns.flatMap(c => c.people);
+  const asked = new Set(people.map(p => JSON.stringify(questionsFor(kit, { stage: p.stage }).map(i => [i.id, i.text]))));
+  const about = (c        ) => ({ names: c.names, count: c.people.length, official: c.official === true });
+  const { overall, level, reasons } = official ? scoreOne(kit, official.answers, official.stage) : { overall: null, level: null, reasons: [] };
+  return {
+    count, hidden, mixedStages: asked.size > 1,
+    official: official ? { role: official.role, date: official.date, stage: official.stage ?? null, overall, level, reasons } : null,
+    columns: columns.map(c => ({ ...about(c), scores: columnScores(kit, [c]) })),
+    everyone: columnScores(kit, columns),
+    items: (kit.items || []).map(i => ({ id: i.id, columns: columns.map(c => sumOf(kit, [c], i)), everyone: sumOf(kit, columns, i) })).filter(i => i.everyone),
+  };
+}
 
-// figures: { areas: [{ id, label, score, validResponses }], groups: [{ id, label, score, count }], checks: { name: true or false } }
+})();
+(() => {
+// Analysis briefs: one set of numbers, different decisions.
+const { matches } = window.PACT;
+const { percent } = window.PACT;
+                                                          
+
+                                                                                                                           
+                                                                                                                  
+                                                                                                 
+
 window.PACT.runBrief = runBrief;
-function runBrief(brief, figures) {
+function runBrief(brief                    , figures         ) {
   return (brief.rules || []).map(rule => {
-    if (rule.kind === "flag" && rule.scope === "section") {
-      const tests = rule.when.all, scoreTest = tests.find(p => p.score).score, countTest = tests.find(p => p.validResponses).validResponses;
-      return { rule, kind: "areas", scoreTest, countTest, areas: figures.areas.map(a => ({
-        ...a, status: !matches(scoreTest, a.score) ? "clear" : a.validResponses === null ? "count-missing" : matches(countTest, a.validResponses) ? "flagged" : "too-few",
-      })) };
-    }
-    if (rule.kind === "gap" && rule.between === "groups") {
-      const sorted = [...figures.groups].sort((a, b) => b.score - a.score), gap = sorted[0].score - sorted.at(-1).score;
-      const level = [...rule.levels].sort((a, b) => b.gap - a.gap).find(l => gap >= l.gap) || null;
-      const unchecked = (rule.checkFirst || []).filter(c => figures.checks[c] !== true);
-      return { rule, kind: "groups", gap, high: sorted[0], low: sorted.at(-1), level, unchecked, status: !level ? "clear" : unchecked.length ? "check-first" : "flagged" };
-    }
+    if (rule.kind === "flag" && rule.scope === "section") return areasFor(rule, figures);
+    if (rule.kind === "gap" && rule.between === "groups") return groupsFor(rule, figures);
     throw new Error(`No way to run a "${rule.kind}" rule in a brief`);
   });
+}
+function areasFor(rule          , figures         ) {
+  const tests = rule.when?.all || [], scoreTest = tests.find(p => p.score)?.score, countTest = tests.find(p => p.validResponses)?.validResponses;
+  if (!scoreTest || !countTest) throw new Error(`The rule "${rule.id}" needs a score and a number of answers`);
+  return { rule, kind: "areas"         , scoreTest, countTest, areas: figures.areas.map(a => ({
+    ...a, status: !matches(scoreTest, a.score) ? "clear" : a.validResponses === null ? "count-missing" : matches(countTest, a.validResponses) ? "flagged" : "too-few",
+  })) };
+}
+function groupsFor(rule         , figures         ) {
+  const sorted = [...figures.groups].sort((a, b) => b.score - a.score), high = sorted[0], low = sorted.at(-1);
+  if (!high || !low) throw new Error(`The rule "${rule.id}" has no groups to compare`);
+  const gap = high.score - low.score, level = [...rule.levels].sort((a, b) => b.gap - a.gap).find(l => gap >= l.gap) || null;
+  const unchecked = (rule.checkFirst || []).filter(c => figures.checks[c] !== true);
+  return { rule, kind: "groups"         , gap, high, low, level, unchecked, status: !level ? "clear" : unchecked.length ? "check-first" : "flagged" };
 }
 
 // A change needs a baseline, dates and a unit. Until then it is not shown as a number.
 window.PACT.changeCard = changeCard;
-function changeCard(change) {
+function changeCard(change                                 )                                            {
   const missing = ["baseline", "from", "to", "unit"].filter(k => !change?.[k]);
-  return missing.length ? { available: false, missing } : { available: true, missing };
+  return { available: !missing.length, missing };
 }
 // "6 of 10" then "8 of 10". Never called a trend, never given a cause.
 window.PACT.sampleChange = sampleChange;
-function sampleChange(before, after) {
-  const read = t => { const m = String(t).match(/^(\d+) of (\d+)$/); return { met: Number(m[1]), of: Number(m[2]) }; };
+function sampleChange(before        , after        ) {
+  const read = (t        ) => { const m = String(t).match(/^(\d+) of ([1-9]\d*)$/); if (!m) throw new Error(`"${t}" is not a count such as "6 of 10"`); return { of: Number(m[2]), share: percent(Number(m[1]), Number(m[2]))  }; };
   const a = read(before), b = read(after);
-  return { from: percent(a.met, a.of), to: percent(b.met, b.of), points: Math.round(percent(b.met, b.of) - percent(a.met, a.of)), small: a.of < 30 || b.of < 30 };
+  return { from: a.share, to: b.share, points: Math.round(b.share - a.share), small: a.of < 30 || b.of < 30 };
 }
 
-// ---------- Is this template sound? (the owner sees the answer in plain words) ----------
+})();
+(() => {
+// Results codes: one finished form as one line of text that survives being emailed.
+// A format file beside a template says how its codes are written. This file knows no format by name.
+// Notes are never part of a code: only the fields the format lists are written or read.
+const { questionsFor } = window.PACT;
+                                                    
 
-const SHARED_SECTIONS = window.PACT.SHARED_SECTIONS = ["schema", "id", "version", "status", "note", "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items", "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions", "content", "modules"];
-const RULE_KINDS = ["band", "cap", "select", "sort", "tier", "flag", "gap", "require", "suppress"];
-window.PACT.validateTemplate = validateTemplate;
-function validateTemplate(t) {
-  const out = [];
-  for (const k of Object.keys(t)) if (!SHARED_SECTIONS.includes(k)) out.push(`PACT doesn't recognize the setting "${k}".`);
-  const ids = (t.items || []).map(i => i.id);
-  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) out.push(`Two questions share the id "${id}". Each needs its own.`);
-  for (const rule of t.rules || []) {
-    if (!RULE_KINDS.includes(rule.kind)) out.push(`PACT doesn't know how to run the rule "${rule.id}".`);
-    if (!rule.explain) out.push(`The rule "${rule.id}" doesn't say, in plain words, what it does.`);
+// Built into browsers, Cloudflare Workers and Node.js alike.
+                                            
+                                            
+                                                              
+                                                                                                                           
+
+// "named: true" on a field means it is written only for a role that gives a name.
+                                                                          
+                                                                      
+                                 
+                                                          
+                                          
+                                                                                                              
+                                                        
+                                                         
+                                                                    
+
+const BAD = "This code could not be read.", DAMAGED = "This code is damaged. Part of it is missing or changed.";
+const LONGEST_ANSWERS = 600;
+
+// FNV-1a. It catches accidents, such as a lost line. It is not a signature, and proves nothing about who sent a code.
+function checkNumber(text        )         {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+const escape = (s        ) => s.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+const longestFirst = (list          ) => [...list].sort((a, b) => b.length - a.length).map(escape).join("|");
+const roleOf = (kit          , id         ) => (kit.organization?.roles || []).find(r => r.id === id);
+function fieldOf(format            , type                   )            {
+  const field = format.fields.find(f => f.type === type);
+  if (!field) throw new Error(`The code format has no "${type}" field`);
+  return field;
+}
+
+window.PACT.encodeResult = encodeResult;
+function encodeResult(kit          , format            , record            )         {
+  const role = roleOf(kit, record[fieldOf(format, "role").name]);
+  if (!role) throw new Error("This form has no role that the template knows.");
+  const stage = record[fieldOf(format, "stage").name]          , packed                          = {};
+  for (const field of format.fields) {
+    if (field.named && !role.givesName) continue;
+    const value = record[field.name];
+    if (field.type === "answers") packed[field.key] = questionsFor(kit, { stage }).map(i => i.id + ((value           )[i.id] || "-")).join("");
+    else if (field.type === "amount") { const a = value                      ; if (a?.how) packed[field.key] = [a.n, a.unit, a.how]; }
+    else if (field.type === "plan") {
+      const first = field.statuses[0] , plan                           = {};
+      for (const [id, step] of Object.entries((value || {})                            ))
+        if (kit.items?.some(i => i.id === id) && (step.owner || step.due || (step.status && step.status !== first))) plan[id] = [step.owner || "", step.due || "", step.status || first];
+      if (Object.keys(plan).length) packed[field.key] = plan;
+    } else packed[field.key] = value;
   }
-  for (const i of t.items || []) if (i.section && !(t.sections || []).some(x => x.id === i.section)) out.push(`Question ${i.id} names a section that doesn't exist.`);
-  if (t.privacy?.minGroup !== undefined && !(Number.isInteger(t.privacy.minGroup) && t.privacy.minGroup >= PRIVACY_FLOOR)) out.push(`The smallest group must be ${PRIVACY_FLOOR} or more.`);
-  return out;
+  let binary = "";
+  new TextEncoder().encode(JSON.stringify(packed)).forEach(b => { binary += String.fromCharCode(b); });
+  const body = btoa(binary).replace(/=+$/, "");
+  return `${format.prefix}:${body}:${checkNumber(body)}`;
+}
+
+// Finds every code in pasted text, even if an email wrapped the line or added > marks.
+window.PACT.findCodes = findCodes;
+function findCodes(format            , text        )           {
+  const clean = (s        ) => s.replace(/[\s>\u200b\u00a0]/g, "");
+  return [...text.matchAll(new RegExp(`${escape(format.prefix)}:([A-Za-z0-9+/\\s>\\u200b\\u00a0]+?):\\s*((?:[0-9a-f][\\s>]*){8})`, "g"))].map(m => `${format.prefix}:${clean(m[1] )}:${clean(m[2] )}`);
+}
+
+// Gives back the record, and the template version it was made with. Old codes carry no version, so the format says which one it was.
+window.PACT.decodeResult = decodeResult;
+function decodeResult(kit          , format            , code        )                                                                    {
+  const m = new RegExp(`^${escape(format.prefix)}:([A-Za-z0-9+/]+):([0-9a-f]{8})$`).exec(code);
+  if (!m) throw new Error("This is not a results code.");
+  if (checkNumber(m[1] ) !== m[2]) throw new Error(DAMAGED);
+  let packed                         ;
+  try { packed = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1] ), c => c.charCodeAt(0)))); } catch { throw new Error(BAD); }
+  if (!packed || typeof packed !== "object" || Array.isArray(packed)) throw new Error(BAD);
+  const role = roleOf(kit, packed[fieldOf(format, "role").key]);
+  if (!role) throw new Error(BAD);
+  const text = (v         , max        ) => (typeof v === "string" ? v.slice(0, max) : "");
+  const record             = {};
+  for (const field of format.fields) {
+    const allowed = !field.named || Boolean(role.givesName), value = allowed ? packed[field.key] : undefined;
+    switch (field.type) {
+      case "role": record[field.name] = role.id; break;
+      case "text": record[field.name] = text(value, field.max); break;
+      case "attempt": record[field.name] = Math.min(999, Math.max(1, parseInt(String(value), 10) || 1)); break;
+      case "id": if (!/^[a-z0-9]{6,20}$/.test(String(value))) throw new Error(BAD); record[field.name] = value; break;
+      case "stage": if (!kit.stages?.some(s => s.id === value)) throw new Error(BAD); record[field.name] = value; break;
+      case "date": { const time = Date.parse(String(value)); if (isNaN(time)) throw new Error(BAD); record[field.name] = new Date(time).toISOString(); break; }
+      case "answers": {
+        const ids = (kit.items || []).map(i => i.id), values = [...new Set((kit.scales || []).flatMap(s => s.options.map(o => String(o.value))))], answers          = {};
+        for (const [, id, answer] of text(value, LONGEST_ANSWERS).matchAll(new RegExp(`(${longestFirst(ids)})(${longestFirst([...values, "-"])})`, "g"))) if (answer !== "-") answers[id ] = answer;
+        record[field.name] = answers; break;
+      }
+      case "amount": {
+        const a = Array.isArray(value) && field.sources.includes(value[2]) ? value : null;
+        record[field.name] = a ? { n: text(String(a[0]), 8), unit: field.units.includes(a[1]) ? a[1] : field.units[0], how: a[2] } : { n: "", unit: field.units[0], how: "" }; break;
+      }
+      case "plan": {
+        const plan                           = {};
+        if (value && typeof value === "object") for (const [id, step] of Object.entries(value)) if (kit.items?.some(i => i.id === id) && Array.isArray(step))
+          plan[id] = { owner: text(step[0], 60), due: /^\d{4}-\d\d-\d\d$/.test(step[1]) ? step[1] : "", status: field.statuses.includes(step[2]) ? step[2] : field.statuses[0] };
+        record[field.name] = plan;
+      }
+    }
+  }
+  return { template: { ...format.template }, record };
 }
 
 })();

@@ -166,7 +166,7 @@ The GitHub Wiki tab is the owner's plain-language guide. It does not depend on b
 - results, answers, exports and agreements
 
 **Where each part goes:**
-- **Public repository:** engine and app code (for example `apps/`), the shared format, neutral examples in `kits/`, tools, plans and the wiki. All of it must be free of client details.
+- **Public repository:** engine and app code (in `engine/`, or another folder that the modularity check scans), the shared format, neutral examples in `kits/`, tools, plans and the wiki. All of it must be free of client details.
 - **Private repository:** `kits/<client-kit>/` for each client, with the same layout as a public kit, plus `private-words.txt`.
 
 **Steps for a new client:**

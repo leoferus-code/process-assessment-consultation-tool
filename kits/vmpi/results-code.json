@@ -1,0 +1,21 @@
+{
+  "prefix": "VMPI1",
+  "note": "How the original tool writes a results code. The codes carry no template version, so they are read as 1.0.0. Notes are not in the list, so they can never be in a code.",
+  "template": { "id": "vmpi-readiness", "version": "1.0.0" },
+  "fields": [
+    { "key": "i", "name": "id", "type": "id" },
+    { "key": "n", "name": "attempt", "type": "attempt" },
+    { "key": "d", "name": "date", "type": "date" },
+    { "key": "s", "name": "store", "type": "text", "max": 80 },
+    { "key": "k", "name": "code", "type": "text", "max": 20 },
+    { "key": "c", "name": "city", "type": "text", "max": 80 },
+    { "key": "r", "name": "role", "type": "role" },
+    { "key": "g", "name": "stage", "type": "stage" },
+    { "key": "p", "name": "platform", "type": "text", "max": 60 },
+    { "key": "a", "name": "answers", "type": "answers" },
+    { "key": "m", "name": "name", "type": "text", "max": 80, "named": true },
+    { "key": "f", "name": "contact", "type": "text", "max": 80, "named": true },
+    { "key": "t", "name": "time", "type": "amount", "units": ["minutes", "hours"], "sources": ["Measured", "A guess", "Don't know"] },
+    { "key": "l", "name": "plan", "type": "plan", "named": true, "statuses": ["Not started", "In progress", "Done"] }
+  ]
+}

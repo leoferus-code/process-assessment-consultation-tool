@@ -4,12 +4,19 @@
   "license": "Apache-2.0",
   "description": "Reusable process assessment and consultation tool: phone survey, private dashboard, and agent-built topic kits.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "scripts": {
     "doctor": "node tools/doctor.mjs",
     "prototype": "node prototype/build.mjs",
     "check:modularity": "node tools/check-modularity.mjs",
-    "check:privacy": "node tools/check-privacy.mjs"
+    "check:privacy": "node tools/check-privacy.mjs",
+    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json",
+    "test": "node --test \"engine/tests/*.test.ts\" \"kits/*/tests/*.test.ts\""
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
   }
 }

@@ -1,5 +1,8 @@
 # Changelog: VMPI example
 
+## Beside the template, 2026-12-21
+- Added `results-code.json`, which says how the original tool writes a results code, and `tests/`, which runs `expected-results.md` on the real engine. The template itself is unchanged.
+
 ## 1.1.0, 2026-12-21
 - Added the page wording from the original: welcome, process steps, section tips, word meanings, the optional time question, the one-point calculator, and a headline for each color.
 - Added the four team reports, the action plan owners, the store fields, and what each role may see.

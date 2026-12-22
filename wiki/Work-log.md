@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: Phase 2 begins
+- Wrote the Phase 2 plan: 16 steps in build order, each with what "done" means.
+- Moved the calculations into the real engine. The prototype uses the same copy, and still passes all 285 checks.
+- The engine gives the same scores as the original VMPI tool in every comparison we ran, including its results codes.
+- Compared sign-in libraries, and recommended one. Ricardo has not decided yet.
+- Nothing was put online, and the live VMPI tool was not touched.
+
 ## December 21, 2026: the full VMPI example
 - Ricardo asked for the complete VMPI build inside the demo, so he can show it to clients. Private details were removed first.
 - It now has four made-up stores, a page that shows where teams differ, a report for each team, an action plan with owners, and a guided tour.

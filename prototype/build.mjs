@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import vm from "node:vm";
+import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
 import { runTests } from "./tests/run.js";
 
@@ -129,8 +130,13 @@ function reviewFrom(md) {
 
 // ---------- 4. One self-contained page ----------
 
-const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "units.js"], ["src", "upload.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "teams.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
-  `(() => {\n${text(join(HERE, dir, f))
+// The calculations live in engine/src, in TypeScript. The page gets the same files with the type notes taken out. Order matters: a file comes after the ones it uses.
+const ENGINE = ["conditions", "privacy", "priority", "template", "compare", "actions", "scores", "teams", "briefs", "codes"], engineDir = join(HERE, "../engine/src");
+const unlisted = readdirSync(engineDir).map(f => f.replace(/\.ts$/, "")).filter(f => !["types", "index", ...ENGINE].includes(f));
+if (unlisted.length) { console.error(`\nengine/src has files the page doesn't load yet: ${unlisted.join(", ")}. Add them to ENGINE in prototype/build.mjs.\n`); process.exit(1); }
+const asPlain = (dir, f) => (f.endsWith(".ts") ? stripTypeScriptTypes(text(join(engineDir, f))) : text(join(HERE, dir, f)));
+const pieces = [...ENGINE.map(f => ["engine", f + ".ts"]), ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "units.js"], ["src", "upload.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "teams.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+  `(() => {\n${asPlain(dir, f)
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
     .replace(/^export (async function|function|const) (\w+)/gm, (_, kind, name) => (kind !== "const" ? `window.PACT.${name} = ${name};\n${kind} ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
 const script = pieces.join("\n");

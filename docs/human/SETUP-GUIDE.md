@@ -33,7 +33,7 @@ Everything runs on a free hosting account that belongs to you. Your data stays i
 
 ### Free software (your agent can help install these)
 - **Git:** keeps the project's history. On Windows, install "Git for Windows."
-- **Node.js, LTS version 20 or newer:** runs the build and the publishing tool.
+- **Node.js, LTS version 24 (22.18 is the oldest that works):** runs the build and the publishing tool.
 - *Optional:* Google Chrome, only if you want to save reports as PDF.
 
 ### Accounts you create yourself
