@@ -25,6 +25,7 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 
 ## Decided at the Phase 1 review
 Ricardo said yes to all eight.
+- **D41. Privacy on the server.** Group results show once a round is closed, and owners need two-step sign-in.
 - **D40. PACT must work for any subject.** Two tests check this on every change.
 - **D39. Better Auth handles sign-in.** It is free and proven. PACT itself decides what each person may see. Decided at the start of Phase 2.
 - **D38. The full VMPI example is public,** with private details removed. Decided right after the review.

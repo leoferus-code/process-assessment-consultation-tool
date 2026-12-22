@@ -58,19 +58,56 @@ export function columnScores(kit: Template, columns: Column[]) {
   };
 }
 
-// Everything a team report may show, ready to leave the server. It holds counts and averages only:
+// ---------- What may leave the server ----------
+// The functions above only calculate. This part decides what is shown.
+
+// Everyone gave the same answer, in a group that isn't at least twice the smallest size. Showing it would give away each person's answer (decision D35).
+const sameAnswer = (kit: Template, column: Column, sum: Sum): boolean => !column.official && sum.total < 2 * groupMinimum(kit) && Math.max(...sum.counts) === sum.total;
+
+// A hidden answer must not come back through an average. The average is shown only if every hidden answer could still be at least two different things.
+function averageIsSafe(kit: Template, hidden: { item: Item; percent: number }[]): boolean {
+  const KEY = 1e6, key = (n: number) => Math.round(n * KEY), total = hidden.reduce((n, h) => n + h.percent, 0);
+  const could = hidden.map(h => { const scale = scaleFor(kit, h.item), top = topPoints(scale); return [...new Set(scale.options.filter(o => o.points !== undefined).map(o => key((100 * o.points!) / top)))]; });
+  const near = (sums: Set<number>, n: number) => [-2, -1, 0, 1, 2].some(d => sums.has(n + d));
+  return hidden.every((_, i) => {
+    let sums = new Set([0]);
+    could.forEach((values, k) => { if (k !== i) sums = new Set([...sums].flatMap(s => values.map(v => s + v))); });
+    return could[i]!.filter(v => near(sums, key(total) - v)).length > 1;
+  });
+}
+function shownScores(kit: Template, column: Column) {
+  const all = columnScores(kit, [column]), sums = (kit.items || []).map(item => ({ item, sum: sumOf(kit, [column], item) })).filter(x => x.sum), hiddenIn = (part: (i: Item) => boolean) => sums.filter(x => part(x.item) && sameAnswer(kit, column, x.sum!));
+  const sections = all.sections.map(s => {
+    const hidden = hiddenIn(i => i.section === s.id), counted = hidden.filter(x => x.sum!.percent !== null).map(x => ({ item: x.item, percent: x.sum!.percent! }));
+    return !hidden.length || (counted.length === hidden.length && averageIsSafe(kit, counted)) ? s : { ...s, score: null };
+  });
+  return {
+    sections, overall: sections.every(s => s.score !== null) ? all.overall : null,
+    // These cut across the sections, so together they could be combined. They are shown only when nothing inside them is hidden.
+    teams: all.teams.map(t => (hiddenIn(i => i.team === t.id).length ? { ...t, score: null } : t)),
+    meters: all.meters.map(m => (hiddenIn(i => (kit.measures || []).find(x => x.id === m.id)!.items!.includes(i.id)).length ? { ...m, score: null } : m)),
+  };
+}
+
+// Everything a team report may show. It holds counts and averages only:
 // no person, no name, no note and no single form, except the official one, which speaks for the place.
 // Every report gets this same object, so no two reports can be compared to work out who said what.
 export function teamFacts(kit: Template, responses: Response[]) {
   const { columns, hidden, count, official } = teamColumns(kit, responses), people = columns.flatMap(c => c.people);
   const asked = new Set(people.map(p => JSON.stringify(questionsFor(kit, { stage: p.stage }).map(i => [i.id, i.text]))));
-  const about = (c: Column) => ({ names: c.names, count: c.people.length, official: c.official === true });
   const { overall, level, reasons } = official ? scoreOne(kit, official.answers, official.stage) : { overall: null, level: null, reasons: [] };
+  const items = (kit.items || []).map(item => {
+    const each = columns.map(c => { const sum = sumOf(kit, [c], item); return sum && !sameAnswer(kit, c, sum) ? sum : null; });
+    // "Everyone" adds up only what is shown, so nothing hidden can be found by subtracting.
+    return { id: item.id, columns: each, everyone: sumOf(kit, columns.filter((_, n) => each[n]), item) };
+  }).filter(i => i.everyone);
+  const mean = (ids: (string | undefined)[]) => { const list = items.filter(i => ids.includes(i.id)).map(i => i.everyone!.percent).filter(p => p !== null); return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; };
+  const inSection = (id: string) => (kit.items || []).filter(i => i.section === id).map(i => i.id);
   return {
     count, hidden, mixedStages: asked.size > 1,
     official: official ? { role: official.role, date: official.date, stage: official.stage ?? null, overall, level, reasons } : null,
-    columns: columns.map(c => ({ ...about(c), scores: columnScores(kit, [c]) })),
-    everyone: columnScores(kit, columns),
-    items: (kit.items || []).map(i => ({ id: i.id, columns: columns.map(c => sumOf(kit, [c], i)), everyone: sumOf(kit, columns, i) })).filter(i => i.everyone),
+    columns: columns.map(c => ({ names: c.names, count: c.people.length, official: c.official === true, scores: shownScores(kit, c) })),
+    everyone: { sections: (kit.sections || []).map(s => ({ id: s.id, name: s.name, score: mean(inSection(s.id)) })) },
+    items,
   };
 }

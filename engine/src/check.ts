@@ -130,7 +130,11 @@ function checkMeaning(t: Template): Problem[] {
         if (a.band !== undefined && !levels.has(a.band)) say(at, `${who} looks for the level "${a.band}", which isn't one of the score levels.`);
         answerTest(a.answer, at, who); notEmpty(a.answer, at, who); break;
       }
-      case "select": known(roles, r.from.role, at, who, "the role"); break;
+      case "select":
+        known(roles, r.from.role, at, who, "the role");
+        // The official form is shown by itself, so it can only come from someone who gives a name.
+        if (roles.has(r.from.role) && !org.roles!.find(x => x.id === r.from.role)!.givesName) say(at, `${who} makes one person's form official, so everyone sees it alone. The role "${r.from.role}" gives no name, so its forms must stay in a group.`);
+        break;
       case "sort": answerTest(r.where.answer, at, who); notEmpty(r.where.answer, at, who); break;
       case "tier": {
         const tiers = r.tiers.map(x => x.tier);

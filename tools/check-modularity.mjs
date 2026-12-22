@@ -113,6 +113,8 @@ for (const { file, t } of templates) {
 }
 
 // ---- Engine ----
+// Ordinary computer words that happen to hold a topic word. Everything else is matched anywhere, even inside a longer name.
+const ORDINARY = /\b(no-store|restor(e|es|ed|ing)|stored|storing|storage)\b/g;
 const words = new Set(BANNED);
 for (const { dir, t } of templates) {
   words.add(dir.toLowerCase());
@@ -129,7 +131,7 @@ function scan(dir) {
     if (statSync(p).isDirectory()) { scan(p); continue; }
     if (!/\.(m?[jt]sx?|html|css|json|sql|toml)$/.test(f)) continue;
     engineFiles++;
-    const text = readFileSync(p, "utf8").toLowerCase();
+    const text = readFileSync(p, "utf8").toLowerCase().replace(ORDINARY, "");
     for (const w of words) if (text.includes(w)) add(rel(p), `contains the topic word "${w}"`, "Move topic words into a kit (AGENTS.md, rule 4).");
     for (const { dir: kid } of templates) if (new RegExp(`['"\`]${kid}['"\`]`).test(text)) add(rel(p), `names the kit "${kid}" in code`, "The engine must never branch on a kit id (rule 4).");
   }

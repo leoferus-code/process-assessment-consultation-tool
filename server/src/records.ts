@@ -44,6 +44,7 @@ export function openRecords(db: Database, tools: Tools) {
   const noteOf = async (kind: string, id: string) => { const row = await one<{ id: string; project: string; about: string | null; body: string }>(`this ${kind}`, "SELECT * FROM notes WHERE id = ? AND kind = ?", id, kind); return { ...row, body: JSON.parse(row.body) }; };
 
   return {
+    collection: collectionOf, form: formOf, onlyIf,
     // ---- 1. Project ----
     async createProject(name: string, template: Template): Promise<string> {
       checked("project", { name, template, id: "new" }); sound(template);
@@ -111,20 +112,25 @@ export function openRecords(db: Database, tools: Tools) {
     },
     // Opening a form again takes the release back (D35).
     async reopenForm(id: string): Promise<void> {
-      const f = await formOf(id);
+      const f = await formOf(id), c = await collectionOf(f.collection);
       if (f.state === "draft") refuse("This form is already open.");
-      await onlyIf("SELECT 1 FROM forms WHERE id = ? AND revision = ?", [id, f.revision], [{ sql: "UPDATE forms SET state = 'draft', sent = NULL, revision = revision + 1 WHERE id = ?", values: [id] }, { sql: "UPDATE collections SET released = NULL WHERE id = ?", values: [f.collection] }]);
+      // Group results before and after one changed form would show that person's change.
+      if (c.released && !c.kit.organization?.perspectives?.length) refuse("The results of this round are out, so a form can't be opened again. Start a new round instead.");
+      await onlyIf("SELECT 1 FROM forms WHERE id = ? AND revision = ?", [id, f.revision], [{ sql: "INSERT INTO earlier (form, revision, item, value, missing, note) SELECT form, ?, item, value, missing, note FROM answers WHERE form = ?", values: [f.revision, id] }, { sql: "UPDATE forms SET state = 'draft', sent = NULL, revision = revision + 1 WHERE id = ?", values: [id] }, { sql: "UPDATE collections SET released = NULL WHERE id = ?", values: [f.collection] }]);
     },
     async release(collection: string): Promise<void> {
       const c = await collectionOf(collection), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ?", [collection]), sides = c.kit.organization?.perspectives || [];
-      if (!forms.length || forms.some(f => f.state === "draft") || sides.some(p => !forms.some(f => f.perspective === p.id))) refuse("Every form must be sent before the results can be released.");
-      await onlyIf("SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE collection = ? AND state = 'draft')", [collection], [{ sql: "UPDATE collections SET released = ? WHERE id = ? AND released IS NULL", values: [now(), collection] }]);
+      const named = c.kit.comparison ? Object.values({ a: c.kit.comparison.direction.value, b: c.kit.comparison.direction.minus }) : [], must = sides.length ? (named.length ? named : sides.map(p => p.id)) : [];
+      if (sides.length ? forms.some(f => f.state === "draft") || must.some(id => !forms.some(f => f.perspective === id)) : !forms.some(f => f.state !== "draft")) refuse(sides.length ? "Every form must be sent before the results can be released." : "Nobody has sent a form yet.");
+      // Without sides, a form somebody left unfinished doesn't hold everyone up. It can't be sent once the round is closed.
+      await onlyIf(sides.length ? "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE collection = ? AND state = 'draft')" : "SELECT 1 FROM collections WHERE id = ?", [collection], [{ sql: "UPDATE collections SET released = ? WHERE id = ? AND released IS NULL", values: [now(), collection] }]);
     },
     answers: answersOf,
     async askForHelp(form: string, request: { item: string; type: string; request: string; [field: string]: unknown }): Promise<string> {
       checked("request", request);
-      const { kit } = await collectionOf((await formOf(form)).collection), id = tools.newId(), statuses = (kit.collection?.supportRequests as { statuses?: string[] } | undefined)?.statuses;
+      const f = await formOf(form), { kit } = await collectionOf(f.collection), id = tools.newId(), statuses = (kit.collection?.supportRequests as { statuses?: string[] } | undefined)?.statuses;
       if (!kit.items?.some(i => i.id === request.item)) refuse(`There is no question ${request.item}.`);
+      if (f.state !== "draft") refuse("This form is already sent. A request for help goes with the form.");
       await db.batch([{ sql: "INSERT INTO requests (id, form, details, created) VALUES (?, ?, ?, ?)", values: [id, form, JSON.stringify(request), when(kit)] }, { sql: "INSERT INTO history (about, place, status, at) VALUES (?, 1, ?, ?)", values: [id, statuses?.[0] ?? "received", when(kit)] }]);
       return id;
     },

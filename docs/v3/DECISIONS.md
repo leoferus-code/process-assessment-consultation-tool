@@ -91,6 +91,13 @@ The original wording of each is kept below for the record.
 - Two standing tests: new words give the same results, and made-up projects run from start to finish (`MODULARITY.md`, pass marks 6 and 7).
 - Added under this decision: answers as a number, a date, or several choices; and more than two sides in one project.
 
+**D41. Server privacy, as built in Phase 2.** These follow from D35 and D38. Ricardo can change any of them.
+- Group results show only once a round is closed. While it is open, people see how many forms came in, and the official score. Otherwise each new form would show what one person said.
+- Totals move on several people at a time, for the same reason.
+- A closed round without sides can't be opened again. A new round starts instead.
+- The official form must come from a role that gives a name, because everyone sees it alone.
+- Owners, and anyone who can see other people's answers, must use two-step sign-in.
+
 ### Phase 1 gate, December 21, 2026
 
 Ricardo: "Yes to all eight decisions." Each was approved as recommended in `docs/v3/phase-1/GATE-REVIEW.md`, where the reasons are.

@@ -2,6 +2,14 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: sign-in and privacy
+- People can now sign in, by invitation only. Owners need two steps.
+- The server checks who is asking before every action.
+- Small groups, comments and totals are protected, also against adding and subtracting, and against looking before and after a change.
+- A separate reviewer attacked it twice and found 19 holes. All are fixed, and each now has its own test.
+- Nothing is online.
+- One question is open: the new privacy rule hides about half of the answers for teams of two or three people.
+
 ## December 21, 2026: any subject, and the database
 - Ricardo asked for certainty that PACT works for any subject, not only the ones with a template.
 - Two new tests prove it on every change. One replaces every project word with nonsense and expects the same results. The other makes up 1,500 random projects and runs them.

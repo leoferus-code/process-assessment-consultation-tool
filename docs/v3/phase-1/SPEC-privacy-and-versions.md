@@ -5,6 +5,8 @@
 
 **Important:** the prototype shows these rules. It does not protect anything. Real protection has to run on a server (Phase 2).
 
+**Since Phase 2, the server does protect this.** What was built is in decision D41 and `server/src/actions.ts`.
+
 ## 1. Before anything is shown
 
 ```mermaid

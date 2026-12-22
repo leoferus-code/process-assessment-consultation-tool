@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** steps 1 to 6 are built. Step 7 is next.
+**Status:** steps 1 to 8 are built. Step 9 is next. One question is open, in step 8.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes
@@ -60,13 +60,15 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 - **Now:** built. A collection keeps the version it was opened with. The database itself refuses to change a sent answer, an old version or a frozen report.
 - Results codes from the live tool are read as version 1.0.0. Bringing them into the database is step 12.
 
-### 7. Sign-in and permissions [4]
+### 7. Sign-in and permissions [4]. Built.
 - **Done means:** people sign in through the chosen library, with two-step sign-in for owners. The server decides what each person gets. Tests ask for hidden things directly, not only through a screen, and are refused.
 - **The library:** Better Auth (D39). See `SIGN-IN.md`.
+- **Now:** every action says who may do it, in `server/src/actions.ts`. A test tries each one as nine kinds of people. A new action without a line in that test fails.
 
-### 8. Privacy on the server, with the same-answer rule [Gate, D35]
+### 8. Privacy on the server, with the same-answer rule [Gate, D35]. Built, with one question open.
 - **Done means:** the six D35 rules run on the server. When everyone in a group gives the same answer, it shows only if the group is at least twice the smallest size. Averages must not give it away either. Several filters used one after another reveal nobody.
-- **A choice for you when we get there:** the original VMPI reports do show such answers for teams of two or three. With the new rule, PACT hides them. The scores stay the same, but those reports would show less than the original. I recommend keeping the new rule.
+- **The open question: small teams lose about half of their answers.** Measured on the made-up stores, whose teams have 2 or 3 people, 297 of 660 team answers still show. Most team totals are hidden too. Strong stores lose the most, because their people agree more. Official scores don't change, and teams of 4 or more lose nothing.
+- The prototype still shows everything, so the VMPI demo is unchanged. The rule works in the real server.
 
 ### 9. Add-ons [3]
 - **Done means:** an add-on declares what it needs, its settings and what it produces. Turning it off is safe, and old reports still open.
@@ -87,7 +89,7 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 ### 14. Word check [10]
 - **Done means:** no example words in the engine, and the engine's tests pass with every kit removed.
 - **Now:** both are true today, and run on every change. So do the two "any subject" tests (D40).
-- **To fix here:** the check finds "store" inside "restore". The database code will need that word, so the check should look for whole words.
+- **To fix here:** the check finds "store" inside "restore". Fixed on December 21, 2026: a short list of ordinary computer words is left out.
 
 ### 15. A private sandbox [13]
 - **Done means:** PACT runs on its own Cloudflare names, `pact-sandbox` and `pact-sandbox-db`, with made-up data only.

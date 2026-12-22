@@ -47,6 +47,7 @@ says("A rule that looks for an answer nobody can give", t => { t.rules[1].when.a
 says("A misspelled condition can't quietly match nothing", t => { t.rules[2].tiers[0].when.all[0].item = { critcal: true }; }, "rules > order > tiers > 1 > when > all > 1 > item > critcal", /Did you mean "critical"/);
 says("An empty condition can't quietly match everything", t => { t.rules[2].tiers[0].when = {}; }, "rules > order > 1", /would always be true/);
 says("An unknown way to break ties", t => { t.rules[2].ties[1].field = "answer.nobody"; }, "rules > order", /breaks ties by/);
+says("An official form from a role that gives no name", t => { t.rules.push({ id: "first", kind: "select", from: { role: "baker" }, explain: "Newest." }); }, "rules > first", /must stay in a group/);
 says("A smallest group of 1", t => { t.privacy.minGroup = 1; }, "privacy > minGroup", /must be 2 or more/);
 says("Switching off a safeguard", t => { t.privacy.combineLoneStaff = false; }, "privacy > combineLoneStaff", /can't switch it off/);
 says("Anonymous, but matching people between rounds", t => { t.privacy.anonymous = true; t.privacy.matchAcrossRounds = true; }, "privacy > matchAcrossRounds", /can't be matched/);

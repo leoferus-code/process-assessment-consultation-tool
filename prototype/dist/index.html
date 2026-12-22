@@ -694,21 +694,58 @@ function columnScores(kit          , columns          ) {
   };
 }
 
-// Everything a team report may show, ready to leave the server. It holds counts and averages only:
+// ---------- What may leave the server ----------
+// The functions above only calculate. This part decides what is shown.
+
+// Everyone gave the same answer, in a group that isn't at least twice the smallest size. Showing it would give away each person's answer (decision D35).
+const sameAnswer = (kit          , column        , sum     )          => !column.official && sum.total < 2 * groupMinimum(kit) && Math.max(...sum.counts) === sum.total;
+
+// A hidden answer must not come back through an average. The average is shown only if every hidden answer could still be at least two different things.
+function averageIsSafe(kit          , hidden                                   )          {
+  const KEY = 1e6, key = (n        ) => Math.round(n * KEY), total = hidden.reduce((n, h) => n + h.percent, 0);
+  const could = hidden.map(h => { const scale = scaleFor(kit, h.item), top = topPoints(scale); return [...new Set(scale.options.filter(o => o.points !== undefined).map(o => key((100 * o.points ) / top)))]; });
+  const near = (sums             , n        ) => [-2, -1, 0, 1, 2].some(d => sums.has(n + d));
+  return hidden.every((_, i) => {
+    let sums = new Set([0]);
+    could.forEach((values, k) => { if (k !== i) sums = new Set([...sums].flatMap(s => values.map(v => s + v))); });
+    return could[i] .filter(v => near(sums, key(total) - v)).length > 1;
+  });
+}
+function shownScores(kit          , column        ) {
+  const all = columnScores(kit, [column]), sums = (kit.items || []).map(item => ({ item, sum: sumOf(kit, [column], item) })).filter(x => x.sum), hiddenIn = (part                      ) => sums.filter(x => part(x.item) && sameAnswer(kit, column, x.sum ));
+  const sections = all.sections.map(s => {
+    const hidden = hiddenIn(i => i.section === s.id), counted = hidden.filter(x => x.sum .percent !== null).map(x => ({ item: x.item, percent: x.sum .percent  }));
+    return !hidden.length || (counted.length === hidden.length && averageIsSafe(kit, counted)) ? s : { ...s, score: null };
+  });
+  return {
+    sections, overall: sections.every(s => s.score !== null) ? all.overall : null,
+    // These cut across the sections, so together they could be combined. They are shown only when nothing inside them is hidden.
+    teams: all.teams.map(t => (hiddenIn(i => i.team === t.id).length ? { ...t, score: null } : t)),
+    meters: all.meters.map(m => (hiddenIn(i => (kit.measures || []).find(x => x.id === m.id) .items .includes(i.id)).length ? { ...m, score: null } : m)),
+  };
+}
+
+// Everything a team report may show. It holds counts and averages only:
 // no person, no name, no note and no single form, except the official one, which speaks for the place.
 // Every report gets this same object, so no two reports can be compared to work out who said what.
 window.PACT.teamFacts = teamFacts;
 function teamFacts(kit          , responses            ) {
   const { columns, hidden, count, official } = teamColumns(kit, responses), people = columns.flatMap(c => c.people);
   const asked = new Set(people.map(p => JSON.stringify(questionsFor(kit, { stage: p.stage }).map(i => [i.id, i.text]))));
-  const about = (c        ) => ({ names: c.names, count: c.people.length, official: c.official === true });
   const { overall, level, reasons } = official ? scoreOne(kit, official.answers, official.stage) : { overall: null, level: null, reasons: [] };
+  const items = (kit.items || []).map(item => {
+    const each = columns.map(c => { const sum = sumOf(kit, [c], item); return sum && !sameAnswer(kit, c, sum) ? sum : null; });
+    // "Everyone" adds up only what is shown, so nothing hidden can be found by subtracting.
+    return { id: item.id, columns: each, everyone: sumOf(kit, columns.filter((_, n) => each[n]), item) };
+  }).filter(i => i.everyone);
+  const mean = (ids                        ) => { const list = items.filter(i => ids.includes(i.id)).map(i => i.everyone .percent).filter(p => p !== null); return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; };
+  const inSection = (id        ) => (kit.items || []).filter(i => i.section === id).map(i => i.id);
   return {
     count, hidden, mixedStages: asked.size > 1,
     official: official ? { role: official.role, date: official.date, stage: official.stage ?? null, overall, level, reasons } : null,
-    columns: columns.map(c => ({ ...about(c), scores: columnScores(kit, [c]) })),
-    everyone: columnScores(kit, columns),
-    items: (kit.items || []).map(i => ({ id: i.id, columns: columns.map(c => sumOf(kit, [c], i)), everyone: sumOf(kit, columns, i) })).filter(i => i.everyone),
+    columns: columns.map(c => ({ names: c.names, count: c.people.length, official: c.official === true, scores: shownScores(kit, c) })),
+    everyone: { sections: (kit.sections || []).map(s => ({ id: s.id, name: s.name, score: mean(inSection(s.id)) })) },
+    items,
   };
 }
 
@@ -1286,7 +1323,11 @@ function checkMeaning(t          )            {
         if (a.band !== undefined && !levels.has(a.band)) say(at, `${who} looks for the level "${a.band}", which isn't one of the score levels.`);
         answerTest(a.answer, at, who); notEmpty(a.answer, at, who); break;
       }
-      case "select": known(roles, r.from.role, at, who, "the role"); break;
+      case "select":
+        known(roles, r.from.role, at, who, "the role");
+        // The official form is shown by itself, so it can only come from someone who gives a name.
+        if (roles.has(r.from.role) && !org.roles .find(x => x.id === r.from.role) .givesName) say(at, `${who} makes one person's form official, so everyone sees it alone. The role "${r.from.role}" gives no name, so its forms must stay in a group.`);
+        break;
       case "sort": answerTest(r.where.answer, at, who); notEmpty(r.where.answer, at, who); break;
       case "tier": {
         const tiers = r.tiers.map(x => x.tier);
@@ -1491,6 +1532,133 @@ function checkRecord(kind        , value         )            {
   if (count && !(count.of  > 0 && count.met  >= 0 && count.met  <= count.of )) say(kind === "action" ? "baseline" : "met", "A count needs both numbers, such as 3 of 4.");
   if (kind === "review" && ["met", "missed"].includes(v.decision          ) && !count) say("decision", `"${v.decision}" needs a count, such as 3 of 4. Without one, choose "inconclusive".`);
   return out;
+}
+
+})();
+(() => {
+// Totals by group, for people who may see numbers but no names. All the ways of splitting are worked out together,
+// so asking for one split after another never shows more than asking once.
+const { PRIVACY_FLOOR } = window.PACT;
+
+                                                                           // one person or place, and the groups it belongs to
+                                                                       
+                                                                                                                                                   
+
+const HAIR = 1e-9, MOST_TRIES = 50000, PRIME = 67108859;
+const average = (list           ) => list.reduce((n, p) => n + p.value, 0) / list.length;
+// Too few people, or everyone the same in a group that isn't at least twice the smallest size (decision D35).
+function tellsTooMuch(list           , floor        )          {
+  return list.length < floor || (list.length < 2 * floor && list.every(p => Math.abs(p.value - list[0] .value) < HAIR));
+}
+
+const power = (b        , e        ) => { let out = 1; for (b %= PRIME; e; e = Math.floor(e / 2)) { if (e % 2) out = (out * b) % PRIME; b = (b * b) % PRIME; } return out; };
+// Solves the sums, step by step. Gives the solved rows and the column each one settles.
+function solve(rows            )                                          {
+  const m = rows.map(r => [...r]), settled           = [];
+  for (let c = 0; c < (m[0]?.length ?? 0) && settled.length < m.length; c++) {
+    const r = settled.length, at = m.findIndex((row, i) => i >= r && row[c] !== 0);
+    if (at < 0) continue;
+    [m[r], m[at]] = [m[at] , m[r] ];
+    const inverse = power(m[r] [c] , PRIME - 2), lead = m[r] .map(v => (v * inverse) % PRIME);
+    m[r] = lead;
+    for (let i = 0; i < m.length; i++) if (i !== r && m[i] [c]) { const f = m[i] [c] ; m[i] = m[i] .map((v, k) => (v - ((f * lead[k] ) % PRIME) + PRIME) % PRIME); }
+    settled.push(c);
+  }
+  return { rows: m, settled };
+}
+// Could adding and subtracting these totals single out fewer people than the smallest group? If that takes too long to prove, the answer is no, not safe.
+// People who are in exactly the same totals form one cell, because nobody can tell them apart. "who" joins two results about one person.
+function safeTogether                   (sets       , people     , floor        , who                    = p => p)          {
+  const cells = new Map                                              (), inside = sets.map(s => new Set(s));
+  for (const p of people) { const row = inside.map(s => (s.has(p) ? 1 : 0)), key = row.join(""); if (!row.some(Boolean)) continue; if (!cells.has(key)) cells.set(key, { row, who: new Set() }); cells.get(key) .who.add(who(p)); }
+  const list = [...cells.values()], { rows, settled } = solve(sets.map((_, s) => list.map(c => c.row[s] ))), free = list.map((_, i) => i).filter(i => !settled.includes(i));
+  // What the totals leave open, for each cell. A few cells can be singled out exactly when their open parts cancel out.
+  const open = list.map((_, i) => { const r = settled.indexOf(i); return r < 0 ? free.map(f => (f === i ? 1 : 0)) : free.map(f => (PRIME - rows[r] [f] ) % PRIME); });
+  let tries = 0, safe = true;
+  const look = (from        , chosen          , has              )       => {
+    for (let i = from; i < list.length && safe; i++) {
+      const together = new Set([...has, ...list[i] .who]);
+      if (together.size >= floor) continue;
+      const next = [...chosen, i];
+      if (++tries > MOST_TRIES || solve(next.map(n => open[n] )).settled.length < next.length) { safe = false; return; }
+      look(i + 1, next, together);
+    }
+  };
+  look(0, [], new Set());
+  return safe;
+}
+
+// The groups a reader sees, as lists of people.
+function shownSets                   (people     , splits          , floor        )        {
+  const b = totalsBy(people, splits, floor);
+  return [...(b.everyone ? [people] : []), ...b.splits.flatMap(s => s.groups.flatMap(g => ("count" in g ? [people.filter(p => p.groups[s.by] === g.name)] : [])))];
+}
+// Someone who looks before and after a change can subtract. New totals may follow only if that shows nobody, in any group.
+// "key" is one result. "who" is the person or place it is about, so a changed result still counts as one.
+                                                                  
+window.PACT.mayFollow = mayFollow;
+function mayFollow(earlier          , next        , minimum         )          {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0), before = earlier.at(-1);
+  if (next.length < floor) return false;
+  if (!before) return true;
+  const splits = [...new Set([...earlier.flat(), ...next].flatMap(p => Object.keys(p.groups)))].sort(), was = new Set(before.map(p => p.key)), is = new Set(next.map(p => p.key)), moved = [...next.filter(p => !was.has(p.key)), ...before.filter(p => !is.has(p.key))];
+  const enough = (list        ) => { const n = new Set(list.map(p => p.who)).size; return n === 0 || n >= floor; };
+  if (!moved.length || !enough(moved)) return false;
+  for (const by of splits) for (const name of new Set(moved.map(p => p.groups[by]))) if (name !== undefined && !enough(moved.filter(p => p.groups[by] === name))) return false;
+  const all = new Map([...earlier.flat(), ...next].map(p => [p.key, p])), same = (list        ) => list.map(p => all.get(p.key) );
+  return safeTogether([...earlier, next].flatMap(list => shownSets(same(list), splits, floor)), [...all.values()], floor, p => p.who);
+}
+
+window.PACT.totalsBy = totalsBy;
+function totalsBy(people           , splits          , minimum         )            {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0);
+  if (tellsTooMuch(people, floor)) return { everyone: null, splits: splits.map(by => ({ by, shown: false, groups: [] })) };
+  const total = (name        , list           )        => ({ name, count: list.length, average: average(list) }), published = [people];
+  return {
+    everyone: total("", people),
+    splits: splits.map(by => {
+      const groups = new Map                   (), rest = people.filter(p => p.groups[by] === undefined);
+      for (const p of people) if (p.groups[by] !== undefined) groups.set(p.groups[by], [...(groups.get(p.groups[by]) || []), p]);
+      const hidden = new Set([...groups].filter(([, list]) => tellsTooMuch(list, floor)).map(([name]) => name)), leftOut = () => [...rest, ...[...hidden].flatMap(name => groups.get(name) )];
+      // What is left out can be worked out from the total, so together it must be a safe group too.
+      while (leftOut().length && tellsTooMuch(leftOut(), floor)) {
+        const next = [...groups].filter(([name]) => !hidden.has(name)).sort((a, b) => a[1].length - b[1].length)[0];
+        if (!next) break;
+        hidden.add(next[0]);
+      }
+      const visible = [...groups].filter(([name]) => !hidden.has(name)).map(([, list]) => list), shown = visible.length > 0 && safeTogether([...published, ...visible], people, floor);
+      if (shown) published.push(...visible);
+      const names = [...groups.keys()].sort();
+      return { by, shown, groups: names.map(name => (shown && !hidden.has(name) ? total(name, groups.get(name) ) : { name, hidden: true          })) };
+    }),
+  };
+}
+
+})();
+(() => {
+// Themes: comments that people grouped by hand. A theme shows once enough different people said it, and never says exactly how many (decision D35).
+const { PRIVACY_FLOOR } = window.PACT;
+
+                                                                                                       
+                                                                                    
+
+window.PACT.showThemes = showThemes;
+function showThemes(themes         , minimum         )                                                {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0), enough = themes.filter(t => new Set(t.said.map(s => s.form)).size >= floor);
+  // The order is by name. An order by size would give the sizes away.
+  return { themes: enough.map(t => ({ label: t.label, atLeast: floor, quote: t.quote === null || t.quote === undefined ? null : t.said[t.quote]?.text ?? null })).sort((a, b) => a.label.localeCompare(b.label)), someHidden: enough.length < themes.length };
+}
+
+})();
+(() => {
+// The AI gate (decisions D29 and D35). Every request to any AI goes through it. No AI is connected before Phase 4.
+// What is hidden or not released is taken out first, before any switch is looked at, so no switch can bring it back.
+                                                                                                                                   
+                                                               
+
+window.PACT.mayLeave = mayLeave;
+function mayLeave(list            , switches          )             {
+  return list.filter(x => !x.hidden && x.released).filter(x => (x.kind === "person" ? switches.names === true : x.kind === "comment" ? switches.comments === true : x.kind === "group" || x.kind === "official"));
 }
 
 })();

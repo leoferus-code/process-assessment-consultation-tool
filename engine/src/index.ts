@@ -18,5 +18,8 @@ export * from "./shapes.ts";
 export * from "./shape.ts";
 export * from "./versions.ts";
 export * from "./records.ts";
+export * from "./totals.ts";
+export * from "./themes.ts";
+export * from "./gate.ts";
 export * from "./check.ts";
 export * from "./samples.ts";

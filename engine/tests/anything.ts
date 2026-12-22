@@ -33,7 +33,8 @@ export function makeProject(seed: number): Template {
     if (chance(0.6)) rules.push({ id: "group", kind: "cap", explain: phrase(), when: { any: { measure: pick(["team", "section"]), band: pick(levels) } }, then: { bestBand: pick(levels) } });
     if (chance(0.7)) rules.push({ id: "fixes", kind: "sort", target: "fixes", explain: phrase(), where: { answer: { not: scales[0]!.options.at(-1)!.value } }, keys: [{ field: "mustHave", order: "true-first" }, { field: "pointsLost", order: "desc" }, { field: "order", order: "asc" }] });
   } else for (const s of sections) delete (s as { weight?: number }).weight;
-  if (roles.length && chance(0.6)) rules.push({ id: "official", kind: "select", from: { role: pick(roles).id }, explain: phrase() });
+  const named = roles.filter(r => r.givesName);
+  if (named.length && chance(0.8)) rules.push({ id: "official", kind: "select", from: { role: pick(named).id }, explain: phrase() });
   if (compares) rules.push({ id: "gaps", kind: "gap", between: "perspectives", explain: phrase(), levels: [0, 1, 2].map(gap => ({ gap, finding: phrase() })) });
   const free = roles.map(r => r.id), reports = many(roles.length ? upTo(3) : 0, i => ({ id: `p${i}`, type: "team-report", team: teams.length ? pick(teams).id : "", roles: free.splice(0, 1 + upTo(1)), column: word() })).filter(r => r.team && r.roles.length);
   return {

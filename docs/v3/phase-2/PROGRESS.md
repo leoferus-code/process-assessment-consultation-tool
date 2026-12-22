@@ -2,6 +2,33 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 21, 2026: steps 7 and 8, sign-in and privacy, by Claude Opus 5.6 in Claude Code
+
+**Built**
+- **Sign-in** with Better Auth 1.7.31, only in `server/src/sign-in.ts`. Invited people only. Owners, and anyone who can see other people's answers, need two steps. Eight of the library's pages are open, and the rest are shut.
+- **Every action has a check** (`server/src/actions.ts`). "It isn't there" and "it isn't yours" look the same from outside.
+- **Two programs:** `host-node.ts` and `host-cloudflare.ts`. Everything else is shared.
+- **The six privacy rules (D35).** The AI rule is written and tested, but no AI is connected.
+- What was decided on the way is D41.
+
+**How it was attacked**
+- Every possible set of answers for small teams was tried, to see if a reader could work out what everyone said. Nobody can.
+- Totals: 500 random sets of people, and 150 that grow over time. No adding or subtracting finds one person.
+- Nine protections were weakened on purpose. The tests caught all nine.
+- **A separate reviewer then found 13 holes the tests had missed, 5 of them serious.** It attacked the fixes again and found 6 more, 1 of them serious. All 19 are fixed, and each has a test in `server/tests/door.ts`. The reviewer has not checked the last 6 fixes. For example, someone with only the setup permission could open released answers to a friend.
+
+**Known limits**
+- In an anonymous project, one person can answer several times. PACT can't tell, by design. So someone who fills in several forms could make a small group look large enough.
+- Totals can stand still for a while, until enough people are new in every group.
+- A person's writing style can give them away in a comment.
+- There is no password reset by email yet, because no email service is chosen. There is also no way yet to delete a person's data. Both are needed before real clients.
+
+**Not tested:** a real Cloudflare account, a real phone app for the codes, many people at once, and an outside security review. The roadmap's field pilot should not start without that review.
+
+**Waiting for Ricardo:** the small-team question in step 8 of the plan.
+
+**Next:** step 9, add-ons.
+
 ## December 21, 2026: steps 4 to 6, and any subject, by Claude Opus 5.6 in Claude Code
 
 **Asked by Ricardo:** steps 4, 5 and 6 in one go, and certainty that PACT isn't limited to the subjects it has templates for (D40).

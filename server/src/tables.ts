@@ -29,6 +29,27 @@ export const STEPS: string[][] = [[
   "CREATE TABLE notes (id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects (id), kind TEXT NOT NULL CHECK (kind IN ('finding', 'action', 'review')), about TEXT, body TEXT NOT NULL, made TEXT NOT NULL) STRICT",
   "CREATE INDEX notes_project ON notes (project, kind, made)",
   never("notes", "UPDATE"),
+], [
+  // Who may do what. An account is an id from the sign-in library. PACT keeps no password.
+  "CREATE TABLE keeper (one INTEGER PRIMARY KEY CHECK (one = 1), account TEXT NOT NULL) STRICT", // the person this copy belongs to
+  "CREATE TABLE members (project TEXT NOT NULL REFERENCES projects (id), account TEXT NOT NULL, email TEXT NOT NULL, owner INTEGER NOT NULL, role TEXT, allowed TEXT NOT NULL, reach TEXT NOT NULL, PRIMARY KEY (project, account)) STRICT",
+  "CREATE INDEX members_account ON members (account)",
+  // Keys are kept only as a fingerprint, so a copy of the database opens nothing.
+  "CREATE TABLE invitations (key TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects (id), email TEXT NOT NULL, owner INTEGER NOT NULL, role TEXT, reach TEXT NOT NULL, inviter TEXT NOT NULL, ends TEXT NOT NULL, used TEXT) STRICT",
+  "CREATE TABLE seats (collection TEXT NOT NULL REFERENCES collections (id), perspective TEXT NOT NULL, account TEXT NOT NULL, form TEXT REFERENCES forms (id), PRIMARY KEY (collection, perspective, account)) STRICT",
+  "CREATE TABLE links (key TEXT PRIMARY KEY, collection TEXT NOT NULL REFERENCES collections (id), role TEXT, closed INTEGER NOT NULL DEFAULT 0) STRICT",
+  "ALTER TABLE forms ADD COLUMN key TEXT",
+  "CREATE UNIQUE INDEX forms_key ON forms (key)",
+  // When a sent form is opened again, what it said before is kept here.
+  "CREATE TABLE earlier (form TEXT NOT NULL REFERENCES forms (id), revision INTEGER NOT NULL, item TEXT NOT NULL, value TEXT, missing TEXT, note TEXT, PRIMARY KEY (form, revision, item)) STRICT",
+  never("earlier", "UPDATE"), never("earlier", "DELETE"),
+  "CREATE TABLE themes (id TEXT PRIMARY KEY, collection TEXT NOT NULL REFERENCES collections (id), label TEXT NOT NULL, said TEXT NOT NULL, quote INTEGER) STRICT",
+  // Totals move on in steps of several people, so the change between two looks never shows one person.
+  "CREATE TABLE snapshots (project TEXT PRIMARY KEY REFERENCES projects (id), taken TEXT NOT NULL, body TEXT NOT NULL) STRICT",
+  // Who did what, and when. It never holds an answer.
+  "CREATE TABLE log (at TEXT NOT NULL, account TEXT, project TEXT, what TEXT NOT NULL, about TEXT) STRICT",
+  "CREATE INDEX log_project ON log (project, at)",
+  never("log", "UPDATE"), never("log", "DELETE"),
 ]];
 
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.

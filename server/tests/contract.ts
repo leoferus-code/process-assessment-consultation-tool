@@ -1,4 +1,4 @@
-// The database tests. The same list runs on SQLite in Node.js and on D1 inside Cloudflare's runtime (see hosts.test.ts).
+// The database tests. The same list runs on SQLite in Node.js and on D1 inside Cloudflare's runtime (see node.test.ts and cloudflare.test.ts).
 // Every subject here is made up.
 import assert from "node:assert/strict";
 import { compare, questionsFor, scoreOne, teamFacts } from "../../engine/src/index.ts";
@@ -33,7 +33,7 @@ async function sendOne(r: Records, collection: string, who: { role?: string; per
 }
 const leader = { role: "leader", perspective: "leader" }, singer = { role: "singer", perspective: "singer" }, all4 = { a: "4", b: "4", c: "4", d: "4", e: "4", h: "4" };
 
-export const cases: Record<string, (db: Database) => Promise<void>> = {
+export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>> = {
   "Setting up twice changes nothing, and a newer database is refused": async db => {
     assert.equal(await prepare(db), STEPS.length); assert.equal(await prepare(db), STEPS.length);
     await db.batch([{ sql: "INSERT INTO steps (step, at) VALUES (99, 'x')" }]);
@@ -128,8 +128,9 @@ export const cases: Record<string, (db: Database) => Promise<void>> = {
     const t: Template = { schema: "pact-template/0.3", id: "open-door", version: "1.0.0", identity: { name: "Open door" }, privacy: { anonymous: true, matchAcrossRounds: false, minGroup: 5 }, items: [{ id: "q", text: "What helped?", type: "text" }] };
     const r = await start(db), p = await r.createProject("Open door", t), c = await r.openCollection({ project: p, label: "June" });
     await assert.rejects(r.startForm({ collection: c, person: "me" }), /anonymous/);
-    const f = await sendOne(r, c, {}, { q: "The people" });
+    const f = await r.startForm({ collection: c });
     await r.askForHelp(f, { item: "q", type: "help", request: "A quiet room" });
+    await r.sendForm(f, await r.saveDraft(f, 1, { q: "The people" }));
     assert.deepEqual([(await r.readForm(f)).sent, (await r.asResponses([c])).responses], ["2026-12-21", [{ role: "", date: "2026-12-21", answers: { q: "The people" } }]]);
     assert(!/T10:/.test(JSON.stringify([await db.all("SELECT * FROM forms"), await db.all("SELECT * FROM requests"), await db.all("SELECT * FROM history")])));
   },
