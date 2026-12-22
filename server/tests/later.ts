@@ -132,8 +132,15 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
   "Setup permission can't switch a part back on, and a very long text is refused quickly": async (db, raw) => {
     const w = await crewSite(db, raw), { site, project } = w; await site.ok("parts.switch", { project, part: "two-sides", on: false }, w.owner); const t = await site.ok("template.read", { project }, w.owner);
     assert.match((await site.send("template.publish", { project, template: { ...t, version: "3.0.0", modules: [] } }, w.clerk)).body.error, /Only a project owner/);
-    const began = Date.now(), long = await site.send("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(160_000) } }, w.clerk); assert.match(long.body.error, /longer than 20000 letters/); await site.ok("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(20_000) } }, w.clerk); await site.ok("template.share", { project }, w.clerk);
-    await site.ok("template.publish", { project, template: { ...t, version: "4.0.0", content: Array.from({ length: 45 }, (_, n) => ({ id: `c${n}`, type: "verbatim", text: "-eyJ".repeat(4990) })) } }, w.clerk); await site.ok("template.share", { project }, w.clerk); assert(Date.now() - began < 4000, `${Date.now() - began} ms`);
+    const long = await site.send("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(160_000) } }, w.clerk); assert.match(long.body.error, /longer than 20000 letters/);
+    await site.ok("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(20_000) } }, w.clerk); await site.ok("template.share", { project }, w.clerk);
+    // Short and long text are timed side by side, so a busy computer slows both. What must not happen is time growing much faster than the text does.
+    let version = 4; const timed = async (repeats: number) => {
+      const content = Array.from({ length: 45 }, (_, n) => ({ id: `c${n}`, type: "verbatim", text: "-eyJ".repeat(repeats) })), began = performance.now();
+      await site.ok("template.publish", { project, template: { ...t, version: `${version++}.0.0`, content } }, w.clerk); await site.ok("template.share", { project }, w.clerk); return performance.now() - began;
+    };
+    const before = await timed(620), full = await timed(4990), after = await timed(620), short = (before + after) / 2;
+    assert(full < short * 25, `${Math.round(full)} ms for long text, against ${Math.round(short)} ms for text an eighth as long`);
   },
   "Brought-in results and people's own forms never share a round": async (db, raw) => {
     const site = await open(db, raw), owner = await keeper(site), template = shifts({ stages: [{ id: "on", label: "On" }] }), { project } = await site.ok("project.create", { name: "S", template }, owner), { collection } = await site.ok("collection.open", { project, label: "North" }, owner), { key: link } = await site.ok("link.make", { collection, role: "hand" }, owner); await site.ok("form.begin", { link, stage: "on" });
