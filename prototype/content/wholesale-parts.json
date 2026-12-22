@@ -1,22 +1,22 @@
 {
   "note": "Made-up. A value that starts with @ is read from this sample's demo-data.json at build time, so no figure is typed twice.",
   "dashboard": {
-    "overall": "@overall", "responded": "@participation.responded", "invited": "@participation.invited",
+    "overall": "@figures.overall", "responded": "@figures.participation.responded", "invited": "@figures.participation.invited",
     "areas": [
-      { "id": "ordering", "label": "Ordering", "score": "@areas.ordering", "validResponses": 22 },
-      { "id": "delivery", "label": "Delivery", "score": "@areas.delivery", "validResponses": 19 },
-      { "id": "returns", "label": "Returns", "score": "@areas.returns", "validResponses": "@returnsValidResponses" }
+      { "id": "ordering", "label": "Ordering", "score": "@figures.areas.ordering.score", "validResponses": 22 },
+      { "id": "delivery", "label": "Delivery", "score": "@figures.areas.delivery.score", "validResponses": 19 },
+      { "id": "returns", "label": "Returns", "score": "@figures.areas.returns.score", "validResponses": "@figures.areas.returns.validResponses" }
     ],
-    "groups": [ { "id": "management", "label": "Management", "score": "@groups.management", "count": 6 }, { "id": "staff", "label": "Staff", "score": "@groups.staff", "count": 18 } ],
+    "groups": [ { "id": "management", "label": "Management", "score": "@figures.groups.management.score", "count": 6 }, { "id": "staff", "label": "Staff", "score": "@figures.groups.staff.score", "count": 18 } ],
     "tryCounts": [null, 6, 12],
     "checks": [
       { "id": "group-sizes", "label": "Both groups are large enough", "note": "6 and 18 people answered." },
       { "id": "question-overlap", "label": "Both groups answered the same questions", "note": "All 24 saw the same list." },
       { "id": "scoring", "label": "Both groups were scored the same way", "note": "Same scale, same version." }
     ],
-    "change": { "claimed": "@changeShownInReference" },
-    "followUp": { "measure": "@followUp.measure", "before": "@followUp.baseline", "after": "@followUp.afterThreeMonths" },
-    "knowledge": { "share": "@knowledgeExample.share", "statement": "@knowledgeExample.statement", "target": "@knowledgeExample.procedureTarget", "count": "15 of 22 valid responses", "question": "Question 6.3 (made up): \"How long does a return take to be credited?\"", "source": "Returns procedure, section 4.2 (made up): credit within 48 hours", "hypothesis": "Nobody clearly owns the returns queue.", "option": "Review the queue every day.", "notYet": "Real volumes, costs and processing times are needed before anyone estimates savings." }
+    "change": { "claimed": "@figures.changeShownInReference" },
+    "followUp": { "measure": "@figures.followUp.measure", "before": "@figures.followUp.baseline", "after": "@figures.followUp.afterThreeMonths" },
+    "knowledge": { "share": "@figures.knowledgeExample.share", "statement": "@figures.knowledgeExample.statement", "target": "@figures.knowledgeExample.procedureTarget", "count": "15 of 22 valid responses", "question": "Question 6.3 (made up): \"How long does a return take to be credited?\"", "source": "Returns procedure, section 4.2 (made up): credit within 48 hours", "hypothesis": "Nobody clearly owns the returns queue.", "option": "Review the queue every day.", "notYet": "Real volumes, costs and processing times are needed before anyone estimates savings." }
   },
   "plan": {
     "goal": "Get returns credited sooner",

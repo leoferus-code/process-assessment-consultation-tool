@@ -83,6 +83,10 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+### Phase 2, December 21, 2026
+
+**D39. Better Auth is the sign-in library.** Ricardo: "Yes, carry on." It sits behind one small connector, so it can be replaced. It answers who a person is. PACT decides what they may see. Comparison, cost and risks: `docs/v3/phase-2/SIGN-IN.md`.
+
 ### Phase 1 gate, December 21, 2026
 
 Ricardo: "Yes to all eight decisions." Each was approved as recommended in `docs/v3/phase-1/GATE-REVIEW.md`, where the reasons are.

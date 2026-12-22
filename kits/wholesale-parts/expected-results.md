@@ -1,6 +1,6 @@
 # Wholesale parts example: expected results
 
-- **Brief A (weakest process).** Returns is 43%, the only area below 50%. The returns response count is unknown (`returnsValidResponses` is empty). So PACT **must not flag it yet**. It says the count is missing, and recommends collecting it. Overall participation (24 of 28) cannot stand in for that count. With 10 or more valid returns responses, it proposes a sample review of returns against the procedure.
+- **Brief A (weakest process).** Returns is 43%, the only area below 50%. The returns response count is unknown (`validResponses` is empty for returns). So PACT **must not flag it yet**. It says the count is missing, and recommends collecting it. Overall participation (24 of 28) cannot stand in for that count. With 10 or more valid returns responses, it proposes a sample review of returns against the procedure.
 - **Brief B (resolve disagreement).** The gap is 84 − 59 = 25 points, which is at least 15. PACT checks group sizes, question overlap and scoring first. If eligible, it suggests a facilitated review of the questions with the largest gaps. It must say the overall gap cannot show that returns caused the disagreement.
 - **Both briefs run side by side** on the same data.
 - **The "+8%" change card** shows "Change unavailable" until it has a baseline, dates and units.

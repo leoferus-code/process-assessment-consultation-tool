@@ -26,7 +26,7 @@ export const UNTITLED = "Untitled project";
 const YES_NO = [["yes", "Yes"], ["partly", "Partly"], ["no", "No"]].map(([value, label]) => ({ value, label }));
 
 export function toTemplate(a, id) {
-  const t = { schema: "pact-template/0.2-draft", id, version: "0.1.0", status: "draft", identity: { name: a.topic.trim() || UNTITLED } };
+  const t = { schema: "pact-template/0.3", id, version: "0.1.0", status: "draft", identity: { name: a.topic.trim() || UNTITLED } };
   if (a.decision.trim()) t.identity.purpose = a.decision.trim();
 
   if (a.who === "roles" || a.who === "sides") {

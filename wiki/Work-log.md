@@ -2,6 +2,12 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: the template checker
+- Ricardo chose the sign-in library, Better Auth. It gets added in a later step.
+- PACT now checks every setting in a template. If something is wrong, it says where, in plain words, and suggests the right spelling.
+- Added the five small template additions Ricardo approved, such as a list of what each role may see.
+- Scores are unchanged.
+
 ## December 21, 2026: Phase 2 begins
 - Wrote the Phase 2 plan: 16 steps in build order, each with what "done" means.
 - Moved the calculations into the real engine. The prototype uses the same copy, and still passes all 285 checks.

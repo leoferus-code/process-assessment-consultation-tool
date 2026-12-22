@@ -1,8 +1,11 @@
 {
+  "schema": "pact-sample/0.1",
   "note": "Fictional demonstration data. Names, course and dates are made up. Ratings follow the illustrative comparison in the Training discovery (2026-12-16) and the cases in the PACT v3 brief (2026-12-19).",
-  "template": { "id": "training-department", "version": "0.2.1" },
-  "project": "demo-training",
-  "events": [
+  "template": {
+    "id": "training-department",
+    "version": "0.5.0"
+  },
+  "collections": [
     {
       "id": "E1",
       "label": "Advanced Diagnostics, December 2026",
@@ -17,11 +20,24 @@
           "respondent": "Jordan Lee (fictional manager)",
           "state": "submitted",
           "answers": {
-            "1.1": "4", "1.2": "3", "2.1": "3", "2.2": "2", "2.3": "2", "2.4": "4",
-            "3.1": "3", "3.2": "3", "3.3": "2", "3.4": "3",
-            "4.1": "3", "4.2": "N/O", "4.3": "3",
-            "5.1": "1", "5.2": "3", "5.3": "4",
-            "6.1": "3", "6.2": "3"
+            "1.1": "4",
+            "1.2": "3",
+            "2.1": "3",
+            "2.2": "2",
+            "2.3": "2",
+            "2.4": "4",
+            "3.1": "3",
+            "3.2": "3",
+            "3.3": "2",
+            "3.4": "3",
+            "4.1": "3",
+            "4.2": "N/O",
+            "4.3": "3",
+            "5.1": "1",
+            "5.2": "3",
+            "5.3": "4",
+            "6.1": "3",
+            "6.2": "3"
           },
           "evidence": {
             "2.2": "Only three technicians participated consistently. Several appeared disengaged during the afternoon session.",
@@ -35,11 +51,24 @@
           "respondent": "Alex Morgan (fictional instructor)",
           "state": "submitted",
           "answers": {
-            "1.1": "4", "1.2": "3", "2.1": "3", "2.2": "4", "2.3": "3", "2.4": "2",
-            "3.1": "3", "3.2": "4", "3.3": "2", "3.4": "3",
-            "4.1": "3", "4.2": "4", "4.3": "3",
-            "5.1": "4", "5.2": "3", "5.3": "4",
-            "6.1": "N/A", "6.2": "3"
+            "1.1": "4",
+            "1.2": "3",
+            "2.1": "3",
+            "2.2": "4",
+            "2.3": "3",
+            "2.4": "2",
+            "3.1": "3",
+            "3.2": "4",
+            "3.3": "2",
+            "3.4": "3",
+            "4.1": "3",
+            "4.2": "4",
+            "4.3": "3",
+            "5.1": "4",
+            "5.2": "3",
+            "5.3": "4",
+            "6.1": "N/A",
+            "6.2": "3"
           },
           "evidence": {
             "2.2": "I asked questions throughout the course and used several real-world diagnostic scenarios."
@@ -66,12 +95,30 @@
       "round": 1,
       "scope": "shop",
       "submissions": [
-        { "id": "E2-observer", "role": "manager", "perspective": "observer", "state": "submitted",
-          "answers": { "3.3": "2" },
-          "evidence": { "3.3": "Took the meter and finished the test for two teams." } },
-        { "id": "E2-self", "role": "instructor", "perspective": "self", "state": "submitted",
-          "answers": { "3.3": "4" },
-          "evidence": { "3.3": "Asked learners to predict voltage." } }
+        {
+          "id": "E2-observer",
+          "role": "manager",
+          "perspective": "observer",
+          "state": "submitted",
+          "answers": {
+            "3.3": "2"
+          },
+          "evidence": {
+            "3.3": "Took the meter and finished the test for two teams."
+          }
+        },
+        {
+          "id": "E2-self",
+          "role": "instructor",
+          "perspective": "self",
+          "state": "submitted",
+          "answers": {
+            "3.3": "4"
+          },
+          "evidence": {
+            "3.3": "Asked learners to predict voltage."
+          }
+        }
       ],
       "action": {
         "finding": "3.3 gap +2 (self minus observer)",
@@ -84,8 +131,23 @@
     }
   ],
   "followUps": [
-    { "event": "E2", "visit": 2, "teamsMeetingTarget": "4 of 4", "expected": "target met" },
-    { "event": "E2", "visit": 2, "teamsMeetingTarget": "3 of 4", "expected": "target missed" },
-    { "event": "E2", "visit": 2, "teamsMeetingTarget": "not enough evidence", "expected": "inconclusive" }
+    {
+      "collection": "E2",
+      "visit": 2,
+      "met": 4,
+      "of": 4
+    },
+    {
+      "collection": "E2",
+      "visit": 2,
+      "met": 3,
+      "of": 4
+    },
+    {
+      "collection": "E2",
+      "visit": 2,
+      "met": null,
+      "of": null
+    }
   ]
 }

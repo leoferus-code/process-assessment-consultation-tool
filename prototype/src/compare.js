@@ -1,5 +1,5 @@
 // Discover, for projects where two sides look at the same thing.
-import { compare, orderOf, byUrgency, describe, programCoverage, suppress, groupMinimum, canOpen, scaleOf } from "./logic.js";
+import { compare, orderOf, byUrgency, describe, programCoverage, suppress, groupMinimum, canOpen, scaleOf, countCards } from "./logic.js";
 import { esc, list, count, card, quiet, upper, btn, row, option, text, pickList, status, bar, copyOf, dateIn, isDate, niceDate, face, toneOf, TONE_WORDS } from "./ui.js";
 import { tiles, askCard } from "./collect.js";
 
@@ -73,14 +73,16 @@ export function queueView(ctx) {
   if (!every.length) return card("Nobody to list yet", "<p>People appear here once their forms are in.</p>", "chosen");
   const order = byUrgency(orderOf(t)), ready = all.filter(x => x.r.lead).sort((a, b) => order(a.r.lead, b.r.lead) || all.indexOf(a) - all.indexOf(b)), sides = sidesOf(kit), report = (t.reports || []).find(r => r.type === "work-queue");
   const waiting = all.filter(x => x.r.status === "waiting"), pairs = all.reduce((n, x) => n + x.r.coverage.paired, 0), possible = all.reduce((n, x) => n + x.r.coverage.eligible, 0);
-  const cardCount = q => q.count ?? (q.from.tier ? ready.filter(x => x.r.lead.tier === q.from.tier).length : all.filter(x => x.c.submissions.find(s => s.perspective === q.from.perspective)?.state === q.from.state).length);
+  // The template says what each card counts. What the prototype has no records of, such as invitations, comes from the sample's made-up numbers.
+  const tasks = !report || !kit.demo?.queue || kit.ui.place ? [] : countCards(report.cards, { forms: all.flatMap(x => x.c.submissions), leads: ready.map(x => ({ tier: x.r.lead.tier })) })
+    .map(c => ({ ...c, count: c.count ?? kit.demo.queue.find(q => q.card === c.id)?.count })).filter(c => c.count !== undefined);
   return `${kit.demo?.tour && !ctx.tour() ? `<section class="card split"><span><strong>New here?</strong> A guided tour follows one person's story in ${kit.demo.tour.length} short steps. Nothing you do in it is kept.</span>${btn("Start the tour", "tour-go", 0)}</section>` : ""}
     ${placeRow(kit)}
     <section class="card chosen"><h2>Talk to these people, in this order</h2><ol class="queue">${ready.map(({ c, r }) => `<li><button type="button" class="line" data-act="person" data-arg="${esc(c.id)}"><strong>${esc(nameOf(kit, c))}</strong><span>${esc(`${r.lead.id} ${r.lead.item.title || r.lead.item.text}`)} <em class="soft">${sides.map(x => `${esc(x.label)} ${r.lead.answers[x.id] ?? "–"}`).join(", ")}</em></span>${status(urgent(r.lead), esc(reasonText(r.lead)))}</button></li>`).join("")}</ol>${ready.length ? "" : "<p>Nobody here needs a talk yet.</p>"}</section>
     ${numberCards(kit, all)}<p>${pairs} of ${possible} questions paired. One pair doesn't mean everything is covered.</p>
     ${areaBars(kit, all)}${roster(kit, all, state.role)}${kit.ui.askingOpen ? askCard(ctx) : ""}
     ${waiting.length ? `<h2 class="big">Not ready to compare</h2><div class="grid">${waiting.map(({ c, r }) => card(esc(nameOf(kit, c)), r.excluded.map(x => `<p>${esc(sides.find(s => s.id === x.perspective).label)}: ${x.reason.toLowerCase()}</p>`).join("") + (r.urgent.length ? `<p>${status("bad", "A critical answer already needs review")}</p>` : ""))).join("")}</div>` : ""}
-    ${report && kit.demo?.queue && !kit.ui.place ? `<h2 class="big">Your open tasks</h2><div class="grid">${report.cards.map(name => { const q = kit.demo.queue.find(x => x.card === name); return q ? `<div class="card tight"><span class="number">${cardCount(q)}</span><span>${esc(name)}</span></div>` : ""; }).join("")}</div>` : ""}
+    ${tasks.length ? `<h2 class="big">Your open tasks</h2><div class="grid">${tasks.map(c => `<div class="card tight"><span class="number">${c.count}</span><span>${esc(c.label)}</span></div>`).join("")}</div>` : ""}
     ${kit.changedAny?.() && !ctx.tour() ? row(btn("Put this sample back to how it started", "reset-sample")) : ""}`;
 }
 

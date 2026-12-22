@@ -1,7 +1,6 @@
-// Reading a template, and checking that it is sound.
+// Reading a template. Checking that it is sound is in check.ts.
 import { matches, holds } from "./conditions.ts";
 import { defaultOrder } from "./priority.ts";
-import { PRIVACY_FLOOR } from "./privacy.ts";
 import type { Answer, BandRule, Item, Order, RequireRule, Rule, Scale, Template } from "./types.ts";
 
 export function ruleOf<K extends Rule["kind"]>(kit: Template, kind: K, test: (rule: Extract<Rule, { kind: K }>) => boolean = () => true): Extract<Rule, { kind: K }> | undefined {
@@ -46,22 +45,4 @@ export function levelOf(rule: BandRule | null | undefined, score: number | null)
   const level = rule.bands.find(b => (b.from !== undefined ? score >= b.from - HAIR : score < (b.below ?? -Infinity)));
   if (!level) throw new Error(`The rule "${rule.id}" has no level for a score of ${score}`);
   return level.band;
-}
-
-export const SHARED_SECTIONS = ["schema", "id", "version", "status", "note", "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items", "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions", "content", "modules"];
-const RULE_KINDS = ["band", "cap", "select", "sort", "tier", "flag", "gap", "require", "suppress"];
-
-// Is this template sound? The owner sees the answer in plain words.
-export function validateTemplate(t: Template): string[] {
-  const out: string[] = [];
-  for (const k of Object.keys(t)) if (!SHARED_SECTIONS.includes(k)) out.push(`PACT doesn't recognize the setting "${k}".`);
-  const ids = (t.items || []).map(i => i.id);
-  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) out.push(`Two questions share the id "${id}". Each needs its own.`);
-  for (const rule of t.rules || []) {
-    if (!RULE_KINDS.includes(rule.kind)) out.push(`PACT doesn't know how to run the rule "${rule.id}".`);
-    if (!rule.explain) out.push(`The rule "${rule.id}" doesn't say, in plain words, what it does.`);
-  }
-  for (const i of t.items || []) if (i.section && !(t.sections || []).some(x => x.id === i.section)) out.push(`Question ${i.id} names a section that doesn't exist.`);
-  if (t.privacy?.minGroup !== undefined && !(Number.isInteger(t.privacy.minGroup) && t.privacy.minGroup >= PRIVACY_FLOOR)) out.push(`The smallest group must be ${PRIVACY_FLOOR} or more.`);
-  return out;
 }

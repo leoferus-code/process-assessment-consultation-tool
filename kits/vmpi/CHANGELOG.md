@@ -1,5 +1,9 @@
 # Changelog: VMPI example
 
+## 1.2.0, 2026-12-21
+- Moved to the format `pact-template/0.3` (decision D36). Questions, points and rules are unchanged.
+- What each role may see is now also a list the engine can use. Earlier results score exactly the same.
+
 ## Beside the template, 2026-12-21
 - Added `results-code.json`, which says how the original tool writes a results code, and `tests/`, which runs `expected-results.md` on the real engine. The template itself is unchanged.
 

@@ -1,11 +1,51 @@
 {
+  "schema": "pact-sample/0.1",
   "note": "Fictional dashboard figures from the v2 plan, the v2 visuals and the dashboard reference image. They are aggregate figures, not individual submissions. Phase 1 builds submissions that reproduce them.",
-  "overall": 72,
-  "participation": { "responded": 24, "invited": 28 },
-  "areas": { "ordering": 82, "delivery": 61, "returns": 43 },
-  "groups": { "management": 84, "staff": 59 },
-  "changeShownInReference": "+8%",
-  "returnsValidResponses": null,
-  "followUp": { "measure": "credits posted within 48 hours of pickup", "baseline": "6 of 10", "afterThreeMonths": "8 of 10" },
-  "knowledgeExample": { "share": 68, "statement": "returns sometimes exceed 48 hours", "procedureTarget": "48 hours" }
+  "template": {
+    "id": "wholesale-parts",
+    "version": "0.3.0"
+  },
+  "figures": {
+    "overall": 72,
+    "participation": {
+      "responded": 24,
+      "invited": 28
+    },
+    "areas": [
+      {
+        "id": "ordering",
+        "score": 82
+      },
+      {
+        "id": "delivery",
+        "score": 61
+      },
+      {
+        "id": "returns",
+        "score": 43,
+        "validResponses": null
+      }
+    ],
+    "groups": [
+      {
+        "id": "management",
+        "score": 84
+      },
+      {
+        "id": "staff",
+        "score": 59
+      }
+    ],
+    "changeShownInReference": "+8%",
+    "followUp": {
+      "measure": "credits posted within 48 hours of pickup",
+      "baseline": "6 of 10",
+      "afterThreeMonths": "8 of 10"
+    },
+    "knowledgeExample": {
+      "share": 68,
+      "statement": "returns sometimes exceed 48 hours",
+      "procedureTarget": "48 hours"
+    }
+  }
 }

@@ -6,7 +6,7 @@
 - PACT compares the two
 - they discuss the differences, agree a next step, and check it at the next observation
 
-**Status.** Example and starting point. The engine that runs it is not built yet. It is planned for Phases 2 to 4. The template follows the shared draft format `pact-template/0.2-draft` (`docs/v3/MODULARITY.md`), which Phase 2 will finalize.
+**Status.** Example and starting point. The engine that runs it is not built yet. It is planned for Phases 2 to 4. The template follows the shared format `pact-template/0.3` (`docs/v3/MODULARITY.md`).
 
 **It is one example, not a mode.** Nothing here is built into the engine. Another client can copy this, rename the roles, and use it for any two-perspective review: a coach and a player, an auditor and a site lead, a mentor and a new hire.
 

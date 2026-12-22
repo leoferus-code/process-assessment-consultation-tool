@@ -1,7 +1,7 @@
 {
-  "schema": "pact-template/0.2-draft",
+  "schema": "pact-template/0.3",
   "id": "onboarding-anonymous",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "example-skeleton",
   "note": "Qualitative and anonymous. No official score, no traffic lights, no pairing and no automotive words.",
   "identity": {
@@ -86,6 +86,13 @@
           "source": "quotes, only when the group is large enough"
         }
       ]
+    }
+  ],
+  "content": [
+    {
+      "id": "welcome-note",
+      "type": "intro",
+      "text": "Nobody is asked for a name. Your comments are read together with other people's. Results from fewer than 5 people are never shown."
     }
   ]
 }

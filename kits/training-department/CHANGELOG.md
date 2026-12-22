@@ -1,5 +1,11 @@
 # Changelog: Training Department example
 
+## 0.5.0, 2026-12-21
+- Moved to the format `pact-template/0.3` (decision D36). Questions, points and rules are unchanged.
+- What each role may see is now also a list the engine can use. It follows the sentences that were there, which are still to be confirmed.
+- Each priority level has a short label. Each task-list card says what it counts.
+- Both sample data files use the shared shape. The ratings are unchanged.
+
 ## 0.4.0, 2026-12-19
 - **New wording.** The 18 behaviors, their rating descriptions, section names, form titles and summary fields are rewritten in neutral words (decision D27). The client's exact wording is kept only in the private archive.
 - Item numbers, sections, critical flags, scopes and every rule are unchanged, so ratings, gaps and the priority order behave exactly as before.

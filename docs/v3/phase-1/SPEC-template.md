@@ -1,7 +1,9 @@
 # Specification: the template
 
 **Status:** complete for the Phase 1 gate. "Settled" means the prototype runs it. "To fill" means a later wave fills it in.
-**Source:** `docs/v3/MODULARITY.md`. Format name: `pact-template/0.2-draft`.
+**Source:** `docs/v3/MODULARITY.md`. Format name: `pact-template/0.3`. Files in `pact-template/0.2-draft` are still read.
+
+**Since Phase 2, the full list of settings is `engine/src/shape.ts`.** If this page and that file differ, that file is right.
 
 ## 1. What a template does
 
@@ -83,5 +85,15 @@ Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be 
 - **Settled:** two rounds with different questions are compared on the shared questions only. The extra ones are listed apart, and each round keeps its own official score.
 - **Before a change that alters meaning,** the owner sees: what will change, which reports keep the old meaning, and that results from before and after can't be compared directly. They confirm, and the version number goes up. A wording fix needs no warning. Not shown in the prototype.
 
-## 6. Proposed neutral additions
-None is in use. Each needs Ricardo's yes at the gate. The list is in `PROGRESS.md`.
+## 6. The five neutral additions (D36), in use since format 0.3
+1. **What each role may see.** `privacy.access` has a `may` list beside the sentence, and `whenAllowed` for what the owner can switch on. The words are in `engine/src/permissions.ts`. A role with no line may only fill in its own form.
+2. **A label for each priority level:** `label` on each entry in `tiers`.
+3. **One shape for sample data:** `pact-sample/0.1`, with `collections`, `responses`, `followUps` and `figures`. See `engine/src/samples.ts`.
+4. **What each task-list card counts:** `counts`, with `of` and `where`. If PACT has no records of that kind, the card shows that it isn't known, never 0.
+5. **A welcome note:** a `content` entry of the type `intro`. It is shown at the start of every form. The type `welcome` is a full first page.
+
+## 7. The checker
+- `checkTemplate` gives every problem as a plain sentence, with the place to look. `readTemplate` takes a file whole, or refuses it.
+- **A setting PACT doesn't know is refused,** with the likely right word. A spelling mistake can't quietly change a result.
+- It checks the basics first. Deeper checks run once the basics are right.
+- It refuses anything that loosens a safeguard.

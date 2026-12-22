@@ -1,6 +1,6 @@
 # Sign-in library: comparison and recommendation
 
-**Status:** recommended, waiting for Ricardo's yes. Checked on December 21, 2026.
+**Status:** approved by Ricardo on December 21, 2026 (D39). It is added to the project in step 7 of the plan.
 
 ## Recommendation: Better Auth
 

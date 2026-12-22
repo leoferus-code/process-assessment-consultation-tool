@@ -198,7 +198,7 @@ export function runTests(kits) {
   guard("Start from scratch", () => {
     const SHARED = ["schema", "id", "version", "status", "note", "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items", "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions", "content", "modules"];
     const empty = toTemplate(blankAnswers(), "my-project");
-    check("Empty stays empty: no roles, scales, rules, questions or plan", empty, { schema: "pact-template/0.2-draft", id: "my-project", version: "0.1.0", status: "draft", identity: { name: "Untitled project" }, items: [] });
+    check("Empty stays empty: no roles, scales, rules, questions or plan", empty, { schema: "pact-template/0.3", id: "my-project", version: "0.1.0", status: "draft", identity: { name: "Untitled project" }, items: [] });
     check("All five empty steps are listed", [...new Set(emptyParts(blankAnswers()).map(x => x[0]))], ["about", "who", "how", "questions", "after"]);
 
     // Every combination of who, how and afterward: 5 x 6 x 32.

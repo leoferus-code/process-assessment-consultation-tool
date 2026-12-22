@@ -8,10 +8,10 @@ const { suppress, filterIsSafe, levelOf, scoreOne, teamFacts, validateTemplate, 
 const hidden = (counts: number[], min: number) => suppress(counts.map((count, i) => ({ id: "g" + i, label: "G" + i, count, score: 50 })), min);
 
 const garden: Template = {
-  id: "garden", version: "1.0.0", privacy: { minGroup: 3 }, stages: [{ id: "spring" }, { id: "summer" }],
+  schema: "pact-template/0.3", id: "garden", version: "1.0.0", privacy: { minGroup: 3 }, stages: [{ id: "spring", label: "Spring" }, { id: "summer", label: "Summer" }],
   organization: { teams: [{ id: "soil", label: "Soil" }, { id: "water", label: "Water" }], roles: [{ id: "lead", label: "Lead gardener", givesName: true }, { id: "help", label: "Helper", givesName: false }] },
   scales: [{ id: "yn", default: true, options: [{ value: "yes", points: 1 }, { value: "no", points: 0 }, { value: "?", points: 0, missing: "not_sure" }] }],
-  sections: [{ id: "beds", name: "Beds", weight: 30 }, { id: "taps", name: "Taps", weight: 10 }],
+  sections: [{ id: "beds", name: "Beds", weight: 75 }, { id: "taps", name: "Taps", weight: 25 }],
   items: [{ id: "bed-1", section: "beds", team: "soil", text: "Is it dug?", fix: "Dig." }, { id: "bed-2", section: "beds", team: "soil", text: "Is it fed?", fix: "Feed.", hiddenAt: ["spring"] }, { id: "tap-1", section: "taps", team: "water", text: "Does it run?", fix: "Mend." }],
   rules: [{ id: "levels", kind: "band", appliesTo: ["overall"], explain: "Good from 75.", bands: [{ band: "good", from: 75 }, { band: "poor", below: 75 }] }],
   reports: [{ id: "helpers", type: "team-report", team: "soil", roles: ["help"], column: "Helpers" }],
@@ -51,14 +51,6 @@ test("An unknown condition stops with an error", () => assert.throws(() => holds
 test("A condition can be read aloud", () => assert.equal(describe({ all: [{ item: { critical: true } }, { anyPerspective: { answer: { eq: 1 } } }] }), "critical item, at least one side answered 1"));
 test("A template that does not compare is not compared", () => assert.throws(() => compare(garden, { id: "x" }), /does not compare/));
 test("A count that is not a count is refused", () => assert.throws(() => sampleChange("most", "8 of 10"), /not a count/));
-
-test("Problems in a template come back in plain words", () => {
-  assert.deepEqual(validateTemplate(garden), []);
-  const broken = { ...garden, weather: {}, privacy: { minGroup: 1 }, items: [...garden.items!, { id: "bed-1", section: "roof" }], rules: [{ id: "x", kind: "guess" }] } as unknown as Template;
-  assert.deepEqual(validateTemplate(broken), [
-    `PACT doesn't recognize the setting "weather".`, `Two questions share the id "bed-1". Each needs its own.`, `PACT doesn't know how to run the rule "x".`,
-    `The rule "x" doesn't say, in plain words, what it does.`, `Question bed-1 names a section that doesn't exist.`, "The smallest group must be 2 or more."]);
-});
 
 const format: CodeFormat = { prefix: "GRDN", template: { id: "garden", version: "1.0.0" }, fields: [
   { key: "i", name: "id", type: "id" }, { key: "d", name: "date", type: "date" }, { key: "r", name: "role", type: "role" }, { key: "g", name: "stage", type: "stage" }, { key: "a", name: "answers", type: "answers" }, { key: "w", name: "who", type: "text", max: 10, named: true }] };

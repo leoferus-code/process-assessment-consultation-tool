@@ -1,7 +1,7 @@
 {
-  "schema": "pact-template/0.2-draft",
+  "schema": "pact-template/0.3",
   "id": "training-department",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "status": "example",
   "note": "Example and starting point only. The 18 behaviors and their rating descriptions are written in neutral words, based on a client's two forms. The client's original wording is kept only in the private archive. Settings marked proposed need client approval.",
   "identity": {
@@ -65,23 +65,56 @@
     "access": [
       {
         "role": "instructor",
-        "sees": "Own released comparisons, own history, the manager's released ratings and comments on their own assessments, the coaching workspace and shared plan."
+        "sees": "Own released comparisons, own history, the manager's released ratings and comments on their own assessments, the coaching workspace and shared plan.",
+        "may": [
+          "fill-form",
+          "own-comparison",
+          "own-coaching",
+          "own-history"
+        ]
       },
       {
         "role": "manager",
-        "sees": "All observations, comparisons, coaching and history for assigned instructors, and organizational analytics."
+        "sees": "All observations, comparisons, coaching and history for assigned instructors, and organizational analytics.",
+        "may": [
+          "fill-form",
+          "comparisons",
+          "coaching",
+          "history",
+          "totals"
+        ]
       },
       {
         "role": "senior-manager",
-        "sees": "Totals first, with drill-down where permitted (proposed; to confirm)."
+        "sees": "Totals first, with drill-down where permitted (proposed; to confirm).",
+        "may": [
+          "totals"
+        ],
+        "whenAllowed": [
+          "comparisons",
+          "coaching",
+          "history"
+        ]
       },
       {
         "role": "director",
-        "sees": "Totals first, with drill-down where permitted (proposed; to confirm)."
+        "sees": "Totals first, with drill-down where permitted (proposed; to confirm).",
+        "may": [
+          "totals"
+        ],
+        "whenAllowed": [
+          "comparisons",
+          "coaching",
+          "history"
+        ]
       },
       {
         "role": "consultant",
-        "sees": "Configuration, analytics and engagement oversight, subject to client permissions (to confirm)."
+        "sees": "Configuration, analytics and engagement oversight, subject to client permissions (to confirm).",
+        "may": [
+          "setup",
+          "totals"
+        ]
       }
     ]
   },
@@ -972,6 +1005,7 @@
       "tiers": [
         {
           "tier": 1,
+          "label": "A critical item rated 1",
           "when": {
             "all": [
               {
@@ -991,6 +1025,7 @@
         },
         {
           "tier": 2,
+          "label": "A critical item rated 2",
           "when": {
             "all": [
               {
@@ -1010,6 +1045,7 @@
         },
         {
           "tier": 3,
+          "label": "A gap of 2 or 3",
           "when": {
             "gap": {
               "in": [
@@ -1021,6 +1057,7 @@
         },
         {
           "tier": 4,
+          "label": "Both sides rated it 2 or below",
           "when": {
             "allPerspectives": {
               "answer": {
@@ -1031,6 +1068,7 @@
         },
         {
           "tier": 5,
+          "label": "A gap of 1",
           "when": {
             "gap": {
               "eq": 1
@@ -1068,14 +1106,88 @@
       "id": "reviewer-queue",
       "type": "work-queue",
       "cards": [
-        "Observations in progress",
-        "Invitations awaiting sending",
-        "Outstanding self-assessments",
-        "Coaching sessions awaiting scheduling",
-        "Critical findings requiring review",
-        "Unresolved instructor requests",
-        "Overdue development actions",
-        "Follow-up observations due"
+        {
+          "id": "observations-open",
+          "label": "Observations in progress",
+          "counts": {
+            "of": "forms",
+            "where": {
+              "perspective": "observer",
+              "state": "draft"
+            }
+          }
+        },
+        {
+          "id": "invitations-unsent",
+          "label": "Invitations awaiting sending",
+          "counts": {
+            "of": "invitations",
+            "where": {
+              "state": "not-sent"
+            }
+          }
+        },
+        {
+          "id": "self-assessments-open",
+          "label": "Outstanding self-assessments",
+          "counts": {
+            "of": "forms",
+            "where": {
+              "perspective": "self",
+              "state": "draft"
+            }
+          }
+        },
+        {
+          "id": "sessions-unscheduled",
+          "label": "Coaching sessions awaiting scheduling",
+          "counts": {
+            "of": "sessions",
+            "where": {
+              "state": "not-scheduled"
+            }
+          }
+        },
+        {
+          "id": "critical-findings",
+          "label": "Critical findings requiring review",
+          "counts": {
+            "of": "leads",
+            "where": {
+              "tier": 1
+            }
+          }
+        },
+        {
+          "id": "requests-open",
+          "label": "Unresolved instructor requests",
+          "counts": {
+            "of": "requests",
+            "where": {
+              "state": "open"
+            }
+          }
+        },
+        {
+          "id": "actions-overdue",
+          "label": "Overdue development actions",
+          "counts": {
+            "of": "actions",
+            "where": {
+              "state": "overdue"
+            }
+          }
+        },
+        {
+          "id": "follow-ups-due",
+          "label": "Follow-up observations due",
+          "counts": {
+            "of": "followUps",
+            "where": {
+              "state": "due"
+            }
+          }
+        }
       ]
     }
   ],

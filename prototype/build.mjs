@@ -17,30 +17,13 @@ const json = p => (existsSync(p) ? JSON.parse(text(p)) : null);
 
 // ---------- 1. Read the examples ----------
 
-// Demo files were written before the engine existed, and their shapes differ. This turns them into one
-// shape by looking for the template's own perspective ids, so no example needs its own code.
-function collectionsFrom(data, template) {
-  const perspectives = (template.organization?.perspectives || []).map(p => p.id);
-  if (!data || !perspectives.length) return [];
-  const lists = Object.values(data).filter(v => Array.isArray(v) && v.length && typeof v[0] === "object");
-  return lists.flat().flatMap(entry => {
-    if (entry.submissions) return [entry];
-    if (!perspectives.some(p => entry[p]?.state)) return [];
-    const details = Object.entries(entry).filter(([k, v]) => k !== "label" && typeof v === "string").map(([, v]) => v);
-    return [{ id: entry.label, label: entry.label, details, groups: Object.fromEntries(Object.entries(entry).filter(([k, v]) => k !== "label" && typeof v === "string")), scope: "full", submissions: perspectives.filter(p => entry[p]).map(p => ({ perspective: p, ...entry[p] })) }];
-  });
-}
-// "4 of 4 teams" style results become numbers. Anything else means there was not enough evidence.
-function followUpsFrom(data) {
-  return (data?.followUps || []).map(f => {
-    const count = Object.values(f).map(v => String(v).match(/^(\d+) of (\d+)$/)).find(Boolean);
-    return { event: f.event, visit: f.visit, met: count ? Number(count[1]) : null, of: count ? Number(count[2]) : null };
-  });
-}
+// Sample data has one shape (engine/src/samples.ts). A collection with groups gets them in the way the screens read them.
+const collectionsFrom = sample => (sample?.collections || []).map(c => (c.groups ? { ...c, details: c.groups.map(g => g.name), groups: Object.fromEntries(c.groups.map(g => [g.by, g.name])) } : c));
+const followUpsFrom = sample => (sample?.followUps || []).map(f => ({ event: f.collection, visit: f.visit, met: f.met, of: f.of }));
 
 // Extra made-up material for one example lives in prototype/content/<folder>.json. "@a.b" is read from the example's own demo data.
 function materialFor(folder, demo) {
-  const resolve = v => typeof v === "string" && v.startsWith("@") ? v.slice(1).split(".").reduce((o, k) => { if (!(k in o)) throw new Error(`${folder}: ${v} is not in the demo data`); return o[k]; }, demo)
+  const resolve = v => typeof v === "string" && v.startsWith("@") ? v.slice(1).split(".").reduce((o, k) => { if (Array.isArray(o)) o = Object.fromEntries(o.map(x => [x.id, x])); if (!(k in o)) throw new Error(`${folder}: ${v} is not in the demo data`); return o[k]; }, demo)
     : Array.isArray(v) ? v.map(resolve) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v;
   return resolve(json(join(HERE, "content", folder + ".json")) || {});
 }
@@ -77,7 +60,7 @@ const kits = folders.map(d => {
   const at = f => join(KITS, d, f), template = json(at("template.json")), demo = json(at("demo-data.json"));
   const regression = existsSync(at("regression")) ? readdirSync(at("regression")).filter(f => f.endsWith(".json")).map(f => json(at("regression/" + f))) : [];
   const demoText = materialFor(d, demo);
-  const collections = [demo, ...regression].flatMap(x => collectionsFrom(x, template));
+  const collections = [demo, ...regression].flatMap(collectionsFrom);
   addPeople(collections, demoText, template);
   if (demoText.responses) demoText.responses = demoText.responses.map(r => spread(template, r));
   for (const u of demoText.units || []) if (u.responses) u.responses = u.responses.map(r => spread(template, r));
@@ -131,7 +114,7 @@ function reviewFrom(md) {
 // ---------- 4. One self-contained page ----------
 
 // The calculations live in engine/src, in TypeScript. The page gets the same files with the type notes taken out. Order matters: a file comes after the ones it uses.
-const ENGINE = ["conditions", "privacy", "priority", "template", "compare", "actions", "scores", "teams", "briefs", "codes"], engineDir = join(HERE, "../engine/src");
+const ENGINE = ["conditions", "privacy", "priority", "template", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "shape", "check", "samples"], engineDir = join(HERE, "../engine/src");
 const unlisted = readdirSync(engineDir).map(f => f.replace(/\.ts$/, "")).filter(f => !["types", "index", ...ENGINE].includes(f));
 if (unlisted.length) { console.error(`\nengine/src has files the page doesn't load yet: ${unlisted.join(", ")}. Add them to ENGINE in prototype/build.mjs.\n`); process.exit(1); }
 const asPlain = (dir, f) => (f.endsWith(".ts") ? stripTypeScriptTypes(text(join(engineDir, f))) : text(join(HERE, dir, f)));
@@ -139,6 +122,9 @@ const pieces = [...ENGINE.map(f => ["engine", f + ".ts"]), ["src", "start.js"], 
   `(() => {\n${asPlain(dir, f)
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
     .replace(/^export (async function|function|const) (\w+)/gm, (_, kind, name) => (kind !== "const" ? `window.PACT.${name} = ${name};\n${kind} ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
+// Every file shares one list of names on the page, so the same name twice would quietly replace the first.
+const named = pieces.flatMap(p => [...p.matchAll(/window\.PACT\.(\w+) = /g)].map(m => m[1])), twice = named.filter((n, i) => named.indexOf(n) !== i);
+if (twice.length) { console.error(`\nTwo files export the same name: ${twice.join(", ")}\n`); process.exit(1); }
 const script = pieces.join("\n");
 // The page joins every file into one. Run the self-test again on the joined code, so a joining mistake can't hide.
 if (tested) {

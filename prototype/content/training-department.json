@@ -62,43 +62,23 @@
  },
  "queue": [
   {
-   "card": "Observations in progress",
-   "from": {
-    "perspective": "observer",
-    "state": "draft"
-   }
-  },
-  {
-   "card": "Outstanding self-assessments",
-   "from": {
-    "perspective": "self",
-    "state": "draft"
-   }
-  },
-  {
-   "card": "Critical findings requiring review",
-   "from": {
-    "tier": 1
-   }
-  },
-  {
-   "card": "Invitations awaiting sending",
+   "card": "invitations-unsent",
    "count": 1
   },
   {
-   "card": "Coaching sessions awaiting scheduling",
+   "card": "sessions-unscheduled",
    "count": 4
   },
   {
-   "card": "Unresolved instructor requests",
+   "card": "requests-open",
    "count": 2
   },
   {
-   "card": "Overdue development actions",
+   "card": "actions-overdue",
    "count": 1
   },
   {
-   "card": "Follow-up observations due",
+   "card": "follow-ups-due",
    "count": 3
   }
  ],

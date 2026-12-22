@@ -1,7 +1,7 @@
 {
-  "schema": "pact-template/0.2-draft",
+  "schema": "pact-template/0.3",
   "id": "wholesale-parts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "example-skeleton (generic demo)",
   "note": "Generic demo with no client and no source documents (D18). Roles, sections, meters and process come from plan v1 and v2. Questions are drafted in the Kit Builder interview from general practice and labeled generic and fictional.",
   "identity": {

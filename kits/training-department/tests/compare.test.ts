@@ -7,9 +7,9 @@ import { between, bullets, cover, json, read, section, tableRows } from "../../.
 
 const at = (f: string) => new URL("../" + f, import.meta.url);
 const kit: Template = json(at("template.json")), doc = read(at("expected-results.md")), rules = read(at("regression/priority-cases.md")), demo = json(at("demo-data.json"));
-const event = (id: string): Collection & { action?: Action } => demo.events.find((e: Collection) => e.id === id);
-const program: Collection[] = json(at("regression/demo-program.json")).instructors.map((p: any) => ({ id: p.label, scope: "full", submissions: ["observer", "self"].filter(k => p[k]).map(k => ({ perspective: k, ...p[k] })) }));
-const visits: { met: number; of: number }[] = demo.followUps.map((f: object) => { const m = Object.values(f).map(v => String(v).match(/^(\d+) of (\d+)$/)).find(Boolean); return { met: m ? Number(m[1]) : null, of: m ? Number(m[2]) : null }; });
+const event = (id: string): Collection & { action?: Action } => demo.collections.find((e: Collection) => e.id === id);
+const program: Collection[] = json(at("regression/demo-program.json")).collections;
+const visits: { met: number | null; of: number | null }[] = demo.followUps;
 const side = (perspective: string, answers: Answers, more: Partial<Submission> = {}): Submission => ({ perspective, state: "submitted", answers, ...more });
 const pair = (id: string, observer: string, self: string) => compare(kit, { id: "T", scope: "full", submissions: [side("observer", { [id]: observer }), side("self", { [id]: self })] });
 const row = (r: Comparison, id: string): Row => r.rows.find(x => x.id === id)!;

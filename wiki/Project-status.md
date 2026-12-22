@@ -53,8 +53,8 @@
 
 ## Next step
 **Phase 2: the foundation.** Real sign-in, real data, and scores that match the original VMPI tool exactly.
-- Ricardo reviews the plan and chooses the sign-in library.
-- Then come the template checker, the database, sign-in and privacy.
+- The template checker is built, and the sign-in library is chosen.
+- Next come the building blocks, the database, sign-in and privacy.
 - Nothing goes online without Ricardo's yes.
 - The first-time owner test must be done before Phase 3.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.

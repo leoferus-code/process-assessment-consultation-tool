@@ -44,17 +44,24 @@ export interface RequireRule extends RuleBase { kind: "require"; appliesTo?: str
 export interface SuppressRule extends RuleBase { kind: "suppress" }
 export type Rule = BandRule | CapRule | SelectRule | SortRule | TierRule | FlagRule | GapRule | RequireRule | SuppressRule;
 
-export interface Report { id: string; type: string; team: string; roles: string[]; column: string; [field: string]: unknown }
+export interface TaskCard { id: string; label: string; counts: { of: string; where?: Record<string, unknown> } }
+export interface Report { id: string; type: string; team: string; roles: string[]; column: string; cards?: TaskCard[]; [field: string]: unknown }
+export interface Access { role: string; sees?: string; may: string[]; whenAllowed?: string[] }
 export interface Template {
   id: string; version: string; [section: string]: unknown;
   organization?: { teams?: Team[]; roles?: Role[]; perspectives?: Perspective[] };
-  privacy?: { minGroup?: number; [field: string]: unknown };
+  privacy?: { minGroup?: number; anonymous?: boolean; access?: Access[]; [field: string]: unknown };
   stages?: { id: string; label?: string; [field: string]: unknown }[];
   scales?: Scale[]; sections?: Section[]; items?: Item[]; rules?: Rule[]; reports?: Report[];
   measures?: { id: string; label?: string; items?: string[]; [field: string]: unknown }[];
   comparison?: { direction: { value: string; minus: string }; alwaysVisible?: string[]; [field: string]: unknown };
-  collection?: { release?: { by: string; [field: string]: unknown }; [field: string]: unknown };
-  content?: { type: string; text?: unknown; forAnswer?: Answer; [field: string]: unknown }[];
+  collection?: {
+    release?: { by: string; [field: string]: unknown }; scopes?: { id: string; label: string }[]; scopeSetBy?: string; scopeShownTo?: string[]; sequence?: string[];
+    drafts?: { roles?: string[] }; supportRequests?: { from?: string[] }; [field: string]: unknown };
+  forms?: { id: string; perspective?: string; [field: string]: unknown }[];
+  briefs?: { id: string; rules?: Rule[]; [field: string]: unknown }[];
+  modules?: { id: string; [field: string]: unknown }[];
+  content?: { id: string; type: string; text?: unknown; forAnswer?: Answer; [field: string]: unknown }[];
 }
 
 export interface SupportRequest { item: string; [field: string]: unknown }

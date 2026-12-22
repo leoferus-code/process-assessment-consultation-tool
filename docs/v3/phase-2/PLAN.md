@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** first deliverable ready. Waiting for Ricardo's review.
+**Status:** steps 1 to 3 are built. Step 4 is next.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes
@@ -35,7 +35,7 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 - **The VMPI example already covered:** the wording, team reports, plan owners, and 11 of the 14 tests.
 - **Left:** the same match through the real server (step 16).
 
-### 3. Template format and validator [2], with the five neutral additions [Gate, D36]
+### 3. Template format and validator [2], with the five neutral additions [Gate, D36]. Built.
 - **Done means:** a broken template is refused, with a plain message beside the setting that is wrong. Every kit passes. Adding a kit changes no engine file.
 - **The five additions:**
   1. what each role may see, as data
@@ -43,7 +43,8 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
   3. one shape for sample data
   4. what each task-list card counts
   5. a welcome note
-- **The VMPI example covers in part:** it has a welcome note, and says in sentences what each role may see. Sentences can't be enforced, so they become data.
+- **Now:** the checker is `engine/src/check.ts`, and all five additions are in use. Misspelling any setting in any kit is caught.
+- **Left:** the server uses the access list in step 7. Until then it is written down, not enforced.
 
 ### 4. The four building blocks [1]
 - **Done means:** project, collection with answers, comparison, and finding with action each have one written shape, checked on the way in. All four public kits fit them.
@@ -58,7 +59,7 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 
 ### 7. Sign-in and permissions [4]
 - **Done means:** people sign in through the chosen library, with two-step sign-in for owners. The server decides what each person gets. Tests ask for hidden things directly, not only through a screen, and are refused.
-- **First:** your yes to the library. See `SIGN-IN.md`.
+- **The library:** Better Auth (D39). See `SIGN-IN.md`.
 
 ### 8. Privacy on the server, with the same-answer rule [Gate, D35]
 - **Done means:** the six D35 rules run on the server. When everyone in a group gives the same answer, it shows only if the group is at least twice the smallest size. Averages must not give it away either. Several filters used one after another reveal nobody.
