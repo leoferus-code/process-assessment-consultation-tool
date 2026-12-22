@@ -1,14 +1,15 @@
 // Is this template sound? Every problem comes back in plain words, with the place to look.
-import { checkShape, FORMATS } from "./shape.ts";
+import { checkShape } from "./shapes.ts";
+import { FORMATS, TEMPLATE } from "./shape.ts";
 import { COUNTABLE } from "./cards.ts";
 import { PRIVACY_FLOOR } from "./privacy.ts";
-import type { Problem } from "./shape.ts";
+import type { Problem } from "./shapes.ts";
 import type { Answer, Rule, Template, Test, When } from "./types.ts";
 
 type Entry = { id: string };
 
 export function checkTemplate(input: unknown): Problem[] {
-  const { unknown, broken } = checkShape(input);
+  const { unknown, broken } = checkShape(input, TEMPLATE);
   // Deeper checks need a readable file. They run once the basics are right, so nobody chases a problem that isn't there.
   return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input as Template)];
 }
@@ -72,12 +73,18 @@ function checkMeaning(t: Template): Problem[] {
   else if (weighted.some(s => s.weight < 0)) say("sections", "A section can't weigh less than 0.");
   else if (weighted.length && Math.abs(weight - 100) > 1e-9) say("sections", `The section weights add up to ${weight}. They must add up to 100.`);
   for (const i of items) {
-    const at = `items > ${i.id}`, who = `Question ${i.id}`, scale = scales.find(s => s.id === i.scale) || (i.type ? undefined : scales.find(s => s.default));
+    const at = `items > ${i.id}`, who = `Question ${i.id}`, scale = ["text", "number", "date"].includes(i.type ?? "") ? undefined : i.scale === undefined ? scales.find(s => s.default) : scales.find(s => s.id === i.scale);
     if (i.section !== undefined && !sections.has(i.section)) say(`${at} > section`, `${who} names a section that doesn't exist.`);
     known(teams, i.team, `${at} > team`, who, "the team"); known(scaleIds, i.scale, `${at} > scale`, who, "the answer scale");
     each(stages, i.hiddenAt, `${at} > hiddenAt`, who, "the stage"); each(stages, Object.keys(i.textAt || {}), `${at} > textAt`, who, "the stage"); each(stages, Object.keys(i.fixAt || {}), `${at} > fixAt`, who, "the stage");
     each(scopes, i.scopes, `${at} > scopes`, who, "the scope"); each(sides, i.perspectives, `${at} > perspectives`, who, "the side"); each(measures, i.meters as string[] | undefined, `${at} > meters`, who, "the measure");
     if (scale) each(new Set(scale.options.map(o => String(o.value))), Object.keys((i.anchors as object) || {}), `${at} > anchors`, who, "the choice");
+  }
+  for (const i of items) {
+    if (i.type !== "number" && (i.unit !== undefined || i.min !== undefined || i.max !== undefined)) say(`items > ${i.id}`, `Question ${i.id} has a unit or a limit, which only works for a number.`);
+    if (typeof i.min === "number" && typeof i.max === "number" && i.min > i.max) say(`items > ${i.id}`, `Question ${i.id} has a lowest number above its highest.`);
+    if (["text", "number", "date"].includes(i.type ?? "") && i.scale !== undefined) say(`items > ${i.id} > scale`, `Question ${i.id} is answered with a ${i.type}, so it can't use an answer scale.`);
+    if (["rating", "choice", "many"].includes(i.type ?? "") && i.scale === undefined && !scales.some(s => s.default)) say(`items > ${i.id} > scale`, `Question ${i.id} needs an answer scale, and the project has no default one.`);
   }
   for (const f of (t.forms || []) as { id: string; perspective?: string }[]) known(sides, f.perspective, `forms > ${f.id}`, `The form ${f.id}`, "the side");
   known(roles, collection.release?.by, "collection > release > by", "The release setting", "the role");
@@ -88,7 +95,6 @@ function checkMeaning(t: Template): Problem[] {
     const { value, minus } = t.comparison.direction;
     known(sides, value, "comparison > direction > value", "The comparison", "the side"); known(sides, minus, "comparison > direction > minus", "The comparison", "the side");
     if (value === minus) say("comparison > direction", "The comparison needs two different sides.");
-    if (sides.size !== 2) say("organization > perspectives", `A comparison needs exactly two sides. This template has ${sides.size}.`);
     if (!collection.release?.by) say("collection > release", "This project compares two sides, so it must say which role releases the results.");
   }
   for (const m of t.measures || []) each(itemIds, m.items, `measures > ${m.id} > items`, `The measure ${m.id}`, "the question");

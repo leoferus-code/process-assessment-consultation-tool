@@ -87,6 +87,10 @@ The original wording of each is kept below for the record.
 
 **D39. Better Auth is the sign-in library.** Ricardo: "Yes, carry on." It sits behind one small connector, so it can be replaced. It answers who a person is. PACT decides what they may see. Comparison, cost and risks: `docs/v3/phase-2/SIGN-IN.md`.
 
+**D40. PACT must work for any subject, and that is tested on every change.** Ricardo: "I need you to be certain that this build remains modular and that it isn't limited to building only what we have templates for. It can be anything."
+- Two standing tests: new words give the same results, and made-up projects run from start to finish (`MODULARITY.md`, pass marks 6 and 7).
+- Added under this decision: answers as a number, a date, or several choices; and more than two sides in one project.
+
 ### Phase 1 gate, December 21, 2026
 
 Ricardo: "Yes to all eight decisions." Each was approved as recommended in `docs/v3/phase-1/GATE-REVIEW.md`, where the reasons are.

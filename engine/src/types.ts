@@ -12,7 +12,7 @@ export interface When {
 }
 
 export interface Item {
-  id: string; text?: string; type?: string; order?: number; section?: string; team?: string; scale?: string;
+  id: string; text?: string; type?: string; order?: number; section?: string; team?: string; scale?: string; optional?: boolean; scored?: boolean; unit?: string; min?: number; max?: number;
   mustHave?: boolean; critical?: boolean; shared?: boolean; scopes?: string[]; perspectives?: string[]; hiddenAt?: string[];
   textAt?: Record<string, string>; fix?: string; fixAt?: Record<string, string>; [field: string]: unknown;
 }

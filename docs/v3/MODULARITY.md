@@ -110,8 +110,24 @@ When a template needs something the engine cannot do:
 3. **Adding a new kit changes 0 engine files.** Check the change that adds it.
 4. **Removing any kit folder** leaves every engine test passing, except that kit's own tests.
 5. The blank-topic test (`kits/blank-unseen-topic/`) passes with **0 engine changes**.
+6. **New words, same results.** Every word that belongs to a project is replaced with nonsense. The results must be identical. Run for every kit, and for 400 made-up projects.
+7. **Made-up projects.** 1,500 random subjects, in several alphabets, with random questions, roles, rules and privacy settings, run from the check to the results. A sample of them also runs through both databases.
+
+Numbers 6 and 7 are in `engine/tests/any-subject.test.ts`. They run on GitHub for every change (D40).
 
 Any one of these failing means the engine has started to depend on a topic.
+
+## What a project can be today
+**Free choice:** the subject, every word, any language, any number of questions, sections, roles, teams, sides, stages and scopes. Scored or not, named or anonymous, compared or not, once or in rounds.
+
+**Six ways to answer:** words, a rating, one choice, several choices, a number, and a date.
+
+**Limits that remain.** None is about the subject. Each one needs a neutral part (rule 5) before a project can use it:
+- One comparison looks at two sides at a time. A project may have more sides. Comparing many at once is Phase 3.
+- The overall score is a weighted average of sections. Another way to add up needs a new kind of rule.
+- A question can't yet depend on an earlier answer. That is Phase 3.
+- There is no ranking, table or file upload as an answer.
+- PACT's own sentences, such as error messages, are in English only.
 
 ## Who uses this
 - **Agents:** run the check before and after any change to `kits/` or the engine. `AGENTS.md` rule 7 points here.

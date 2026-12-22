@@ -11,12 +11,14 @@
     "prototype": "node prototype/build.mjs",
     "check:modularity": "node tools/check-modularity.mjs",
     "check:privacy": "node tools/check-privacy.mjs",
-    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json",
-    "test": "node --test \"engine/tests/*.test.ts\" \"kits/*/tests/*.test.ts\""
+    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json && tsc -p server/tsconfig.json",
+    "test": "node --test \"engine/tests/*.test.ts\" \"server/tests/*.test.ts\" \"kits/*/tests/*.test.ts\""
   },
   "type": "module",
   "devDependencies": {
     "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
     "typescript": "7.1.2"
   }
 }

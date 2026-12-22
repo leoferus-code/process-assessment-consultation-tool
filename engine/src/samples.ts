@@ -1,6 +1,6 @@
 // Sample data: one shape for every kit (decision D36). It is always made up.
 import { pointsOf, scaleOf } from "./template.ts";
-import type { Problem } from "./shape.ts";
+import type { Problem } from "./shapes.ts";
 import type { Collection, Response, Template } from "./types.ts";
 
 export interface SampleCollection extends Collection { label?: string; groups?: { by: string; name: string }[] }

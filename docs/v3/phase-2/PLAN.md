@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** steps 1 to 3 are built. Step 4 is next.
+**Status:** steps 1 to 6 are built. Step 7 is next.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes
@@ -46,16 +46,19 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 - **Now:** the checker is `engine/src/check.ts`, and all five additions are in use. Misspelling any setting in any kit is caught.
 - **Left:** the server uses the access list in step 7. Until then it is written down, not enforced.
 
-### 4. The four building blocks [1]
+### 4. The four building blocks [1]. Built.
 - **Done means:** project, collection with answers, comparison, and finding with action each have one written shape, checked on the way in. All four public kits fit them.
-- **The VMPI example covers in part:** places, answers, results and an action plan, in the prototype's own shapes.
+- **Now:** the shapes are in `engine/src/records.ts`, and `server/src/records.ts` saves and reads them.
+- **Left:** the made-up VMPI stores are still in the prototype's own shape. They move in step 16, where they are needed.
 
-### 5. Provider connections [7]
+### 5. Provider connections [7]. Built.
 - **Done means:** the database, files, sign-in, scheduled work and AI each sit behind a small connector. The same tests pass on Cloudflare's database and on SQLite. Files and AI are empty slots for now (D32, D33).
+- **Now:** the same 17 tests pass on SQLite, and on D1 inside Cloudflare's own local runtime. Sign-in is a slot until step 7.
 
-### 6. Versioned answers [5]
+### 6. Versioned answers [5]. Built.
 - **Done means:** every result records its template and version. A rule change never rewrites an old result. The six reasons for a missing answer stay apart.
-- **Now:** results codes from the live tool are read as version 1.0.0.
+- **Now:** built. A collection keeps the version it was opened with. The database itself refuses to change a sent answer, an old version or a frozen report.
+- Results codes from the live tool are read as version 1.0.0. Bringing them into the database is step 12.
 
 ### 7. Sign-in and permissions [4]
 - **Done means:** people sign in through the chosen library, with two-step sign-in for owners. The server decides what each person gets. Tests ask for hidden things directly, not only through a screen, and are refused.
@@ -83,7 +86,7 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 
 ### 14. Word check [10]
 - **Done means:** no example words in the engine, and the engine's tests pass with every kit removed.
-- **Now:** both are true today, and run on every change.
+- **Now:** both are true today, and run on every change. So do the two "any subject" tests (D40).
 - **To fix here:** the check finds "store" inside "restore". The database code will need that word, so the check should look for whole words.
 
 ### 15. A private sandbox [13]

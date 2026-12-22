@@ -53,10 +53,12 @@ says("Anonymous, but matching people between rounds", t => { t.privacy.anonymous
 says("Anonymous, but a role gives a name", t => { t.privacy.anonymous = true; }, "organization > roles > head > givesName", /gives a name/);
 says("Access for a role that doesn't exist", t => { t.privacy.access[0].role = "boss"; }, "privacy > access > boss", /doesn't exist/);
 says("Access in a sentence only", t => { delete t.privacy.access[0].may; }, "privacy > access > head > may", /"may" is missing in access line head/);
-says("A comparison with three sides", t => { t.organization.perspectives.push({ id: "third", label: "Third", role: "guest" }); }, "organization > perspectives", /exactly two sides/);
+test("Three sides are fine. A comparison looks at the two it names", () => assert.deepEqual(broken(t => { t.organization.perspectives.push({ id: "third", label: "Third", role: "guest" }); }), []));
 says("A comparison nobody can release", t => { delete t.collection; }, "collection > release", /which role releases/);
 says("A card that counts something unknown", t => { t.reports[0].cards[0].counts.of = "smiles"; }, "reports > queue > cards > drafts > counts > of", /must be one of: forms/);
 says("A card that would always show 0", t => { t.reports[0].cards[0].counts.where.state = "drat"; }, "reports > queue > cards > drafts", /would always be 0\. Use one of: not started, draft/);
+says("A rating with no scale to use", t => { delete t.scales[0].default; t.items[1].type = "rating"; }, "items > q2 > scale", /needs an answer scale, and the project has no default one/);
+says("Lowest above highest", t => { t.items[1].type = "number"; t.items[1].min = 5; t.items[1].max = 1; }, "items > q2", /lowest number above its highest/);
 says("Two welcome notes", t => { t.content.push({ id: "again", type: "intro", text: "Hi." }); }, "content", /two welcome notes/);
 says("An empty welcome note", t => { t.content[0].text = " "; }, "content > hello", /has no words/);
 says("A newer format", t => { t.schema = "pact-template/9"; }, "schema", /This version of PACT reads/);

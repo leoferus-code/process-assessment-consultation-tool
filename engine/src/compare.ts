@@ -3,7 +3,7 @@ import { matches, holds } from "./conditions.ts";
 import { priority } from "./priority.ts";
 import { needsFor, orderOf, pointsOf, ruleOf } from "./template.ts";
 import type { Ranked } from "./priority.ts";
-import type { Answer, Collection, FlagRule, Item, Numbers, Submission, SupportRequest, Template } from "./types.ts";
+import type { Answer, Collection, FlagRule, Item, Numbers, Submission, Perspective, SupportRequest, Template } from "./types.ts";
 
 export interface Finding { finding: string; autoAssign: boolean | null }
 export interface Row {
@@ -27,9 +27,15 @@ function whyExcluded(collection: Collection, submission: Submission | undefined)
   return null;
 }
 
+// A project can have any number of sides. A comparison looks at the two it names.
+function comparedSides(kit: Template): Perspective[] {
+  const direction = kit.comparison?.direction;
+  return (kit.organization?.perspectives || []).filter(p => !direction || p.id === direction.value || p.id === direction.minus);
+}
+
 export function compare(kit: Template, collection: Collection): Comparison {
-  const perspectives = kit.organization?.perspectives, order = orderOf(kit);
-  if (!perspectives || !kit.comparison || !order) throw new Error("This template does not compare perspectives");
+  const perspectives = comparedSides(kit), order = orderOf(kit);
+  if (!perspectives.length || !kit.comparison || !order) throw new Error("This template does not compare perspectives");
   const { value: high, minus: low } = kit.comparison.direction, visible = kit.comparison.alwaysVisible || [];
   const usable: Record<string, Submission> = {}, excluded: Comparison["excluded"] = [];
   for (const p of perspectives) {
@@ -103,6 +109,6 @@ export function canOpen(kit: Template, collection: Collection, { role, as }: { r
   const perspectives = kit.organization?.perspectives || [];
   const own = perspectives.find(p => p.id === perspectiveId)?.role === role;
   if (collection.released) return own || perspectives.some(p => p.role === role);
-  if (as === "review") return perspectives.length > 0 && role === kit.collection?.release?.by && perspectives.every(p => !whyExcluded(collection, (collection.submissions || []).find(s => s.perspective === p.id)));
+  if (as === "review") return perspectives.length > 0 && role === kit.collection?.release?.by && comparedSides(kit).every(p => !whyExcluded(collection, (collection.submissions || []).find(s => s.perspective === p.id)));
   return own;
 }

@@ -2,6 +2,40 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 21, 2026: steps 4 to 6, and any subject, by Claude Opus 5.6 in Claude Code
+
+**Asked by Ricardo:** steps 4, 5 and 6 in one go, and certainty that PACT isn't limited to the subjects it has templates for (D40).
+
+**Limits found and removed**
+- A scored project with a comment question could never get a score.
+- "Not applicable" counted as zero points. Now the question is left out. VMPI has no such answer, so its scores are the same.
+- A project could have only two sides. Now it can have more, and a comparison looks at the two it names.
+- Answers could only be words or one choice. Now also a number, a date, or several choices.
+- A rating that relied on the project's default scale was treated as undecided.
+
+**Proof for any subject** (`engine/tests/any-subject.test.ts`)
+- New words, same results: all four kits, and 400 made-up projects.
+- 1,500 made-up projects, in several alphabets, run from the check to the results.
+- What still limits a project is listed in `docs/v3/MODULARITY.md`.
+
+**Built**
+- Step 4: the four building blocks as records, each checked on the way in.
+- Step 5: connectors in `server/src/ports.ts`. One set of 17 tests runs in both places: SQLite in Node.js, and D1 in Cloudflare's local runtime.
+- Step 6: every form keeps its version. A new version that changes meaning must say so in its number. New words need a person to confirm them.
+- Two people saving at once: the second is told, and nothing is lost.
+- An anonymous project keeps no person and only the day, never the time.
+
+**Also found and fixed:** 30 February was accepted as a due date.
+
+**Not done, and important**
+- **`server/src/records.ts` does not check who is asking.** Nothing may be put online before steps 7 and 8.
+- Nothing ran on a real Cloudflare account.
+- Large projects were not timed. Reading results asks the database once for each form, which should become one request.
+
+**New tools, used only for building:** `miniflare` (Cloudflare's local runtime) and `esbuild`. Neither is part of what a client runs.
+
+**Next:** step 7, sign-in and permissions.
+
 ## December 21, 2026: step 3, the template checker, by Claude Opus 5.6 in Claude Code
 
 **Done**

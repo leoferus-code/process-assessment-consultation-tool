@@ -92,6 +92,8 @@ Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be 
 4. **What each task-list card counts:** `counts`, with `of` and `where`. If PACT has no records of that kind, the card shows that it isn't known, never 0.
 5. **A welcome note:** a `content` entry of the type `intro`. It is shown at the start of every form. The type `welcome` is a full first page.
 
+**Added in Phase 2 (D40):** a question's `type` can be `text`, `rating`, `choice`, `many`, `number` (with `unit`, `min` and `max`) or `date`. An answer choice with no `points` leaves the question out of the score. One worth 0 points counts as 0.
+
 ## 7. The checker
 - `checkTemplate` gives every problem as a plain sentence, with the place to look. `readTemplate` takes a file whole, or refuses it.
 - **A setting PACT doesn't know is refused,** with the likely right word. A spelling mistake can't quietly change a result.

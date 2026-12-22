@@ -1,7 +1,7 @@
 // Teams side by side, with nobody standing alone. Every number in a team report comes from these columns.
 import { groupMinimum } from "./privacy.ts";
 import { questionsFor } from "./template.ts";
-import { latestOf, officialOf, percent, scaleFor, scoreOne, topPoints } from "./scores.ts";
+import { canScore, latestOf, officialOf, percent, scaleFor, scoreOne, topPoints } from "./scores.ts";
 import type { Item, Response, Template } from "./types.ts";
 
 export interface Column { ids: string[]; names: string[]; people: Response[]; official?: boolean }
@@ -30,6 +30,7 @@ export function teamColumns(kit: Template, responses: Response[]): { columns: Co
 
 // How many people gave each answer to one question, or null when too few were asked it.
 export function tallyOf(kit: Template, column: Column, item: Item): number[] | null {
+  if (!canScore(kit, item)) return null;
   const said = column.people.filter(r => !(r.stage && item.hiddenAt?.includes(r.stage))).map(r => r.answers[item.id]).filter(v => v !== undefined && v !== null && v !== "");
   return !said.length || (!column.official && said.length < groupMinimum(kit)) ? null : scaleFor(kit, item).options.map(o => said.filter(v => v === o.value).length);
 }
@@ -39,9 +40,9 @@ export function sumOf(kit: Template, columns: Column[], item: Item): Sum | null 
   const tallies = columns.map(c => tallyOf(kit, c, item)).filter(t => t !== null);
   if (!tallies.length) return null;
   const scale = scaleFor(kit, item), options = scale.options, top = topPoints(scale), counts = options.map((_, i) => tallies.reduce((n, t) => n + t[i]!, 0));
-  let total = 0, sure = 0, got = 0;
-  options.forEach((o, i) => { const c = counts[i]!; total += c; if (!o.missing) { sure += c; got += c * (o.points ?? 0); } });
-  return { counts, total, unsure: total - sure, percent: percent(got, total * top), firm: percent(got, sure * top) };
+  let total = 0, asked = 0, sure = 0, got = 0; // "asked" leaves out choices with no points, such as "not applicable"
+  options.forEach((o, i) => { const c = counts[i]!; total += c; if (o.points === undefined) return; asked += c; got += c * o.points; if (!o.missing) sure += c; });
+  return { counts, total, unsure: total - sure, percent: percent(got, asked * top), firm: percent(got, sure * top) };
 }
 
 // The scores of one or more columns: each section, each team's work, each meter, and the total.

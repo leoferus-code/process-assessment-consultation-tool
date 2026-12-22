@@ -1,0 +1,180 @@
+// Saving and reading the four building blocks. It decides nothing about who may do what: that is the permission check in front of it (step 7).
+// Every rule about answers, versions and results comes from the engine.
+import { acceptAnswer, checkNewVersion, checkRecord, checkTemplate, closeForm, questionsFor, sharedQuestions } from "../../engine/src/index.ts";
+import type { AnswerValue, Collection, Given, Problem, Response, Template } from "../../engine/src/index.ts";
+import type { Database, Statement } from "./ports.ts";
+
+export const ENGINE_VERSION = "0.2.0";
+export class Refused extends Error { problems: Problem[]; constructor(problems: Problem[]) { super(problems.map(p => p.message).join(" ")); this.name = "Refused"; this.problems = problems; } }
+export class Changed extends Error { constructor() { super("Someone changed this a moment ago. Load it again, then try once more. Nothing was saved."); this.name = "Changed"; } }
+
+export interface Tools { now(): Date; newId(): string }
+export interface CollectionDetails { project: string; label: string; round?: number; subject?: string; event?: string; scope?: string; groups?: { by: string; name: string }[] }
+export interface FormDetails { collection: string; role?: string; perspective?: string; person?: string; stage?: string; scope?: string }
+interface FormRow { id: string; collection: string; role: string | null; perspective: string | null; person: string | null; stage: string | null; scope: string | null; state: "draft" | "submitted" | "locked"; revision: number; draft: string; sent: string | null }
+export interface SavedAnswer { value: AnswerValue | null; missing: string | null; note: string | null }
+
+const refuse = (...messages: string[]): never => { throw new Refused(messages.map(message => ({ at: "", message }))); };
+const tidy = <T extends object>(row: T): T => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== undefined)) as T;
+const checked = (kind: string, value: unknown) => { const problems = checkRecord(kind, value); if (problems.length) throw new Refused(problems); };
+
+export function openRecords(db: Database, tools: Tools) {
+  const now = () => tools.now().toISOString();
+  // In an anonymous project only the day is kept, because an exact time can point to a person.
+  const when = (kit: Template) => (kit.privacy?.anonymous ? now().slice(0, 10) : now());
+  // Everything in "list" happens only if "sql" still finds a row. Two people saving at once can't overwrite each other.
+  const onlyIf = async (sql: string, values: Statement["values"], list: Statement[]) => {
+    try { await db.batch([{ sql: `INSERT INTO still_true (ok) SELECT EXISTS (${sql})`, values }, { sql: "DELETE FROM still_true" }, ...list]); }
+    catch (e) { if (/still_true/.test(String(e))) throw new Changed(); throw e; }
+  };
+  const one = async <Row>(what: string, sql: string, ...values: (string | number)[]): Promise<Row> => (await db.all<Row>(sql, values))[0] ?? refuse(`PACT can't find ${what}.`);
+  const templateOf = async (project: string, version?: string): Promise<Template> =>
+    JSON.parse((await one<{ body: string }>("this version of the project", version ? "SELECT body FROM versions WHERE project = ? AND version = ?" : "SELECT v.body FROM versions v JOIN projects p ON p.id = v.project AND p.version = v.version WHERE p.id = ?", project, ...(version ? [version] : []))).body);
+  const collectionOf = async (id: string) => {
+    const row = await one<{ id: string; project: string; version: string; details: string; released: string | null }>("this collection", "SELECT * FROM collections WHERE id = ?", id);
+    return { ...(JSON.parse(row.details) as CollectionDetails), id: row.id, project: row.project, version: row.version, released: row.released, kit: await templateOf(row.project, row.version) };
+  };
+  const formOf = (id: string) => one<FormRow>("this form", "SELECT * FROM forms WHERE id = ?", id);
+  const setting = (f: FormRow) => tidy({ stage: f.stage ?? undefined, scope: f.scope ?? undefined, perspective: f.perspective ?? undefined });
+  const answersOf = async (form: string): Promise<Record<string, SavedAnswer>> => Object.fromEntries((await db.all<{ item: string; value: string | null; missing: string | null; note: string | null }>("SELECT item, value, missing, note FROM answers WHERE form = ? ORDER BY rowid", [form])).map(a => [a.item, { value: a.value === null ? null : JSON.parse(a.value), missing: a.missing, note: a.note }]));
+  const plainAnswers = (answers: Record<string, SavedAnswer>) => Object.fromEntries(Object.entries(answers).filter(([, a]) => a.value !== null).map(([id, a]) => [id, a.value]));
+  const sound = (template: Template) => { const problems = checkTemplate(template); if (problems.length) throw new Refused(problems); };
+  const versionRow = (project: string, t: Template): Statement => ({ sql: "INSERT INTO versions (project, version, template, body, added) VALUES (?, ?, ?, ?, ?)", values: [project, t.version, t.id, JSON.stringify(t), now()] });
+  const note = async (kind: "finding" | "action" | "review", about: string | null, project: string, body: object) => { const id = tools.newId(); await db.batch([{ sql: "INSERT INTO notes (id, project, kind, about, body, made) VALUES (?, ?, ?, ?, ?, ?)", values: [id, project, kind, about, JSON.stringify(body), now()] }]); return id; };
+  const noteOf = async (kind: string, id: string) => { const row = await one<{ id: string; project: string; about: string | null; body: string }>(`this ${kind}`, "SELECT * FROM notes WHERE id = ? AND kind = ?", id, kind); return { ...row, body: JSON.parse(row.body) }; };
+
+  return {
+    // ---- 1. Project ----
+    async createProject(name: string, template: Template): Promise<string> {
+      checked("project", { name, template, id: "new" }); sound(template);
+      const id = tools.newId();
+      await db.batch([{ sql: "INSERT INTO projects (id, name, version, created) VALUES (?, ?, ?, ?)", values: [id, name, template.version, now()] }, versionRow(id, template)]);
+      return id;
+    },
+    template: templateOf,
+    // A new version sits beside the old ones. Collections that are already open keep theirs.
+    async publishVersion(project: string, template: Template, wordingConfirmed = false): Promise<void> {
+      sound(template);
+      const before = await templateOf(project), problems = checkNewVersion(before, template, wordingConfirmed);
+      if (problems.length) refuse(...problems);
+      await onlyIf("SELECT 1 FROM projects WHERE id = ? AND version = ?", [project, before.version], [versionRow(project, template), { sql: "UPDATE projects SET version = ? WHERE id = ?", values: [template.version, project] }]);
+    },
+    // Going back keeps every later version, and every answer given under it.
+    async useVersion(project: string, version: string): Promise<void> { await templateOf(project, version); await db.batch([{ sql: "UPDATE projects SET version = ? WHERE id = ?", values: [version, project] }]); },
+
+    // ---- 2. Collection and forms ----
+    async openCollection(details: CollectionDetails): Promise<string> {
+      checked("collection", details);
+      const kit = await templateOf(details.project), id = tools.newId();
+      if (details.scope && !kit.collection?.scopes?.some(s => s.id === details.scope)) refuse(`This project has no scope "${details.scope}".`);
+      await db.batch([{ sql: "INSERT INTO collections (id, project, version, details, created) VALUES (?, ?, ?, ?, ?)", values: [id, details.project, kit.version, JSON.stringify(details), now()] }]);
+      return id;
+    },
+    async startForm(details: FormDetails): Promise<string> {
+      checked("form", details);
+      const c = await collectionOf(details.collection), { kit } = c, org = kit.organization || {}, id = tools.newId(), side = org.perspectives?.find(p => p.id === details.perspective);
+      if (c.released) refuse("The results of this collection are released, so no new form can start.");
+      if (org.roles?.length ? !org.roles.some(r => r.id === details.role) : details.role !== undefined) refuse(org.roles?.length ? "Say which of the project's roles this form is for." : "This project has no roles.");
+      if (org.perspectives?.length ? !side || side.role !== details.role : details.perspective !== undefined) refuse(org.perspectives?.length ? "Say which side this form is for. The side must belong to the role." : "This project has no sides.");
+      if (details.stage !== undefined && !kit.stages?.some(s => s.id === details.stage)) refuse(`This project has no stage "${details.stage}".`);
+      const scope = c.scope ?? details.scope;
+      if (scope !== undefined && !kit.collection?.scopes?.some(s => s.id === scope)) refuse(`This project has no scope "${scope}".`);
+      if (kit.privacy?.anonymous && details.person !== undefined) refuse("This project is anonymous, so a form can't say who filled it in.");
+      const several = (kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed, seat = !side ? null : several && details.person ? `${side.id}:${details.person}` : side.id;
+      if (seat && (await db.all("SELECT 1 FROM forms WHERE collection = ? AND seat = ?", [c.id, seat])).length) refuse("There is already a form for this side.");
+      await db.batch([{ sql: "INSERT INTO forms (id, collection, role, perspective, person, stage, scope, seat, state, revision, draft) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, '{\"answers\":{},\"notes\":{}}')", values: [id, c.id, details.role ?? null, details.perspective ?? null, details.person ?? null, details.stage ?? null, scope ?? null, seat] }]);
+      return id;
+    },
+    // A draft is for the person filling it in. Nothing here ever reaches a result.
+    async readForm(id: string) { const f = await formOf(id), c = await collectionOf(f.collection); return { id, state: f.state, revision: f.revision, sent: f.sent, version: c.version, questions: questionsFor(c.kit, setting(f)), ...(JSON.parse(f.draft) as { answers: Given; notes: Record<string, string> }) }; },
+    async saveDraft(id: string, revision: number, answers: Given, notes: Record<string, string> = {}): Promise<number> {
+      const f = await formOf(id), { kit } = await collectionOf(f.collection), asked = new Map(questionsFor(kit, setting(f)).map(i => [i.id, i])), problems: string[] = [];
+      for (const [item, given] of Object.entries(answers)) { const q = asked.get(item), a = q ? acceptAnswer(kit, q, given) : { problem: `Question ${item} isn't part of this form.` }; if ("problem" in a) problems.push(a.problem); }
+      for (const item of Object.keys(notes)) if (!asked.has(item)) problems.push(`Question ${item} isn't part of this form.`);
+      if (problems.length) refuse(...problems);
+      await onlyIf("SELECT 1 FROM forms WHERE id = ? AND state = 'draft' AND revision = ?", [id, revision], [{ sql: "UPDATE forms SET draft = ?, revision = revision + 1 WHERE id = ?", values: [JSON.stringify({ answers, notes }), id] }]);
+      return revision + 1;
+    },
+    // From here on the answers can't change. Every question gets a line, with one of six reasons if there is no answer.
+    async sendForm(id: string, revision: number): Promise<{ unanswered: string[] }> {
+      const f = await formOf(id), { kit } = await collectionOf(f.collection), draft = JSON.parse(f.draft) as { answers: Given; notes: Record<string, string> };
+      const { answers, unanswered, problems } = closeForm(kit, setting(f), draft.answers, draft.notes);
+      if (problems.length) refuse(...problems);
+      const lines = Object.entries(answers).map(([item, a]) => [item, a.value === null ? null : JSON.stringify(a.value), a.missing, draft.notes[item] ?? null]);
+      const sent = when(kit);
+      await onlyIf("SELECT 1 FROM forms f JOIN collections c ON c.id = f.collection WHERE f.id = ? AND f.state = 'draft' AND f.revision = ? AND c.released IS NULL", [id, revision], [
+        { sql: "DELETE FROM answers WHERE form = ?", values: [id] },
+        { sql: "INSERT INTO answers (form, item, value, missing, note) SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?) ORDER BY key", values: [id, JSON.stringify(lines)] },
+        { sql: "UPDATE forms SET state = ?, sent = ?, revision = revision + 1 WHERE id = ?", values: [kit.collection?.lockOnSubmit ? "locked" : "submitted", sent, id] },
+      ]);
+      return { unanswered };
+    },
+    // Opening a form again takes the release back (D35).
+    async reopenForm(id: string): Promise<void> {
+      const f = await formOf(id);
+      if (f.state === "draft") refuse("This form is already open.");
+      await onlyIf("SELECT 1 FROM forms WHERE id = ? AND revision = ?", [id, f.revision], [{ sql: "UPDATE forms SET state = 'draft', sent = NULL, revision = revision + 1 WHERE id = ?", values: [id] }, { sql: "UPDATE collections SET released = NULL WHERE id = ?", values: [f.collection] }]);
+    },
+    async release(collection: string): Promise<void> {
+      const c = await collectionOf(collection), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ?", [collection]), sides = c.kit.organization?.perspectives || [];
+      if (!forms.length || forms.some(f => f.state === "draft") || sides.some(p => !forms.some(f => f.perspective === p.id))) refuse("Every form must be sent before the results can be released.");
+      await onlyIf("SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE collection = ? AND state = 'draft')", [collection], [{ sql: "UPDATE collections SET released = ? WHERE id = ? AND released IS NULL", values: [now(), collection] }]);
+    },
+    answers: answersOf,
+    async askForHelp(form: string, request: { item: string; type: string; request: string; [field: string]: unknown }): Promise<string> {
+      checked("request", request);
+      const { kit } = await collectionOf((await formOf(form)).collection), id = tools.newId(), statuses = (kit.collection?.supportRequests as { statuses?: string[] } | undefined)?.statuses;
+      if (!kit.items?.some(i => i.id === request.item)) refuse(`There is no question ${request.item}.`);
+      await db.batch([{ sql: "INSERT INTO requests (id, form, details, created) VALUES (?, ?, ?, ?)", values: [id, form, JSON.stringify(request), when(kit)] }, { sql: "INSERT INTO history (about, place, status, at) VALUES (?, 1, ?, ?)", values: [id, statuses?.[0] ?? "received", when(kit)] }]);
+      return id;
+    },
+    async setStatus(about: string, status: string, why?: string): Promise<void> {
+      if (!(await db.all("SELECT 1 FROM history WHERE about = ? LIMIT 1", [about])).length) refuse("PACT can't find this request or action.");
+      await db.batch([{ sql: "INSERT INTO history (about, place, status, note, at) SELECT ?, MAX(place) + 1, ?, ?, ? FROM history WHERE about = ?", values: [about, status, why ?? null, now(), about] }]);
+    },
+    history: (about: string) => db.all<{ status: string; note: string | null; at: string }>("SELECT status, note, at FROM history WHERE about = ? ORDER BY place", [about]),
+
+    // ---- 3. Comparison and results. Drafts are never read here. ----
+    async asCollection(id: string): Promise<{ kit: Template; collection: Collection }> {
+      const c = await collectionOf(id), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ? ORDER BY rowid", [id]), submissions = [];
+      for (const f of forms) if (f.perspective) {
+        const sent = f.state !== "draft", saved = sent ? await answersOf(f.id) : {}, asked = sent ? await db.all<{ details: string }>("SELECT details FROM requests WHERE form = ? ORDER BY rowid", [f.id]) : [];
+        submissions.push({ perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.map(r => JSON.parse(r.details)) });
+      }
+      const scope = c.scope ?? forms.find(f => f.scope)?.scope;
+      return { kit: c.kit, collection: { id, ...(scope ? { scope } : {}), released: c.released !== null, submissions } };
+    },
+    // All with one version of the questions. Mixing versions is refused, because the numbers would not mean the same.
+    async asResponses(collections: string[]): Promise<{ kit: Template; responses: Response[] }> {
+      if (!collections.length) refuse("Choose at least one collection.");
+      const all = await Promise.all(collections.map(collectionOf)), first = all[0]!, responses: Response[] = [];
+      if (all.some(c => c.project !== first.project || c.version !== first.version)) refuse("These collections used different versions of the questions. Compare them on the questions they share.");
+      for (const c of all) for (const f of await db.all<FormRow>("SELECT * FROM forms WHERE collection = ? AND state <> 'draft' ORDER BY rowid", [c.id]))
+        responses.push({ role: f.role ?? "", date: f.sent!, ...(f.stage ? { stage: f.stage } : {}), ...(f.person ? { person: f.person } : {}), answers: plainAnswers(await answersOf(f.id)) as never });
+      return { kit: first.kit, responses };
+    },
+    async sharedBetween(a: string, b: string) { const [x, y] = await Promise.all([collectionOf(a), collectionOf(b)]); return { versions: [x.version, y.version], ...sharedQuestions(x.kit, y.kit) }; },
+    async freezeReport(report: { project: string; title: string; kind: string; collections: string[]; result: unknown }): Promise<string> {
+      checked("report", report);
+      const id = tools.newId(), used = await Promise.all(report.collections.map(collectionOf));
+      if (used.some(c => c.project !== report.project)) refuse("A report can only use collections from its own project.");
+      await db.batch([{ sql: "INSERT INTO reports (id, project, versions, engine, body, made) VALUES (?, ?, ?, ?, ?, ?)", values: [id, report.project, JSON.stringify([...new Set(used.map(c => c.version))]), ENGINE_VERSION, JSON.stringify(report), now()] }]);
+      return id;
+    },
+    async readReport(id: string) { const r = await one<{ versions: string; engine: string; body: string; made: string }>("this report", "SELECT * FROM reports WHERE id = ?", id); return { ...(JSON.parse(r.body) as { title: string; kind: string; collections: string[]; result: unknown }), versions: JSON.parse(r.versions) as string[], engine: r.engine, made: r.made }; },
+
+    // ---- 4. Finding, action and review ----
+    async addFinding(finding: { project: string; observation: string; sources: string[]; [field: string]: unknown }) { checked("finding", finding); await templateOf(finding.project); return note("finding", null, finding.project, finding); },
+    async addAction(action: { project: string; text: string; source: string; finding?: string; [field: string]: unknown }): Promise<string> {
+      checked("action", action); await templateOf(action.project);
+      if (action.finding && (await noteOf("finding", action.finding)).project !== action.project) refuse("This finding belongs to another project.");
+      const id = await note("action", action.finding ?? null, action.project, action);
+      await db.batch([{ sql: "INSERT INTO history (about, place, status, at) VALUES (?, 1, ?, ?)", values: [id, (action.status as string) ?? "open", now()] }]);
+      return id;
+    },
+    // Earlier decisions are never overwritten. A new one is added after them.
+    async addReview(review: { action: string; decision: string; reason: string; [field: string]: unknown }) { checked("review", review); return note("review", review.action, (await noteOf("action", review.action)).project, review); },
+    async notes(project: string, kind: "finding" | "action" | "review", about?: string) { return (await db.all<{ id: string; body: string; made: string }>(`SELECT id, body, made FROM notes WHERE project = ? AND kind = ?${about ? " AND about = ?" : ""} ORDER BY rowid`, [project, kind, ...(about ? [about] : [])])).map(n => ({ id: n.id, made: n.made, ...JSON.parse(n.body) })); },
+  };
+}
+export type Records = ReturnType<typeof openRecords>;

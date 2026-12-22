@@ -9,9 +9,7 @@ export function ruleOf<K extends Rule["kind"]>(kit: Template, kind: K, test: (ru
 export const orderOf = (kit: Template): Order | null => ruleOf(kit, "tier") || (kit.comparison ? defaultOrder(kit.comparison.direction.minus) : null);
 
 export function pointsOf(kit: Template, item: Item, value: Answer): number | null {
-  const scales = kit.scales || [];
-  const scale = scales.find(s => s.id === item.scale) || scales.find(s => s.default) || scales[0];
-  const option = scale?.options.find(o => o.value === value);
+  const option = scaleOf(kit, item)?.options.find(o => o.value === value);
   return option && option.points !== undefined && !option.missing ? option.points : null;
 }
 
@@ -30,9 +28,9 @@ export function questionsFor(kit: Template, { stage, scope, perspective }: { sta
     .map(i => ({ ...i, text: (stage && i.textAt?.[stage]) || i.text }));
 }
 export function scaleOf(kit: Template, item: Item): Scale | null {
-  if (!item.scale && item.type === "text") return null;
+  if (["text", "number", "date"].includes(item.type ?? "")) return null;
   const scales = kit.scales || [];
-  return scales.find(s => s.id === item.scale) || (item.type ? null : scales.find(s => s.default)) || null;
+  return scales.find(s => s.id === item.scale) || (item.scale === undefined ? scales.find(s => s.default) : null) || null;
 }
 
 export const levelRule = (kit: Template): BandRule | undefined => ruleOf(kit, "band", r => (r.appliesTo || []).includes("overall"));

@@ -2,6 +2,14 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: any subject, and the database
+- Ricardo asked for certainty that PACT works for any subject, not only the ones with a template.
+- Two new tests prove it on every change. One replaces every project word with nonsense and expects the same results. The other makes up 1,500 random projects and runs them.
+- This found limits, now removed. For example, a scored project can now have comment questions, and answers can be numbers and dates.
+- PACT can now save projects, forms, answers, findings and actions. The same tests pass in both places it must run.
+- Every result keeps the version of the questions it came from.
+- Nothing is online. Sign-in comes next.
+
 ## December 21, 2026: the template checker
 - Ricardo chose the sign-in library, Better Auth. It gets added in a later step.
 - PACT now checks every setting in a template. If something is wrong, it says where, in plain words, and suggests the right spelling.

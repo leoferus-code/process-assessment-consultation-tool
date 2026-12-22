@@ -21,24 +21,30 @@ export function scaleFor(kit: Template, item: Item): Scale {
   return scale;
 }
 
+export const canScore = (kit: Template, item: Item): boolean => item.scored !== false && item.type !== "many" && Boolean(scaleOf(kit, item)?.options.some(o => o.points !== undefined));
+
 export function scoreOne(kit: Template, answers: Answers, stage?: string): Score {
   const rule = levelRule(kit), items = questionsFor(kit, { stage });
-  // An answer that is not on the scale counts as missing. It never becomes a zero.
+  // Only questions with points are scored. A comment, a number or a date never blocks a score.
   const chosen = (i: Item): Option | undefined => scaleOf(kit, i)?.options.find(o => o.value === answers[i.id]);
-  const missing = items.filter(i => answers[i.id] === undefined || answers[i.id] === null || (rule && !chosen(i))).map(i => i.id);
+  const empty = (i: Item) => answers[i.id] === undefined || answers[i.id] === null;
+  // An answer that is not on the scale counts as missing. It never becomes a zero.
+  const missing = items.filter(i => canScore(kit, i) && (empty(i) ? !i.optional : !chosen(i))).map(i => i.id);
   if (!rule || missing.length) return { complete: false, missing, questions: items.length, overall: null, level: null, sections: [], teams: [], meters: [], reasons: [], fixes: [] };
+  // A choice with no points, such as "not applicable", leaves the question out. A choice worth 0 points counts as 0.
+  const counted = items.filter(i => canScore(kit, i) && chosen(i)?.points !== undefined);
   const points = (i: Item) => chosen(i)?.points ?? 0, top = (i: Item) => topPoints(scaleFor(kit, i));
   const measured = (list: Item[], about: { id: string; name: string; weight?: number }): Measured => {
     const score = percent(total(list, points), total(list, top));
     return { ...about, score, level: levelOf(rule, score) };
   };
   const has = (m: Measured) => m.score !== null;
-  const sections = (kit.sections || []).map(s => measured(items.filter(i => i.section === s.id), { id: s.id, name: s.name, weight: s.weight })).filter(has);
-  const teams = (kit.organization?.teams || []).map(t => measured(items.filter(i => i.team === t.id), { id: t.id, name: t.label })).filter(has);
+  const sections = (kit.sections || []).map(s => measured(counted.filter(i => i.section === s.id), { id: s.id, name: s.name, weight: s.weight })).filter(has);
+  const teams = (kit.organization?.teams || []).map(t => measured(counted.filter(i => i.team === t.id), { id: t.id, name: t.label })).filter(has);
   // A meter is a score for a few chosen questions, such as one thing the project cares about most. It never changes the total.
-  const meters = (kit.measures || []).filter(m => m.items).map(m => measured(items.filter(i => m.items!.includes(i.id)), { id: m.id, name: m.label ?? m.id })).filter(has);
+  const meters = (kit.measures || []).filter(m => m.items).map(m => measured(counted.filter(i => m.items!.includes(i.id)), { id: m.id, name: m.label ?? m.id })).filter(has);
   const weights = total(sections, s => s.weight ?? 0);
-  if (!weights) throw new Error("The sections have no weights, so there is no overall score");
+  if (!weights) return { complete: true, missing, questions: items.length, overall: null, level: null, sections, teams, meters, reasons: [], fixes: [] };
   const overall = total(sections, s => s.score! * (s.weight ?? 0)) / weights;
 
   let level = levelOf(rule, overall)!;
@@ -50,13 +56,13 @@ export function scoreOne(kit: Template, answers: Answers, stage?: string): Score
       const list = measure === "team" ? teams : measure === "section" ? sections : null;
       if (!list) throw new Error(`The rule "${cap.id}" looks at "${measure}", which PACT can't check`);
       hits = list.filter(m => m.level === band).map(m => m.name);
-    } else hits = items.filter(i => holds({ item }, { item: i, answers: {}, gap: null }) && matches(answer || {}, answers[i.id])).map(i => i.id);
+    } else hits = counted.filter(i => holds({ item }, { item: i, answers: {}, gap: null }) && matches(answer || {}, answers[i.id])).map(i => i.id);
     if (!hits.length) continue;
     const changed = order.indexOf(level) < order.indexOf(cap.then.bestBand);
     reasons.push({ rule: cap.id, explain: cap.explain, because: hits, changed });
     if (changed) level = cap.then.bestBand;
   }
-  return { complete: true, missing, questions: items.length, overall, level, sections, teams, meters, reasons, fixes: fixesFor(kit, items, answers, stage) };
+  return { complete: true, missing, questions: items.length, overall, level, sections, teams, meters, reasons, fixes: fixesFor(kit, counted, answers, stage) };
 
   function fixesFor(kit: Template, items: Item[], answers: Answers, stage?: string): Fix[] {
     const sort = ruleOf(kit, "sort", r => r.target === "fixes");
