@@ -316,7 +316,7 @@ export function runTests(kits) {
 
     // Fill in both forms the way a person would.
     const as = role => { c.state.role = role; }, [first, second] = formsOf(k);
-    collectHome(c); as(second.role); check("The second form waits for the first", /data-act="form-open"/.test(collectHome(c)), false);
+    collectHome(c); as(second.role); check("The second form waits for the first", collectHome(c).includes(`data-act="form-open" data-arg="${second.key}"`), false);
     collectActs["form-open"](c, first.key); collectInputs["form-scope"](c, "", "shop"); collectActs["form-demo"](c); collectActs["form-send"](c);
     check("Sent, and hidden from the other side", [k.live.submissions.length, canOpen(k.template, k.live, { role: second.role, as: "form" }, first.key)], [1, false]);
     collectActs["form-open"](c, second.key); const start = words(formScreen(c)); check("The second person sees the same scope, and what was left out", [/Shop only/.test(start), /4 questions are left out/.test(start), /14 questions\./.test(start)], [true, true, true]);

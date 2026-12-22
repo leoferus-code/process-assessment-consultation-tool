@@ -1,6 +1,6 @@
 # Specification: the template
 
-**Status:** outline, Wave A. "Settled" means the prototype runs it. "To fill" means a later wave fills it in.
+**Status:** updated in Wave B. "Settled" means the prototype runs it. "To fill" means a later wave fills it in.
 **Source:** `docs/v3/MODULARITY.md`. Format name: `pact-template/0.2-draft`.
 
 ## 1. What a template does
@@ -25,7 +25,7 @@ Every section is optional except the first group. A template never adds its own 
 - **What is worked out:** `measures`, `rules`, `comparison`, `briefs`
 - **What people see and do:** `reports`, `actions`, `content`, `modules`
 
-Fields inside each section, with types and limits: to fill (Wave B).
+Fields inside each section, with types and limits: to fill (D1, from what the screens turned out to use).
 
 ## 3. Rule kinds
 Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be switched off with `enabled: false`.
@@ -36,13 +36,15 @@ Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be 
 - **`flag`: things to mark.** Conditions: `when`, or `where` with `cases`. Effect: a finding or a response. `autoAssign: false` means recommend only.
 - **`require`: what an answer needs.** Conditions: `cases`, by answer. Effect: evidence or a justification, required or optional.
 
-**To fill in Wave B: shown in words, not run yet**
-- **`band`:** a score range gets a level.
-- **`cap`:** a condition limits the best level.
-- **`select`:** pick one submission, such as the newest.
-- **`sort`:** order a list by several keys.
-- **`flag` for a section, and `gap` between groups:** used by the two dashboard briefs.
-- **`suppress`:** hide small groups. The function is settled (see `SPEC-privacy-and-versions.md`). No template uses the rule kind yet.
+- **`band`: a score range gets a level.** The unrounded score decides. The first level listed is the best one.
+- **`cap`: a condition limits the best level.** Conditions: any item with a given answer, or any team at a given level. The result always says what held it back.
+- **`select`: pick one submission.** Conditions: a role. Effect: the newest one is official.
+- **`sort`: order a list by several keys.** A key can apply only to some entries (`onlyWhen`).
+- **`flag` for a section.** Conditions: a score and a count of valid answers. Three outcomes besides clear: flagged, too few answers, count missing. A missing count never becomes a flag.
+- **`gap` between groups.** Conditions: a size in points. `checkFirst` lists what a person confirms before anyone discusses it.
+
+**Not run as a rule kind yet**
+- **`suppress`:** hide small groups. The function is settled (see `SPEC-privacy-and-versions.md`). No template uses the rule kind.
 
 ## 4. Conditions
 **Settled**
@@ -50,16 +52,17 @@ Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be 
 - About the item: `item`, such as `{ "critical": true }`.
 - About the answers: `anyPerspective`, `allPerspectives`.
 - About the difference: `gap`, by size.
-- Tests: `eq`, `in`, `gte`, `lte`, `gt`, `lt`.
+- Tests: `eq`, `not`, `in`, `gte`, `lte`, `gt`, `lt`.
 - An unknown condition stops with an error. It is never skipped quietly.
 
-**To fill:** score, count of valid responses, `not`, and conditions on a measure.
+- About a section: `score`, `validResponses`. About a team or section level: `measure` with `band`.
 
 ## 5. Versions, and what changes meaning
 - **Same id, no new meaning:** a wording fix.
 - **New version:** a change of meaning, points, scale, items or audience.
 - Every result records its template id and version.
-- How the owner is warned, and how two versions are compared: to fill (B2, B6).
+- **Settled:** two rounds with different questions are compared on the shared questions only. The extra ones are listed apart, and each round keeps its own official score.
+- How the owner is warned before a change that alters meaning: to fill (D1).
 
 ## 6. Proposed neutral additions
 None is in use. Each needs Ricardo's yes at the gate. The list is in `PROGRESS.md`.

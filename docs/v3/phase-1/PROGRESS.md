@@ -2,6 +2,48 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: Wave B, by Claude Opus 5.6 in Claude Code
+
+**Done:** all six packages. Where to find each one (project, then step, then tab):
+- **B1, start from a survey:** Instructor observation, Build, "Start from a survey".
+- **B2, three ways and add-ons:** every project, Build, "Edit it three ways" and "Add-ons".
+- **B3, forms:** every project with questions, Collect, "Forms".
+- **B4, comparing two views:** Instructor observation, Discover. Six tabs: Who to talk to first, Side by side, Coaching, History, Totals, Setup.
+- **B5, dashboard and plan:** Wholesale parts, Discover, "Dashboard"; and Act, both tabs.
+- **B6, privacy and review tests:** VMPI, Discover, "Five review tests". Themes: New employee onboarding, Discover.
+
+**Check results**
+- Self-test: 207 of 207 checks pass. Another 11 lines in the example documents are listed on the self-test page as not tested, each with its reason. Most need the private original or the real engine.
+- Privacy (patterns only) and modularity: all clear. No topic words in `prototype/src`.
+- The logic was broken on purpose in 8 ways. The tests caught 6. One was harmless, because a second check still hides the group. The other showed the order of the people list was untested; a test was added.
+- Clicked through in the desktop app's built-in browser: 44 tabs at 390 wide and 62 screens at 1280 wide, plus each main flow. Checked for overflow, small buttons, missing labels, and more than one glowing card.
+- Radio answers work with the arrow keys.
+
+**Not tested:** a real phone, a real screen reader, a full keyboard-only pass, Safari or Firefox, paper or PDF output, and the browser's own save step.
+
+**How it is built**
+- `prototype/content/<example folder>.json` holds extra made-up material for one example. A value starting with "@" is read from that example's `demo-data.json`, so no figure is typed twice.
+- Which tabs appear depends on what the template and data contain, never on which template it is.
+- Each screen file exports its views and its actions. `app.js` connects them.
+
+**Choices made, for Ricardo to confirm at the gate** (adds to the Wave A list)
+4. **A form can be sent with unanswered questions, but not without a required note.**
+5. **Theme counts show as "5 or more people", never the exact number.** An exact count can reveal who did not say it.
+6. **Changing the priority order shows its effect first,** and applies to every screen at once.
+
+**Proposed neutral additions** (adds to the Wave A list; nothing changed in `kits/`)
+4. Which card counts what, in the reviewer's task list. Today the template only holds the card names.
+5. A `welcome note` content type, `intro`, shown at the start of a form.
+
+**Found, for Phase 2**
+- If everyone in a visible group gives the same answer, the group's result reveals each person's answer. The current rules don't cover this.
+- The mock-up broke priority ties by person. The decided rule (D22) uses question order, so three people appear in a different order from the mock-up.
+- "Which answer produces this list" is missing for scoring test 10, so its exact list can't be checked here.
+
+**Next:** Wave C. C1 (setup and updates), C1a (connect your AI), then C2 (the first-time owner test).
+
+**Blocked:** Wave C waits for Ricardo's go. C2 needs Ricardo to choose the tester.
+
 ## December 21, 2026: "Start from scratch", by Claude Opus 5.6 in Claude Code
 
 Ricardo asked for this before Wave B, reviewed a pitch and a mock-up, added the "Verbatim by the client" choice, and said "Build it."

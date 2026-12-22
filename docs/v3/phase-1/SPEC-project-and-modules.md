@@ -1,6 +1,6 @@
 # Specification: projects and add-ons
 
-**Status:** outline, Wave A. "To fill" means a later wave fills it in.
+**Status:** updated in Wave B. "To fill" means a later wave fills it in.
 **Source:** `docs/v3/ARCHITECTURE.md`, section 2, and `PLAN.md`, section 5.
 
 ## 1. From a project to a decision
@@ -17,12 +17,23 @@ flowchart LR
 **In words:** a project and its answers go in. PACT keeps the answers that were sent, for the same event, on the same scale. It lists what it left out and why. Findings come out with their reasons, and a later round shows whether things changed.
 
 ## 2. Project definition
-- What it holds, and how it differs from a template: to fill (B1, B2).
-- Three ways to edit it, and how edits are merged: to fill (B2).
+- A project is a template plus the owner's own settings.
+- **Three ways to edit it:** the wizard, an AI helper, and GitHub. All three change the same project.
+- **Settled:** each change is its own record: which way it was made, which setting, the new value, and a plain sentence. Changes sit on top of the project, so changing something else never loses them.
+- **Settled:** an edit from a file is checked first. If it breaks a rule, nothing changes, and the owner sees why in plain words.
+- Two people editing at once: to fill (Phase 2 design).
+
+### Starting from an existing survey
+- Three lists stay apart: the owner's wording, PACT's suggestions, and the open questions.
+- Nothing is used until the owner accepts it. Each suggestion can be accepted, corrected, rejected or undone.
+- A guess is labeled as a guess. Every decision is logged with its time.
+- A second collection is set up only if the owner says they will ask again.
 
 ## 3. Collections
 - **Settled fields:** `id`, `label`, `scope`, `submissions`, `released`.
-- Rounds, dates and who may take part: to fill (B3).
+- **Settled:** the first form can set the scope. The second person sees that scope, and how many questions were left out.
+- **Settled:** a project can require one form before the other opens.
+- Rounds, dates and who may take part: to fill (Phase 2 design).
 
 ## 4. Submissions
 - **States:** not started, draft, submitted, locked, released.
@@ -33,18 +44,23 @@ flowchart LR
 - An answer is an item id plus a value, or a missing reason.
 - **Missing reasons:** not sure, skipped, unanswered, not observed, not applicable, hidden.
 - **Settled:** a missing answer is never a zero and never makes a gap.
-- How each reason looks on a form: to fill (B3).
+- **Settled:** "not observed" and "not applicable" are choices on the form. Unanswered questions are listed before sending, and recorded as unanswered, never as a low score.
+- **Settled:** a form can't be sent while a required note is missing.
 
 ## 6. Support requests
 - **Settled:** a request keeps its item always visible.
-- Status history and owners: to fill (B3, B4).
+- **Settled:** a person can ask for help from a question. The request goes with the form and gets its own status.
+- Who handles requests, and their history: to fill (Phase 2 design).
 
 ## 7. Findings, actions and reviews
 - **Settled:** done, target met, and improved are three separate things.
 - **Settled:** with no new visit, the outcome is unverified. With too little evidence, it is inconclusive.
 - **Settled:** PACT claims a change only when there is a number from before and after.
 - **Settled:** rejecting a suggestion keeps the person's own words.
-- Plans from four sources, and dates: to fill (B5).
+- **Settled:** one plan mixes imported, ready-made, own and AI-drafted steps. Each step shows its source.
+- **Settled:** an import shows new, repeated and empty rows before anything is added.
+- **Settled:** a ready-made schedule shows what would change before it is used.
+- **Settled:** with AI off, everything else in the plan still works.
 
 ## 8. Add-ons (modules)
 Each one declares, before anyone installs it:
@@ -55,6 +71,8 @@ Each one declares, before anyone installs it:
 - the versions it works with
 - its tests, and how to undo it
 
-Format, approval screen, and what happens to old reports: to fill (B2).
+**Settled on screen:** the owner sees all of these, plus what the add-on can never do, then approves or declines. Removing it is one step.
+
+The file format, and what happens to old reports: to fill (Phase 2 design).
 
 **Module list for the gate:** to fill (D1).

@@ -35,12 +35,12 @@ export function collectHome(ctx) {
   if (!(t.items || []).length) return card("No questions yet", `<p>This project's questions get written in the setup interview, so there is no form to fill in.</p>`, "chosen");
   const cards = forms.map(f => {
     const mine = state.role === "owner" || state.role === f.role, s = saved(kit, f.key), before = order.slice(0, order.indexOf(f.key)).find(k => !sent(kit, k));
-    const open = (!two || mine) && !before;
+    const open = !before, asWho = two && !mine ? ` as the ${esc((t.organization.roles.find(r => r.id === f.role)?.label || f.label).toLowerCase())}` : "";
     return `<section class="card"><h2>${esc(f.label)}</h2>
       <p>${!s ? status("none", "Not started") : s.state === "sent" ? status("good", "Sent") : status("watch", `Draft, ${count(Object.keys(s.answers).length, "answer")} so far`)}</p>
-      ${two && !mine ? `<p>${kit.live?.released ? "Released. Open it in Discover." : "Hidden from you until it is released."}</p>` : ""}
+      ${two && !mine && s?.state === "sent" ? `<p>${kit.live?.released ? "Released. Open it in Discover." : "Hidden from you until it is released."}</p>` : ""}
       ${before ? `<p>Opens after this is sent: ${esc(labelOf(kit, before))}.</p>` : ""}
-      ${open && s?.state !== "sent" ? row(btn(s ? "Continue" : "Start", "form-open", f.key, { main: true }), s ? btn("Clear this draft", "form-clear", f.key) : "") : ""}
+      ${open && s?.state !== "sent" ? row(btn(`${s ? "Continue" : "Start"}${asWho}`, "form-open", f.key, { main: true }), s ? btn("Clear this draft", "form-clear", f.key) : "") : ""}
       ${s?.state === "sent" ? row(two ? "" : btn("Answer again as someone else", "form-clear", f.key)) : ""}</section>`;
   });
   const all = two && forms.every(f => sent(kit, f.key));

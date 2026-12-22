@@ -852,12 +852,12 @@ function collectHome(ctx) {
   if (!(t.items || []).length) return card("No questions yet", `<p>This project's questions get written in the setup interview, so there is no form to fill in.</p>`, "chosen");
   const cards = forms.map(f => {
     const mine = state.role === "owner" || state.role === f.role, s = saved(kit, f.key), before = order.slice(0, order.indexOf(f.key)).find(k => !sent(kit, k));
-    const open = (!two || mine) && !before;
+    const open = !before, asWho = two && !mine ? ` as the ${esc((t.organization.roles.find(r => r.id === f.role)?.label || f.label).toLowerCase())}` : "";
     return `<section class="card"><h2>${esc(f.label)}</h2>
       <p>${!s ? status("none", "Not started") : s.state === "sent" ? status("good", "Sent") : status("watch", `Draft, ${count(Object.keys(s.answers).length, "answer")} so far`)}</p>
-      ${two && !mine ? `<p>${kit.live?.released ? "Released. Open it in Discover." : "Hidden from you until it is released."}</p>` : ""}
+      ${two && !mine && s?.state === "sent" ? `<p>${kit.live?.released ? "Released. Open it in Discover." : "Hidden from you until it is released."}</p>` : ""}
       ${before ? `<p>Opens after this is sent: ${esc(labelOf(kit, before))}.</p>` : ""}
-      ${open && s?.state !== "sent" ? row(btn(s ? "Continue" : "Start", "form-open", f.key, { main: true }), s ? btn("Clear this draft", "form-clear", f.key) : "") : ""}
+      ${open && s?.state !== "sent" ? row(btn(`${s ? "Continue" : "Start"}${asWho}`, "form-open", f.key, { main: true }), s ? btn("Clear this draft", "form-clear", f.key) : "") : ""}
       ${s?.state === "sent" ? row(two ? "" : btn("Answer again as someone else", "form-clear", f.key)) : ""}</section>`;
   });
   const all = two && forms.every(f => sent(kit, f.key));
@@ -1288,7 +1288,7 @@ function dashboardView(ctx) {
       <div class="stacked">${panel(sel, true)}
         ${isAreas && unsure ? card(`How many people answered about ${esc(unsure.label.toLowerCase())}?`, `<p>Change this and watch the advice change.</p>${row(...d.tryCounts.map(n => btn(n === null ? "Not known" : `${n} people`, "count", `${unsure.id}:${n}`, { on: figures.areas.find(a => a.id === unsure.id).validResponses === n })))}`) : ""}
         ${!isAreas ? card("Check these first", `<div class="options">${d.checks.map(c => btn(esc(c.label), "check", c.id, { on: ui.checks[c.id], cls: "full" }) + quiet(esc(c.note))).join("")}</div>`) : ""}
-        ${card("Change since last time", change.available ? "" : `<p>${status("none", "Change unavailable")}</p><p>Someone reported ${esc(d.change.claimed)}. PACT won't show it without a ${change.missing.map(m => ({ baseline: "starting number", from: "start date", to: "end date", unit: "unit" })[m]).join(", a ").replace("a end", "an end")}.</p>`)}</div></div>
+        ${card("Change since last time", change.available ? "" : `<p>${status("none", "Change unavailable")}</p><p>Someone reported ${esc(d.change.claimed)}. PACT won't show it without ${change.missing.map(m => ({ baseline: "a starting number", from: "a start date", to: "an end date", unit: "and a unit" })[m]).join(", ")}.</p>`)}</div></div>
     <h2 class="big">Both questions, side by side</h2><div class="grid wide">${briefs.map(b => panel(b)).join("")}</div>
     <details class="card"><summary><span class="title">See the evidence behind one finding</span></summary><dl>
       <div><dt>What people said</dt><dd>${k.share}% say ${esc(k.statement)} (${esc(k.count)})</dd></div><div><dt>The question</dt><dd>${esc(k.question)}</dd></div><div><dt>The approved source</dt><dd>${esc(k.source)}</dd></div>
@@ -1334,8 +1334,8 @@ function surveyView(ctx) {
       ${card("Every decision, with its time", `<ul class="results">${u.log.map(l => `<li>${clock(l.at)}: ${esc(l.what)}</li>`).join("")}</ul>`)}</div>${row(btn("Do it again from the start", "survey-again"))}`;
   return `<p class="lead">${esc(d.title)}. Your wording stays exactly as you wrote it. Nothing is used until you accept it.</p>
     <details class="card" open><summary><span class="title">What you told PACT</span></summary>${text("s-decision", "The decision", u.decision, "survey-said", "decision", { long: true })}${text("s-people", "Who takes part", u.people, "survey-said", "people")}${text("s-success", "What success looks like", u.success, "survey-said", "success", { long: true })}</details>
-    <section class="card chosen"><p class="number">${left ? `${left} left to decide` : "✓ All decided"}</p>${left ? "<p>Work through the middle and last columns.</p>" : row(btn("Finish and see the summary", "survey-done", "", { main: true }))}</section>
-    <div class="three"><section class="card"><h2>1. Your wording</h2>${quiet(`${d.items.length} of ${t.items.length} questions shown. The rest match the same pattern.`)}${d.items.map(id => `<h3>${esc(`${id} ${item(id).title}`)}</h3><p>${esc(item(id).text)}</p><details><summary>Your ratings</summary>${list(Object.entries(item(id).anchors).reverse().map(([v, x]) => `<strong>${esc(v)}</strong> ${esc(x)}`))}</details>`).join("")}</section>
+    <section class="card chosen"><p class="number">${left ? `${left} left to decide` : "✓ All decided"}</p>${left ? "<p>Go through lists 2 and 3.</p>" : row(btn("Finish and see the summary", "survey-done", "", { main: true }))}</section>
+    <div class="three"><section class="card"><h2>1. Your wording</h2>${quiet(`${d.items.length} of ${t.items.length} questions shown, to keep this demo short.`)}${d.items.map(id => `<h3>${esc(`${id} ${item(id).title}`)}</h3><p>${esc(item(id).text)}</p><details><summary>Your ratings</summary>${list(Object.entries(item(id).anchors).reverse().map(([v, x]) => `<strong>${esc(v)}</strong> ${esc(x)}`))}</details>`).join("")}</section>
       <section class="card"><h2>2. PACT suggests</h2>${quiet("Written in advance for this demo. No AI ran.")}${d.suggestions.map(s => `<div class="block"><h3>${s.item ? `${esc(s.item)}. ` : ""}${esc(s.setting)}</h3><p><strong>${esc(value(s))}</strong></p><p>${esc(s.why)} ${status(s.sure === "A guess" ? "watch" : "good", esc(s.sure))}</p>${s.warn ? `<p>${status("watch", esc(s.warn))}</p>` : ""}
         ${u.picks[s.id] ? `<p>${status(u.picks[s.id] === "no" ? "none" : "good", said[u.picks[s.id]])}</p>${row(btn("Undo", "survey-undo", s.id))}`
         : `${s.pick === "sections" ? pickList(`fix-${s.id}`, "Wrong? Choose the right one", [["", "Keep the suggestion"], ...t.sections.map(x => [x.name, x.name])], "", "survey-fix", s.id) : ""}${row(btn("Accept", "survey-pick", `${s.id}:yes`, { main: true }), btn("Reject", "survey-pick", `${s.id}:no`))}`}</div>`).join("")}</section>
@@ -1809,7 +1809,7 @@ function runTests(kits) {
 
     // Fill in both forms the way a person would.
     const as = role => { c.state.role = role; }, [first, second] = formsOf(k);
-    collectHome(c); as(second.role); check("The second form waits for the first", /data-act="form-open"/.test(collectHome(c)), false);
+    collectHome(c); as(second.role); check("The second form waits for the first", collectHome(c).includes(`data-act="form-open" data-arg="${second.key}"`), false);
     collectActs["form-open"](c, first.key); collectInputs["form-scope"](c, "", "shop"); collectActs["form-demo"](c); collectActs["form-send"](c);
     check("Sent, and hidden from the other side", [k.live.submissions.length, canOpen(k.template, k.live, { role: second.role, as: "form" }, first.key)], [1, false]);
     collectActs["form-open"](c, second.key); const start = words(formScreen(c)); check("The second person sees the same scope, and what was left out", [/Shop only/.test(start), /4 questions are left out/.test(start), /14 questions\./.test(start)], [true, true, true]);
@@ -2108,7 +2108,9 @@ function draw() {
   $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : step(state.page);
   document.title = state.page === "new" ? "Start from scratch | PACT prototype" : `${PAGES.find(([id]) => id === state.page)[1]}: ${state.kit.template.identity.name} | PACT prototype`;
   // The questions are about a new project, so the switches for the open one step aside.
-  document.querySelectorAll(".bar label").forEach(l => (l.hidden = state.page === "new" && state.step !== "review"));
+  const form = state.page === "collect" && Boolean(state.kit.ui.form);
+  document.querySelectorAll(".bar label").forEach(l => (l.hidden = form || (state.page === "new" && state.step !== "review")));
+  $("print").hidden = form;
   document.body.classList.toggle("printing", state.printing);
   $("print").textContent = state.printing ? "Back to the screen" : "Print view";
   $("paper").hidden = !state.printing;

@@ -2,6 +2,16 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: Phase 1, Wave B
+- Built working screens for Build, Collect, Discover and Act, all on made-up data.
+- You can fill in both sides of a form yourself, then see them compared.
+- The list of people and each person's own page always lead with the same item, even after the order is changed.
+- Small groups stay hidden in charts, totals, exports and AI requests.
+- All 207 checks pass. Another 11 lines are listed as not tested yet, each with the reason.
+- Clicking through found a dead end between the two forms. It was fixed.
+- Found for later: if everyone in a group gives the same answer, the group's result gives away each person's answer.
+- Not tested yet: a real phone, a screen reader, printing on paper, and other browsers.
+
 ## December 21, 2026: "Start from scratch"
 - Ricardo asked for a way to begin with an empty project, not only from a sample. He approved it from a mock-up.
 - Added five short questions and a review page. The review shows what is empty, what was left out, and what to decide before publishing.

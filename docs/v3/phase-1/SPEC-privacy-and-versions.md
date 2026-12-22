@@ -1,6 +1,6 @@
 # Specification: privacy and versions
 
-**Status:** outline, Wave A. "To fill" means a later wave fills it in.
+**Status:** updated in Wave B. "To fill" means a later wave fills it in.
 **Source:** `docs/v3/ARCHITECTURE.md`, sections 4 and 6, and `docs/v3/MODULARITY.md`, rule 4.
 
 **Important:** the prototype shows these rules. It does not protect anything. Real protection has to run on a server (Phase 2).
@@ -19,7 +19,12 @@ flowchart LR
 
 ## 2. Who sees what
 - Templates describe this in sentences today. An engine can't enforce a sentence. See the first proposed addition in `PROGRESS.md`.
-- Permissions list: to fill (B4).
+- **Proposed list, used by the prototype:**
+  - The person being rated: their own comparison, coaching and history, after release.
+  - The person who releases: the list, every comparison, coaching, history and totals.
+  - Senior roles: totals only. Opening a name needs permission, which isn't decided yet.
+  - Setup role: setup and totals.
+- On the coaching page, each side writes only its own comments, and can read the other's.
 
 ## 3. Release points
 **Settled in the prototype**
@@ -37,12 +42,17 @@ flowchart LR
 - If everyone together is below the minimum, the total is hidden.
 - A filter is refused if it leaves too few people in view, or too few out of it.
 
-**To fill (B6):** charts, exports, AI summaries, and several filters used one after another.
+- Charts, totals, exports and AI requests all use the same already-hidden result, so none can show more than another.
+- A theme and its quote appear only when enough people said it. The count shows as "or more", never exact.
+- Private device notes are never part of what is sent.
+
+**Not covered yet, for Phase 2:** several filters used one after another, and a group where everyone gave the same answer.
 
 ## 5. Versions
 - Every result records its template version. A rule change never rewrites an old result.
 - **Frozen report:** keeps its data, rules and date. **Live view:** changes as answers arrive. Each shows which it is.
-- Screens and wording: to fill (B6).
+- **Settled on screen:** the frozen report shows its date, its rules version, and what each level meant then. The live view says which rules it uses now.
+- **Settled:** advice with no source is flagged, and can't go into a report or plan until someone adds one.
 
 ## 6. Export, bring back, undo
 - Exporting and bringing back must give the same questions, answers, permissions and results.

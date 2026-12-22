@@ -261,7 +261,9 @@ function draw() {
   $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : step(state.page);
   document.title = state.page === "new" ? "Start from scratch | PACT prototype" : `${PAGES.find(([id]) => id === state.page)[1]}: ${state.kit.template.identity.name} | PACT prototype`;
   // The questions are about a new project, so the switches for the open one step aside.
-  document.querySelectorAll(".bar label").forEach(l => (l.hidden = state.page === "new" && state.step !== "review"));
+  const form = state.page === "collect" && Boolean(state.kit.ui.form);
+  document.querySelectorAll(".bar label").forEach(l => (l.hidden = form || (state.page === "new" && state.step !== "review")));
+  $("print").hidden = form;
   document.body.classList.toggle("printing", state.printing);
   $("print").textContent = state.printing ? "Back to the screen" : "Print view";
   $("paper").hidden = !state.printing;
