@@ -2,6 +2,12 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: upload questions
+- Ricardo asked for a way to bring in questions he already has. It reads Word, Excel, CSV and text files, or a pasted list.
+- You check the list before anything is added. The file stays on your device.
+- "A mix" now lets you choose how each question is answered.
+- All 267 checks pass.
+
 ## December 21, 2026: Phase 1, Wave D
 - Wrote the Phase 1 review: what was built, what was not tested, and eight decisions with recommendations.
 - Put the review inside the prototype, with a button for each decision.

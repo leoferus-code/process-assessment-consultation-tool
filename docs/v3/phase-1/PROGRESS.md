@@ -2,6 +2,21 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: upload questions, by Claude Opus 5.6 in Claude Code
+
+**Asked by Ricardo,** for step 3 of "Start from scratch".
+
+**Done**
+- "Upload questions" is on step 3 and step 4. It reads Word (.docx), Excel (.xlsx), CSV and plain text, or a pasted list. Code: `prototype/src/upload.js`, with no added packages.
+- Nothing is added until the person has checked the list. Lines that don't look like questions, and repeats, start unticked, with the reason. The wording is kept, without its number or bullet.
+- If the file has an answer type column, PACT uses it. An unknown type stays "Not decided yet".
+- The file is read on the device and is not sent anywhere. Limits: 5 MB and 200 lines. PDF and older Word or Excel files are refused, with what to do instead.
+- **"A mix" now works as it says.** Each question has its own answer type on step 4, and it reaches the form.
+
+**Check results:** self-test 267 of 267; privacy (patterns only) and modularity all clear. Tried with real Word and Excel files, a Spanish CSV, a damaged file, an empty one, one over the limit, and a package built to unpack to 60 MB. 86 screens at 390 and 94 at 1280 wide.
+
+**Not tested:** files from Google Docs, Pages or Numbers, and choosing a file on a real phone.
+
 ## December 21, 2026: Wave D, the review pack, by Claude Opus 5.6 in Claude Code
 
 **Done**

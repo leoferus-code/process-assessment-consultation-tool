@@ -58,7 +58,7 @@ function groupExample(min) {
 
 export function waysView(ctx) {
   const { kit, common } = ctx, t = kit.template, u = (kit.ui.ways ||= { ask: null, file: null, problems: [] }), min = groupMinimum(t), f = common.file, h = common.helper;
-  const changes = kit.changes || [], ways = Object.keys(WAYS).filter(w => changes.some(c => c.way === w)), blank = (t.scales || []).length === 1 && !t.scales[0].options.length;
+  const changes = kit.changes || [], ways = Object.keys(WAYS).filter(w => changes.some(c => c.way === w)), blank = t.scales?.[0]?.id === "rating" && !t.scales[0].options.length;
   const asked = h.requests.find(r => r.id === u.ask), added = asked && has(kit, asked.setting)?.request === asked.id;
   return `<p class="lead">There are three ways to change a project. <strong>Most people only need the first one.</strong> Use any of them, in any order. Your changes add up.</p>
     <section class="card chosen"><h2>${changes.length ? `${count(changes.length, "change")} so far` : "No changes yet"}</h2>${changes.length ? `<ul class="results">${changes.map(c => `<li>${status("good", "Kept")} ${esc(c.label)}. <span class="soft">Made by: ${WAYS[c.way]}</span></li>`).join("")}</ul>` : "<p>Try something below. Each change is listed here, with how it was made.</p>"}${ways.length === 3 ? "<p><strong>You used all three ways, and nothing was lost.</strong></p>" : ""}</section>

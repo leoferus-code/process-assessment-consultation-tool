@@ -128,10 +128,10 @@ function reviewFrom(md) {
 
 // ---------- 4. One self-contained page ----------
 
-const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "upload.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
   `(() => {\n${text(join(HERE, dir, f))
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
-    .replace(/^export (function|const) (\w+)/gm, (_, kind, name) => (kind === "function" ? `window.PACT.${name} = ${name};\nfunction ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
+    .replace(/^export (async function|function|const) (\w+)/gm, (_, kind, name) => (kind !== "const" ? `window.PACT.${name} = ${name};\n${kind} ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
 const script = pieces.join("\n");
 // The page joins every file into one. Run the self-test again on the joined code, so a joining mistake can't hide.
 if (tested) {

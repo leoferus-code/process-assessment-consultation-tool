@@ -1,11 +1,14 @@
 // Start from scratch: the logic. Five answers become a template in the shared shape, and back again.
 // It writes only what the person said. Anything they skipped stays out, and is listed as empty.
 
-export const blankAnswers = () => ({ topic: "", decision: "", who: "", names: ["", ""], how: "", questions: [""], after: [], verbatim: { who: "", how: "", after: "" } });
+export const blankAnswers = () => ({ topic: "", decision: "", who: "", names: ["", ""], how: "", questions: [""], kinds: [], after: [], verbatim: { who: "", how: "", after: "" } });
 
 const filled = list => list.map(v => v.trim()).filter(Boolean);
 export const namesIn = a => filled(a.names).slice(0, a.who === "sides" ? 2 : undefined);
 export const questionsIn = a => filled(a.questions);
+// With "A mix", each question can say how it is answered. "" means not decided yet.
+const KINDS = { words: { type: "text" }, scale: { type: "rating", scale: "rating" }, yes: { type: "choice", scale: "yes-partly-no" } };
+export const kindsIn = a => a.questions.map((q, i) => [q.trim(), a.kinds?.[i] || ""]).filter(([q]) => q).map(([, k]) => k);
 // "Verbatim by the client" can be picked on three questions. Its text is kept exactly as typed.
 export const VERBATIM = { who: "Who answers", how: "How they answer", after: "What happens with the answers" };
 export const pickedVerbatim = (a, key) => (key === "after" ? a.after.includes("verbatim") : a[key] === "verbatim");
@@ -38,9 +41,10 @@ export function toTemplate(a, id) {
   if (a.how === "words") t.scales = [];
   if (a.how === "scale") t.scales = [{ id: "rating", options: [], default: true }];
   if (a.how === "yes") t.scales = [{ id: "yes-partly-no", options: YES_NO, default: true }];
-  if (a.how === "mix") t.scales = [{ id: "rating", options: [] }];
-  const kind = { words: { type: "text" }, scale: { type: "rating", scale: "rating" }, yes: { type: "choice", scale: "yes-partly-no" } }[a.how] || {};
-  t.items = questionsIn(a).map((text, i) => ({ id: `Q${i + 1}`, order: i + 1, ...kind, text }));
+  const each = a.how === "mix" ? kindsIn(a) : [];
+  if (a.how === "mix") t.scales = [{ id: "rating", options: [] }, ...(each.includes("yes") ? [{ id: "yes-partly-no", options: YES_NO }] : [])];
+  const kind = i => KINDS[a.how === "mix" ? each[i] : a.how] || {};
+  t.items = questionsIn(a).map((text, i) => ({ id: `Q${i + 1}`, order: i + 1, ...kind(i), text }));
 
   const collection = {};
   if (a.who === "sides") collection.blindUntilRelease = true;
@@ -69,6 +73,7 @@ export function toAnswers(t) {
   const scale = t.scales?.[0];
   a.how = "how" in words ? "verbatim" : !t.scales ? "" : !scale ? "words" : scale.id === "yes-partly-no" ? "yes" : scale.default ? "scale" : "mix";
   a.questions = t.items.length ? t.items.map(i => i.text) : [""];
+  if (a.how === "mix") a.kinds = t.items.map(i => ({ text: "words", rating: "scale", choice: "yes" })[i.type] || "");
   a.after = [["themes", has("themes")], ["flag", has("attention")], ["plan", t.actions], ["again", t.collection?.rounds], ["verbatim", "after" in words]].filter(x => x[1]).map(x => x[0]);
   Object.assign(a.verbatim, words);
   return a;
@@ -126,7 +131,8 @@ export function beforePublishing(a) {
     ...(a.who === "roles" ? ["Decide which roles give a name"] : []),
     ...(a.who === "sides" ? ["Set how the two sides are compared", "Choose who releases the answers"] : []),
     ...(a.how === "scale" ? ["Write what each rating means"] : []),
-    ...(a.how === "mix" ? ["Choose how each question is answered", "Write what each rating means"] : []),
+    ...(a.how === "mix" && (!questionsIn(a).length || kindsIn(a).includes("")) ? ["Choose how each question is answered"] : []),
+    ...(a.how === "mix" && kindsIn(a).includes("scale") ? ["Write what each rating means"] : []),
     ...(a.after.includes("flag") ? ["Decide what counts as needing attention"] : []),
     ...(a.after.includes("plan") ? ["Choose who can own a step"] : []),
     ...(a.after.includes("again") ? ["Set when to ask again"] : []),

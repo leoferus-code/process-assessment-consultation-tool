@@ -2,6 +2,7 @@
 import { VERBATIM, pickedVerbatim, clientWords, namesIn, questionsIn, emptyParts, beforePublishing, leftOut } from "./start.js";
 
 import { esc } from "./ui.js";
+import { ACCEPTS } from "./upload.js";
 
 const bullets = items => `<ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`;
 
@@ -22,12 +23,33 @@ const options = (a, key) => `<div class="options">${CHOICES[key].map(([id, title
   return `<button type="button" class="card option ${on ? "picked" : ""}" aria-pressed="${on}" data-pick="${key}:${id}"><span class="title">${on ? "✓ " : ""}${title}</span>${more ? `<span class="quiet">${more}</span>` : ""}</button>`;
 }).join("")}</div>${pickedVerbatim(a, key) ? field(`verbatim-${key}`, "The client's exact words", a.verbatim[key], "Type or paste them here", true) : ""}`;
 
+// Bring in a list someone already has. "up" holds what was found, until the person adds it or cancels.
+const KIND_NAMES = { "": "Not decided yet", words: "In their own words", scale: "On a rating scale", yes: "Yes, partly or no" };
+function uploadCard(a, up) {
+  if (up.found) {
+    const n = up.found.filter(f => f.on).length, kinds = up.found.some(f => f.kind), uses = kinds && ["", "mix"].includes(a.how);
+    return `<section class="card upload" id="upload"><h2>Check what PACT found</h2><p>${up.found.length} ${up.found.length === 1 ? "line" : "lines"} in ${esc(up.name)}. Tap a line to keep it or leave it out. The wording stays as it is, without its number or bullet.</p>${up.found.more ? `<p><strong class="status-watch">! Only the first ${up.found.length} are here. ${up.found.more} more were left out. Split the list and bring in the rest after.</strong></p>` : ""}
+      <div class="options">${up.found.map((f, i) => `<button type="button" class="button full ${f.on ? "on" : ""}" aria-pressed="${f.on}" data-up="tick:${i}">${f.on ? "✓ " : ""}${esc(f.text)}${f.why || (uses && f.kind) ? `<small>${esc(f.why || KIND_NAMES[f.kind])}</small>` : ""}</button>`).join("")}</div>
+      ${uses ? `<p>Your file says how some questions are answered. ${a.how === "mix" ? "PACT will use that." : "Adding them sets this page to \"A mix\"."}</p>` : ""}
+      <p class="moves"><button type="button" class="button main" data-up="add" ${n ? "" : "disabled"}>Add ${n} ${n === 1 ? "question" : "questions"}</button><button type="button" class="button" data-up="cancel">Cancel</button></p></section>`;
+  }
+  return `<section class="card upload" id="upload"><h2>Upload questions</h2><p>Already have a list? Bring it in. You check every question before it is added.</p>
+    <p class="moves"><button type="button" class="button main" data-up="choose">Choose a file</button><button type="button" class="button" data-up="paste">${up.paste ? "Close the paste box" : "Paste a list"}</button></p>
+    <input type="file" id="up-file" accept="${ACCEPTS}" hidden aria-label="Choose a file with questions">
+    ${up.paste ? `${field("pasted", "Paste your questions, one on each line", up.text, "", true).replace('rows="3"', 'rows="6"')}<p class="moves"><button type="button" class="button main" data-up="read">Find the questions</button></p>` : ""}
+    <p role="status">${up.problem ? `<strong class="status-watch">! ${esc(up.problem)}</strong>` : up.said ? `<strong class="status-good">✓ ${esc(up.said)}</strong>` : ""}</p>
+    <p class="quiet">Word, Excel, CSV or plain text. The file is read on this device and isn't sent anywhere.</p></section>`;
+}
+const kindPick = (a, i) => `<label class="field" for="kinds-${i}">How is question ${i + 1} answered?<select id="kinds-${i}">${Object.entries(KIND_NAMES).map(([k, t]) => `<option value="${k}" ${(a.kinds?.[i] || "") === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+
 const BODY = {
   about: (a, hints) => ["What do you want to find out?", "Any subject works. Use your own words.", field("topic", "The subject", a.topic, hints.topic) + field("decision", "The decision this will help you make", a.decision, hints.decision, true)],
   who: (a, hints) => ["Who will answer?", "You can change this until you publish.", options(a, "who")
     + (a.who === "roles" ? fields("names", a.names, "Role", hints.roles) + adder("names", "Add a role") : a.who === "sides" ? fields("names", a.names.slice(0, 2), "Side", hints.sides) : "")],
-  how: a => ["How will they answer?", "Scores only exist if you turn them on.", options(a, "how")],
-  questions: (a, hints) => ["What will you ask?", "One is enough to begin. You can skip this and come back.", fields("questions", a.questions, "Question", hints.questions) + adder("questions", "Add a question")],
+  how: (a, hints, up) => ["How will they answer?", "Scores only exist if you turn them on.", options(a, "how") + uploadCard(a, up)],
+  questions: (a, hints, up) => ["What will you ask?", "One is enough to begin. You can skip this and come back.", (a.how === "mix"
+    ? a.questions.map((q, i) => `<div class="block">${field(`questions-${i}`, `Question ${i + 1}`, q, hints.questions[i])}${kindPick(a, i)}</div>`).join("")
+    : fields("questions", a.questions, "Question", hints.questions)) + adder("questions", "Add a question") + uploadCard(a, up)],
   after: a => ["What should happen with the answers?", "Pick as many as you like.", options(a, "after")],
 };
 
@@ -39,8 +61,8 @@ export function soFar(a) {
   return `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd ${v ? "" : 'class="quiet"'}>${v ? esc(v) : "Empty"}</dd></div>`).join("")}</dl>`;
 }
 
-export function questionScreen(step, a, hints) {
-  const i = START_STEPS.indexOf(step), [title, line, body] = BODY[step](a, hints);
+export function questionScreen(step, a, hints, up = {}) {
+  const i = START_STEPS.indexOf(step), [title, line, body] = BODY[step](a, hints, up);
   return `<p class="quiet">Start from scratch: step ${i + 1} of ${START_STEPS.length}</p>
     <div class="meter" aria-hidden="true">${START_STEPS.map((_, n) => `<i class="${n <= i ? "on" : ""}"></i>`).join("")}</div>
     <div class="two"><section><h1 tabindex="-1">${title}</h1><p class="lead">${line}</p>${body}

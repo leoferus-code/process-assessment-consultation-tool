@@ -12,6 +12,7 @@ import { whatIsSent, aiView, aiActs } from "../src/ai.js";
 import { copyView, updatesView, setupActs } from "../src/setup.js";
 import { nextStep, helpKeys, helpFor } from "../src/help.js";
 import { answersText } from "../src/review.js";
+import { fromText, fromRows, readTable, kindFrom } from "../src/upload.js";
 import { ruleChanged, notesFrom, blankTest } from "../src/owner-test.js";
 import { planView, planActs } from "../src/plan.js";
 import { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } from "../src/start.js";
@@ -444,5 +445,23 @@ export function runTests(kits) {
 
   group = "The review";
   check("Answers copy as plain sentences, with notes, and unanswered ones say so", answersText([{ no: 1, title: "One?" }, { no: 2, title: "Two?" }, { no: 3, title: "Three?" }], { 1: { say: "yes" }, 2: { say: "talk", note: " Why? " } }), "Decision 1, One? Yes, as you recommend.\nDecision 2, Two? Let's talk about it. Note: Why?\nDecision 3, Three? Not answered yet.");
+
+  group = "Upload questions";
+  guard("Upload", () => {
+    const on = list => list.filter(f => f.on).map(f => f.text);
+    const mixed = fromText("Our survey\r\n1. What went well?\r\n  2) What got in the way?\n• Who helped you?\nQ4: What would you change?\nThank you for your time today.\nwhat went well?", ["Who helped you?"]);
+    check("Numbers and bullets come off, and only questions are ticked", on(mixed), ["What went well?", "What got in the way?", "What would you change?"]);
+    check("Everything else is still listed, with a reason", mixed.filter(f => !f.on).map(f => f.why), ["Doesn't look like a question", "Already on your list", "Doesn't look like a question", "Already on your list"]);
+    check("A list of statements is kept, and headings are not", on(fromText("Section one:\nOne named person owns this.\nPlanning\nWe check it every week.")), ["One named person owns this.", "We check it every week."]);
+    check("Wording that starts with a number is not damaged", on(fromText("3 people told me no. Is that normal?\n24 hours is enough?")), ["3 people told me no. Is that normal?", "24 hours is enough?"]);
+    check("Short questions count, and a very long list says it was cut", [on(fromText("Why?\nIs it safe?")), fromText(Array.from({ length: 205 }, (_, i) => `Is number ${i} fine?`).join("\n")).more], [["Why?", "Is it safe?"], 5]);
+    const rows = readTable('No,Question,Answer type\n1,"Do parts, tools and time ""line up""?",Yes/No\n2,How busy is it?,1 to 5\n3,What helps?,Open text\n4,Anything else?,\n');
+    check("A table is read with its commas and quotes, and its answer types", fromRows(rows).map(f => [f.text, f.kind, f.on]), [['Do parts, tools and time "line up"?', "yes", true], ["How busy is it?", "scale", true], ["What helps?", "words", true], ["Anything else?", "", true]]);
+    check("With no heading row, the longest column is used", on(fromRows(readTable("A;What is the hardest part of the week?\nB;Who do you ask for help?"))), ["What is the hardest part of the week?", "Who do you ask for help?"]);
+    check("An unknown answer type stays undecided", ["dropdown", "", "Rating"].map(kindFrom), ["", "", "scale"]);
+    const a = { ...blankAnswers(), topic: "T", how: "mix", questions: ["One?", "", "Two?", "Three?", "Four?"], kinds: ["scale", "words", "yes", "words", ""] }, t9 = toTemplate(a, "my-t"), back = readFile(JSON.stringify(t9));
+    check("A mix keeps each question's own answer type, and loads back the same", [t9.items.map(q => q.type || "undecided"), back.answers?.kinds], [["rating", "choice", "text", "undecided"], ["scale", "yes", "words", ""]]);
+    check("The review says what is still undecided", [beforePublishing(a).includes("Choose how each question is answered"), beforePublishing({ ...a, questions: ["One?"], kinds: ["yes"] }).includes("Choose how each question is answered")], [true, false]);
+  });
   return results;
 }

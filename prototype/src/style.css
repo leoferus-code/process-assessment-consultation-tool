@@ -91,6 +91,8 @@ div.help{padding:10px 0 10px 18px}.help p{margin:0}
 /* Plain help on every page */
 .help{border-left:4px solid var(--blue);padding:4px 0 4px 18px}.help summary{gap:4px 14px}.help summary::before{display:none}.help .more{color:var(--link);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}.help dt{font-size:18px;font-weight:700;color:var(--text)}.help dl{margin-top:8px}
 
+.upload{margin-top:20px}.upload .button small{font-size:15px;color:inherit;opacity:.85}.upload .button.full{display:block}
+
 /* Screens inside each step */
 h3{font:600 20px/1.25 var(--head);margin:18px 0 8px}section>h2:first-child{margin-bottom:12px}.gap{margin-top:20px}.soft{color:#DCEBFF}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

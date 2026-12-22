@@ -15,6 +15,7 @@ import { copyView, updatesView, moveView, setupActs } from "./setup.js";
 import { aiView, aiActs } from "./ai.js";
 import { reviewPage, reviewLine, reviewActs, reviewInputs } from "./review.js";
 import { blankTest, testPage, testBar, testActs, testInputs } from "./owner-test.js";
+import { readQuestions, fromText } from "./upload.js";
 import { START_STEPS, questionScreen, reviewScreen, soFar } from "./start-screens.js";
 import { runTests } from "../tests/run.js";
 
@@ -54,6 +55,7 @@ const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles?.map(r => (k
 // Start from scratch. "draft" holds the five answers. It becomes a project at the review page.
 let draft = { answers: blankAnswers(), kit: null };
 let message = "";
+let upload = {}; // what an uploaded list holds, until it is added or cancelled
 const typed = () => JSON.stringify(draft.answers) !== JSON.stringify(blankAnswers());
 
 function keepProject() {
@@ -345,7 +347,7 @@ function draw() {
   $("project").value = state.kit.id;
   $("role").innerHTML = rolesOf(state.kit).map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join("");
   $("role").value = state.role;
-  $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : state.page === "owner-test" ? testPage(ctx) : state.page === "review" ? reviewPage(ctx) : step(state.page);
+  $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints, upload)) : state.page === "self-test" ? selfTest() : state.page === "owner-test" ? testPage(ctx) : state.page === "review" ? reviewPage(ctx) : step(state.page);
   const busy = ctx.test.on || state.tour >= 0;
   $("task").hidden = !busy;
   $("task").innerHTML = ctx.test.on ? testBar(ctx) : busy ? tourBar() : "";
@@ -364,6 +366,7 @@ function draw() {
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return $("main").querySelector("h1").focus();
   const before = state.page + state.step + state.view + state.kit.id;
+  if (upload.said) upload = {};
   readAddress(); draw();
   message = "";
   if (before !== state.page + state.step + state.view + state.kit.id) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
@@ -384,14 +387,14 @@ const go = hash => { if (location.hash === hash) { readAddress(); draw(); scroll
 
 const DO = {
   // A finished project stays as it is. "Start from scratch" then opens a new, empty one.
-  new() { if (draft.kit) draft = { answers: blankAnswers(), kit: null }; },
+  new() { upload = {}; if (draft.kit) draft = { answers: blankAnswers(), kit: null }; },
   example() {
     if (typed() && !confirm("Replace what you typed with the example?")) return;
     draft.answers = copyOf(example.answers); changed(); go("#/new/review");
   },
   restart() {
     if (typed() && !confirm("Clear all five answers and start over?")) return;
-    draft.answers = blankAnswers(); changed(); go("#/new/about");
+    upload = {}; draft.answers = blankAnswers(); changed(); go("#/new/about");
   },
   edit() { setAside(); draft = { answers: state.kit.answers, kit: state.kit }; go("#/new/about"); },
   save() {
@@ -456,7 +459,10 @@ $("main").addEventListener("click", e => {
 });
 $("main").addEventListener("input", e => {
   if (state.page !== "new") return;
+  if (e.target.id === "up-file") return;
+  if (e.target.id === "pasted") { upload.text = e.target.value; return; }
   const [key, part] = e.target.id.split("-"), a = draft.answers;
+  if (key === "kinds") a.kinds ||= [];
   if (part === undefined) a[key] = e.target.value;
   else a[key][key === "verbatim" ? part : Number(part)] = e.target.value;
   changed();
@@ -475,6 +481,35 @@ $("main").addEventListener("change", async e => {
   keepProject();
   go("#/new/review");
 });
+// ---------- Upload questions ----------
+
+const showUpload = () => { draw(); $("upload")?.scrollIntoView({ block: "nearest" }); $("upload")?.querySelector("button").focus({ preventScroll: true }); };
+const haveNow = () => draft.answers.questions.filter(q => q.trim());
+const UP = {
+  choose() { $("up-file").click(); },
+  paste() { upload = { paste: !upload.paste, text: upload.text }; showUpload(); $("pasted")?.focus(); },
+  read() { const found = fromText(upload.text || "", haveNow()); upload = found.length ? { found, name: "your pasted list" } : { paste: true, problem: "Paste at least one question first." }; showUpload(); },
+  tick(i) { const f = upload.found[i]; f.on = !f.on; draw(); document.querySelector(`[data-up="tick:${i}"]`).focus(); },
+  cancel() { upload = {}; showUpload(); },
+  add() {
+    const a = draft.answers, take = upload.found.filter(f => f.on), kept = a.questions.map((q, i) => [q, a.kinds?.[i] || ""]).filter(([q]) => q.trim());
+    if (!a.how && take.some(f => f.kind)) a.how = "mix";
+    const all = [...kept, ...take.map(f => [f.text, a.how === "mix" ? f.kind : ""])];
+    a.questions = all.map(x => x[0]); a.kinds = all.map(x => x[1]);
+    upload = { said: `${take.length} ${take.length === 1 ? "question" : "questions"} added.${state.step === "how" ? " You will see them on the next page." : ""}` };
+    changed(); showUpload();
+  },
+};
+$("main").addEventListener("click", e => { const b = e.target.closest("[data-up]"); if (b) { const [act, i] = b.dataset.up.split(":"); UP[act](Number(i)); } });
+$("main").addEventListener("change", async e => {
+  if (e.target.id !== "up-file" || !e.target.files[0]) return;
+  const file = e.target.files[0], mine = draft;
+  const got = await readQuestions(file.name, new Uint8Array(await file.arrayBuffer()), haveNow());
+  if (mine !== draft) return;
+  upload = got.problem ? { problem: got.problem, paste: true } : { found: got.found, name: file.name };
+  if (state.page === "new") showUpload();
+});
+
 // Nothing is stored, so the browser asks before a project that was not saved is lost.
 addEventListener("beforeunload", e => { if (kits.some(k => k.unsaved) || (!draft.kit && typed())) e.preventDefault(); });
 

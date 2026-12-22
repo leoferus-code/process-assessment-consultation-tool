@@ -21,10 +21,11 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 257 checks pass.
+   - A self-test page. All 267 checks pass.
    - Outlines of the written specifications.
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
+   - Questions can be uploaded from Word, Excel, CSV or text, or pasted.
    - A project can be saved as a file and loaded again. The prototype itself keeps nothing.
 
 10. **Phase 1, Wave B: working screens in every step.**

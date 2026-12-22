@@ -10,7 +10,7 @@ I recommend that you approve Phase 1 and move to Phase 2. There are eight decisi
 
 ## What was built
 
-- **Start:** begin from scratch with five questions, open a sample, or load a saved project.
+- **Start:** begin from scratch with five questions, upload questions you already have, open a sample, or load a saved project.
 - **Build:** bring in a survey you already have, change settings, and approve add-ons.
 - **Collect:** forms made for a phone, with each side hidden from the other until release.
 - **Discover:** an overview, two views side by side, a coaching plan, scores, themes, and a dashboard that answers two different questions.
@@ -42,7 +42,7 @@ It should also work without the internet, with plainer lettering. That was not t
 
 ## What was tested
 
-- 257 automatic checks, on the code and again on the finished page. The scoring matches the VMPI example's own list for ten of its fourteen tests.
+- 267 automatic checks, on the code and again on the finished page. The scoring matches the VMPI example's own list for ten of its fourteen tests.
 - The rules were broken on purpose many times, to prove the checks notice. Where they didn't, a check was added or a second safeguard was confirmed.
 - Every page was opened at phone size and desktop size, in one browser.
 
