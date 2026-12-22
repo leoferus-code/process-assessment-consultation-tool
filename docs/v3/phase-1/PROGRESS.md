@@ -2,6 +2,35 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: "Start from scratch", by Claude Opus 5.6 in Claude Code
+
+Ricardo asked for this before Wave B, reviewed a pitch and a mock-up, added the "Verbatim by the client" choice, and said "Build it."
+
+**Done**
+- A first card on Home, five questions, a review page, and saving to and loading from a file. It covers the plan's "blank project" (`PLAN.md`, section 5), which had no Phase 1 package.
+- Code: `prototype/src/start.js` (logic) and `start-screens.js` (screens). Example text is data, in `prototype/content/`.
+- A project made here opens in Build, Collect, Discover and Act through the same code as the samples.
+
+**Rules it follows**
+- Whatever the person skips stays out of the template and is listed as empty. Nothing is guessed.
+- "Verbatim by the client" keeps the words character for character. They never become a setting by themselves. The review page asks a person to choose the matching settings.
+- A file loads only if it matches exactly what this screen would write. Damaged or changed files are refused.
+- Nothing is stored. The page asks before an unsaved project is closed.
+
+**Check results**
+- Privacy (patterns only) and modularity: all clear. Self-test: 140 of 140. The logic was broken on purpose in 5 ways, and all 5 were caught.
+- All 960 combinations of choices use only the shared sections, and save and load back the same.
+- `tools/check-modularity.mjs` was also run on 30 generated projects: 0 problems.
+- Clicked through at 390 and 1280 wide in the desktop app's built-in browser.
+
+**Not tested:** the browser's own save step and "leave this page?" question (the saved contents were checked, not the file landing on disk), a real phone, and a screen reader.
+
+**For the gate:** the client's words are kept in the existing `content` section, with a new content type, `verbatim`. No section or field was added to the shared shape. Phase 2 should confirm the type.
+
+**Next:** Wave B. B1 can reuse the verbatim card for its "source wording" column. B3 supplies the phone form that "See what people will be asked" should open.
+
+**Blocked:** Wave B waits for Ricardo's go.
+
 ## December 21, 2026: Wave A, by Claude Opus 5.6 in Claude Code
 
 **Branch:** `phase-1-prototype`, started from `main` at `18754d3`.

@@ -1,0 +1,20 @@
+{
+  "note": "Made-up example text for Start from scratch. It lives here, as data, so the prototype's code stays free of topics.",
+  "hints": {
+    "topic": "For example: our volunteer program",
+    "decision": "For example: what to change before spring",
+    "roles": ["For example: team lead", "For example: volunteer"],
+    "sides": ["For example: coach", "For example: player"],
+    "questions": ["For example: What almost made you stop coming?"]
+  },
+  "answers": {
+    "topic": "Community garden volunteers",
+    "decision": "What to change before spring, so more people stay",
+    "who": "anon",
+    "names": ["", ""],
+    "how": "words",
+    "questions": ["What keeps you coming back?", "What almost made you stop coming?"],
+    "after": ["themes", "again"],
+    "verbatim": { "who": "", "how": "", "after": "" }
+  }
+}

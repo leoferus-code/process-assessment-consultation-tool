@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: "Start from scratch"
+- Ricardo asked for a way to begin with an empty project, not only from a sample. He approved it from a mock-up.
+- Added five short questions and a review page. The review shows what is empty, what was left out, and what to decide before publishing.
+- Ricardo added a "Verbatim by the client" choice. The client's words are kept exactly as typed.
+- A project can be saved as a file and loaded again. Files with real client words belong in the private repository.
+- All 140 checks pass. Not tested yet: a real phone, a screen reader, and the browser's own save step.
+
 ## December 21, 2026: Phase 1, Wave A
 - Built the prototype's page frame in the approved look. It works on phone and desktop sizes.
 - It loads all four sample projects with the same code. No topic words are in that code.

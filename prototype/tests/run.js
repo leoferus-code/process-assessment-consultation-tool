@@ -3,6 +3,7 @@
 // A line in those documents that no test covers counts as a FAILURE, so nothing is skipped quietly.
 // This file may name example items. The application code in prototype/src may not.
 import { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion } from "../src/logic.js";
+import { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } from "../src/start.js";
 
 const plain = s => s.replace(/\*\*/g, "").replace(/−/g, "-").trim();
 const tableRows = text => text.split("\n").filter(l => /^\|/.test(l)).map(l => l.split("|").slice(1, -1).map(plain)).filter(c => !/^[-: ]+$/.test(c[0]));
@@ -175,6 +176,42 @@ export function runTests(kits) {
   for (const k of kits) guard(k.template.identity.name, () => {
     check(`${k.template.identity.name}: loads, with an order only if it compares`, Boolean(orderOf(k.template)), Boolean(k.template.comparison));
     for (const c of k.collections) if (k.template.comparison) compare(k.template, c);
+  });
+
+  // ---- 6. Start from scratch (these cases are mine, from the approved mock-up and docs/v3/MODULARITY.md) ----
+  group = "Start from scratch";
+  guard("Start from scratch", () => {
+    const SHARED = ["schema", "id", "version", "status", "note", "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items", "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions", "content", "modules"];
+    const empty = toTemplate(blankAnswers(), "my-project");
+    check("Empty stays empty: no roles, scales, rules, questions or plan", empty, { schema: "pact-template/0.2-draft", id: "my-project", version: "0.1.0", status: "draft", identity: { name: "Untitled project" }, items: [] });
+    check("All five empty steps are listed", [...new Set(emptyParts(blankAnswers()).map(x => x[0]))], ["about", "who", "how", "questions", "after"]);
+
+    // Every combination of who, how and afterward: 5 x 6 x 32.
+    const AFTER = ["themes", "flag", "plan", "again", "verbatim"], bad = { shape: [], trip: [], crash: [] };
+    let combinations = 0;
+    for (const who of ["", "anon", "roles", "sides", "verbatim"]) for (const how of ["", "words", "scale", "yes", "mix", "verbatim"]) for (let bits = 0; bits < 32; bits++) {
+      combinations++;
+      const a = { ...blankAnswers(), topic: "Subject", decision: "Choice", who, how, names: ["One", "Two"], questions: ["First?", "Second?"], after: AFTER.filter((_, i) => bits & (1 << i)), verbatim: { who: " a  b\n", how: "\"c\" <d>", after: "é" } };
+      const name = `${who}/${how}/${bits}`, t2 = toTemplate(a, "my-subject"), back = toAnswers(t2);
+      if (Object.keys(t2).some(k => !SHARED.includes(k))) bad.shape.push(name);
+      if (back.who !== who || back.how !== how || back.after.join() !== a.after.join() || (who === "verbatim" && back.verbatim.who !== a.verbatim.who) || !readFile(JSON.stringify(t2, null, 2)).answers) bad.trip.push(name);
+    }
+    check("Every combination of choices was tried", combinations, 960);
+    check("All of them use only the shared sections", bad.shape, []);
+    check("All of them save and load back the same, client's words included", bad.trip, []);
+
+    const words = "Everyone who \"sings\" <i>or helps</i>,\n  but not the board. ";
+    const v = { ...blankAnswers(), who: "verbatim", verbatim: { who: words, how: "", after: "" } };
+    check("The client's words are kept character for character", readFile(JSON.stringify(toTemplate(v, "my-x"))).answers.verbatim.who, words);
+    check("The client's words never become a setting", [toTemplate(v, "my-x").organization, toTemplate(v, "my-x").privacy, beforePublishing(v)[0]].map(x => x || "none"), ["none", "none", "Choose settings that match the client's words: who answers"]);
+    check("Verbatim picked, but no words: listed as empty", emptyParts({ ...v, verbatim: { who: "  ", how: "", after: "" } }).some(x => x[0] === "who"), true);
+
+    const good = toTemplate({ ...blankAnswers(), topic: "A" }, "my-a");
+    check("Refused: a damaged file, a sample, an unknown section, a changed value", ["{", "null", JSON.stringify(t), JSON.stringify({ ...good, extra: 1 }), JSON.stringify({ ...good, items: "x" }), JSON.stringify({ ...good, id: "<b>" })].map(f => Boolean(readFile(f).problem)), [true, true, true, true, true, true]);
+    check("Two projects on one subject get different ids", projectId({ ...blankAnswers(), topic: "Época nueva" }, ["my-epoca-nueva"]), "my-epoca-nueva-2");
+    check("Two roles with one name stay two roles", toTemplate({ ...blankAnswers(), who: "roles", names: ["Lead", "Lead"] }, "my-x").organization.roles.map(r => r.id), ["lead", "lead-2"]);
+    const own = JSON.stringify(toTemplate({ ...blankAnswers(), topic: "Zzz", who: "anon", how: "words", questions: ["Yyy?"], after: ["themes"] }, "my-zzz")).toLowerCase();
+    check("Nothing is borrowed from a sample", kits.flatMap(k => Object.values(k.template.terms || {})).filter(w => own.includes(String(w).toLowerCase())), []);
   });
   return results;
 }

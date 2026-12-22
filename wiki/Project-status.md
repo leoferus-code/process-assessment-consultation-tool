@@ -21,8 +21,11 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 128 checks pass.
+   - A self-test page. All 140 checks pass.
    - Outlines of the written specifications.
+9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
+   - Three of the questions can hold the client's exact words.
+   - A project can be saved as a file and loaded again. The prototype itself keeps nothing.
 
 ## Next step
 **Phase 1, Wave B: the screens inside Build, Collect, Discover and Act.**
@@ -33,5 +36,5 @@
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Look at Wave A, then say go for Wave B.
+- Try "Start from scratch", then say go for Wave B.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

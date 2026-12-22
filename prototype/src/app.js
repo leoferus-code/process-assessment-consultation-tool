@@ -2,9 +2,13 @@
 // Every word about a subject on screen comes from the template that is loaded.
 // This file never checks which template is running. If a screen differs, a setting in the template says so.
 import { orderOf, describe, compare, programCoverage, groupMinimum } from "./logic.js";
+import { blankAnswers, toTemplate, projectId, uniqueId, readFile } from "./start.js";
+import { START_STEPS, questionScreen, reviewScreen, soFar } from "./start-screens.js";
 import { runTests } from "../tests/run.js";
 
 const kits = JSON.parse(document.getElementById("kits").textContent);
+const samples = [...kits];
+const example = JSON.parse(document.getElementById("example").textContent);
 const app = document.getElementById("app");
 
 // ---------- Small helpers ----------
@@ -34,12 +38,43 @@ const NEXT = {
 
 // Start on the project with the most demo data, whichever that is.
 const fullest = [...kits].sort((a, b) => b.collections.length - a.collections.length)[0];
-const state = { kit: fullest, role: "owner", page: "home", printing: false };
+const state = { kit: fullest, role: "owner", page: "home", step: "", printing: false };
 const OWNER = { id: "owner", label: "Project owner" };
 const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles || (kit.template.privacy?.anonymous ? [{ id: "respondent", label: "Person answering (anonymous)" }] : []))];
 
+// Start from scratch. "draft" holds the five answers. It becomes a project at the review page.
+let draft = { answers: blankAnswers(), kit: null };
+let message = "";
+const typed = () => JSON.stringify(draft.answers) !== JSON.stringify(blankAnswers());
+const copyOf = value => JSON.parse(JSON.stringify(value));
+
+function keepProject() {
+  const { answers } = draft;
+  if (!draft.kit) {
+    draft.kit = { id: projectId(answers, kits.map(k => k.id)), own: true, collections: [], followUps: [], docs: {} };
+    kits.push(draft.kit);
+    draft.kit.unsaved = true;
+  }
+  draft.kit.answers = answers;
+  draft.kit.template = toTemplate(answers, draft.kit.id);
+  listProjects();
+}
+function changed() { if (draft.kit) { draft.kit.unsaved = true; keepProject(); } }
+// Before opening another project, half-finished answers become a project of their own, so they are never lost.
+function setAside() { if (!draft.kit && typed()) keepProject(); }
+
 function readAddress() {
   const [, kitId, page] = location.hash.split("/");
+  if (kitId === "new") {
+    state.page = "new";
+    state.step = START_STEPS.includes(page) ? page : page === "review" ? "review" : "about";
+    if (state.step === "review") {
+      keepProject();
+      if (state.kit !== draft.kit) state.role = OWNER.id;
+      state.kit = draft.kit;
+    }
+    return;
+  }
   const kit = kits.find(k => k.id === decodeURIComponent(kitId || "")) || state.kit;
   if (kit !== state.kit) state.role = OWNER.id;
   state.kit = kit;
@@ -73,50 +108,61 @@ function hub() {
   </svg><figcaption><strong>In words:</strong> your project sits in the center. Build leads to Collect, then Discover, then Act, and around again.</figcaption></figure>`;
 }
 
+function projectCard(k) {
+  const open = k === state.kit;
+  return `<a class="card pick ${open ? "picked" : ""}" ${open ? 'aria-current="true"' : ""} href="${link("home", k)}">
+    <strong class="title">${esc(k.template.identity.name)}</strong><span>${esc(k.template.identity.purpose)}</span>
+    <span class="status">${open ? "✓ Open now" : "Open this project"}</span></a>`;
+}
+
 function home() {
   const t = state.kit.template;
   return `<div class="hero"><header>
       <h1 tabindex="-1">Ask the right people. Decide what to do. See if it worked.</h1>
       <p class="lead">This is the Phase 1 prototype. The frame and the shared rules work now. The screens inside each step come next.</p>
       ${topicNote(t)}
-      <p><a class="button main" href="${link("build")}">Start with Build</a></p>
+      <p class="moves"><a class="button main" href="#/new/about" data-do="new">Start from scratch</a><a class="button" href="${link("build")}">Look around this sample</a></p>
     </header>${hub()}</div>
-    <h2 class="big">Choose a sample project</h2>
+    <h2 class="big">Start a project</h2>
+    <a class="card chosen first" href="#/new/about" data-do="new"><span class="title">Start from scratch</span><span>Any subject. Five short questions. It starts empty: no roles, no scores and no borrowed words.</span><span class="button main">${typed() && !draft.kit ? "Continue" : "Start"}</span></a>
+    <p class="moves"><button type="button" class="button" data-do="load">Load a saved project</button><input type="file" id="file" accept=".json,application/json" hidden aria-label="Load a saved project"></p>
+    <p id="message" role="status" ${message ? "" : "hidden"}>${esc(message)}</p>
+    ${kits.some(k => k.own) ? `<h2 class="big">Your projects</h2><div class="grid">${kits.filter(k => k.own).map(projectCard).join("")}</div>` : ""}
+    <h2 class="big">Or open a sample</h2>
     <p class="lead">Each project is its own separate copy, with its own data. Switching between them here is only for this demo.</p>
-    <div class="grid">${kits.map(k => `<a class="card pick ${k === state.kit ? "chosen" : ""}" ${k === state.kit ? 'aria-current="true"' : ""} href="${link("home", k)}">
-      <strong class="title">${esc(k.template.identity.name)}</strong><span>${esc(k.template.identity.purpose)}</span>
-      <span class="status">${k === state.kit ? "✓ Open now" : "Open this project"}</span></a>`).join("")}</div>
+    <div class="grid">${samples.map(projectCard).join("")}</div>
     <h2 class="big">The four steps</h2>
     <div class="grid">${Object.entries(STEPS).map(([id, s]) => `<a class="card" href="${link(id)}"><span class="title">${s.n}. ${upper(id)}</span><span class="quiet">${s.line}</span></a>`).join("")}</div>
     <div class="grid wide">
       ${fact("Always true", list(["Every screen uses the same order for what to talk about first.", "Nobody sees the other person's answers until they are released.", "Small groups stay hidden, so nobody can be picked out.", "Everything works with AI turned off."]))}
-      ${fact("What is pretend here", list(["Signing in, saving, sending and publishing don't really happen.", "Changing who you view as is simulated. It is not real access control.", "Every person, number and note is made up."]))}
+      ${fact("What is pretend here", list(["Signing in, saving, sending and publishing don't really happen.", "Changing who you view as is simulated. It is not real access control.", "Every person, number and note in the samples is made up."]))}
     </div>`;
 }
 
 const KIND = { band: "Score levels", cap: "Limit on the best level", select: "Which answer counts", sort: "Order of the list", tier: "What leads", flag: "Things to flag", gap: "Differences", require: "What an answer needs", suppress: "Hidden groups" };
 
 const facts = {
-  build(t) {
+  build(t, kit) {
     const items = t.items || [], rules = [...(t.rules || []), ...(t.briefs || []).flatMap(b => b.rules || [])];
     return fact("Questions", items.length
       ? `<p class="number">${items.length}</p>${t.sections ? list(t.sections.map(s => `${esc(s.name)}: ${items.filter(i => i.section === s.id).length}`)) : list(items.map(i => esc(i.text)))}`
       : nothing(`None yet. They get written in the setup interview.`) + (t.sections ? `<p>Sections ready for them:</p>${list(t.sections.map(s => esc(s.name)))}` : ""))
-      + fact("Rules, in plain words", rules.length ? `<p class="number">${rules.length}</p>${list(rules.map(r => `<strong>${KIND[r.kind] || esc(r.kind)}.</strong> ${esc(r.explain)}`), "spaced")}` : nothing("This project has no rules, on purpose. It doesn't score anyone."));
+      + fact("Rules, in plain words", rules.length ? `<p class="number">${rules.length}</p>${list(rules.map(r => `<strong>${KIND[r.kind] || esc(r.kind)}.</strong> ${esc(r.explain)}`), "spaced")}` : nothing(kit.own ? "No rules yet." : "This project has no rules, on purpose. It doesn't score anyone."));
   },
   collect(t) {
     const items = t.items || [], perspectives = t.organization?.perspectives || [], roles = t.organization?.roles || [];
     const out = [];
-    if (perspectives.length) out.push(fact("Who answers", list(perspectives.map(p => `${esc(p.label)}, filled in by: ${esc(roles.find(r => r.id === p.role)?.label)}`)) + (t.collection?.blindUntilRelease ? "<p>Each side stays hidden from the other until release.</p>" : "")));
-    else if (roles.length) out.push(fact("Who answers", list(roles.map(r => `${esc(r.label)}: ${r.givesName ? "gives a name" : "role only, no name"}`))));
+    if (perspectives.length) out.push(fact("Who answers", list(perspectives.map(p => `${esc(p.label)}${roles.some(r => r.id === p.role && r.label !== p.label) ? `, filled in by: ${esc(roles.find(r => r.id === p.role).label)}` : ""}`)) + (t.collection?.blindUntilRelease ? "<p>Each side stays hidden from the other until release.</p>" : "")));
+    else if (roles.length) out.push(fact("Who answers", list(roles.map(r => `${esc(r.label)}: ${r.givesName === undefined ? "name or no name, not decided yet" : r.givesName ? "gives a name" : "role only, no name"}`))));
     else if (t.privacy?.anonymous) out.push(fact("Who answers", "<p>Anyone invited, with no name and no role. Answers are never matched from one round to the next.</p>"));
     if (t.stages && items.length) out.push(fact("Questions at each stage", list(t.stages.map(s => `${esc(s.label)}: <strong>${items.filter(i => !(i.hiddenAt || []).includes(s.id)).length}</strong>`))));
     if (t.collection?.scopes && items.length) out.push(fact("Questions for each scope", list(t.collection.scopes.map(s => `${esc(s.label)}: <strong>${items.filter(i => !i.scopes || i.scopes.includes(s.id)).length}</strong>`))));
-    out.push(fact("Answer choices", t.scales ? t.scales.map(s => list(s.options.map(o => esc(o.label)))).join("") : nothing("Not chosen yet.")));
+    out.push(fact("Answer choices", !t.scales ? nothing("Not chosen yet.") : !t.scales.length ? "<p>None. People answer in their own words.</p>" : t.scales.map(s => (s.options.length ? list(s.options.map(o => esc(o.label))) : nothing("A rating scale. Its ratings aren't written yet."))).join("")));
     return out.join("");
   },
   discover(t, kit) {
     const out = [];
+    if (kit.own) out.push(fact("Results", nothing("No answers yet. Results appear here once people answer.")));
     if (t.comparison) {
       const c = programCoverage(kit.collections.filter(x => x.details).map(x => compare(t, x)));
       if (c.total) out.push(fact("Ready to compare", `<p class="number">${c.paired} of ${c.total}</p><p>${esc(t.terms?.subjects || "subjects")} have answers from both sides.</p>`));
@@ -124,36 +170,37 @@ const facts = {
     }
     for (const b of t.briefs || []) if (b.label) out.push(fact(esc(b.label), `${(b.rules || []).map(r => `<p>${esc(r.explain)}</p>`).join("")}<p><strong>Next step:</strong> ${esc(b.nextStep)}</p>`));
     const bands = (t.rules || []).find(r => r.kind === "band");
-    out.push(fact("Scores", bands ? `<p>${esc(bands.explain)}</p>` : (t.measures || []).length ? nothing("Weights are not set yet, so nothing is scored.") : "<p>This project has no scores and no colors. It reports themes in people's own words.</p>"));
+    out.push(fact("Scores", bands ? `<p>${esc(bands.explain)}</p>` : (t.measures || []).length ? nothing("Weights are not set yet, so nothing is scored.") : kit.own && (!t.scales || t.scales.length) ? nothing("No score levels are set.") : "<p>This project has no scores and no colors." + ((t.briefs || []).some(b => b.outputs?.some(o => o.type === "themes")) ? " It reports themes in people's own words.</p>" : "</p>")));
     out.push(fact("Group privacy", `<p class="number">${groupMinimum(t)}</p><p>${t.privacy?.minGroup ? "people at least, before a group is shown." : "people at least, before a group is shown. The template doesn't set a number, so PACT's own minimum applies."}</p>`));
     return out.join("");
   },
   act(t) {
     const a = t.actions, out = [];
-    if (a?.owners) out.push(fact("Who can own a step", list(a.owners.map(esc))));
+    if (a?.owners && !a.owners.length) out.push(fact("Action plan", nothing("Turned on. Nobody is chosen to own a step yet.")));
+    if (a?.owners?.length) out.push(fact("Who can own a step", list(a.owners.map(esc))));
     if (a?.example) {
       out.push(fact("Where steps come from", list(a.example.sources.map(s => `${{ import: "Imported", library: "Ready-made", own: "Your own", agent: "AI draft" }[s.type] || esc(s.type)}: ${esc(s.what)}`))));
       out.push(fact("When to check", list(a.example.milestones.map(m => `After ${m.after.amount} ${esc(m.after.unit)}: ${esc(m.task)}`), "spaced")));
     }
     const fixes = (t.items || []).filter(i => i.fix);
     if (fixes.length) out.push(fact("Ready-made fixes", `<p class="number">${fixes.length}</p><p>For example: ${esc(fixes[0].fix)}</p>`));
-    return out.join("") || fact("Next steps", nothing("This project doesn't use an action plan."));
+    return out.join("") || fact("Next steps", nothing(t.status === "draft" && !(t.briefs || t.actions) ? "Not decided yet." : "This project doesn't use an action plan."));
   },
 };
 
 function step(id) {
   const t = state.kit.template, role = rolesOf(state.kit).find(r => r.id === state.role);
   const access = (t.privacy?.access || []).find(a => a.role === role.id);
-  return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n}. ${upper(id)}</h1><p class="lead">${STEPS[id].line}</p></header>
+  return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n}. ${upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${state.kit.own ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
     <section class="card chosen"><h2>Coming in the next wave</h2><p>This screen isn't built yet. It will show:</p>${list(NEXT[id], "spaced")}</section>
     <p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : role.id === OWNER.id ? "The owner sets the project up." : "The template doesn't say yet what this role can see."}</p>
     <h2 class="big">What this project's template already says</h2>
-    <div class="grid wide">${facts[id](t, state.kit)}</div>`;
+    <div class="grid wide">${facts[id](t, state.kit)}${(t.content || []).filter(c => c.type === "verbatim").map(c => fact("The client's exact words", `<blockquote>${c.text.trim() ? esc(c.text) : "Empty"}</blockquote>`)).join("")}</div>`;
 }
 
 let tests; // run once, in this browser
 function selfTest() {
-  tests ||= kits.some(k => k.docs.priority) ? runTests(kits) : [];
+  tests ||= samples.some(k => k.docs.priority) ? runTests(samples) : [];
   if (!tests.length) return `<h1 tabindex="-1">Self-test</h1><p class="lead">The test cases aren't in this build.</p>`;
   const failed = tests.filter(r => !r.pass), groups = [...new Set(tests.map(r => r.group))];
   const mark = ok => `<strong class="${ok ? "pass" : "fail"}">${ok ? "✓ Pass" : "✕ Fail"}</strong>`;
@@ -169,20 +216,27 @@ function selfTest() {
 
 app.innerHTML = `<a class="skip" href="#main">Skip to the content</a>
   <nav aria-label="Main"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3"/></svg>PACT</span><span id="menu"></span></nav>
-  <div class="bar"><strong class="demo">! Demo: made-up data</strong>
-    <label>Project <select id="project">${kits.map(k => `<option value="${esc(k.id)}">${esc(k.template.identity.name)}</option>`).join("")}</select></label>
+  <div class="bar"><strong class="demo" id="demo"></strong>
+    <label>Project <select id="project"></select></label>
     <label>View as (simulated) <select id="role"></select></label>
     <button class="button" id="print" type="button">Print view</button><button class="button main" id="paper" type="button" hidden>Print or save as PDF</button></div>
   <main id="main"></main>`;
 const $ = id => document.getElementById(id);
+function listProjects() {
+  $("project").innerHTML = kits.map(k => `<option value="${esc(k.id)}">${k.own ? "Yours: " : ""}${esc(k.template?.identity.name)}</option>`).join("");
+}
+listProjects();
 
 function draw() {
   $("menu").innerHTML = PAGES.map(([id, label]) => `<a href="${link(id)}" ${id === state.page ? 'aria-current="page"' : ""}>${label}</a>`).join("");
+  $("demo").textContent = state.page === "new" || state.kit.own ? "! Demo: use made-up data. Nothing is saved." : "! Demo: made-up data";
   $("project").value = state.kit.id;
   $("role").innerHTML = rolesOf(state.kit).map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join("");
   $("role").value = state.role;
-  $("main").innerHTML = state.page === "home" ? home() : state.page === "self-test" ? selfTest() : step(state.page);
-  document.title = `${PAGES.find(([id]) => id === state.page)[1]}: ${state.kit.template.identity.name} | PACT prototype`;
+  $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : step(state.page);
+  document.title = state.page === "new" ? "Start from scratch | PACT prototype" : `${PAGES.find(([id]) => id === state.page)[1]}: ${state.kit.template.identity.name} | PACT prototype`;
+  // The questions are about a new project, so the switches for the open one step aside.
+  document.querySelectorAll(".bar label").forEach(l => (l.hidden = state.page === "new" && state.step !== "review"));
   document.body.classList.toggle("printing", state.printing);
   $("print").textContent = state.printing ? "Back to the screen" : "Print view";
   $("paper").hidden = !state.printing;
@@ -191,12 +245,76 @@ function draw() {
 
 addEventListener("hashchange", () => {
   if (location.hash === "#main") return $("main").querySelector("h1").focus();
-  const before = state.page;
+  const before = state.page + state.step;
   readAddress(); draw();
-  if (before !== state.page) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
+  message = "";
+  if (before !== state.page + state.step) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
 });
 $("project").onchange = e => { location.hash = link(state.page, kits.find(k => k.id === e.target.value)); };
 $("role").onchange = e => { state.role = e.target.value; draw(); };
 $("print").onclick = () => { state.printing = !state.printing; draw(); };
 $("paper").onclick = () => print();
+
+// ---------- Start from scratch: typing, choosing, saving and loading ----------
+
+const go = hash => { if (location.hash === hash) { readAddress(); draw(); scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); } else location.hash = hash; };
+
+const DO = {
+  // A finished project stays as it is. "Start from scratch" then opens a new, empty one.
+  new() { if (draft.kit) draft = { answers: blankAnswers(), kit: null }; },
+  example() {
+    if (typed() && !confirm("Replace what you typed with the example?")) return;
+    draft.answers = copyOf(example.answers); changed(); go("#/new/review");
+  },
+  restart() {
+    if (typed() && !confirm("Clear all five answers and start over?")) return;
+    draft.answers = blankAnswers(); changed(); go("#/new/about");
+  },
+  edit() { setAside(); draft = { answers: state.kit.answers, kit: state.kit }; go("#/new/about"); },
+  save() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(draft.kit.template, null, 2) + "\n"], { type: "application/json" }));
+    a.download = `${draft.kit.id}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    draft.kit.unsaved = false;
+  },
+  load() { $("file").click(); },
+};
+$("main").addEventListener("click", e => {
+  const el = e.target.closest("[data-do],[data-pick],[data-add]");
+  if (!el) return;
+  const { do: act, pick, add } = el.dataset, a = draft.answers;
+  if (act) return DO[act]();
+  let focus;
+  if (pick) {
+    const [key, id] = pick.split(":");
+    if (key === "after") a.after = a.after.includes(id) ? a.after.filter(x => x !== id) : [...a.after, id];
+    else a[key] = id;
+    focus = `[data-pick="${pick}"]`;
+  } else { a[add].push(""); focus = `#${add}-${a[add].length - 1}`; }
+  changed(); draw(); document.querySelector(focus).focus();
+});
+$("main").addEventListener("input", e => {
+  if (state.page !== "new") return;
+  const [key, part] = e.target.id.split("-"), a = draft.answers;
+  if (part === undefined) a[key] = e.target.value;
+  else a[key][key === "verbatim" ? part : Number(part)] = e.target.value;
+  changed();
+  $("so-far").innerHTML = soFar(a);
+});
+$("main").addEventListener("change", async e => {
+  if (e.target.id !== "file" || !e.target.files[0]) return;
+  const file = readFile(await e.target.files[0].text());
+  if (file.problem) { message = file.problem; draw(); return $("message").scrollIntoView({ block: "center" }); }
+  setAside();
+  const id = uniqueId(file.id, kits.map(k => k.id));
+  draft = { answers: file.answers, kit: { id, own: true, collections: [], followUps: [], docs: {}, template: toTemplate(file.answers, id) } };
+  kits.push(draft.kit);
+  listProjects();
+  go("#/new/review");
+});
+// Nothing is stored, so the browser asks before a project that was not saved is lost.
+addEventListener("beforeunload", e => { if (kits.some(k => k.unsaved) || (!draft.kit && typed())) e.preventDefault(); });
+
 readAddress(); draw();
