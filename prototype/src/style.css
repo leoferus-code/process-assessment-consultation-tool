@@ -42,9 +42,9 @@ a.card{display:flex;flex-direction:column;gap:12px;text-decoration:none}a.card:h
 .chosen{background:var(--glow);border-color:var(--blue);box-shadow:0 0 36px rgba(66,174,255,.22)}
 .title{font-size:23px}.number{font-size:40px;margin:0 0 8px}
 .status{margin-top:auto;font-weight:700;color:var(--link)}.chosen .status{color:#fff}
-.hub{margin:0}.hub svg{display:block;width:100%;max-width:560px;margin:auto}
-.hub text{font:600 25px var(--head);fill:#fff}.hub .hit{fill:transparent}.hub a:hover text{fill:var(--link)}
-.hub figcaption{font-size:16px;color:var(--quiet);text-align:center}
+.cascade{margin:0}.cascade svg{display:block;width:100%;max-width:560px;margin:auto}
+.cascade text{font:600 25px var(--head);fill:#fff}.cascade .first-stair{font-size:30px}.cascade .stair{font-size:22px}.cascade .hit{fill:transparent}.cascade a:hover .hit{fill:rgba(66,174,255,.14)}.cascade a:hover text{fill:var(--link)}
+.cascade figcaption{font-size:16px;color:var(--quiet);text-align:center}
 summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
 summary::before{content:"+";font:600 26px var(--head);width:18px}details[open] summary::before{content:"–"}
 summary .title{flex:1 1 220px}
@@ -109,13 +109,13 @@ pre{max-height:340px;overflow:auto;background:#04102A;border:1px solid var(--lin
 
 /* Print view: dark text on white, everything open, no menus. Used on screen and on paper. */
 .printing{--page:#fff;--card:#fff;--line:#9AA7BA;--text:#0B1524;--quiet:#3D4B60;--link:#0B4F8A;--glow:#fff;--critical:#A3200F;--attention:#7A4A00}
-.printing #task,.printing nav,.printing .hub,.printing .bar label,.printing .moves,.printing .tabs,.printing .button.main:not(#paper){display:none}
+.printing #task,.printing nav,.printing .cascade,.printing .bar label,.printing .moves,.printing .tabs,.printing .button.main:not(#paper){display:none}
 .printing .soft,.printing small,.printing .when,.printing .choice b,.printing .choice small,.printing .chosen .quiet{color:var(--quiet)}.printing pre,.printing .choice.picked{background:#fff}.printing .status-good{color:#14613A}.printing .status-watch{color:var(--attention)}
 .printing .picked{background:#fff}.printing .picked .quiet,.printing .picked .status,.printing .chosen dt,.printing .chosen dd.quiet{color:var(--quiet)}
 .printing .chosen{box-shadow:none;border-width:3px}.printing .chosen .status,.printing .pass{color:var(--link)}
 @media print{
   body{--page:#fff;--card:#fff;--line:#9AA7BA;--text:#0B1524;--quiet:#3D4B60;--link:#0B4F8A;--glow:#fff;--critical:#A3200F;--attention:#7A4A00;font-size:12pt}
   .soft,small,.when,.chosen .quiet{color:var(--quiet)!important}.status-good{color:#14613A!important}
-  nav,.tabs,.bar label,.button,.hub{display:none!important}.picked{background:#fff!important}.picked .quiet,.picked .status,.chosen dt,.chosen dd.quiet{color:var(--quiet)!important}.card{break-inside:avoid;box-shadow:none!important}details.card{break-inside:auto}
+  nav,.tabs,.bar label,.button,.cascade{display:none!important}.picked{background:#fff!important}.picked .quiet,.picked .status,.chosen dt,.chosen dd.quiet{color:var(--quiet)!important}.card{break-inside:avoid;box-shadow:none!important}details.card{break-inside:auto}
   .chosen .status,.pass{color:var(--link)!important}
 }

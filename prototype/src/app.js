@@ -102,16 +102,19 @@ function topicNote(t) {
 
 // ---------- Screens ----------
 
-function hub() {
-  const nodes = [["build", 85, 80], ["collect", 355, 80], ["discover", 355, 300], ["act", 85, 300]];
-  return `<figure class="hub"><svg viewBox="0 0 440 380" role="group" aria-label="Your project in the center, joined to Build, Collect, Discover and Act">
-    <defs><radialGradient id="glow"><stop offset="0" stop-color="#1B62B8" stop-opacity=".7"/><stop offset="1" stop-color="#020814" stop-opacity="0"/></radialGradient></defs>
-    <ellipse cx="220" cy="190" rx="215" ry="185" fill="url(#glow)"/>
-    ${nodes.map(([, x, y]) => `<path d="M220 190 Q${(x + 220) / 2} ${y} ${x} ${y}" fill="none" stroke="#3E9BE6" stroke-width="3"/>`).join("")}
-    <circle cx="220" cy="190" r="62" fill="#081A3C" stroke="#D6EEFF" stroke-width="4"/>
-    <text x="220" y="184" text-anchor="middle">Your</text><text x="220" y="212" text-anchor="middle">project</text>
-    ${nodes.map(([id, x, y]) => `<a href="${link(id)}"><title>Open ${upper(id)}</title><circle class="hit" cx="${x}" cy="${y + 12}" r="46"/><circle cx="${x}" cy="${y}" r="17" fill="#081A3C" stroke="#9AD7FF" stroke-width="4"/><text x="${x}" y="${y + 48}" text-anchor="middle">${upper(id)}</text></a>`).join("")}
-  </svg><figcaption><strong>In words:</strong> your project sits in the center. Build leads to Collect, then Discover, then Act, and around again.</figcaption></figure>`;
+// The project first, then each step one stair lower.
+function cascade() {
+  const stairs = [["build", 104, 146], ["collect", 160, 222], ["discover", 216, 298], ["act", 272, 374]];
+  const from = [[52, 90], ...stairs.map(([, x, y]) => [x, y + 24])];
+  return `<figure class="cascade"><svg viewBox="0 0 440 410" role="group" aria-label="A cascade: your project, then Build, Collect, Discover and Act">
+    <defs><radialGradient id="glow"><stop offset="0" stop-color="#1B62B8" stop-opacity=".6"/><stop offset="1" stop-color="#020814" stop-opacity="0"/></radialGradient>
+      <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#3E9BE6"/></marker></defs>
+    <ellipse cx="200" cy="205" rx="215" ry="200" fill="url(#glow)"/>
+    ${stairs.map(([, x, y], i) => { const [fx, fy] = from[i]; return `<path d="M${fx} ${fy} V${y - 16} Q${fx} ${y} ${fx + 16} ${y} H${x - 30}" fill="none" stroke="#3E9BE6" stroke-width="3" marker-end="url(#tip)"/>`; }).join("")}
+    <circle cx="52" cy="50" r="38" fill="#081A3C" stroke="#D6EEFF" stroke-width="4"/><circle cx="52" cy="50" r="13" fill="#42AEFF"/>
+    <text class="first-stair" x="106" y="60">Your project</text>
+    ${stairs.map(([id, x, y], i) => `<a href="${link(id)}"><title>Open ${upper(id)}</title><rect class="hit" x="${x - 26}" y="${y - 28}" width="${436 - x + 26}" height="56" rx="28"/><circle cx="${x}" cy="${y}" r="22" fill="#081A3C" stroke="#9AD7FF" stroke-width="4"/><text class="stair" x="${x}" y="${y + 8}" text-anchor="middle">${i + 1}</text><text x="${x + 36}" y="${y + 9}">${upper(id)}</text></a>`).join("")}
+  </svg><figcaption><strong>In words:</strong> start with your project. Then Build, Collect, Discover and Act, one after another. After Act, you can go around again.</figcaption></figure>`;
 }
 
 function projectCard(k) {
@@ -128,7 +131,7 @@ function home() {
       <p class="lead">This is the Phase 1 prototype. Every step now has working screens, on made-up data.</p>
       ${topicNote(t)}
       <p class="moves"><a class="button main" href="#/new/about" data-do="new">Start from scratch</a><a class="button" href="${link("build")}">Look around this sample</a></p>
-    </header>${hub()}</div>
+    </header>${cascade()}</div>
     <h2 class="big">Start a project</h2>
     <a class="card chosen first" href="#/new/about" data-do="new"><span class="title">Start from scratch</span><span>Any subject. Five short questions. It starts empty: no roles, no scores and no borrowed words.</span><span class="button main">${typed() && !draft.kit ? "Continue" : "Start"}</span></a>
     <p class="moves"><button type="button" class="button" data-do="load">Load a saved project</button><input type="file" id="file" accept=".json,application/json" hidden aria-label="Load a saved project"></p>

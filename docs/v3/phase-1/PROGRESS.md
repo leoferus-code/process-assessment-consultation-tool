@@ -2,6 +2,10 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: Home picture is now a cascade, by Claude Opus 5.6 in Claude Code
+
+Ricardo asked for this. The picture on Home starts with "Your project", then steps down through Build, Collect, Discover and Act. It replaces the hub described in section 4 of `PHASE-1-BRIEF.md`. **Use the cascade from now on.** Checked at 390 and 1280 wide. Self-test: 231 of 231.
+
 ## December 21, 2026: Wave C, by Claude Opus 5.6 in Claude Code
 
 **Done**

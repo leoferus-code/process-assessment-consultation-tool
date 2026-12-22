@@ -2,6 +2,9 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: new picture on Home
+- Ricardo asked for the Home picture to be a cascade. It starts with your project, then steps down through Build, Collect, Discover and Act.
+
 ## December 21, 2026: Phase 1, Wave C
 - Built the Setup pages: where a copy runs, updates, and moving or restoring a copy.
 - Built the AI page. It shows exactly what an AI would get, and hidden or unreleased answers are never on that list.
