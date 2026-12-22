@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 
 const ROOT = process.cwd();
 const SKIP = [/^LICENSE$/, /^NOTICE$/, /package-lock\.json$/, /^tools\/check-privacy\.mjs$/];
-const files = execSync("git ls-files -z", { encoding: "utf8" }).split("\0").filter(f => f && !SKIP.some(r => r.test(f)));
+const files = execSync("git ls-files -z --cached --others --exclude-standard", /* new files too, before they are added */ { encoding: "utf8" }).split("\0").filter(f => f && !SKIP.some(r => r.test(f)));
 
 const ALLOWED_EMAIL = /(@example\.(com|org)|@users\.noreply\.github\.com|noreply@anthropic\.com)$/i;
 const PATTERNS = [

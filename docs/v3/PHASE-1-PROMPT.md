@@ -14,8 +14,7 @@ You are taking over Phase 1 of PACT, the Process Assessment and Consultation Too
 Repository (public): https://github.com/leoferus-code/process-assessment-consultation-tool
 
 WHERE TO WORK
-- Work in this folder: C:\Users\Ricardo\Desktop\PACT
-  On a computer without that path, use a new folder named PACT on the Desktop and tell me where it is.
+- Work in a folder named "PACT" on my Desktop. Tell me its full path in chat, but never write a full Windows path in any file. The repository is public and the privacy check refuses it.
 - If the folder does not exist, make a fresh clone of "main" there.
 - If it does exist, check it before you change anything. Continue only if it is a clone of this repository, shares its history with GitHub's "main", and has no unsaved work. Otherwise stop and tell me what you found.
 - Prove that the folder matches GitHub: fetch, then compare the commit numbers, and confirm there are no unsaved files. Tell me the result.

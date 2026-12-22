@@ -7,6 +7,7 @@ Newest first. One entry for each work session that changed something.
 - Wrote the look into the Phase 1 brief, so any agent can match it.
 - Ricardo decided that clients can use their own AI (D29), with an API key or the AI app they already pay for. Added it to the plan, the design and the roadmap.
 - Saved the message that starts Phase 1, so it can be pasted into a new session on any computer. The agent saves to its own branch on GitHub, and stops to show Ricardo the first working version.
+- The privacy check found a computer folder path in the new file, and it was removed. No client information was involved. The check used to skip brand-new files. It now reads them too.
 - Phase 1 has not started yet.
 
 ## December 22, 2026: Phase 1 brief
