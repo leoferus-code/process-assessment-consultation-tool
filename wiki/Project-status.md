@@ -5,7 +5,7 @@
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
 - **Phase 1 is finished.** **Ricardo approved Phase 1 on December 21, 2026.** One part, a test with a first-time person, is on hold until before Phase 3.
-- **Phase 2 is built and waits for Ricardo's review.** Scores match the original VMPI tool. A private test site is online, with made-up data only. It has no screens yet. Those come in Phase 3.
+- **Phase 2 is finished.** **Ricardo approved it on December 22, 2026.** Scores match the original VMPI tool. A private test site is online, with made-up data only. It has no screens yet. Those come in Phase 3.
 - **Every decision is made.** None block the work now (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
 
@@ -52,15 +52,13 @@
 16. **The full VMPI example is inside PACT.** Four made-up stores, the survey, results, team reports, an action plan and a guided tour. It is ready to show, and it can be copied for another service department.
 
 ## Next step
-**Phase 2: the foundation.** Real sign-in, real data, and scores that match the original VMPI tool exactly.
-- Everything is built, and a private test site with made-up data is online.
-- Next is Ricardo's review of Phase 2.
+**Phase 3: the real screens.** Build a project, collect answers and explore the results, without code.
 - Nothing goes online without Ricardo's yes.
 - The first-time owner test must be done before Phase 3.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Review Phase 2, and then say yes or no to putting it on main.
-- Later: choose someone for the first-time owner test.
+- Say yes or no to putting Phase 2 on main.
+- Choose someone for the first-time owner test. It comes before Phase 3.
 - Before the first temporary client site: decide on a separate Cloudflare account and a web address.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

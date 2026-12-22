@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** steps 1 to 15 are built. Left: Ricardo's review in step 16.
+**Status:** all 16 steps are done. Ricardo approved Phase 2 on December 22, 2026.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes

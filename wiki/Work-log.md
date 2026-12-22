@@ -2,6 +2,11 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 22, 2026: Phase 2 is approved
+- Ricardo approved Phase 2, the foundation.
+- One test failed when the computer was busy. It is fixed, and still catches the problem it was written for.
+- Before Phase 3 starts, someone new needs to try PACT in the first-time owner test.
+
 ## December 22, 2026: temporary client sites are in the plan
 - Ricardo decided that PACT can be hosted for a client for a limited time, and then removed.
 - Each client gets a separate site. The test site stays for testing only.

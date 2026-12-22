@@ -2,6 +2,14 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 22, 2026: Phase 2 approved
+
+**Ricardo approved Phase 2:** "Yes, approve it." This is step 16.
+
+**Known and accepted as still open:** the reviewer has not checked its last 4 fixes, the VMPI match has not run on the real Cloudflare, and an outside security review is needed before any real client. The other limits are listed below.
+
+**Next:** Ricardo's separate yes to merge into `main`. Before Phase 3 starts: the first-time owner test (D37).
+
 ## December 22, 2026: step 15, the private sandbox, by Claude Opus 5.6 in Claude Code
 
 **Ricardo said yes,** and asked to keep the sandbox when the tests are done. Don't delete it.
@@ -18,7 +26,7 @@ Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
 **Not tested:** which Cloudflare plan the account has, a VMPI match on the real Cloudflare (it passed in the local runtime), many people at once, and a real phone.
 
-**Idea from Ricardo, not decided:** host a client's PACT for a limited time, hand over the results, then remove it.
+**Decided later the same day:** temporary client sites, for Phase 5 (D44).
 
 **Next:** step 16, Ricardo's gate review. Then his separate yes to merge into `main`.
 

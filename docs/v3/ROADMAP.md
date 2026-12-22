@@ -86,6 +86,8 @@ flowchart LR
 
 **Gate.** Every VMPI score matches the baseline exactly. The word check passes. The onboarding example runs. A broken template is refused clearly.
 
+**Gate: passed on December 22, 2026.** Ricardo: "Yes, approve it." The first-time owner test must still be done before Phase 3 begins.
+
 **Depends on.** D10 (names), and D34 (technology, settled). It also needs access to the private repository for the VMPI match.
 
 **Added at the Phase 1 gate:** choose the sign-in library first. Build the five neutral template additions (D36) and the same-answer privacy rule (D35).
