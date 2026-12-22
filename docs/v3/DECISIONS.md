@@ -91,6 +91,8 @@ The original wording of each is kept below for the record.
 - Two standing tests: new words give the same results, and made-up projects run from start to finish (`MODULARITY.md`, pass marks 6 and 7).
 - Added under this decision: answers as a number, a date, or several choices; and more than two sides in one project.
 
+**D42. Spanish: not before the pilot.** PACT's own words stay in English until then. A project's questions can already be in any language. Relayed from another session of Ricardo's on December 21, 2026: 'Record Spanish as "not before the pilot". Yes.'
+
 **D41. Server privacy, as built in Phase 2.** These follow from D35 and D38. Ricardo can change any of them.
 - Group results show only once a round is closed. While it is open, people see how many forms came in, and the official score. Otherwise each new form would show what one person said.
 - Totals move on several people at a time, for the same reason.

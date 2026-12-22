@@ -21,6 +21,14 @@ It should take about 15 minutes. That is a guess, not measured.
 1. **Find out why.** One person is first on the list of people to talk to. The tester finds out why, and says it in their own words.
 2. **Change the rule.** The tester makes big differences between two ratings come before everything else.
 
+## Four more checks
+Added on December 21, 2026, from Ricardo's answers in another session. They look at PACT, not at the tester.
+1. **No sign-in to answer a survey,** unless the project says otherwise. Open a form the way a survey taker would. **Pass:** the first question can be answered without an account.
+   - The prototype has no sign-in, so check this on the real server. There, form links need no account. **A form in a two-sided comparison does need one today,** because PACT must know whose view it is.
+2. **On a real phone.** Do both tasks on one, not in a small window on a computer. **Pass:** nothing is cut off or scrolls sideways, and every button is easy to tap.
+3. **Read aloud.** Have the phone or computer read Home, one form and one result page. **Pass:** the order makes sense, every button says what it does, and nothing important is skipped.
+4. **Symbols with words on every color.** Look at every place that uses color. **Pass:** each has a symbol and a word too, and still makes sense in gray.
+
 ## What counts as a pass
 - **Task 1:** their words say that a very important question was rated very low by one side. Ricardo or the agent judges this.
 - **Task 2:** the page checks the saved rule by itself.
@@ -38,3 +46,7 @@ No personal details beyond a first name or a label.
 - Rule changed correctly:
 - What confused them:
 - What we should change:
+- No sign-in to answer (pass or not):
+- Real phone (which one, pass or not):
+- Read aloud (with what, pass or not):
+- Symbols and words on every color (pass or not):

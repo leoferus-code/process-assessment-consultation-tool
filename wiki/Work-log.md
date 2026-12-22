@@ -2,6 +2,10 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: four more checks for the first-time test
+- The test now also checks that survey takers need no sign-in, that it works on a real phone, that it can be read aloud, and that every color has a symbol and a word.
+- Spanish comes no earlier than the pilot.
+
 ## December 21, 2026: sign-in and privacy
 - People can now sign in, by invitation only. Owners need two steps.
 - The server checks who is asking before every action.

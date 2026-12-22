@@ -127,7 +127,7 @@ Any one of these failing means the engine has started to depend on a topic.
 - The overall score is a weighted average of sections. Another way to add up needs a new kind of rule.
 - A question can't yet depend on an earlier answer. That is Phase 3.
 - There is no ranking, table or file upload as an answer.
-- PACT's own sentences, such as error messages, are in English only.
+- PACT's own sentences, such as error messages, are in English only. Spanish comes no earlier than the pilot (D42).
 
 ## Who uses this
 - **Agents:** run the check before and after any change to `kits/` or the engine. `AGENTS.md` rule 7 points here.

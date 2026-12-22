@@ -2,6 +2,13 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 21, 2026: three answers from Ricardo, relayed by another session
+
+- **Four checks were added to the first-time owner test:** no sign-in for survey takers, a real phone, read aloud, and symbols with words on every color.
+- **Spanish comes no earlier than the pilot** (D42).
+- **The private comparison script** is ready to save in the private repository. It waits for Ricardo's yes in this session.
+- **Found while adding the first check:** in a two-sided comparison, both people need an account today. Ricardo's wish is no sign-in for survey takers, unless the project says otherwise. To settle in Phase 3, before the form screens are built.
+
 ## December 21, 2026: steps 7 and 8, sign-in and privacy, by Claude Opus 5.6 in Claude Code
 
 **Built**
