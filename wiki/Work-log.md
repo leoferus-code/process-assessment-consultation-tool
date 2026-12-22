@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 22, 2026: Phase 1 brief
+- Wrote a brief for Phase 1, the clickable prototype, so any agent can take over the work (Claude, or GPT when Claude isn't available).
+- The brief uses only the neutral examples, because this repository is public.
+- Updated the roadmap: the "start from an existing survey" test uses the neutral Training example, and the setup sketch now covers all three hosting choices.
+- Recommended models: Claude Opus 5.6 to lead and review, and Claude Sonnet 5.6 for well-defined screen building.
+- Phase 1 has not started. It waits for Ricardo's go-ahead.
+
 ## December 19, 2026: client builds stay private (rule)
 - New standing rule (D28): anything built for a specific client goes in the private repository, never in the public one.
 - Added an automatic privacy check. It runs on GitHub after every change.

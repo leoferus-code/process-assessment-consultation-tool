@@ -26,6 +26,8 @@ flowchart LR
 
 ## Phase 1: Architecture and clickable prototype
 
+**Brief for whichever agent does the work:** `docs/v3/PHASE-1-BRIEF.md`.
+
 **Goal.** Prove the owner journey in writing and in a clickable prototype, before any engineering. Uses made-up data. Account creation, external AI and publishing are only simulated.
 
 **Deliverables:**
@@ -38,10 +40,10 @@ flowchart LR
 1. [v2] Wholesale dashboard with two briefs, named comparison groups and an evidence view. Show how a missing denominator changes the recommendation.
 2. [v2] Made-up VMPI and onboarding data: stage changes, one-time collection, saved history, and unscored feedback. Tighter filters cannot expose a respondent.
 3. [v2] One project moves between the wizard, a custom agent and GitHub. Show a proposed extension and its approval screen.
-4. [v2] Sketch the seven-step installer for hosted and local use. Specify the migration and restore tests before choosing host-specific parts.
+4. [v2][D25] Sketch the seven-step installer for each hosting mode: self-hosted, hosted by Ricardo, and the client's own cloud. Show the update notice, with security fixes marked. Specify the migration and restore tests before choosing host-specific parts.
 5. [v2] A first-time owner explains why a finding appeared, and changes the rule without help.
 6. [v2] Wholesale plan using all four action sources. Use mixed intervals, reject an agent edit, reopen the plan, and repeat with AI off.
-7. [v3] **"Start with an existing assessment."** The owner gives a blank instrument, the decision, the participants and what success means. Show source text, inferred settings and open questions separately. The owner corrects one mapping, rejects a proposed threshold, and previews each role. Show a second collection only for a project that asks for follow-up. Record the time and every intervention. Use the Training instruments as the sample.
+7. [v3] **"Start with an existing assessment."** The owner gives a blank instrument, the decision, the participants and what success means. Show source text, inferred settings and open questions separately. The owner corrects one mapping, rejects a proposed threshold, and previews each role. Show a second collection only for a project that asks for follow-up. Record the time and every intervention. Use the neutral Training example as the sample. The client's original instruments stay in the private repository (D27).
 8. [TR] Mock-ups for the perspective-comparison experience: reviewer home and work queue, phone observation form, self-assessment, side-by-side comparison, coaching workspace, history, executive view, and consultant setup.
 9. [RV] The five VMPI review tests:
    - the stage change shows 30 against 33 questions

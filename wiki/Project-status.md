@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** December 19, 2026.
+**Last updated:** December 22, 2026.
 
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
@@ -22,6 +22,7 @@
 - Written specifications.
 - Still no real building, sign-in or deployment.
 - Ends with Ricardo's review.
+- **A brief for Phase 1 is ready,** so any agent can take over the work: `docs/v3/PHASE-1-BRIEF.md`. It lists every task, what "done" means, which checks to run, and how to hand over to the next agent.
 
 ## What needs Ricardo
 - Nothing is blocked. The next step starts when Ricardo says go.

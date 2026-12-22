@@ -21,5 +21,6 @@ Agents still use branches while they work. When you approve their work, they mer
 - **START-HERE.md:** where a new person starts.
 - **docs/v3/DECISIONS.md:** every decision, with Ricardo's words.
 - **docs/v3/ROADMAP.md:** the five phases, with time estimates.
+- **docs/v3/PHASE-1-BRIEF.md:** the instructions for whichever agent builds Phase 1.
 - **docs/v3/MODULARITY.md:** the modularity rules.
 - **kits/:** the saved examples.
