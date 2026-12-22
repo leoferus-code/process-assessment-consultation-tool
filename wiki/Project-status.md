@@ -61,7 +61,6 @@
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Say yes to merging Phase 1 into main.
 - Say go for Phase 2, and give access to the private repository.
 - Later: choose someone for the first-time owner test.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

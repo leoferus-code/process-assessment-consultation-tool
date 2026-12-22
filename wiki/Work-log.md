@@ -8,6 +8,7 @@ Newest first. One entry for each work session that changed something.
 - The scores match the original tool exactly. The live VMPI tool was not touched.
 - The example's own page explains how to change it for another service department, or for a similar subject.
 - All 285 checks pass.
+- Ricardo said yes to merging. Phase 1 and this example are now on main.
 
 ## December 21, 2026: Phase 1 approved
 - Ricardo said yes to all eight decisions in the Phase 1 review. They are now in the decision list.
