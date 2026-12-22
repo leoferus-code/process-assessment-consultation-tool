@@ -2,7 +2,7 @@
 
 **For any agent** (Claude Code, Codex, Antigravity, or another) who picks up Phase 1. Written December 22, 2026. Read this whole brief before you change anything.
 
-**Status:** ready to start. Waiting for Ricardo's go-ahead. No engineering, sign-in or deployment is approved in this phase.
+**Status:** ready to start. Ricardo gives the go-ahead by pasting `docs/v3/PHASE-1-PROMPT.md` into a new session. That prompt also says where to work, where to save, and that the agent may commit and push to its own Phase 1 branch without asking each time. No engineering, sign-in or deployment is approved in this phase.
 
 ---
 
@@ -62,7 +62,8 @@ Ties go to the larger gap, then the lower observer rating, then list order. Ever
 **Owner.** Ricardo does not write code and has answers read aloud.
 - Write for him in plain words, short lists and clear headings.
 - Give a time estimate for any job over 30 seconds.
-- Commit and push only when he asks.
+- Commit and push only when he asks. For Phase 1 he has given standing permission for the Phase 1 branch, in `PHASE-1-PROMPT.md`. Merging into `main` still needs his yes.
+- Stop and show him the prototype after Wave A, before Wave B.
 
 **Wiki (rule 8).** At the end of each working session, update `wiki/Project-status.md` and add an entry to `wiki/Work-log.md`.
 
