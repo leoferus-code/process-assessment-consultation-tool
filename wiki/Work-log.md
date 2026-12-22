@@ -2,6 +2,16 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: Phase 1, Wave A
+- Built the prototype's page frame in the approved look. It works on phone and desktop sizes.
+- It loads all four sample projects with the same code. No topic words are in that code.
+- Built the one shared rule for what to talk about first, and the shared rule that keeps small groups hidden.
+- Built a self-test page. It reads the expected answers from the Training example's own documents. All 128 checks pass.
+- Broke the rules on purpose in eight ways, to prove the self-test notices. It caught all eight.
+- Wrote the outlines of the specifications.
+- Not tested yet: a real phone, a screen reader, and printing on paper.
+- Nothing was merged into main. The work is on its own Phase 1 branch.
+
 ## December 22, 2026: mockup, and bring your own AI
 - Made a mockup of the prototype: a "How it works" page and eight screens. Ricardo approved the look.
 - Wrote the look into the Phase 1 brief, so any agent can match it.
