@@ -47,9 +47,11 @@ const STEPS = {
 };
 // ---------- What is open now. Nothing is saved. ----------
 
-// Start on the project with the most demo data, whichever that is.
+// The sample with the most demo data runs the first-time owner test.
 const fullest = [...kits].sort((a, b) => b.collections.length - a.collections.length)[0];
-const firstShown = () => (isHidden(fullest) ? shown()[0] : fullest);
+// The page opens on the sample whose own demo data says "opensFirst". Without one, on the fullest.
+const opening = kits.find(k => k.demo?.opensFirst) || fullest;
+const firstShown = () => (isHidden(opening) ? shown()[0] : opening);
 const state = { kit: firstShown() || fullest, role: "owner", page: "home", step: "", view: "", printing: false, tour: -1 };
 const OWNER = { id: "owner", label: "Project owner" };
 const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles?.map(r => (kit.demo?.cast?.[r.id] ? { ...r, label: `${kit.demo.cast[r.id]}, ${r.label.toLowerCase()}` } : r)) || (kit.template.privacy?.anonymous ? [{ id: "respondent", label: "Person answering (anonymous)" }] : []))];

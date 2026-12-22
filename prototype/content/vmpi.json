@@ -1,5 +1,6 @@
 {
   "note": "Made-up stores and answers. No real dealer. 'base' answers every question; 'except' lists the ones that differ. The first unit uses 'responses'; the others carry their own. 'person' marks two forms from the same made-up person.",
+  "opensFirst": true,
   "unit": "Sample Motors (made up)",
   "responses": [
     {"role":"sm","stage":"run","date":"2026-10-05","base":"2","except":{"A1":"1","A4":"0","B3":"1","C2":"0","C4":"1","D2":"0","D5":"0","E3":"1","F1":"0","F3":"0"},"person":"official-1"},
