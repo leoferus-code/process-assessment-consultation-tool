@@ -16,9 +16,9 @@ Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
 **Corrected:** the log for step 3 said older template files are still read. Two of the four older samples were refused. Now all four are read.
 
-**VMPI match through the server:** 43 made-up results from the original, five places, no differences in the official scores.
+**VMPI match through the server:** 43 made-up results from the original, five places, no differences in the official scores. It ran on SQLite and in Cloudflare's local runtime. That is most of step 16.
 
-**The reviewer attacked it a third time.** The 6 fixes from last time hold. It found 9 more holes in the new code, 2 of them serious. All 9 are fixed, and each has a test. For example, an owner could have used a move to open a staff member's own form. The reviewer has not checked these last 9 fixes.
+**The reviewer attacked it a third time.** The 6 fixes from last time hold. It found 9 more holes in the new code, 2 of them serious. All 9 are fixed, and each has a test. For example, an owner could have used a move to open a staff member's own form. A fourth look found 4 smaller gaps. Those are fixed and tested too, but the reviewer has not checked those last 4 fixes.
 
 **What follows from those fixes**
 - After a restore, nobody but the keeper has any rights, until an owner gives them again. PACT lists who had what.
@@ -32,9 +32,8 @@ Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 - After a move, people must be invited again. Their finished rounds follow them.
 - A backup is made by hand. There is no schedule yet, and a very large project may not fit in one request.
 - When older results come in, their plans, times, names and place details are left out. PACT lists what it left out.
-- Bringing older results into Cloudflare was tested with made-up codes, not with the original's.
 
-**Next:** step 15, the private sandbox. It needs Ricardo's yes, because it puts something in a Cloudflare account. Then step 16 and the gate.
+**Next:** step 15, the private sandbox. It needs Ricardo's yes, because it puts something in a Cloudflare account. Then the gate review.
 
 ## December 21, 2026: three answers from Ricardo, relayed by another session
 

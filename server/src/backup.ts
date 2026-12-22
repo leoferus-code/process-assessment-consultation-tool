@@ -14,9 +14,9 @@ const TABLES: [table: string, where: string, leaveOut?: string[]][] = [
 type Row = Record<string, Value>;
 interface Inside { engine: string; steps: number; made: string; project: string; tables: Record<string, Row[]> }
 
-// Filled up to whole blocks, so the size of the file doesn't tell what somebody answered.
+// Filled up by a random amount and then to whole blocks, so the size of the file doesn't tell what somebody answered.
 const BLOCK = 262_144;
-const fillUp = (text: string) => { const bytes = new TextEncoder().encode(text), out = new Uint8Array(Math.ceil((bytes.length + 1) / BLOCK) * BLOCK).fill(32); out.set(bytes); return out; };
+const fillUp = (text: string) => { const bytes = new TextEncoder().encode(text), out = new Uint8Array(Math.ceil((bytes.length + 1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % BLOCK)) / BLOCK) * BLOCK).fill(32); out.set(bytes); return out; };
 const keyFrom = async (key: string) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`PACT backup ${key}`)), "AES-GCM", false, ["encrypt", "decrypt"]);
 const toText = (bytes: Uint8Array) => { let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); };
 const toBytes = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
@@ -54,8 +54,9 @@ export async function restore(db: Database, inside: Inside): Promise<Record<stri
     for (const r of rows) { const line = JSON.stringify(columns.map(c => r[c] ?? null)); if (some.length && size + line.length > 400_000) flush(); some.push(line); size += line.length; }
     flush();
   }
-  // A round without sides that was still open may since have gone on elsewhere. Two versions of it could be compared, so this one stops here.
-  list.push({ sql: "UPDATE collections SET stopped = ? WHERE project = ? AND released IS NULL AND EXISTS (SELECT 1 FROM forms f WHERE f.collection = collections.id AND f.perspective IS NULL AND f.state <> 'draft')", values: [inside.made, inside.project] });
+  // An open round that shows groups may since have gone on elsewhere. Two versions of it could be compared, so this one stops here.
+  const several = (inside.tables.versions || []).filter(v => JSON.parse(v.body as string).collection?.severalObservers?.allowed === true).map(v => v.version);
+  list.push({ sql: "UPDATE collections SET stopped = ? WHERE project = ? AND released IS NULL AND EXISTS (SELECT 1 FROM forms f WHERE f.collection = collections.id AND f.state <> 'draft' AND (f.perspective IS NULL OR collections.version IN (SELECT value FROM json_each(?))))", values: [inside.made, inside.project, JSON.stringify(several)] });
   // Somebody may have been removed since. So nobody has any rights until an owner gives them again.
   list.push({ sql: "UPDATE members SET owner = 0, role = NULL, allowed = '[]', reach = '[]' WHERE project = ?", values: [inside.project] });
   await db.batch(list);

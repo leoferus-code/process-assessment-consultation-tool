@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** steps 1 to 14 are built. Left: step 15, which needs Ricardo's yes, and step 16.
+**Status:** steps 1 to 14 are built. Left: step 15, which needs Ricardo's yes, and his review in step 16.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes
@@ -101,7 +101,7 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 
 ### 16. The final VMPI match, and your review [8, last part]
 - **Done means:** the three made-up dealers and the dashboard demo match the original through the real server, in both places. Then the gate below.
-- **Now:** done once with SQLite on this computer, with no differences: 43 results from five made-up places. Left: the same on Cloudflare, and your review.
+- **Now:** the match is done on this computer, with SQLite and in Cloudflare's local runtime: 43 results from five made-up places, and no differences. Left: your review.
 
 ## The gate
 1. Every VMPI score matches the original exactly.

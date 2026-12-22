@@ -210,7 +210,7 @@ export function openPact(settings: Settings) {
         }
         const out: { round: string; collection: string; added: number; already: number }[] = [];
         for (const [label, list] of rounds) {
-          const [open] = await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NULL AND version = ? AND stopped IS NULL AND json_extract(details, '$.label') = ? AND NOT EXISTS (SELECT 1 FROM forms f WHERE f.collection = collections.id AND f.outside IS NULL) ORDER BY rowid DESC LIMIT 1", [i.project, kit.version, label]), known = await db.all<{ outside: string }>("SELECT outside FROM forms WHERE outside IN (SELECT value FROM json_each(?))", [JSON.stringify(list.map(x => x.outside))]);
+          const [open] = await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NULL AND version = ? AND stopped IS NULL AND json_extract(details, '$.label') = ? AND NOT EXISTS (SELECT 1 FROM forms f WHERE f.collection = collections.id AND f.outside IS NULL) AND NOT EXISTS (SELECT 1 FROM links k WHERE k.collection = collections.id) ORDER BY rowid DESC LIMIT 1", [i.project, kit.version, label]), known = await db.all<{ outside: string }>("SELECT outside FROM forms WHERE outside IN (SELECT value FROM json_each(?))", [JSON.stringify(list.map(x => x.outside))]);
           if (known.length === new Set(list.map(x => x.outside)).size) { out.push({ round: label, collection: open?.id ?? "", added: 0, already: list.length }); continue; }
           const collection = open?.id ?? (await records.openCollection({ project: i.project, label, subject: label }));
           out.push({ round: label, collection, ...(await records.bringIn(collection, list)) });
@@ -261,7 +261,8 @@ export function openPact(settings: Settings) {
       async run({ c }, i) {
         if (c.kit.organization?.perspectives?.length) refuse("This project compares named people, so each form needs an invitation.");
         roleExists(c.kit, i.role); if (c.kit.organization?.roles?.length && !i.role) refuse("Choose which role the link is for.");
-        const key = newKey(); await db.batch([{ sql: "INSERT INTO links (key, collection, role) VALUES (?, ?, ?)", values: [await fingerprint(key), i.collection, i.role ?? null] }]); return { key };
+        if ((await db.all("SELECT 1 FROM forms WHERE collection = ? AND outside IS NOT NULL LIMIT 1", [i.collection])).length) refuse("This round holds results from another tool, so nobody can fill in a form here. Start a new round.");
+        const key = newKey(); await records.onlyIf("SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE collection = ? AND outside IS NOT NULL)", [i.collection], [{ sql: "INSERT INTO links (key, collection, role) VALUES (?, ?, ?)", values: [await fingerprint(key), i.collection, i.role ?? null] }]); return { key };
       },
     }),
 

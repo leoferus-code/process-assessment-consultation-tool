@@ -103,7 +103,7 @@ export function openRecords(db: Database, tools: Tools) {
           { sql: "INSERT INTO answers (form, item, value, missing) SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?) ORDER BY key", values: [id, JSON.stringify(Object.entries(answers).map(([item, a]) => [item, a.value === null ? null : JSON.stringify(a.value), a.missing]))] },
           { sql: "UPDATE forms SET state = 'submitted' WHERE id = ?", values: [id] });
       }
-      if (list.length) await onlyIf("SELECT 1 FROM collections c WHERE id = ? AND released IS NULL AND NOT EXISTS (SELECT 1 FROM forms WHERE collection = c.id AND outside IS NULL)", [collection], list);
+      if (list.length) await onlyIf("SELECT 1 FROM collections c WHERE id = ? AND released IS NULL AND NOT EXISTS (SELECT 1 FROM forms WHERE collection = c.id AND outside IS NULL) AND NOT EXISTS (SELECT 1 FROM links WHERE collection = c.id)", [collection], list);
       return { added: fresh.length, already: results.length - fresh.length };
     },
     // A draft is for the person filling it in. Nothing here ever reaches a result.
@@ -137,6 +137,7 @@ export function openRecords(db: Database, tools: Tools) {
       if (f.state === "draft") refuse("This form is already open.");
       // Group results before and after one changed form would show that person's change.
       if (c.released && !c.kit.organization?.perspectives?.length) refuse("The results of this round are out, so a form can't be opened again. Start a new round instead.");
+      if (c.released && (await db.all("SELECT 1 FROM forms WHERE collection = ? AND state <> 'draft' GROUP BY perspective HAVING COUNT(*) > 1", [c.id])).length) refuse("Several people filled in the same side, and the results are out. A changed form would show what one of them said. Start a new round instead.");
       await onlyIf("SELECT 1 FROM forms WHERE id = ? AND revision = ?", [id, f.revision], [{ sql: "INSERT INTO earlier (form, revision, item, value, missing, note) SELECT form, ?, item, value, missing, note FROM answers WHERE form = ?", values: [f.revision, id] }, { sql: `UPDATE forms SET state = 'draft', sent = NULL, revision = revision + 1${f.moved ? ", moved = NULL, draft = '{\"answers\":{},\"notes\":{}}'" : ""} WHERE id = ?`, values: [id] }, { sql: "UPDATE collections SET released = NULL WHERE id = ?", values: [f.collection] }]);
     },
     async release(collection: string): Promise<void> {

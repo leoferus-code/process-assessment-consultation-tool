@@ -11,7 +11,7 @@ const LOOK: [RegExp, string][] = [
   [/[A-Za-z]:\\Users\\|\/(?:home|Users)\/\w+/, "a folder on someone's computer"],
 ];
 export const SECRET_NAME = /pass(word|phrase)|secret|token|api.?key|credential|private.?key/i;
-const SECRET_VALUE = /\b(?:sk|pk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]{15,}\.[\w-]{15,}\./;
+const SECRET_VALUE = /\b(?:sk|pk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]{15,2000}\.[\w-]{15,2000}\./;
 
 function everyText(value: unknown, at: string[], visit: (at: string[], text: string, name: string) => void): void {
   if (typeof value === "string") visit(at, value, at.at(-1) ?? "");

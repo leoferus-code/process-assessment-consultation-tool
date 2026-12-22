@@ -75,7 +75,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const back = await site.ok("backup.restore", { file }, w.owner); assert.deepEqual([back.counts, back.giveAccessAgain.length], [counts, 6]);
     for (const [name, input, who] of [["comparison.read", { collection: c }, w.lead], ["template.read", { project }, w.clerk], ["totals.read", { project }, w.chief]] as const) assert.equal((await site.send(name, input, who)).status, 404); // no rights before an owner decides
     for (const a of back.giveAccessAgain) await site.ok("member.change", { project, account: a.account, role: a.role, reach: a.reach }, w.owner);
-    assert.deepEqual(await look(), before); assert.equal(file.length, (await site.ok("backup.make", { project }, w.owner)).file.length);
+    assert.deepEqual(await look(), before); assert.equal((atob(file.split(".")[2]!).length - 16) % 262_144, 0); // whole blocks only
     await assert.rejects(db.batch([{ sql: "DELETE FROM answers" }]), /can not be changed/);
   },
   "Erase: one project goes completely, and its neighbor doesn't notice": async (db, raw) => {
@@ -132,12 +132,29 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
   "Setup permission can't switch a part back on, and a very long text is refused quickly": async (db, raw) => {
     const w = await crewSite(db, raw), { site, project } = w; await site.ok("parts.switch", { project, part: "two-sides", on: false }, w.owner); const t = await site.ok("template.read", { project }, w.owner);
     assert.match((await site.send("template.publish", { project, template: { ...t, version: "3.0.0", modules: [] } }, w.clerk)).body.error, /Only a project owner/);
-    const began = Date.now(), long = await site.send("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(160_000) } }, w.clerk); assert.match(long.body.error, /longer than 20000 letters/); await site.ok("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(20_000) } }, w.clerk); await site.ok("template.share", { project }, w.clerk); assert(Date.now() - began < 2000);
+    const began = Date.now(), long = await site.send("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(160_000) } }, w.clerk); assert.match(long.body.error, /longer than 20000 letters/); await site.ok("template.publish", { project, template: { ...t, version: "3.0.0", note: "a".repeat(20_000) } }, w.clerk); await site.ok("template.share", { project }, w.clerk);
+    await site.ok("template.publish", { project, template: { ...t, version: "4.0.0", content: Array.from({ length: 45 }, (_, n) => ({ id: `c${n}`, type: "verbatim", text: "-eyJ".repeat(4990) })) } }, w.clerk); await site.ok("template.share", { project }, w.clerk); assert(Date.now() - began < 4000, `${Date.now() - began} ms`);
   },
   "Brought-in results and people's own forms never share a round": async (db, raw) => {
     const site = await open(db, raw), owner = await keeper(site), template = shifts({ stages: [{ id: "on", label: "On" }] }), { project } = await site.ok("project.create", { name: "S", template }, owner), { collection } = await site.ok("collection.open", { project, label: "North" }, owner), { key: link } = await site.ok("link.make", { collection, role: "hand" }, owner); await site.ok("form.begin", { link, stage: "on" });
     const text = encodeResult(template, format, { id: "hand0001", attempt: 1, date: "2026-01-01T00:00:00.000Z", site: "North", role: "hand", stage: "on", answers: { x: "1", y: "1" } }), { rounds } = await site.ok("results.bring", { project, format, text, roundFor: ["site"] }, owner); assert.notEqual(rounds[0].collection, collection);
-    const other = await site.ok("link.make", { collection: rounds[0].collection, role: "hand" }, owner); assert.match((await site.send("form.begin", { link: other.key })).body.error, /results from another tool/);
+    assert.match((await site.send("link.make", { collection: rounds[0].collection, role: "hand" }, owner)).body.error, /results from another tool/);
+    // A link that is already out keeps its round, even before anyone has used it.
+    const south = await site.ok("collection.open", { project, label: "South" }, owner), out = await site.ok("link.make", { ...south, role: "hand" }, owner), more = encodeResult(template, format, { id: "hand0002", attempt: 1, date: "2026-01-01T00:00:00.000Z", site: "South", role: "hand", stage: "on", answers: { x: "1", y: "1" } });
+    const [brought, begun] = await Promise.all([site.ok("results.bring", { project, format, text: more, roundFor: ["site"] }, owner), site.send("form.begin", { link: out.key, stage: "on" })]); assert.equal(begun.status, 200); assert.notEqual(brought.rounds[0].collection, south.collection);
+  },
+  "Several people on one side: no second look can show what one of them said": async (db, raw) => {
+    const site = await open(db, raw), owner = await keeper(site), base = shifts(), kit = { ...base, organization: { ...base.organization, perspectives: [{ id: "a", label: "A", role: "hand" }, { id: "b", label: "B", role: "head" }] }, comparison: { direction: { value: "b", minus: "a" } }, collection: { release: { by: "head", when: "manual" }, severalObservers: { allowed: true } } } as unknown as Template;
+    kit.privacy!.access!.find(a => a.role === "head")!.may.push("fill-form");
+    const { project } = await site.ok("project.create", { name: "Several", template: kit }, owner), hands = await Promise.all(["h1", "h2", "h3"].map(n => join(site, owner, project, n, { role: "hand" }, false))), head = await join(site, owner, project, "head", { role: "head", reach: "all" });
+    const start = async () => (await site.ok("collection.open", { project, label: "R" }, owner)).collection as string, fill = async (cookie: string, collection: string, perspective: string) => { await site.ok("seat.give", { collection, perspective, account: await accountOf(site, cookie) }, owner); const { form } = await site.ok("seat.begin", { collection, perspective }, cookie); await site.ok("form.send", { form, revision: (await site.ok("form.save", { form, revision: 1, answers: { x: "1", y: "2" } }, cookie)).revision }, cookie); };
+    const one = await start(); await fill(hands[0]!, one, "a"); await fill(hands[1]!, one, "a"); await fill(head, one, "b"); await site.ok("collection.release", { collection: one }, owner); assert.match((await site.send("form.reopen", { collection: one, perspective: "b" }, owner)).body.error, /Several people filled in the same side/);
+    const two = await start(); await fill(hands[0]!, two, "a"); await fill(head, two, "b"); const { file } = await site.ok("backup.make", { project }, owner); await site.ok("project.erase", { project, typeTheName: "Several" }, owner); await site.ok("backup.restore", { file }, owner); assert.match((await site.send("collection.release", { collection: two }, owner)).body.error, /still open when its backup was made/);
+  },
+  "The size of a backup changes by chance, so it says nothing about what is inside": async (db, raw) => {
+    // About half a block, so the random filling decides between one block and two.
+    const { site, owner, project } = await shiftSite(db, raw); await site.ok("template.publish", { project, template: shifts({ version: "1.1.0", content: Array.from({ length: 6 }, (_, n) => ({ id: `c${n}`, type: "verbatim", text: "a".repeat(20_000) })) }) }, owner);
+    const sizes = new Set<number>(); for (let n = 0; n < 30; n++) sizes.add((await site.ok("backup.make", { project }, owner)).file.length); assert.equal(sizes.size, 2);
   },
 };
 export { accountOf, join };
