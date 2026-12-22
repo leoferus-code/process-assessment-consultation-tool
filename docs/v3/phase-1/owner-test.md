@@ -1,6 +1,6 @@
 # First-time owner test (package C2)
 
-**Status:** ready to run. Ricardo chooses the tester.
+**Status:** ready, but on hold. On December 21, 2026 Ricardo said nobody outside can test yet.
 
 **The question it answers:** can someone who has never seen PACT explain why one finding appeared, then change the rule behind it, without help?
 

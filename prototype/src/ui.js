@@ -18,6 +18,16 @@ export const text = (id, label, value, act, arg = "", { hint = "", long, readonl
   ? `<textarea id="${id}" rows="2" placeholder="${esc(hint)}" data-in="${act}" data-arg="${esc(arg)}" ${readonly ? "readonly" : ""}>${esc(value)}</textarea>`
   : `<input id="${id}" value="${esc(value)}" placeholder="${esc(hint)}" data-in="${act}" data-arg="${esc(arg)}" autocomplete="off" ${readonly ? "readonly" : ""}>`}</label>`;
 export const pickList = (id, label, options, value, act, arg = "") => `<label class="field" for="${id}">${label}<select id="${id}" data-in="${act}" data-arg="${esc(arg)}">${options.map(([v, t]) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+export const dateIn = (id, label, value, act, arg = "", readonly) => `<label class="field" for="${id}">${label}<input type="date" id="${id}" value="${esc(value)}" data-in="${act}" data-arg="${esc(arg)}" ${readonly ? "readonly" : ""}></label>`;
+export const isDate = v => /^\d{4}-\d\d-\d\d$/.test(v || "");
+export const niceDate = v => (isDate(v) ? new Date(v + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : v || "");
+export const face = name => `<span class="face" aria-hidden="true">${esc(name.split(" ").filter((_, i, a) => !i || i === a.length - 1).map(w => w[0]).join("").toUpperCase())}</span>`;
+// Good, watch or bad for one rating or an average, from the template's own standard.
+export function toneOf(t, points) {
+  const from = (t.rules || []).find(r => r.kind === "band" && (r.appliesTo || []).includes("item"))?.bands[0].from ?? 3;
+  return points === null || points === undefined ? "none" : points >= from ? "good" : points >= from - 1 ? "watch" : "bad";
+}
+export const TONE_WORDS = { good: "Meets or exceeds", watch: "Needs coaching", bad: "Low", none: "No rating" };
 // Status is never color alone: always a sign and a word.
 export const status = (kind, words) => `<strong class="status-${kind}">${{ good: "✓", watch: "!", bad: "✕", none: "–" }[kind]} ${words}</strong>`;
 export const bar = (label, value, { shown = `${Math.round(value)}%`, max = 100, hot } = {}) =>

@@ -2,6 +2,28 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: the full instructor demo, and hidden samples, by Claude Opus 5.6 in Claude Code
+
+**Asked by Ricardo:** replace the instructor example with his demo, with all of its functions. He saw a mock-up first. He also asked for a hidden switch to hide any sample.
+
+**Done**
+- All 43 functions are listed, with where each one is, in `PORT-CHECKLIST.md`.
+- People, stories, prompts, the message and the tour are data, in `prototype/content/training-department.json`. **Nothing in `kits/` changed,** and the ratings are the same.
+- The demo's own wording and names were not copied. They stay private (D27, D28).
+- **Hidden sample panel.** Tap the demo label at the top five times quickly, or press Ctrl + Shift + H. It hides samples from the menu, Home, links and the self-test details. It is not a lock: hidden samples are still inside the page file. To leave a sample out completely, build with only the wanted folders, for example `npm run prototype -- vmpi`.
+
+**How it works**
+- `prototype/src/keep.js` keeps changes in the browser, for samples with named people. The tour and the owner test run on a practice copy.
+- The build now also runs the self-test on the joined page. A joining mistake had broken typing in forms, and only the real page showed it.
+
+**Check results:** self-test 256 of 256, in the files and in the joined page. Privacy (patterns only) and modularity: all clear. 72 screens at 390 and 72 at 1280 wide, with every section opened. Each group in the checklist was used in the page, including a reload.
+
+**Not tested:** a real email app opening, a real phone, a screen reader, and other browsers.
+
+**The first-time owner test (C2) is on hold.** Ricardo can't have someone else test yet.
+
+**Next:** Wave D, on Ricardo's go. Its review pack should say that C2 has not been run.
+
 ## December 21, 2026: every page says what to do next, by Claude Opus 5.6 in Claude Code
 
 **Feedback from Ricardo:** on the Build page "What it says now", nobody could tell what to do next.

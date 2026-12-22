@@ -1,6 +1,6 @@
 // Discover, for scored projects, open comments and dashboards. Every group goes through suppress() first.
 import { scoreOne, officialOf, levelRule, levelOf, suppress, filterIsSafe, groupMinimum, questionsFor, runBrief, changeCard, scaleOf } from "./logic.js";
-import { esc, list, count, card, quiet, upper, btn, row, option, status, bar, copyOf } from "./ui.js";
+import { esc, list, count, card, quiet, upper, btn, row, option, status, bar, copyOf, niceDate } from "./ui.js";
 
 const pct = n => `${Math.round(n)}%`;
 export const answersIn = kit => [...(kit.demo?.responses || []), ...(kit.sentIn || [])];
@@ -10,7 +10,6 @@ export function levelChip(kit, level, rule = levelRule(kit)) {
   return level ? status(i === 0 ? "good" : i === order.length - 1 ? "bad" : "watch", esc(upper(level))) : status("none", "No score");
 }
 const roleOf = (kit, id) => kit.template.organization.roles.find(r => r.id === id);
-const niceDate = d => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
 // People who gave only a role are shown as groups, never one by one.
 export function groupReport(kit, responses) {
@@ -56,7 +55,7 @@ export function reviewView(ctx) {
   // 2. No scores means no empty score cards
   const plain = ctx.samples.find(k => !(k.template.rules || []).length && k.demo?.rounds);
   const two = `${head(2, "a project with no scores shows no empty colors", "This is the results page of another sample, exactly as it appears there.")}
-    ${plain ? `<div class="framed">${themesView({ ...ctx, kit: plain }, true)}</div>` : card("", "<p>The sample without scores isn't in this build.</p>")}`;
+    ${plain ? `<div class="framed">${themesView({ ...ctx, kit: plain }, true)}</div>` : card("", "<p>The sample without scores isn't shown here.</p>")}`;
 
   // 3. One person, two people, and back to one
   const p = kit.demo.privacyDemo, team = all.filter(r => r.role === p.role).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 2);

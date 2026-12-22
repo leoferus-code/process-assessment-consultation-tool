@@ -9,6 +9,7 @@ import { queueView, compareView, coachingView, historyView, totalsView, setupVie
 import { resultsView, reviewView, themesView, ownView, dashboardView, resultActs } from "./results.js";
 import { surveyView, waysView, addonView, applyChange, buildActs, buildInputs } from "./build-screens.js";
 import { planView, outcomeView, hasPlan, hasOutcome, planActs, planInputs } from "./plan.js";
+import { keeper, hiddenSamples, setHidden } from "./keep.js";
 import { helpFor, nextCard } from "./help.js";
 import { copyView, updatesView, moveView, setupActs } from "./setup.js";
 import { aiView, aiActs } from "./ai.js";
@@ -19,6 +20,11 @@ import { runTests } from "../tests/run.js";
 const readSamples = () => JSON.parse(document.getElementById("kits").textContent);
 const kits = readSamples();
 const samples = [...kits];
+// Samples with named people remember what someone changes, in this browser only.
+for (const k of kits) if (k.demo?.people) keeper(k, readSamples().find(x => x.id === k.id));
+let hidden = hiddenSamples();
+const isHidden = k => hidden.has(k.id);
+const shown = () => kits.filter(k => !isHidden(k));
 const example = JSON.parse(document.getElementById("example").textContent);
 const app = document.getElementById("app");
 
@@ -39,9 +45,10 @@ const STEPS = {
 
 // Start on the project with the most demo data, whichever that is.
 const fullest = [...kits].sort((a, b) => b.collections.length - a.collections.length)[0];
-const state = { kit: fullest, role: "owner", page: "home", step: "", view: "", printing: false };
+const firstShown = () => (isHidden(fullest) ? shown()[0] : fullest);
+const state = { kit: firstShown() || fullest, role: "owner", page: "home", step: "", view: "", printing: false, tour: -1 };
 const OWNER = { id: "owner", label: "Project owner" };
-const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles || (kit.template.privacy?.anonymous ? [{ id: "respondent", label: "Person answering (anonymous)" }] : []))];
+const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles?.map(r => (kit.demo?.cast?.[r.id] ? { ...r, label: `${kit.demo.cast[r.id]}, ${r.label.toLowerCase()}` } : r)) || (kit.template.privacy?.anonymous ? [{ id: "respondent", label: "Person answering (anonymous)" }] : []))];
 
 // Start from scratch. "draft" holds the five answers. It becomes a project at the review page.
 let draft = { answers: blankAnswers(), kit: null };
@@ -69,7 +76,7 @@ function changed() { if (draft.kit) { draft.kit.unsaved = true; keepProject(); }
 function setAside() { if (!draft.kit && typed()) keepProject(); }
 
 function readAddress() {
-  const [, kitId, page, view] = location.hash.split("/");
+  const [, kitId, page, view, person, form] = location.hash.split("/");
   if (kitId === "new") {
     state.page = "new";
     state.step = START_STEPS.includes(page) ? page : page === "review" ? "review" : "about";
@@ -80,11 +87,13 @@ function readAddress() {
     }
     return;
   }
-  const kit = kits.find(k => k.id === decodeURIComponent(kitId || "")) || state.kit;
+  const kit = shown().find(k => k.id === decodeURIComponent(kitId || "")) || (isHidden(state.kit) ? firstShown() : state.kit);
   if (kit !== state.kit) state.role = OWNER.id;
   state.kit = kit;
   state.page = page === "owner-test" || PAGES.some(([id]) => id === page) ? page : "home";
   state.view = view || "";
+  // A link can open one person's form directly.
+  if (state.page === "collect" && person && kit.collections.some(c => c.id === person)) { kit.ui ||= {}; Object.assign(kit.ui, { person, form: form || null }); }
 }
 const link = (page, kit = state.kit) => `#/${encodeURIComponent(kit.id)}/${page}`;
 
@@ -136,16 +145,16 @@ function home() {
     <a class="card chosen first" href="#/new/about" data-do="new"><span class="title">Start from scratch</span><span>Any subject. Five short questions. It starts empty: no roles, no scores and no borrowed words.</span><span class="button main">${typed() && !draft.kit ? "Continue" : "Start"}</span></a>
     <p class="moves"><button type="button" class="button" data-do="load">Load a saved project</button><input type="file" id="file" accept=".json,application/json" hidden aria-label="Load a saved project"></p>
     <p id="message" role="status" ${message ? "" : "hidden"}>${esc(message)}</p>
-    ${kits.some(k => k.own) ? `<h2 class="big">Your projects</h2><div class="grid">${kits.filter(k => k.own).map(projectCard).join("")}</div>` : ""}
-    <h2 class="big">Or open a sample</h2>
+    ${shown().some(k => k.own) ? `<h2 class="big">Your projects</h2><div class="grid">${kits.filter(k => k.own).map(projectCard).join("")}</div>` : ""}
+    ${samples.some(k => !isHidden(k)) ? `<h2 class="big">Or open a sample</h2>
     <p class="lead">Each project is its own separate copy, with its own data. Switching between them here is only for this demo.</p>
-    <div class="grid">${samples.map(projectCard).join("")}</div>
+    <div class="grid">${samples.filter(k => !isHidden(k)).map(projectCard).join("")}</div>` : ""}
     <h2 class="big">The four steps</h2>
     <div class="grid">${Object.entries(STEPS).filter(([, s]) => s.n).map(([id, s]) => `<a class="card" href="${link(id)}"><span class="title">${s.n}. ${upper(id)}</span><span class="quiet">${s.line}</span></a>`).join("")}</div>
     <div class="grid wide">
       ${fact("Always true", list(["Every screen uses the same order for what to talk about first.", "Nobody sees the other person's answers until they are released.", "Small groups stay hidden, so nobody can be picked out.", "Everything works with AI turned off."]))}
-      ${fact("What is pretend here", list(["Signing in, saving, sending and publishing don't really happen.", "Changing who you view as is simulated. It is not real access control.", "Every person, number and note in the samples is made up."]))}
-      ${fact("Testing PACT with someone new?", `<p>Two small tasks for a person who has never seen it. The page keeps the time.</p><p><a class="button" href="${link("owner-test", fullest)}">Open the first-time owner test</a></p>`)}
+      ${fact("What is pretend here", list(["Signing in, sending and publishing don't really happen. A sample with named people remembers your changes, in this browser only.", "Changing who you view as is simulated. It is not real access control.", "Every person, number and note in the samples is made up."]))}
+      ${isHidden(fullest) ? "" : fact("Testing PACT with someone new?", `<p>Two small tasks for a person who has never seen it. The page keeps the time.</p><p><a class="button" href="${link("owner-test", fullest)}">Open the first-time owner test</a></p>`)}
     </div>`;
 }
 
@@ -204,25 +213,27 @@ const VIEWS = {
   build: [["survey", "Start from a survey", k => k.demo.survey, surveyView], ["ways", "Change this project", () => true, waysView], ["addon", "Add-ons", () => true, addonView]],
   collect: [["forms", "Forms", () => true, collectHome]],
   discover: [["results", "Results", k => levelRule(k.template), resultsView], ["dashboard", "Dashboard", k => k.demo.dashboard, dashboardView], ["themes", "Themes", k => k.demo.rounds, themesView], ["own", "Answers", k => k.own, ownView],
-    ["queue", "Who to talk to first", k => k.template.comparison, queueView], ["compare", "Side by side", k => k.template.comparison, compareView], ["coaching", "Coaching", k => k.template.comparison, coachingView],
+    ["queue", "Overview", k => k.template.comparison, queueView], ["compare", "Side by side", k => k.template.comparison, compareView], ["coaching", "Coaching plan", k => k.template.comparison, coachingView],
     ["history", "History", k => k.demo.history, historyView], ["leaders", "Totals", k => k.template.comparison, totalsView], ["setup", "What comes first", k => k.template.comparison, setupView], ["review", "Five review tests", k => k.demo.privacyDemo, reviewView]],
   setup: [["copy", "Set up a copy", () => true, copyView], ["updates", "Updates", () => true, updatesView], ["move", "Move or restore", () => true, moveView]],
   ai: [["connect", "Your choices", () => true, aiView]],
   act: [["plan", "Action plan", hasPlan, planView], ["outcome", "Did it help?", hasOutcome, outcomeView]],
 };
 const ctx = {
-  state, samples, common: example.common, setup: example.setup, test: blankTest(),
+  state, get samples() { return samples.filter(k => !isHidden(k)); }, common: example.common, setup: example.setup, test: blankTest(),
   draw: () => draw(),
+  leave(url) { const a = document.createElement("a"); a.href = url; a.click(); },
+  tour: () => state.tour >= 0,
   firstName: () => ctx.test.who,
   // The test always runs on a fresh copy of the sample with the most demo data.
   startTest() {
-    const kit = fullest, clean = readSamples().find(k => k.id === kit.id);
-    Object.assign(kit, clean, { ui: {}, forms: null, live: null, changes: [], pristine: null });
+    const kit = fullest;
+    endTour(false); kit.practice(); kit.changes = [];
     state.role = OWNER.id;
     Object.assign(ctx.test, blankTest(), { label: ctx.test.label, on: true, began: Date.now(), who: firstInList(kit) });
     location.hash = link("home", kit);
   },
-  endTest() { Object.assign(ctx.test, { on: false, done: true }); go(`${link("owner-test")}`); },
+  endTest() { fullest.stopPractice(); Object.assign(ctx.test, { on: false, done: true }); go(`${link("owner-test")}`); },
   resetTest() { ctx.test = blankTest(); },
   get kit() { return state.kit; },
   link: (page, view) => `${link(page)}/${view}`,
@@ -260,38 +271,83 @@ function selfTest() {
   return `<h1 tabindex="-1">Self-test</h1>
     <section class="card chosen"><p class="number">${failed.length ? `✕ ${failed.length} of ${ran.length} checks fail` : `✓ All ${ran.length} checks pass`}</p>
     <p>These ran just now, in this browser. The expected answers are read from the example's own documents. A line in the listed sections that no check covers counts as a fail.</p></section>
-    ${groups.map(g => { const rows = ran.filter(r => r.group === g), bad = rows.filter(r => !r.pass).length;
+    ${hidden.size ? "" : groups.map(g => { const rows = ran.filter(r => r.group === g), bad = rows.filter(r => !r.pass).length;
       return `<details class="card" ${bad ? "open" : ""}><summary><span class="title">${esc(g)}</span> ${mark(!bad)} <span class="quiet">${rows.length - bad} of ${rows.length}</span></summary>
         <ul class="results">${rows.map(r => `<li>${mark(r.pass)} ${esc(r.name)}${r.pass ? "" : `<br>Expected ${esc(r.want)}. Got ${esc(r.got)}.`}</li>`).join("")}</ul></details>`; }).join("")}
-    ${skipped.length ? card("Written down, but not tested here", list(skipped.map(r => `${esc(r.name)} <span class="quiet">${esc(r.skip)}</span>`))) : ""}`;
+    ${skipped.length && !hidden.size ? card("Written down, but not tested here", list(skipped.map(r => `${esc(r.name)} <span class="quiet">${esc(r.skip)}</span>`))) : ""}`;
+}
+
+// ---------- The guided tour: a sample's own story, on a practice copy ----------
+
+let beforeTour = null;
+function tourTo(n) {
+  const kit = state.kit, steps = kit.demo.tour;
+  if (n < 0 || n >= steps.length) return endTour(true);
+  if (!beforeTour) { beforeTour = { kit, role: state.role, hash: location.hash || link("home", kit) }; kit.practice(); }
+  const s = steps[n];
+  state.tour = n; state.role = s.role;
+  Object.assign(kit.ui, { person: s.person || kit.ui.person, item: s.item || null, form: null, more: false });
+  if (s.form) { ACTS["form-open"](ctx, s.form); kit.forms[`${s.person}/${s.form}`].at = kit.template.items.findIndex(i => i.id === s.item); state.role = s.role; }
+  go(`${link(s.page, kit)}/${s.view}`);
+}
+function endTour(back) {
+  if (!beforeTour) return;
+  const { kit, role, hash } = beforeTour;
+  beforeTour = null; state.tour = -1; state.role = role; kit.stopPractice();
+  if (back) go(hash);
+}
+function tourBar() {
+  const steps = (beforeTour?.kit || state.kit).demo.tour, s = steps[state.tour], b = (label, n, main) => `<button type="button" class="button ${main ? "main" : ""}" data-act="tour-go" data-arg="${n}">${label}</button>`;
+  return `<div class="inside"><p><strong>Guided tour, ${state.tour + 1} of ${steps.length}: ${esc(s.title)}.</strong> ${esc(s.text)}</p><div class="moves">${state.tour ? b("Back", state.tour - 1) : ""}${b(state.tour < steps.length - 1 ? "Next" : "Finish", state.tour + 1, true)}${b("Leave the tour", -1)}</div></div>`;
+}
+
+// ---------- Hidden panel: choose which samples show. Tap the demo label five times, or press Ctrl + Shift + H. ----------
+
+function toggleSample(id) {
+  const next = new Set(hidden);
+  if (next.has(id)) next.delete(id); else next.add(id);
+  if (!kits.some(k => !next.has(k.id))) return; // something has to stay open
+  hidden = next; setHidden(hidden); endTour(false); listProjects();
+  if (isHidden(state.kit)) { state.kit = firstShown(); state.role = OWNER.id; history.replaceState(null, "", link("home", state.kit)); readAddress(); }
+  draw(); secretPanel();
+}
+function secretPanel() {
+  const last = shown().length === 1;
+  $("secret").innerHTML = `<h2 id="secret-title">Show or hide samples</h2><p>Hidden samples leave the project menu, Home and every link. This device remembers your choice.</p>
+    <div class="options">${samples.map(k => { const on = !isHidden(k); return `<button type="button" class="button full ${on ? "on" : ""}" aria-pressed="${on}" data-act="sample-switch" data-arg="${esc(k.id)}" ${on && last ? "disabled" : ""}>${on ? "✓ Showing" : "– Hidden"}: ${esc(k.template.identity.name)}</button>`; }).join("")}</div>
+    ${last ? "<p>One project always has to stay.</p>" : ""}<p class="quiet">This only tidies the screen. The samples are still inside the page file, so don't rely on it to keep something private.</p>
+    <p><button type="button" class="button main" id="secret-close">Close</button></p>`;
+  if (!$("secret").open) $("secret").showModal();
+  $("secret-close").onclick = () => $("secret").close();
 }
 
 // ---------- The frame ----------
 
 app.innerHTML = `<a class="skip" href="#main">Skip to the content</a>
   <nav aria-label="Main"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3"/></svg>PACT</span><span id="menu"></span></nav>
-  <div class="bar"><strong class="demo" id="demo"></strong>
+  <div class="bar"><button type="button" class="demo" id="demo"></button>
     <label>Project <select id="project"></select></label>
     <label>View as (simulated) <select id="role"></select></label>
     <button class="button" id="print" type="button">Print view</button><button class="button main" id="paper" type="button" hidden>Print or save as PDF</button></div>
-  <main id="main"></main><aside id="task" aria-label="Your task" hidden></aside>`;
+  <main id="main"></main><aside id="task" aria-label="Your task" hidden></aside><dialog id="secret" aria-labelledby="secret-title"></dialog>`;
 const $ = id => document.getElementById(id);
 function listProjects() {
-  $("project").innerHTML = kits.map(k => `<option value="${esc(k.id)}">${k.own ? "Yours: " : ""}${esc(k.template?.identity.name)}</option>`).join("") + `<option value="+">+ New project</option>`;
+  $("project").innerHTML = shown().map(k => `<option value="${esc(k.id)}">${k.own ? "Yours: " : ""}${esc(k.template?.identity.name)}</option>`).join("") + `<option value="+">+ New project</option>`;
 }
 listProjects();
 
 function draw() {
   for (const k of kits) { k.ui ||= {}; k.demo ||= {}; }
   $("menu").innerHTML = PAGES.map(([id, label]) => `<a href="${link(id)}" ${id === state.page ? 'aria-current="page"' : ""}>${label}</a>`).join("");
-  $("demo").textContent = state.page === "new" || state.kit.own ? "! Demo: use made-up data. Nothing is saved." : "! Demo: made-up data";
+  $("demo").textContent = state.page === "new" || state.kit.own ? "! Demo: use made-up data. Nothing is saved." : state.tour >= 0 ? "! Tour: practice only. Your own work is safe." : state.kit.demo.people ? (state.kit.kept === false ? "! Demo: made-up data. Changes last until you close this page." : "! Demo: made-up data. Your changes stay in this browser.") : "! Demo: made-up data";
   $("project").value = state.kit.id;
   $("role").innerHTML = rolesOf(state.kit).map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join("");
   $("role").value = state.role;
   $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : state.page === "owner-test" ? testPage(ctx) : step(state.page);
-  $("task").hidden = !ctx.test.on;
-  $("task").innerHTML = ctx.test.on ? testBar(ctx) : "";
-  document.body.classList.toggle("testing", ctx.test.on);
+  const busy = ctx.test.on || state.tour >= 0;
+  $("task").hidden = !busy;
+  $("task").innerHTML = ctx.test.on ? testBar(ctx) : busy ? tourBar() : "";
+  document.body.classList.toggle("testing", busy);
   document.title = state.page === "new" ? "Start from scratch | PACT prototype" : `${PAGES.find(([id]) => id === state.page)?.[1] || "First-time owner test"}: ${state.kit.template.identity.name} | PACT prototype`;
   // The questions are about a new project, so the switches for the open one step aside.
   const form = state.page === "collect" && Boolean(state.kit.ui.form);
@@ -313,7 +369,10 @@ addEventListener("hashchange", () => {
 $("project").onchange = e => {
   if (e.target.value === "+") { DO.new(); return go("#/new/about"); }
   location.hash = link(state.page, kits.find(k => k.id === e.target.value)); };
-$("role").onchange = e => { state.role = e.target.value; state.kit.ui.form = null; draw(); };
+$("role").onchange = e => { state.role = e.target.value; Object.assign(state.kit.ui, { form: null, askingOpen: false }); draw(); };
+let taps = [];
+$("demo").onclick = () => { taps = [...taps, Date.now()].filter(t => Date.now() - t < 3000); if (taps.length >= 5) { taps = []; secretPanel(); } };
+addEventListener("keydown", e => { if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h") { e.preventDefault(); secretPanel(); } });
 $("print").onclick = () => { state.printing = !state.printing; draw(); };
 $("paper").onclick = () => print();
 
@@ -344,7 +403,10 @@ const DO = {
   load() { $("file").click(); },
 };
 // Screens name an action in data-act or data-in. The screen files say what it does.
-const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...buildActs, ...planActs, ...setupActs, ...aiActs, ...testActs, "as-owner"() { state.role = OWNER.id; } };
+const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...buildActs, ...planActs, ...setupActs, ...aiActs, ...testActs, "as-owner"() { state.role = OWNER.id; },
+  "tour-go"(_, n) { tourTo(Number(n)); return "top"; },
+  "reset-sample"() { if (confirm("Put this sample back to how it started? Your changes to it will be gone.")) state.kit.reset(); return "top"; },
+  "sample-switch"(_, id) { toggleSample(id); } };
 const INPUTS = { ...collectInputs, ...compareInputs, ...buildInputs, ...planInputs, ...testInputs };
 const toTop = () => { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); };
 app.addEventListener("click", e => {
@@ -352,19 +414,25 @@ app.addEventListener("click", e => {
   if (!el) return;
   const { act, arg } = el.dataset, hash = location.hash, opened = [...document.querySelectorAll("#main details")].map(d => d.open), y = scrollY;
   const then = ACTS[act](ctx, arg);
+  state.kit.save?.();
   if (location.hash !== hash) return; // the address changed, so the page draws itself
   draw();
   if (then === "top") return toTop();
+  if ($("secret").open) return;
   const all = document.querySelectorAll("#main details");
   if (all.length === opened.length) all.forEach((d, i) => (d.open = opened[i]));
   scrollTo(0, y);
   if (then === "detail" && innerWidth < 761) $("detail").scrollIntoView();
+  if (then === "ask") $("ask").scrollIntoView({ block: "center" });
   const same = then && $(then) || [...document.querySelectorAll(`[data-act="${act}"]`)].find(x => x.dataset.arg === arg);
   (same || $("main").querySelector("h1")).focus({ preventScroll: true });
 });
 app.addEventListener("input", e => {
   const { in: name, arg } = e.target.dataset;
-  if (!name || INPUTS[name](ctx, arg, e.target.value) !== "draw") return;
+  if (!name) return;
+  const then = INPUTS[name](ctx, arg, e.target.value);
+  state.kit.save?.();
+  if (then !== "draw") return;
   const { id, value } = e.target, y = scrollY;
   draw(); scrollTo(0, y);
   (id ? $(id) : [...document.querySelectorAll(`[data-in="${name}"]`)].find(x => x.value === value))?.focus({ preventScroll: true });
@@ -391,6 +459,8 @@ $("main").addEventListener("input", e => {
   changed();
   $("so-far").innerHTML = soFar(a);
 });
+// A link that ends in #tour opens the guided tour.
+if (location.hash === "#tour" && !isHidden(fullest)) { state.kit = fullest; setTimeout(() => tourTo(0)); }
 $("main").addEventListener("change", async e => {
   if (e.target.id !== "file" || !e.target.files[0]) return;
   const file = readFile(await e.target.files[0].text());

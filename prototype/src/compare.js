@@ -1,11 +1,12 @@
 // Discover, for projects where two sides look at the same thing.
 import { compare, orderOf, byUrgency, describe, programCoverage, suppress, groupMinimum, canOpen, scaleOf } from "./logic.js";
-import { esc, list, count, card, quiet, upper, btn, row, option, text, pickList, status, bar, copyOf } from "./ui.js";
+import { esc, list, count, card, quiet, upper, btn, row, option, text, pickList, status, bar, copyOf, dateIn, isDate, niceDate, face, toneOf, TONE_WORDS } from "./ui.js";
+import { tiles, askCard } from "./collect.js";
 
 const sidesOf = kit => kit.template.organization.perspectives;
 const program = kit => kit.collections.filter(c => c.details);
-export const subjects = kit => [...(kit.live ? [kit.live] : []), ...program(kit), ...kit.collections.filter(c => c.id === kit.demo?.worked)];
-const nameOf = (kit, c) => (c.details ? `${upper(kit.template.terms?.subject || "person")} ${c.label.replace(/^\D+/, "") || c.label}` : c.subject || c.label);
+export const subjects = kit => [...(kit.live?.submissions.length ? [kit.live] : []), ...program(kit), ...kit.collections.filter(c => c.id === kit.demo?.worked)];
+const nameOf = (kit, c) => (c.name ? c.name : c.details ? `${upper(kit.template.terms?.subject || "person")} ${c.label.replace(/^\D+/, "") || c.label}` : c.subject || c.label);
 const resultOf = (kit, c) => compare(kit.template, c);
 const points = n => count(n, "point");
 
@@ -21,27 +22,66 @@ const urgent = entry => (entry.tier === 1 ? "bad" : entry.tier <= 3 ? "watch" : 
 
 export function mayOpen(kit, role, view) {
   const rule = kit.demo?.views?.roles.find(r => r.role === role);
-  return role === "owner" || !kit.demo?.views ? true : Boolean(rule?.opens.includes(view));
+  return role === "owner" || !kit.demo?.views ? true : Boolean(rule?.opens.includes(view) || (kit.ui?.permission && rule?.withPermission?.includes(view)));
 }
 export const startFor = (kit, role) => { const r = kit.demo?.views?.roles.find(x => x.role === role); return r?.start || r?.opens[0]; };
 const onlyReleased = (kit, role) => Boolean(kit.demo?.views?.roles.find(r => r.role === role)?.onlyReleased);
+const ownOnly = (kit, role) => kit.demo?.views?.roles.find(r => r.role === role)?.own;
 const canRelease = (kit, role) => role === "owner" || role === kit.template.collection?.release?.by;
 
 // ---------- Who to talk to first ----------
 
+// ---------- The numbers behind the overview ----------
+
+const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const one = v => (v === null ? "–" : v.toFixed(1));
+const allOf = kit => program(kit).map(c => ({ c, r: resultOf(kit, c) }));
+const placeKey = kit => Object.keys(program(kit)[0]?.groups || {})[0];
+const shownIn = (kit, all) => all.filter(x => !kit.ui.place || x.c.groups[placeKey(kit)] === kit.ui.place);
+const placeRow = kit => { const key = placeKey(kit), places = [...new Set(program(kit).map(c => c.groups[key]))].sort(); return places.length < 2 ? "" : row(btn(`Every ${esc(key)}`, "place", "", { on: !kit.ui.place }), ...places.map(p => btn(esc(p), "place", p, { on: kit.ui.place === p }))); };
+
+export function numbers(t, all, sides) {
+  const { value: high, minus: low } = t.comparison.direction, rated = all.flatMap(x => x.r.rows.map(y => y.points[low])).filter(v => v !== null), pairs = all.flatMap(x => x.r.rows.filter(y => y.paired));
+  const lowest = x => x.r.rows.some(y => y.item.critical && [high, low].some(k => toneOf(t, y.points[k]) === "bad")), critical = all.filter(x => x.r.rows.some(y => y.item.critical && (y.points[high] !== null || y.points[low] !== null)));
+  return { paired: all.filter(x => x.r.coverage.paired).length, total: all.length, average: mean(rated), ratings: rated.length, apart: mean(pairs.map(y => Math.abs(y.gap))), pairs: pairs.length, urgent: critical.filter(lowest).length, critical: critical.length, side: sides.find(x => x.id === low).label };
+}
+function numberCards(kit, all) {
+  const n = numbers(kit.template, all, sidesOf(kit)), box = (big, line, small) => card("", `<p class="number">${big}</p><p>${line}</p>${quiet(small)}`);
+  return `<div class="grid">${box(`${n.paired} of ${n.total}`, `${esc(kit.template.terms?.subjects || "people")} paired: both forms are in`, "They can be compared.")}${box(n.urgent, "need a review right away", `Out of ${n.critical} rated on a critical question.`)}
+    ${box(one(n.average), `average, ${esc(n.side.toLowerCase())}`, `${n.ratings} ratings, out of 4.`)}${box(one(n.apart), "points apart, on average", `${n.pairs} pairs of ratings.`)}</div>${quiet("Averages describe the whole program. PACT never uses one to judge a person.")}`;
+}
+function areaBars(kit, all) {
+  const t = kit.template, { value: high, minus: low } = t.comparison.direction, sides = sidesOf(kit), pairs = all.flatMap(x => x.r.rows.filter(y => y.paired));
+  const counts = v => ["good", "watch", "bad"].map(k => `<span class="count ${k}" title="${TONE_WORDS[k]}">${v.filter(x => toneOf(t, x) === k).length}</span>`).join("");
+  return card("How each area is going", `<p>${status("good", TONE_WORDS.good)} ${status("watch", TONE_WORDS.watch)} ${status("bad", TONE_WORDS.bad)}</p><p>Bars show averages out of 4. The three small numbers count the ratings of each color. Only questions with both ratings count.</p>${(t.sections || []).map(x => { const mine = pairs.filter(p => p.item.section === x.id);
+    return `<h3>${esc(x.name)} <span class="quiet">${count(mine.length, "pair")}</span></h3>${[low, high].map(id => { const v = mine.map(p => p.points[id]), m = mean(v); return `<div class="barline four tone-${toneOf(t, m)}"><span>${esc(sides.find(y => y.id === id).label)}</span><span class="track" aria-hidden="true"><i style="width:${(m || 0) * 25}%"></i></span><strong>${one(m)}</strong><span class="counts">${counts(v)}</span></div>`; }).join("")}`; }).join("")}`);
+}
+const planNote = c => (c.plan?.saved ? `${esc(c.plan.status)}${c.plan.due ? `, look again ${esc(niceDate(c.plan.due))}` : ""}` : "");
+function roster(kit, all, role) {
+  const t = kit.template, sides = sidesOf(kit), { value: high, minus: low } = t.comparison.direction, chip = v => `<span class="chip ${toneOf(t, v)}">${one(v)}</span>`, ask = kit.demo?.message, helper = canRelease(kit, role);
+  return card("Everyone", `<p>Averages are only a quick look. Open a person to see what is behind them.</p><ul class="results">${all.map(({ c, r }) => { const avg = id => mean(r.rows.map(x => x.points[id]).filter(v => v !== null)), out = r.excluded.map(x => x.perspective);
+    return `<li class="person">${face(nameOf(kit, c))}<div><strong>${esc(nameOf(kit, c))}</strong><br><span class="quiet">${c.details.map(esc).join(". ")}</span><br>${r.lead ? status(urgent(r.lead), esc(reasonText(r.lead))) : r.urgent.length ? status("bad", "A critical answer already needs review") : status("none", "Waiting")}</div>
+      <div>${[low, high].map(id => `${chip(avg(id))} ${esc(sides.find(x => x.id === id).label)}`).join("<br>")}</div>
+      <div>${r.coverage.paired} of ${r.coverage.eligible} questions paired<br>${out.length === 0 ? "Both forms sent" : out.length === 2 ? "Neither form sent" : `Only this is sent: ${esc(sides.find(x => !out.includes(x.id)).label.toLowerCase())}`}<br>Plan: ${planNote(c) || (r.lead ? "not saved yet" : "not yet")}</div>
+      <div class="moves">${btn("Open", "open-person", c.id)}${helper && out.includes(low) ? btn("Start the observation", "start-form", `${c.id}:${low}`) : ""}${helper && ask && out.includes(ask.side) ? btn("Ask for the form", "ask-person", c.id) : ""}</div></li>`; }).join("")}</ul>`);
+}
+
+// ---------- Overview: who to talk to first, then the numbers ----------
+
 export function queueView(ctx) {
-  const { kit } = ctx, t = kit.template, all = program(kit).map(c => ({ c, r: resultOf(kit, c) })), cover = programCoverage(all.map(x => x.r));
-  const order = byUrgency(orderOf(t)), ready = all.filter(x => x.r.lead).sort((a, b) => order(a.r.lead, b.r.lead) || all.indexOf(a) - all.indexOf(b));
-  const waiting = all.filter(x => x.r.status === "waiting"), sides = sidesOf(kit), report = (t.reports || []).find(r => r.type === "work-queue");
-  const pairs = all.reduce((n, x) => n + x.r.coverage.paired, 0), possible = all.reduce((n, x) => n + x.r.coverage.eligible, 0);
+  const { kit, state } = ctx, t = kit.template, every = allOf(kit), all = shownIn(kit, every);
+  if (!every.length) return card("Nobody to list yet", "<p>People appear here once their forms are in.</p>", "chosen");
+  const order = byUrgency(orderOf(t)), ready = all.filter(x => x.r.lead).sort((a, b) => order(a.r.lead, b.r.lead) || all.indexOf(a) - all.indexOf(b)), sides = sidesOf(kit), report = (t.reports || []).find(r => r.type === "work-queue");
+  const waiting = all.filter(x => x.r.status === "waiting"), pairs = all.reduce((n, x) => n + x.r.coverage.paired, 0), possible = all.reduce((n, x) => n + x.r.coverage.eligible, 0);
   const cardCount = q => q.count ?? (q.from.tier ? ready.filter(x => x.r.lead.tier === q.from.tier).length : all.filter(x => x.c.submissions.find(s => s.perspective === q.from.perspective)?.state === q.from.state).length);
-  if (!all.length) return card("Nobody to list yet", "<p>People appear here once their forms are in.</p>", "chosen");
-  return `<div class="grid">${card("", `<p class="number">${cover.paired} of ${cover.total}</p><p>${esc(t.terms?.subjects || "people")} paired: both forms are in</p>`)}
-      ${card("", `<p class="number">${pairs} of ${possible}</p><p>questions paired. One pair doesn't mean everything is covered.</p>`)}
-      ${card("", `<p class="number">${ready.filter(x => x.r.lead.tier === 1).length}</p><p>need a review right away</p>`)}</div>
-    <section class="card chosen"><h2>Talk to these people, in this order</h2><ol class="queue">${ready.map(({ c, r }) => `<li><button type="button" class="line" data-act="person" data-arg="${esc(c.id)}"><strong>${esc(nameOf(kit, c))}</strong><span>${esc(`${r.lead.id} ${r.lead.item.title || r.lead.item.text}`)}</span>${status(urgent(r.lead), esc(reasonText(r.lead)))}</button></li>`).join("")}</ol></section>
-    <h2 class="big">Not ready to compare</h2><div class="grid">${waiting.map(({ c, r }) => card(esc(nameOf(kit, c)), r.excluded.map(x => `<p>${esc(sides.find(s => s.id === x.perspective).label)}: ${x.reason.toLowerCase()}</p>`).join("") + (r.urgent.length ? `<p>${status("bad", "A critical answer already needs review")}</p>` : ""))).join("")}</div>
-    ${report && kit.demo?.queue ? `<h2 class="big">Your open tasks</h2><div class="grid">${report.cards.map(name => { const q = kit.demo.queue.find(x => x.card === name); return q ? `<div class="card tight"><span class="number">${cardCount(q)}</span><span>${esc(name)}</span></div>` : ""; }).join("")}</div>` : ""}`;
+  return `${kit.demo?.tour && !ctx.tour() ? `<section class="card split"><span><strong>New here?</strong> A guided tour follows one person's story in ${kit.demo.tour.length} short steps. Nothing you do in it is kept.</span>${btn("Start the tour", "tour-go", 0)}</section>` : ""}
+    ${placeRow(kit)}
+    <section class="card chosen"><h2>Talk to these people, in this order</h2><ol class="queue">${ready.map(({ c, r }) => `<li><button type="button" class="line" data-act="person" data-arg="${esc(c.id)}"><strong>${esc(nameOf(kit, c))}</strong><span>${esc(`${r.lead.id} ${r.lead.item.title || r.lead.item.text}`)} <em class="soft">${sides.map(x => `${esc(x.label)} ${r.lead.answers[x.id] ?? "–"}`).join(", ")}</em></span>${status(urgent(r.lead), esc(reasonText(r.lead)))}</button></li>`).join("")}</ol>${ready.length ? "" : "<p>Nobody here needs a talk yet.</p>"}</section>
+    ${numberCards(kit, all)}<p>${pairs} of ${possible} questions paired. One pair doesn't mean everything is covered.</p>
+    ${areaBars(kit, all)}${roster(kit, all, state.role)}${kit.ui.askingOpen ? askCard(ctx) : ""}
+    ${waiting.length ? `<h2 class="big">Not ready to compare</h2><div class="grid">${waiting.map(({ c, r }) => card(esc(nameOf(kit, c)), r.excluded.map(x => `<p>${esc(sides.find(s => s.id === x.perspective).label)}: ${x.reason.toLowerCase()}</p>`).join("") + (r.urgent.length ? `<p>${status("bad", "A critical answer already needs review")}</p>` : ""))).join("")}</div>` : ""}
+    ${report && kit.demo?.queue && !kit.ui.place ? `<h2 class="big">Your open tasks</h2><div class="grid">${report.cards.map(name => { const q = kit.demo.queue.find(x => x.card === name); return q ? `<div class="card tight"><span class="number">${cardCount(q)}</span><span>${esc(name)}</span></div>` : ""; }).join("")}</div>` : ""}
+    ${kit.changedAny?.() && !ctx.tour() ? row(btn("Put this sample back to how it started", "reset-sample")) : ""}`;
 }
 
 export function firstInList(kit) {
@@ -52,7 +92,7 @@ export function firstInList(kit) {
 // ---------- Two views side by side ----------
 
 function chosenSubject(ctx) {
-  const { kit, state } = ctx, open = subjects(kit).filter(c => !onlyReleased(kit, state.role) || c.released);
+  const { kit, state } = ctx, own = ownOnly(kit, state.role), open = subjects(kit).filter(c => (!own || c.id === own || c.id === "live") && (!onlyReleased(kit, state.role) || c.released));
   return { open, c: open.find(c => c.id === kit.ui.person) || open[0] };
 }
 const picker = (kit, open, c) => pickList("person", "Person", open.map(x => [x.id, nameOf(kit, x)]), c.id, "person");
@@ -70,10 +110,12 @@ export function compareView(ctx) {
     return `<div><span class="soft">${esc(s.label)}</span><strong class="huge">${raw === null ? "–" : esc(raw)}</strong><span>${raw === null ? "No answer" : esc(o?.label)}</span>${sel.item.anchors?.[raw] ? `<small>${esc(sel.item.anchors[raw])}</small>` : ""}<p><strong>${esc(s.evidencePrompt || "Note")}:</strong> ${notes(id) ? esc(notes(id)) : "No note given."}</p></div>`; };
   const pick = (id, words) => { const x = r.rows.find(y => y.id === id); return option(esc(`${id} ${x.item.title || x.item.text}`), words, "item", id, x === sel); };
   const higher = sel.gap ? `${esc(sides.find(s => s.id === (sel.gap > 0 ? value : minus)).label)} is ${points(Math.abs(sel.gap))} higher.` : sel.gap === 0 ? "Both gave the same rating." : "There is no number to compare on one side, so PACT shows no gap.";
+  const differ = r.rows.filter(x => x.gap).length, strip = id => { const v = r.rows.map(x => x.points[id]); return `<div><p><strong>${esc(sides.find(x => x.id === id).label)}</strong> ${["good", "watch", "bad"].map(k => status(k, `${v.filter(p => toneOf(t, p) === k).length} ${TONE_WORDS[k].toLowerCase()}`)).join(" ")}</p>${tiles(t, r.rows.map(x => x.item), Object.fromEntries(r.rows.map(x => [x.id, x.raw[id] ?? undefined])), "item", sel.id)}</div>`; };
+  const every = `<details class="card"><summary><span class="title">Every question, area by area</span></summary>${(t.sections || [{ id: undefined, name: "" }]).map(q => { const mine = r.rows.filter(x => x.item.section === q.id); return mine.length ? `<h3>${esc(q.name)}</h3>${mine.map(x => `<details class="each"><summary><span class="title">${esc(`${x.id} ${x.item.title || x.item.text}`)}${x.item.critical ? " (critical)" : ""}</span>${[value, minus].map(id => `<span class="chip ${toneOf(t, x.points[id])}">${esc(x.raw[id] ?? "–")}</span>`).join("")}<span>${x.gap === null ? "No gap" : `Gap ${x.gap > 0 ? "+" : ""}${x.gap}`}</span></summary><p>${esc(x.item.text)}</p>${[value, minus].map(id => `<p><strong>${esc(sides.find(y => y.id === id).label)}:</strong> ${esc(c.submissions.find(y => y.perspective === id)?.evidence?.[x.id] || "No note given.")}</p>`).join("")}</details>`).join("")}` : ""; }).join("")}<p class="quiet">The gap is ${esc(sides.find(x => x.id === value).label.toLowerCase())} minus ${esc(sides.find(x => x.id === minus).label.toLowerCase())}.</p></details>`;
   return `<div class="split">${picker(kit, open, c)}<div>${c.released ? status("good", "Released. Both sides can see this.") : status("watch", "Not released. The two sides can't see each other's answers.")}
       ${canRelease(kit, state.role) ? row(btn(c.released ? "Take the release back" : "Release to both sides", "release", c.id, { main: !c.released })) : ""}</div></div>
     ${r.status === "waiting" ? card("Waiting for both sides", r.excluded.map(x => `<p>${esc(sides.find(s => s.id === x.perspective).label)}: ${x.reason.toLowerCase()}</p>`).join("") + (r.urgent.length ? `<p>${status("bad", "A critical answer already needs review")}</p>` : "<p>PACT doesn't show a half-finished comparison.</p>"), "chosen")
-    : `<div class="two even"><section><h2>Talk about these, in this order</h2><div class="options">${flagged.slice(0, kit.ui.more ? undefined : 6).map(f => pick(f.id, status(urgent(f), esc(reasonText(f))))).join("") || quiet("Nothing needs a discussion.")}</div>
+    : `${c.details ? quiet(`${c.details.map(esc).join(". ")}. ${esc(niceDate(c.date))}`) : ""}${card("All answers at a glance", `${strip(value)}${strip(minus)}<p><strong>${count(differ, "difference")}</strong> across ${r.coverage.paired} questions with both ratings. Tap a tile to read both sides.</p>`)}<div class="two even"><section><h2>Talk about these, in this order</h2><div class="options">${flagged.slice(0, kit.ui.more ? undefined : 6).map(f => pick(f.id, status(urgent(f), esc(reasonText(f))))).join("") || quiet("Nothing needs a discussion.")}</div>
         ${flagged.length > 6 ? btn(kit.ui.more ? "Show fewer" : `Show ${flagged.length - 6} more`, "more") : ""}
         ${extra.length ? `<h2 class="gap">Also always listed</h2><div class="options">${extra.map(id => { const x = r.rows.find(y => y.id === id); return pick(id, [...x.findings.filter(f => f.finding !== "aligned").map(f => esc(upper(f.finding))), ...(x.supportRequests.length ? ["Asked for help"] : [])].join(". ")); }).join("")}</div>` : ""}
         <details class="card gap"><summary><span class="title">${count(rest.length, "question")} with nothing to discuss</span></summary><div class="options">${rest.map(x => pick(x.id, x.findings.map(f => esc(upper(f.finding))).join(", ") || "No finding")).join("")}</div></details></section>
@@ -82,8 +124,8 @@ export function compareView(ctx) {
         <h3>Why it is ${entry ? "on the list" : "here"}</h3>${list([...(entry ? entry.reasons.map(x => esc(upper(x.why))) : []), ...sel.findings.map(f => esc(upper(f.finding)) + (f.autoAssign === false ? ". Recommended, not assigned" : "")), ...sel.responses.map(x => `${esc(sides.find(s => s.id === x.perspective).label)}: ${esc(x.response)}`)])}
         ${sel.supportRequests.map(q => `<h3>Request for help</h3><p>${esc(upper(q.type))}: ${esc(q.issue || "No details yet")} ${status("watch", esc(upper(q.status || "received")))}</p>`).join("")}
         <p class="soft">Both ratings stay as given. PACT never blends them into one.</p>
-        <p><a class="button" href="${ctx.link("discover", "coaching")}">Open the coaching page</a></p>${entry && mayOpen(kit, state.role, "setup") ? `<p><a class="button" href="${ctx.link("discover", "setup")}">Change what comes first</a></p>` : ""}</section></div>
-      <p class="note">Coverage: ${r.coverage.paired} of ${r.coverage.eligible} questions have a rating from both sides.</p>`}`;
+        <p><a class="button" href="${ctx.link("discover", "coaching")}">Open the coaching plan</a></p>${entry && mayOpen(kit, state.role, "setup") ? `<p><a class="button" href="${ctx.link("discover", "setup")}">Change what comes first</a></p>` : ""}</section></div>
+      ${every}<p class="note">Coverage: ${r.coverage.paired} of ${r.coverage.eligible} questions have a rating from both sides.</p>`}`;
 }
 
 // ---------- Coaching ----------
@@ -93,16 +135,28 @@ export function coachingView(ctx) {
   if (!c) return notReleased;
   const module = (t.modules || []).find(m => m.id.startsWith("coaching") && m.settings), r = resultOf(kit, c), sides = sidesOf(kit), set = module?.settings || {};
   if (r.status === "waiting") return `${picker(kit, open, c)}${card("Coaching starts when both forms are in", "<p>Nothing to talk about yet.</p>", "chosen")}`;
-  const talk = ((kit.ui.talk ||= {})[c.id] ||= { ...(kit.demo?.coaching?.[c.id] || {}), factors: [], ending: "" }), lead = r.lead;
+  const talk = ((kit.ui.talk ||= {})[c.id] ||= { ...(kit.demo?.coaching?.[c.id] || {}), factors: [], ending: "" }), lead = r.lead, plan = planOf(kit, c), names = kit.demo?.summary, writes = canRelease(kit, state.role) || sides.some(s => s.role === state.role);
   const endings = [["agree", "We talked, and we agree"], ...(set.acknowledgment?.allowContinuedDisagreement ? [["differ", "We talked, and we still see it differently"]] : []), ["later", "We haven't talked yet"]];
+  const wrap = s => { const w = c.submissions.find(x => x.perspective === s.id)?.summary, n = names?.[s.id]; return !n || !w ? "" : card(`From the form: ${esc(s.label.toLowerCase())}`, `<dl>${["keep", "first", "talk"].map(k => `<div><dt>${esc(n[k])}</dt><dd>${esc(w[n[k]] || "Nothing written")}</dd></div>`).join("")}</dl>`); };
+  const lock = { readonly: !writes };
   return `${picker(kit, open, c)}
-    <section class="card chosen"><h2>${lead ? esc(`Start with ${lead.id} ${lead.item.title || lead.item.text}`) : "Nothing needs a discussion"}</h2>${lead ? `<p>${sides.map(s => `${esc(s.label)}: <strong>${lead.answers[s.id] ?? "no number"}</strong>`).join(". ")}. ${esc(reasonText(lead))}.</p>` : ""}<p>These ratings are kept as given, whatever you decide here.</p></section>
-    <div class="grid wide">${sides.map(s => { const mine = state.role === "owner" || state.role === s.role;
+    <div class="grid wide">${card(lead ? esc(`Start with ${lead.id} ${lead.item.title || lead.item.text}`) : "Nothing needs a discussion", `${lead ? `<p>${sides.map(s => `${esc(s.label)}: <strong>${lead.answers[s.id] ?? "no number"}</strong>`).join(". ")}. ${esc(reasonText(lead))}.</p>` : ""}<p>These ratings are kept as given, whatever you decide here.</p>`)}${sides.map(wrap).join("")}</div>
+    <section class="card chosen"><h2>${plan.saved ? "Your saved plan" : "A plan to start from"}</h2><p>${plan.saved ? "Change anything, then save again." : "PACT filled this in from the forms. Change anything you like, then save it."}</p>
+      <div class="pairs">${text("plan-step", "One step you both agree on", plan.step, "plan-field", "step", { long: true, ...lock })}${text("plan-proof", "How you will know it worked", plan.proof, "plan-field", "proof", { long: true, ...lock })}${text("plan-owner", "Who does it", plan.owner, "plan-field", "owner", lock)}${dateIn("plan-due", "Look again on", plan.due, "plan-field", "due", !writes)}</div>
+      ${text("plan-result", "What the next visit showed. Leave it empty until then.", plan.result, "plan-field", "result", { long: true, ...lock })}
+      <h3>Where is it now?</h3>${row(...PLAN_STATES.map(([id, label]) => btn(label, "plan-state", id, { on: plan.status === id })))}<p role="status">${plan.miss ? status("watch", plan.miss) : plan.status === "Step done" ? status("watch", "Done, but not proven. It takes a new visit to see if it worked.") : plan.status === "Proven" ? status("good", "A new visit showed that it worked.") : ""}</p>
+      ${writes ? row(btn("Save the plan", "plan-save", "", { main: true })) : quiet("You can read this plan, but not change it.")}${plan.saved ? `<p>${status("good", "Saved")}</p>` : ""}</section>
+    <h2 class="big">For the talk itself</h2><div class="grid wide">${sides.map(s => { const mine = state.role === "owner" || state.role === s.role;
       return card(`Comments: ${esc(t.organization.roles.find(x => x.id === s.role)?.label || s.label)}`, text(`talk-${s.id}`, mine ? "Only this person writes here" : "You can read this, not change it", talk[s.id], "talk", s.id, { long: true, readonly: !mine })); }).join("")}
       ${set.guidedQuestions ? card("Questions to ask each other", list(set.guidedQuestions.map(esc), "spaced")) : ""}
       ${set.contributingFactors ? card("What might explain it", `<div class="options">${set.contributingFactors.map(x => btn(esc(x), "factor", x, { on: talk.factors.includes(x), cls: "full" })).join("")}</div>`) : ""}
-      ${card("The plan you share", text("talk-step", "Next step you both agree on", talk.step, "talk", "step", { long: true }) + (t.actions?.owners?.length ? pickList("talk-owner", "Who does it", [["", "Choose one"], ...t.actions.owners.map(o => [o, o])], talk.owner || "", "talk", "owner") : "") + text("talk-due", "By when", talk.due, "talk", "due"))}
       ${card("How did it end?", `<div class="options">${endings.map(([id, label]) => btn(label, "ending", id, { on: talk.ending === id, cls: "full" })).join("")}</div>${talk.ending === "differ" ? `<p>${status("good", "Recorded")} The talk happened. The disagreement stays on file, and nobody has to change a rating.</p>` : ""}`)}</div>`;
+}
+// A finished step and a proven result are two different things, so they are two different states.
+const PLAN_STATES = [["Planned", "Planned"], ["Started", "Started"], ["Step done", "Step done"], ["Proven", "Proven at a new visit"], ["Needs another visit", "Needs another visit"]];
+export function planOf(kit, c) {
+  const { minus } = kit.template.comparison.direction, n = kit.demo?.summary?.[minus], w = c.submissions.find(x => x.perspective === minus)?.summary || {};
+  return (c.plan ||= { step: (n && w[n.step]) || "", proof: (n && w[n.proof]) || "", owner: c.name || "", due: (n && isDate(w[n.due]) && w[n.due]) || "", result: "", status: "Planned", saved: false });
 }
 
 // ---------- History ----------
@@ -126,11 +180,14 @@ export function totalsView(ctx) {
   const groupsBy = key => suppress([...new Set(all.map(x => x.c.groups[key]))].sort().map(label => { const g = all.filter(x => x.c.groups[key] === label); return { id: label, label, count: g.length, paired: g.filter(x => x.r.lead).length, first: g.filter(x => x.r.lead?.tier === 1).length }; }), min);
   const keys = Object.keys(all[0]?.c.groups || {}), key = kit.ui.by || keys[0];
   if (!all.length) return card("No totals yet", "<p>Totals appear once forms are in.</p>", "chosen");
-  const g = groupsBy(key);
+  const g = groupsBy(key), seen = shownIn(kit, all), rule = kit.demo?.views?.roles.find(x => x.role === ctx.state.role), place = placeKey(kit);
+  const byPlace = suppress([...new Set(all.map(x => x.c.groups[place]))].sort().map(label => { const mine = all.filter(x => x.c.groups[place] === label), n = numbers(t, mine, sidesOf(kit)); return { id: label, label, count: mine.length, n, saved: mine.filter(x => x.c.plan?.saved).length, needed: mine.filter(x => x.r.lead && !x.c.plan?.saved).length }; }), min);
   return `<section class="card chosen"><h2>The whole program</h2><p class="number">${cover.paired} of ${cover.total}</p><p>${esc(t.terms?.subjects || "people")} paired. ${ready.reduce((n, x) => n + x.r.coverage.paired, 0)} of ${all.reduce((n, x) => n + x.r.coverage.eligible, 0)} questions paired.</p></section>
+    ${place ? card(`Each ${esc(place)}`, `<ul class="results">${byPlace.groups.map(x => (x.hidden ? `<li><strong>${esc(x.label)}</strong>: hidden, because the group is too small</li>` : `<li class="place"><strong>${esc(x.label)}</strong><span>${status(x.n.paired === x.n.total ? "good" : "watch", `${x.n.paired} of ${x.n.total} paired`)}</span><span><span class="chip ${toneOf(t, x.n.average)}">${one(x.n.average)}</span> average, ${x.n.ratings} ratings</span><span>${status(x.n.urgent ? "bad" : "good", x.n.urgent ? `${x.n.urgent} need a review` : "No critical reviews")}</span><span>${status(x.needed ? "watch" : "good", `${count(x.saved, "plan")} saved, ${x.needed} still needed`)}</span></li>`)).join("")}</ul>`) : ""}
+    ${placeRow(kit)}${numberCards(kit, seen)}${areaBars(kit, seen)}
     ${card("What leads each conversation", tiers.map(x => { const n = ready.filter(y => y.r.lead.tier === x.tier).length; return bar(esc(upper(x.label || describe(x.when))), n, { max: ready.length, shown: String(n) }); }).join(""))}
     ${card("By group", `${row(...keys.map(k => btn(esc(upper(k)), "by", k, { on: k === key })))}<ul class="results">${g.groups.map(x => `<li><strong>${esc(x.label)}</strong>: ${x.hidden ? "hidden, because the group is too small" : `${x.paired} of ${x.count} paired, ${x.first} need a review right away`}</li>`).join("")}</ul><p class="quiet">Groups under ${min} people are hidden. When one is hidden, the next smallest is hidden too, so nobody can work it out.</p>`)}
-    ${card("Names", "<p>Totals come first. Opening a person's page needs permission, and that permission isn't decided yet.</p>")}`;
+    ${rule?.withPermission ? card("Names", `<p>Totals come first. Seeing one person's page needs permission from the project owner.</p>${row(btn(kit.ui.permission ? "Take the permission away" : "Pretend the owner said yes", "permission", "", { main: !kit.ui.permission }))}`) + (kit.ui.permission ? roster(kit, seen, ctx.state.role) : "") : ctx.state.role === "owner" ? roster(kit, seen, "owner") : ""}`;
 }
 
 // ---------- Setup: change what leads, and see the effect first ----------
@@ -149,7 +206,15 @@ export function setupView(ctx) {
     ${card("Every rule, in plain words", list(kit.template.rules.map(r => esc(r.explain)), "spaced"))}`;
 }
 
+const goTo = (ctx, id, view) => { Object.assign(ctx.kit.ui, { person: id, item: null, more: false, form: null }); ctx.open("discover", view); return "top"; };
 export const compareActs = {
+  "open-person": (ctx, id) => goTo(ctx, id, "compare"),
+  place(ctx, v) { ctx.kit.ui.place = v; },
+  permission(ctx) { ctx.kit.ui.permission = !ctx.kit.ui.permission; },
+  "start-form"(ctx, arg) { const [id, key] = arg.split(":"); Object.assign(ctx.kit.ui, { person: id, form: key }); ctx.state.role = sidesOf(ctx.kit).find(s => s.id === key).role; ctx.open("collect", "forms"); return "top"; },
+  "ask-person"(ctx, id) { Object.assign(ctx.kit.ui, { person: id, askingOpen: true }); return "ask"; },
+  "plan-state"(ctx, v) { const p = planOf(ctx.kit, chosenSubject(ctx).c); p.miss = ""; if (v === "Proven" && !p.result.trim()) { p.miss = "First write what the next visit showed. Finishing the step isn't proof."; return; } p.status = v; p.saved = false; },
+  "plan-save"(ctx) { const p = planOf(ctx.kit, chosenSubject(ctx).c); p.miss = ["step", "proof", "owner", "due"].some(k => !p[k].trim()) ? "Fill in the step, the proof, who does it and the date first." : ""; if (!p.miss) p.saved = true; },
   person(ctx, id) { Object.assign(ctx.kit.ui, { person: id, item: null, more: false }); ctx.open("discover", "compare"); return "top"; },
   item(ctx, id) { ctx.kit.ui.item = id; return "detail"; },
   more(ctx) { ctx.kit.ui.more = !ctx.kit.ui.more; },
@@ -167,6 +232,6 @@ export const compareActs = {
   "order-reset"(ctx) { const { kit } = ctx; kit.template = { ...kit.template, rules: kit.pristine }; kit.pristine = null; kit.ui.order = null; },
 };
 export const compareInputs = {
-  person(ctx, _, v) { Object.assign(ctx.kit.ui, { person: v, item: null, more: false }); return "draw"; },
+  "plan-field"(ctx, k, v) { const p = planOf(ctx.kit, chosenSubject(ctx).c); p[k] = v; p.saved = false; },
   talk(ctx, key, v) { ctx.kit.ui.talk[chosenSubject(ctx).c.id][key] = v; },
 };

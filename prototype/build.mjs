@@ -5,6 +5,7 @@
 // Stops with an error if a self-test case fails or a topic word is found in prototype/src.
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { runTests } from "./tests/run.js";
 
@@ -42,6 +43,27 @@ function materialFor(folder, demo) {
     : Array.isArray(v) ? v.map(resolve) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v;
   return resolve(json(join(HERE, "content", folder + ".json")) || {});
 }
+// Gives each demo subject a made-up name, a date, notes and a wrap-up. The ratings always come from kits/.
+function addPeople(collections, d, template) {
+  if (!d.people) return;
+  const critical = template.items.filter(i => i.critical).map(i => i.id);
+  const later = (date, days) => new Date(Date.parse(date + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+  for (const c of collections) {
+    const p = d.people[c.id];
+    if (!p) continue;
+    c.groups = Object.fromEntries(Object.entries(c.groups).map(([k, v]) => [k, d.places[v] || v]));
+    Object.assign(c, { name: p.name, date: p.date, details: Object.values(c.groups), observer: d.cast.manager });
+    for (const s of c.submissions) {
+      const answers = s.answers || {}, side = s.perspective, sent = s.state === "submitted";
+      s.evidence = Object.fromEntries(Object.entries(p.notes).filter(([id]) => answers[id]).map(([id, n]) => [id, n[side]]));
+      if (side === template.comparison.direction.minus) for (const [id, text] of Object.entries(d.everyLow)) if (answers[id] === "1") s.evidence[id] ||= text;
+      if (!sent) continue;
+      const urgent = critical.some(id => answers[id] === "1"), names = d.summary[side];
+      const wrap = { ...p.wrap, due: later(p.date, urgent ? 1 : 14), talk: side === template.comparison.direction.minus ? (urgent ? d.talk.urgent : d.talk.normal) : d.talk.self };
+      s.summary = Object.fromEntries(Object.entries(names).map(([k, label]) => [label, wrap[k]]));
+    }
+  }
+}
 // Answers written as "everyone said this, except here" become full answers.
 const spread = (template, r) => ({ ...r, answers: Object.fromEntries(template.items.map(i => [i.id, r.except?.[i.id] ?? r.base])) });
 
@@ -55,7 +77,7 @@ const kits = folders.map(d => {
   const regression = existsSync(at("regression")) ? readdirSync(at("regression")).filter(f => f.endsWith(".json")).map(f => json(at("regression/" + f))) : [];
   const demoText = materialFor(d, demo);
   const collections = [demo, ...regression].flatMap(x => collectionsFrom(x, template));
-  for (const c of collections) for (const s of c.submissions) s.evidence = { ...s.evidence, ...demoText.evidence?.[c.id]?.[s.perspective] };
+  addPeople(collections, demoText, template);
   if (demoText.responses) demoText.responses = demoText.responses.map(r => spread(template, r));
   if (demoText.sharedOnly) demoText.sharedOnly.earlier = spread(template, demoText.sharedOnly.earlier);
   return {
@@ -94,10 +116,19 @@ const ran = results.filter(r => !r.skip), failed = ran.filter(r => !r.pass);
 
 // ---------- 4. One self-contained page ----------
 
-const script = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
   `(() => {\n${text(join(HERE, dir, f))
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
-    .replace(/^export (function|const) (\w+)/gm, (_, kind, name) => (kind === "function" ? `window.PACT.${name} = ${name};\nfunction ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`).join("\n");
+    .replace(/^export (function|const) (\w+)/gm, (_, kind, name) => (kind === "function" ? `window.PACT.${name} = ${name};\nfunction ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
+const script = pieces.join("\n");
+// The page joins every file into one. Run the self-test again on the joined code, so a joining mistake can't hide.
+if (tested) {
+  const box = { window: { PACT: {} }, location: { href: "" }, console, structuredClone };
+  box.kits = JSON.stringify(kits);
+  const again = vm.runInNewContext(`${pieces.slice(0, -1).join("\n")}\nwindow.PACT.runTests(JSON.parse(kits))`, box);
+  for (const r of again) if (!r.pass) failed.push({ ...r, group: `Joined page, ${r.group}` });
+  if (again.length !== results.length) failed.push({ group: "Joined page", name: "Same number of checks", got: String(again.length), want: String(results.length) });
+}
 const inline = s => s.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
 const page = text(join(HERE, "src/index.html"))
   .replace("/*STYLE*/", () => text(join(HERE, "src/style.css")))

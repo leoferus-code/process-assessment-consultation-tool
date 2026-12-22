@@ -2,6 +2,14 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: the full instructor demo
+- Ricardo's instructor demo now replaces the old instructor sample, with all of its functions. A checklist shows where each one is.
+- The people, places and stories are made up. The original wording stays private.
+- Changes to this sample are kept in your browser. One button puts it back to how it started.
+- Added a hidden panel that shows or hides any sample.
+- Trying the real page found a mistake that broke typing in forms. It was fixed, and the build now checks for it.
+- All 256 checks pass. The first-time owner test is on hold.
+
 ## December 21, 2026: always a next step
 - Ricardo asked how anyone would know what to do next on a page that only shows information.
 - Every page now says what to do there, and has one "Next" button that leads through the whole project.

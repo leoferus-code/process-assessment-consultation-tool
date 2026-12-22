@@ -4,7 +4,8 @@
 // This file may name example items. The application code in prototype/src may not.
 import { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion, byUrgency, scoreOne, officialOf, levelRule, levelOf, questionsFor, runBrief, changeCard, sampleChange, validateTemplate } from "../src/logic.js";
 import { formsOf, formScreen, collectHome, collectActs, collectInputs } from "../src/collect.js";
-import { queueView, compareView, setupView, totalsView, compareActs } from "../src/compare.js";
+import { keeper } from "../src/keep.js";
+import { queueView, compareView, coachingView, setupView, totalsView, compareActs, compareInputs, numbers, mayOpen, subjects } from "../src/compare.js";
 import { resultsView, reviewView, themesView, ownView, dashboardView, groupReport, resultActs } from "../src/results.js";
 import { waysView, surveyView, applyChange, buildActs } from "../src/build-screens.js";
 import { whatIsSent, aiView, aiActs } from "../src/ai.js";
@@ -227,7 +228,7 @@ export function runTests(kits) {
   // ---- 7. Scores: the example's own list of scoring tests ----
   const words = html => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   const fresh = k => { const c = JSON.parse(JSON.stringify(k)); c.ui = {}; c.demo ||= {}; return c; };
-  const ctxFor = (k, role = "owner") => ({ kit: k, state: { role }, samples: kits, common: { helper: { requests: [{ id: "note", ask: "", setting: "intro", text: "Hello.", does: "" }, { id: "safe", ask: "", setting: "minGroup", text: "", does: "" }, { id: "no", ask: "", setting: null, text: "", does: "" }] }, file: { text: "Discuss.", good: "", bad: "" }, addon: { id: "chart", name: "Chart", version: "1.0.0", bars: [["a", 1]], needs: [], may: [], mayNot: [], tests: [] } }, link: () => "#", open() {} });
+  const ctxFor = (k, role = "owner") => ({ kit: k, state: { role }, samples: kits, tour: () => false, draw() {}, leave() {}, common: { helper: { requests: [{ id: "note", ask: "", setting: "intro", text: "Hello.", does: "" }, { id: "safe", ask: "", setting: "minGroup", text: "", does: "" }, { id: "no", ask: "", setting: null, text: "", does: "" }] }, file: { text: "Discuss.", good: "", bad: "" }, addon: { id: "chart", name: "Chart", version: "1.0.0", bars: [["a", 1]], needs: [], may: [], mayNot: [], tests: [] } }, link: () => "#", open() {} });
   const scored = kits.find(k => k.docs.expected?.includes("## The 14 scoring tests"));
   if (scored) guard("Scores", () => {
     group = "Scores and score levels";
@@ -320,7 +321,7 @@ export function runTests(kits) {
 
     // Fill in both forms the way a person would.
     const as = role => { c.state.role = role; }, [first, second] = formsOf(k);
-    collectHome(c); as(second.role); check("The second form waits for the first", collectHome(c).includes(`data-act="form-open" data-arg="${second.key}"`), false);
+    k.ui.person = "live"; collectHome(c); as(second.role); check("The second form waits for the first", collectHome(c).includes(`data-act="form-open" data-arg="${second.key}"`), false);
     collectActs["form-open"](c, first.key); collectInputs["form-scope"](c, "", "shop"); collectActs["form-demo"](c); collectActs["form-send"](c);
     check("Sent, and hidden from the other side", [k.live.submissions.length, canOpen(k.template, k.live, { role: second.role, as: "form" }, first.key)], [1, false]);
     collectActs["form-open"](c, second.key); const start = words(formScreen(c)); check("The second person sees the same scope, and what was left out", [/Shop only/.test(start), /4 questions are left out/.test(start), /14 questions\./.test(start)], [true, true, true]);
@@ -369,7 +370,7 @@ export function runTests(kits) {
     })(), [false, false]);
     const k = fresh(kit), c = k.collections.find(x => x.id === "I1"), note = "Picked up the meter";
     c.released = true;
-    check("One person's released result needs the names switch", [sent(k, {}).includes("Coaches"), sent(k, { comments: true }).includes(note), sent(k, { names: true }).includes("Instructor 1"), sent(k).includes(note)], [false, false, true, true]);
+    check("One person's released result needs the names switch", [sent(k, {}).includes("Coaches"), sent(k, { comments: true }).includes(note), sent(k, { names: true }).includes(c.name), sent(k).includes(note)], [false, false, true, true]);
     check("Levels with too few people are left out", whatIsSent(k).filter(([a]) => a.startsWith("Starts with")).map(([, v]) => v), ["7 people"]);
     if (scored) check("A group of one is left out, a group of three is in", [/Advisor"|Group: Advisor/.test(sent(scored)), /Group: Technician/.test(sent(scored))], [false, true]);
     if (open) check("Comments go only when switched on", [sent(open, {}).includes("ask anything"), sent(open).includes("ask anything")], [false, true]);
@@ -401,6 +402,43 @@ export function runTests(kits) {
     const two = pages.filter(p => !/survey|results|dashboard|themes|own/.test(p)), [seen, back] = walk(two);
     check("Following Next goes through a whole project, then around again", [seen, back], [["build/about", "collect/forms", "discover/queue", "discover/compare", "discover/coaching", "act/plan", "act/outcome"], "collect/forms"]);
     check("Next never sends someone to a page they can't open", [two, ["build/ways", "collect/forms"], ["build/ways", "collect/forms", "discover/leaders"]].flatMap(open => [...pages, "build/about", "collect/about", "discover/about", "act/about"].map(p => nextStep(p, open).key).filter(k => !open.includes(k) && k !== "ai/connect")), []);
+  });
+
+  // ---- 15. Named people: the full coaching sample ----
+  group = "Named people, forms and plans";
+  if (kit.demo?.people) guard("People", () => {
+    const k = fresh(kit), was = JSON.parse(JSON.stringify(k)), c = ctxFor(k), at = id => k.collections.find(x => x.id === id), res = id => compare(k.template, at(id)), page = v => words(v(c));
+    const all = k.collections.filter(x => x.details).map(x => ({ c: x, r: compare(k.template, x) })), n = numbers(k.template, all, k.template.organization.perspectives);
+    check("Every subject has a name, a date and two places to group by", all.every(x => x.c.name && /^2026-12-\d\d$/.test(x.c.date) && Object.keys(x.c.groups).length === 2), true);
+    check("The overview numbers", [n.paired, n.total, n.pairs, n.urgent, n.critical], [9, 12, 156, 7, 11]);
+    check("Every question has a prompt for each side, and every note belongs to an answer", [k.template.items.every(i => k.demo.prompts[i.id]?.observer && k.demo.prompts[i.id]?.self), all.every(x => x.c.submissions.every(s => Object.keys(s.evidence || {}).every(id => s.answers[id])))], [true, true]);
+    k.ui.place = all[0].c.groups.location; const some = page(queueView); check("One place at a time", [some.includes(all[0].c.name), some.includes(at("I2").name)], [true, false]); k.ui.place = "";
+
+    // Reopen, change and send a finished form.
+    c.state.role = "manager"; k.ui.person = "I1"; at("I1").released = true;
+    collectActs["form-open"](c, "observer"); check("A sent form opens for reading only", [/only for reading/.test(page(formScreen)), /<input type="radio"[^>]*disabled/.test(formScreen(c))], [true, true]);
+    collectActs["form-reopen"](c, "observer"); check("Reopening makes it a draft, takes back the release and stops the comparison", [at("I1").submissions.find(x => x.perspective === "observer").state, at("I1").released, res("I1").status], ["draft", false, "waiting"]);
+    collectInputs["form-answer"](c, "3.3", "4"); collectActs["form-go"](c, 99); collectActs["form-send"](c); check("A changed rating needs a note if it had none; this one had one, so it sends", [res("I1").status, res("I1").rows.find(x => x.id === "3.3").gap], ["compared", 0]);
+    k.ui.form = null; k.ui.person = "I12"; check("Someone with nothing sent can be asked for the form", /Ask for this form/.test(page(collectHome)), true);
+    collectActs["form-open"](c, "observer"); collectInputs["form-answer"](c, "1.1", "3"); check("A new draft shows at once in the overview, but is never compared", [at("I12").submissions.find(x => x.perspective === "observer").state, res("I12").coverage.paired], ["draft", 0]); k.ui.form = null;
+
+    // The plan.
+    k.ui.person = "I5"; coachingView(c); const plan = at("I5").plan; check("The plan starts from the form", [plan.step, plan.proof].map(x => x.length > 10), [true, true]);
+    compareActs["plan-state"](c, "Proven"); check("\"Proven\" needs what a new visit showed", [plan.status, Boolean(plan.miss)], ["Planned", true]);
+    compareInputs["plan-field"](c, "result", "Every station was checked"); compareActs["plan-state"](c, "Proven"); compareInputs["plan-field"](c, "due", ""); compareActs["plan-save"](c); check("A plan with an empty box isn't saved", plan.saved, false);
+    compareInputs["plan-field"](c, "due", "2027-01-14"); compareActs["plan-save"](c); check("Saved, and it shows in the overview", [plan.saved, /Plan: Proven, look again January 14, 2027/.test(page(queueView))], [true, true]);
+
+    // Who may see what.
+    for (const role of ["senior-manager", "director"]) { c.state.role = role; check(`${role}: totals without names until the owner allows it`, [mayOpen(k, role, "queue"), page(totalsView).includes(at("I5").name)], [false, false]); }
+    compareActs.permission(c); check("With permission, names can be opened", [mayOpen(k, "director", "compare"), page(totalsView).includes(at("I5").name)], [true, true]); compareActs.permission(c);
+    c.state.role = "instructor"; at("I2").released = true; k.ui.person = "I2"; check("The person being rated never sees someone else's page", page(compareView).includes("Nothing is released to you yet"), true);
+    collectHome(c); check("...or someone else's forms", k.ui.person, "I1");
+
+    // Practice copies.
+    keeper(k, was); c.state.role = "manager"; const mine = JSON.stringify(k.collections); k.practice(); check("A tour starts from the original sample", JSON.stringify(k.collections) === JSON.stringify(was.collections), true);
+    k.collections[0].plan = { step: "x" }; k.stopPractice(); check("Leaving it brings back your own work, exactly", JSON.stringify(k.collections) === mine, true);
+    k.reset(); check("Resetting puts the sample back", k.changedAny(), false);
+    check("The tour's steps all point at real pages and people", k.demo.tour.every(s => k.template.organization.roles.some(x => x.id === s.role) && (!s.person || at(s.person)) && (!s.item || k.template.items.some(x => x.id === s.item))), true);
   });
   return results;
 }

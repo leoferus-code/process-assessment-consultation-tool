@@ -19,7 +19,7 @@ export function whatIsSent(kit, { comments = false, names = false } = {}) {
     const released = subjects(kit).filter(c => c.released);
     for (const c of released) {
       const r = compare(t, c); if (!r.lead) continue;
-      if (names) out.push([c.details ? `${upper(t.terms?.subject || "person")} ${c.label.replace(/^\D+/, "")}` : c.subject, `${r.lead.item.title || r.lead.item.text}: ${reasonText(r.lead)}`]);
+      if (names) out.push([c.name || (c.details ? `${upper(t.terms?.subject || "person")} ${c.label}` : c.subject), `${r.lead.item.title || r.lead.item.text}: ${reasonText(r.lead)}`]);
       if (comments && (names || released.length >= min)) for (const s of c.submissions) if (s.evidence?.[r.lead.id]) out.push(["Comment", s.evidence[r.lead.id]]);
     }
   }

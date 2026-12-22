@@ -21,7 +21,7 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 234 checks pass.
+   - A self-test page. All 256 checks pass.
    - Outlines of the written specifications.
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
@@ -43,15 +43,17 @@
 
 13. **A next step on every page.** Each page says what to do there, and has one button to the next page.
 
+14. **The full instructor demo is inside PACT.** An overview, forms for each person, color tiles, a coaching plan and a guided tour, with made-up people.
+
 ## Next step
-**The first-time owner test, then Wave D.**
-- Someone who has never seen PACT tries two small tasks.
+**Wave D.**
+- The first-time owner test is on hold, because nobody outside can test yet.
 - Wave D is the last part of Phase 1: one review pack for Ricardo, with every decision and a new estimate.
 - Still no real building, sign-in or deployment.
 - Phase 1 ends with Ricardo's review.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Choose someone who has never seen PACT, and run the first-time owner test with them.
-- Look at the Setup and AI pages, then say go for Wave D.
+- Look at the new instructor sample, then say go for Wave D.
+- Later: choose someone for the first-time owner test.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.
