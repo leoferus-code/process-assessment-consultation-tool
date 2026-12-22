@@ -123,7 +123,7 @@ function reviewFrom(md) {
     if (lines.some(l => /^- /.test(l))) { const at = lines.findIndex(l => /^- /.test(l)); return `<p>${safe(lines.slice(0, at).join(" "))}</p><ul>${lines.slice(at).map(l => `<li>${safe(l.slice(2))}</li>`).join("")}</ul>`; }
     return `<p>${safe(lines.join(" "))}</p>`; }).join("");
   const [head, ...rest] = md.split(/\n## /), sections = rest.map(s => { const at = s.indexOf("\n"), [intro, ...parts] = s.slice(at).split(/\n### /); return { title: s.slice(0, at), html: html(intro), decisions: parts.map(d => { const n = d.indexOf("\n"), [, no, title] = d.slice(0, n).match(/^Decision (\d+): (.+)$/); return { no: Number(no), title, html: html(d.slice(n)) }; }) }; });
-  return { intro: html(head.replace(/^# .+\n/, "")), sections };
+  return { approved: head.includes("**Approved by "), intro: html(head.replace(/^# .+\n/, "")), sections };
 }
 
 // ---------- 4. One self-contained page ----------

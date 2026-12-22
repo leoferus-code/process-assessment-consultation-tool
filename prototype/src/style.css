@@ -57,6 +57,8 @@ summary .title{flex:1 1 220px}
 #message{border:1px solid var(--attention);border-radius:20px;padding:16px 24px;color:var(--attention)}
 .options{display:flex;flex-direction:column;gap:12px;margin:16px 0}
 .option{display:flex;flex-direction:column;gap:6px;width:100%;padding:18px 22px;font:inherit;text-align:left;cursor:pointer}.option:hover{border-color:var(--blue)}.option .title{font-size:20px}
+.option.many{flex-direction:row;align-items:center;gap:16px}.many>span:last-child{display:flex;flex-direction:column;gap:6px}
+.box{flex:none;display:grid;place-items:center;width:28px;height:28px;border:2px solid #5C7FB5;border-radius:7px;font:700 19px/1 var(--body)}.picked .box{background:var(--blue);border-color:var(--blue);color:#03101F}
 .button.full{padding:10px 20px}
 .two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}.two h1{margin-bottom:10px}.two .moves{margin-top:24px}
 .field{font-size:17px;color:var(--text);margin:16px 0;gap:8px}

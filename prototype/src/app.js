@@ -144,7 +144,7 @@ function home() {
       ${topicNote(t)}
       <p class="moves"><a class="button main" href="#/new/about" data-do="new">Start from scratch</a><a class="button" href="${link("build")}">Look around this sample</a></p>
     </header>${cascade()}</div>
-    ${hidden.size ? "" : `<section class="card split"><span><strong>Phase 1 is ready for your review.</strong> ${reviewLine(example.review)}</span><a class="button" href="${link("review")}">Open the review</a></section>`}
+    ${hidden.size ? "" : `<section class="card split"><span><strong>${example.review.approved ? "Phase 1 is approved." : "Phase 1 is ready for your review."}</strong> ${reviewLine(example.review)}</span><a class="button" href="${link("review")}">Open the review</a></section>`}
     <h2 class="big">Start a project</h2>
     <a class="card chosen first" href="#/new/about" data-do="new"><span class="title">Start from scratch</span><span>Any subject. Five short questions. It starts empty: no roles, no scores and no borrowed words.</span><span class="button main">${typed() && !draft.kit ? "Continue" : "Start"}</span></a>
     <p class="moves"><button type="button" class="button" data-do="load">Load a saved project</button><input type="file" id="file" accept=".json,application/json" hidden aria-label="Load a saved project"></p>

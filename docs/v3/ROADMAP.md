@@ -53,7 +53,7 @@ flowchart LR
    - a recommendation with no source is flagged
 10. Capture the Training demo's differing priority logic as regression cases. **Done 2026-12-19** in `kits/training-department/regression/`. The single rule is decided (D22, option A).
 
-**Gate.** Ricardo reviews the prototype and the specifications, then approves the module list, hosting targets and AI integrations. All later phases are re-estimated.
+**Gate: passed on December 21, 2026.** Ricardo approved all eight decisions (D30 to D37), including the module list, hosting order, AI order and technology. One item is carried forward: the first-time owner test (package 5) must be done before Phase 3 begins.
 
 **Depends on.** Nothing outstanding. The demo files arrived on 2026-12-19.
 
@@ -84,11 +84,15 @@ flowchart LR
 
 **Gate.** Every VMPI score matches the baseline exactly. The word check passes. The onboarding example runs. A broken template is refused clearly.
 
-**Depends on.** D10 (names), and D12 (language and hosting choice, confirmed in Phase 1).
+**Depends on.** D10 (names), and D34 (technology, settled). It also needs access to the private repository for the VMPI match.
+
+**Added at the Phase 1 gate:** choose the sign-in library first. Build the five neutral template additions (D36) and the same-answer privacy rule (D35).
 
 ---
 
 ## Phase 3: Build, collect and explore
+
+**Before it starts:** the first-time owner test from Phase 1 must be done (D37).
 
 **Goal.** An owner can build, publish and collect without code. Comparisons work.
 
@@ -163,7 +167,7 @@ Packages 10 and 11 add a rough 4 to 8 agent days (judgment, not measured), mostl
 
 ## Estimates (not validated)
 
-**New estimate, December 21, 2026:** Phase 1 took a little over 2 hours on the clock, against a guess of 3.5 to 6 days. The new figures for Phases 2 to 5 are in `docs/v3/phase-1/GATE-REVIEW.md`: about 27 to 65 agent hours, plus about 14 hours of Ricardo's time. They wait for his approval at the gate. The older figures below are kept for history.
+**New estimate, December 21, 2026:** Phase 1 took a little over 2 hours on the clock, against a guess of 3.5 to 6 days. The new figures for Phases 2 to 5 are in `docs/v3/phase-1/GATE-REVIEW.md`: about 27 to 65 agent hours, plus about 14 hours of Ricardo's time. They are judgment, not measured. The older figures below are kept for history.
 
 **v1 and v2 preliminary estimate,** in agent working days:
 - Phase 1: 1 to 2

@@ -83,6 +83,36 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+### Phase 1 gate, December 21, 2026
+
+Ricardo: "Yes to all eight decisions." Each was approved as recommended in `docs/v3/phase-1/GATE-REVIEW.md`, where the reasons are.
+
+**D30. The prototype's screens are the plan for the real product.** They include the Home cascade, the plain-word help and the Next step on every page. Small changes stay open until Phase 3.
+
+**D31. First version: everything in the prototype except AI.**
+- In: forms, scores, comparison, coaching, overview and totals, themes, dashboard questions, action plan, requests, starting from a survey, and uploading questions.
+- Later: AI, attachments, scheduled email reports, and a public add-on catalog.
+
+**D32. Hosting order: a cloud account first, then a client's own server.** Copies Ricardo hosts use the cloud version.
+- Real clients use Cloudflare's paid plan, from 5 US dollars a month for each account. The free database gives errors once it passes a daily limit (since September 1, 2026).
+- Before hosting anyone's data: a written agreement, checked by a lawyer (D26).
+
+**D33. AI order: none until Phase 4.** Then AI inside PACT, with Claude first and room for others. Connecting to a client's own AI app comes after the first real pilot. **This changes the order in D29,** which had it right after.
+
+**D34. Technology. This settles D12.** TypeScript for the code, React for the screens, Cloudflare Workers with D1 as the first host, and the same program on Node.js with SQLite for a client's own server. File storage (R2) waits until attachments are needed. Sign-in uses a proven library, never our own. Comparison: `docs/v3/phase-1/SPEC-hosting-and-updates.md`, section 7.
+
+**D35. Six privacy rules.**
+1. The person who releases results can see both forms once both are sent.
+2. Reopening a form takes the release back.
+3. Themes show "5 or more people", or the project's own minimum, never the exact number.
+4. An AI gets one person's result only when names are switched on, and only after release.
+5. A project's official result may go to an AI, because it stands for the whole place.
+6. When everyone in a group gives the same answer, it shows only if the group is at least twice the smallest size. New: to be built and tested in Phase 2.
+
+**D36. Five neutral additions to the shared template shape.** What each role may see, as data; a label for each priority level; one shape for sample data; what each task-list card counts; and a welcome note. They follow modularity rule 5: built in Phase 2, and tested against every kit. `kits/` has not changed yet.
+
+**D37. Phase 2 can start before the first-time owner test.** The test must be done before Phase 3 begins. Risk, raised once: confusing wording found late costs more to change.
+
 **D29. Clients bring their own AI, through two doors.**
 - Decided 2026-12-22. Ricardo: "I want it to be possible for the client to provide API or subscription based access to their preferred AI platform for dashboard and/or any data analysis work that would benefit from AI." He approved the design below ("Add it to both").
 - **Door 1, AI inside PACT.** The client adds an API key, or points PACT at a model on their own server. Built first, in Phase 4.
@@ -157,7 +187,7 @@ The original wording of each is kept below for the record.
 
 ## Open
 
-None, as of 2026-12-19.
+None, as of 2026-12-21.
 
 ## Recommendations as originally written (approved)
 

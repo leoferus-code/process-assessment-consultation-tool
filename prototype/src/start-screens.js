@@ -18,8 +18,10 @@ const field = (id, label, value, hint, long) => `<label class="field" for="${id}
   ? `<textarea id="${id}" rows="3" placeholder="${esc(hint)}">${esc(value)}</textarea>` : `<input id="${id}" value="${esc(value)}" placeholder="${esc(hint)}" autocomplete="off">`}</label>`;
 const fields = (key, values, label, hints = []) => values.map((v, i) => field(`${key}-${i}`, `${label} ${i + 1}`, v, hints[i])).join("");
 const adder = (key, label) => `<p><button type="button" class="button" data-add="${key}">+ ${label}</button></p>`;
-const options = (a, key) => `<div class="options">${CHOICES[key].map(([id, title, more]) => {
+// "after" takes any number of answers, so its choices are real checkboxes. The others take one.
+const options = (a, key) => `<div class="options" ${key === "after" ? 'role="group" aria-label="Choose all that apply"' : ""}>${CHOICES[key].map(([id, title, more]) => {
   const on = key === "after" ? a.after.includes(id) : a[key] === id;
+  if (key === "after") return `<button type="button" class="card option many ${on ? "picked" : ""}" role="checkbox" aria-checked="${on}" data-pick="${key}:${id}"><span class="box" aria-hidden="true">${on ? "✓" : ""}</span><span><span class="title">${title}</span>${more ? `<span class="quiet">${more}</span>` : ""}</span></button>`;
   return `<button type="button" class="card option ${on ? "picked" : ""}" aria-pressed="${on}" data-pick="${key}:${id}"><span class="title">${on ? "✓ " : ""}${title}</span>${more ? `<span class="quiet">${more}</span>` : ""}</button>`;
 }).join("")}</div>${pickedVerbatim(a, key) ? field(`verbatim-${key}`, "The client's exact words", a.verbatim[key], "Type or paste them here", true) : ""}`;
 
@@ -50,7 +52,7 @@ const BODY = {
   questions: (a, hints, up) => ["What will you ask?", "One is enough to begin. You can skip this and come back.", (a.how === "mix"
     ? a.questions.map((q, i) => `<div class="block">${field(`questions-${i}`, `Question ${i + 1}`, q, hints.questions[i])}${kindPick(a, i)}</div>`).join("")
     : fields("questions", a.questions, "Question", hints.questions)) + adder("questions", "Add a question") + uploadCard(a, up)],
-  after: a => ["What should happen with the answers?", "Pick as many as you like.", options(a, "after")],
+  after: a => ["What should happen with the answers?", "Choose all that apply. They can all happen.", options(a, "after")],
 };
 
 export function soFar(a) {

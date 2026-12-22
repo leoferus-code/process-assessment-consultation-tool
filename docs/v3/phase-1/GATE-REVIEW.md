@@ -1,5 +1,7 @@
 # Phase 1 review
 
+**Approved by Ricardo on December 21, 2026: yes to all eight decisions.** They are recorded as D30 to D37 in the decision list. The text below is kept as he read it.
+
 For Ricardo. December 21, 2026. You can have this read aloud. You don't need any other document.
 
 ## The short version

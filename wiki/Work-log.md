@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: Phase 1 approved
+- Ricardo said yes to all eight decisions in the Phase 1 review. They are now in the decision list.
+- The first-time owner test moves to before Phase 3.
+
+## December 21, 2026: clearer multiple choice
+- In Start from scratch, the last question ("What should happen with the answers?") now shows a checkbox on every choice, so it is clear you can pick several or all of them.
+
 ## December 21, 2026: upload questions
 - Ricardo asked for a way to bring in questions he already has. It reads Word, Excel, CSV and text files, or a pasted list.
 - You check the list before anything is added. The file stays on your device.

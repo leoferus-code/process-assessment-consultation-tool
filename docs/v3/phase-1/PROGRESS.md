@@ -2,6 +2,14 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: Phase 1 approved, recorded by Claude Opus 5.6 in Claude Code
+
+- Ricardo: "Yes to all eight decisions." Recorded as D30 to D37 in `docs/v3/DECISIONS.md`, and in the roadmap.
+- The review page in the prototype now shows as approved.
+- **Carried forward:** the first-time owner test, before Phase 3 begins.
+- **Next:** merge `phase-1-prototype` into `main`, only with Ricardo's separate yes. Then Phase 2, on his go.
+- **Blocked:** Phase 2 needs access to the private repository.
+
 ## December 21, 2026: upload questions, by Claude Opus 5.6 in Claude Code
 
 **Asked by Ricardo,** for step 3 of "Start from scratch".

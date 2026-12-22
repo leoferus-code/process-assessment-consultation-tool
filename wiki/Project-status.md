@@ -4,7 +4,7 @@
 
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
-- **Phase 1 is well under way.** All four waves are built, and it waits for Ricardo's review. One part, a test with a first-time person, is on hold.
+- **Phase 1 is finished.** **Ricardo approved Phase 1 on December 21, 2026.** One part, a test with a first-time person, is on hold until before Phase 3.
 - **The real tool does not exist yet.** Phase 1 makes a clickable prototype and written specifications only.
 - **Every decision is made.** None are open (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
@@ -26,6 +26,7 @@
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
    - Questions can be uploaded from Word, Excel, CSV or text, or pasted.
+   - The last question has checkboxes, so you can pick several answers or all of them.
    - A project can be saved as a file and loaded again. The prototype itself keeps nothing.
 
 10. **Phase 1, Wave B: working screens in every step.**
@@ -49,15 +50,16 @@
 15. **Phase 1, Wave D: the review pack.** Eight decisions, each with a recommendation, a 10-minute tour and a new estimate.
 
 ## Next step
-**Ricardo's review of Phase 1.**
-- The review is linked at the top of the prototype's Home page. It can be read aloud.
-- After his answers, Phase 1 is merged into main, and Phase 2 can start when he says go.
-- The first-time owner test is on hold, because nobody outside can test yet.
+**Phase 2: the foundation.** Real sign-in, real data, and scores that match the original VMPI tool exactly.
+- It starts when Ricardo says go.
+- It needs access to the private repository.
+- The first-time owner test must be done before Phase 3.
 - Still no real building, sign-in or deployment.
 - Phase 1 ends with Ricardo's review.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Answer the eight decisions in the Phase 1 review.
+- Say yes to merging Phase 1 into main.
+- Say go for Phase 2, and give access to the private repository.
 - Later: choose someone for the first-time owner test.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

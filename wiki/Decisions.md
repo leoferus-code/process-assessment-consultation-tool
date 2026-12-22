@@ -2,7 +2,7 @@
 
 Ricardo makes every decision. The full record, with his words, is in `docs/v3/DECISIONS.md`.
 
-**Open decisions:** none, as of December 22, 2026.
+**Open decisions:** none, as of December 21, 2026, after the Phase 1 review.
 
 ## The main decisions, in plain words
 - **D1. Version 3 replaces the earlier plans.** Older plans are kept for the record.
@@ -22,3 +22,14 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 - **D27. Public code, private client material.** Client names, client documents and the original VMPI copy are kept in a separate private repository, and were erased from the public history. See [Public and private](Public-and-private).
 - **D28. Client builds always go in the private repository.** This is a standing rule for every client, checked automatically.
 - **D29. Clients bring their own AI.** They can add an API key, or connect the AI app they already pay for. PACT still does all the math, and private answers stay private.
+
+## Decided at the Phase 1 review
+Ricardo said yes to all eight.
+- **D30. The prototype's screens are the plan** for the real product.
+- **D31. The first version has everything in the prototype except AI.**
+- **D32. Copies run in a cloud account first,** then on a client's own server. Real clients use the paid plan, from 5 dollars a month.
+- **D33. No AI until Phase 4.** Claude comes first, with room for others.
+- **D34. The technology is chosen:** TypeScript, React and Cloudflare. The same program also runs on a client's own server.
+- **D35. Six privacy rules,** including a new one for groups where everyone gives the same answer.
+- **D36. Five small additions to the shared template,** built in Phase 2.
+- **D37. Phase 2 can start before the outside test,** but the test comes before Phase 3.
