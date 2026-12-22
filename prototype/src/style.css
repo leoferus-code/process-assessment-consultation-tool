@@ -65,6 +65,9 @@ summary .title{flex:1 1 220px}
 dl{margin:0 0 16px}dl div{padding:10px 0;border-top:1px solid rgba(169,189,221,.3)}dt{font-size:15px;color:var(--quiet)}.chosen dt,.chosen dd.quiet{color:#C6D5EC}dd{margin:0}
 blockquote{margin:0 0 12px;padding-left:16px;border-left:3px solid var(--line);white-space:pre-wrap}
 
+/* Plain help on every page */
+.help{border-left:4px solid var(--blue);padding:4px 0 4px 18px}.help summary{gap:4px 14px}.help summary::before{display:none}.help .more{color:var(--link);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}.help dt{font-size:18px;font-weight:700;color:var(--text)}.help dl{margin-top:8px}
+
 /* Screens inside each step */
 h3{font:600 20px/1.25 var(--head);margin:18px 0 8px}section>h2:first-child{margin-bottom:12px}.gap{margin-top:20px}.soft{color:#DCEBFF}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

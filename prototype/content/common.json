@@ -1,15 +1,74 @@
 {
   "note": "Canned text for the simulated helper, GitHub edit and add-on. No AI runs.",
-  "helper": { "ask": "Make the start of the form friendlier.", "setting": "Welcome note", "text": "Thank you for taking part. Answer from your own experience. There are no wrong answers.", "why": "People answer more openly when the first line says what is expected." },
-  "file": { "setting": "Note on every report", "text": "For discussion only. Not a performance review." },
+  "helper": {
+    "setting": "Welcome note",
+    "requests": [
+      {
+        "id": "friendly",
+        "ask": "Make the start of the form friendlier.",
+        "setting": "intro",
+        "text": "Thank you for taking part. Answer from your own experience. There are no wrong answers.",
+        "does": "Adds this welcome note at the start of every form."
+      },
+      {
+        "id": "safer",
+        "ask": "I'm worried people won't be honest. Can you help?",
+        "setting": "minGroup",
+        "text": "People are more honest when they can't be picked out. I suggest waiting for one more person before showing a group's results.",
+        "does": "Raises the number of people needed by one."
+      },
+      {
+        "id": "names",
+        "ask": "Show me who gave each answer.",
+        "setting": null,
+        "text": "I can't do that. PACT keeps small groups hidden, and no request to an AI can change it.",
+        "does": "Nothing. This shows where the helper has to stop."
+      }
+    ]
+  },
+  "file": {
+    "setting": "Note on every report",
+    "text": "For discussion only. Not a performance review.",
+    "good": "Adds one line to the bottom of every report.",
+    "bad": "Adds a setting and a rule that PACT has never heard of."
+  },
   "addon": {
-    "id": "waiting-time-chart", "name": "Waiting-time chart", "version": "1.2.0",
+    "id": "waiting-time-chart",
+    "name": "Waiting-time chart",
+    "version": "1.2.0",
     "does": "Groups open items by how long they have waited.",
-    "needs": ["Action records with a start date", "PACT 3.0 or later"],
-    "may": ["Read action titles and dates"],
-    "mayNot": ["Read answers, comments or names", "Change anything", "Send anything out"],
-    "tests": ["Runs on made-up data", "Shows an empty chart when there are no actions", "Hides nothing a reader needs without color", "Works with every sample project"],
+    "needs": [
+      "Action records with a start date",
+      "PACT 3.0 or later"
+    ],
+    "may": [
+      "Read action titles and dates"
+    ],
+    "mayNot": [
+      "Read answers, comments or names",
+      "Change anything",
+      "Send anything out"
+    ],
+    "tests": [
+      "Runs on made-up data",
+      "Shows an empty chart when there are no actions",
+      "Hides nothing a reader needs without color",
+      "Works with every sample project"
+    ],
     "undo": "One step. The chart goes away. Your answers, plans and reports stay.",
-    "bars": [["Under 1 day", 6], ["1 to 2 days", 3], ["Over 2 days", 2]]
+    "bars": [
+      [
+        "Under 1 day",
+        6
+      ],
+      [
+        "1 to 2 days",
+        3
+      ],
+      [
+        "Over 2 days",
+        2
+      ]
+    ]
   }
 }

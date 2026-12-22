@@ -1,5 +1,5 @@
 // Build: start from a survey you have, edit one project three ways, and approve an add-on.
-import { validateTemplate, groupMinimum, PRIVACY_FLOOR } from "./logic.js";
+import { validateTemplate, groupMinimum, suppress, PRIVACY_FLOOR } from "./logic.js";
 import { esc, list, count, card, quiet, btn, row, option, text, pickList, status, copyOf } from "./ui.js";
 import { formsOf } from "./collect.js";
 
@@ -35,7 +35,7 @@ export function surveyView(ctx) {
 // ---------- One project, three ways ----------
 
 // Every change is kept as its own record, whichever way it was made, and applied on top of the project.
-const WAYS = { wizard: "The wizard", helper: "The AI helper", file: "GitHub" };
+const WAYS = { wizard: "you, in the settings", helper: "the AI helper, with your yes", file: "an edit to the file" };
 export function applyChange(kit, change) {
   const t = copyOf(kit.template), c = change;
   if (c.setting === "minGroup") t.privacy = { ...t.privacy, minGroup: c.value };
@@ -49,19 +49,35 @@ export function applyChange(kit, change) {
 }
 const has = (kit, setting) => (kit.changes || []).find(c => c.setting === setting);
 
+// Made-up teams, to show what the number does before anyone relies on it. The real rule decides, not this screen.
+const TEAMS = [["Team A", 12], ["Team B", 6], ["Team C", 4], ["Team D", 2]].map(([label, n]) => ({ id: label, label, count: n }));
+function groupExample(min) {
+  const { groups } = suppress(TEAMS, min);
+  return `<ul class="results">${groups.map((g, i) => { const n = TEAMS[i].count; return `<li><strong>${g.label}</strong>, ${count(n, "person", "people")} answered: ${g.hidden ? status("none", "Hidden") : status("good", "Results shown")}${g.hidden && n >= min ? `<br><span class="quiet">Big enough, but hidden too. Otherwise you could subtract and work out the small team.</span>` : ""}</li>`; }).join("")}</ul>`;
+}
+
 export function waysView(ctx) {
-  const { kit, common } = ctx, t = kit.template, u = (kit.ui.ways ||= { problems: null }), min = groupMinimum(t), h = common.helper, f = common.file, intro = (t.content || []).find(c => c.type === "intro")?.text;
-  const done = Object.keys(WAYS).filter(w => (kit.changes || []).some(c => c.way === w)), blank = (t.scales || []).length === 1 && !t.scales[0].options.length;
-  const checks = [["wizard", "Smallest group shown", `${min} people`, has(kit, "minGroup") && t.privacy?.minGroup === has(kit, "minGroup").value], ["helper", h.setting, intro || "", intro && has(kit, "intro")?.value === intro], ["file", f.setting, t.identity.disclaimer, has(kit, "disclaimer")?.value === t.identity.disclaimer && has(kit, "disclaimer")]];
-  return `<p class="lead">Use whichever way suits you. All three change the same project, and nothing gets lost.</p>
-    <section class="card chosen"><h2>${done.length === 3 ? "✓ All three changes are still here" : `${done.length} of 3 ways tried`}</h2><ul class="results">${checks.map(([w, label, v, kept]) => `<li>${kept ? status("good", "Kept") : status("none", "Not changed yet")} ${WAYS[w]}: ${esc(label)}${kept ? `, "${esc(v)}"` : ""}</li>`).join("")}</ul></section>
+  const { kit, common } = ctx, t = kit.template, u = (kit.ui.ways ||= { ask: null, file: null, problems: [] }), min = groupMinimum(t), f = common.file, h = common.helper;
+  const changes = kit.changes || [], ways = Object.keys(WAYS).filter(w => changes.some(c => c.way === w)), blank = (t.scales || []).length === 1 && !t.scales[0].options.length;
+  const asked = h.requests.find(r => r.id === u.ask), added = asked && has(kit, asked.setting)?.request === asked.id;
+  return `<p class="lead">There are three ways to change a project. <strong>Most people only need the first one.</strong> Use any of them, in any order. Your changes add up.</p>
+    <section class="card chosen"><h2>${changes.length ? `${count(changes.length, "change")} so far` : "No changes yet"}</h2>${changes.length ? `<ul class="results">${changes.map(c => `<li>${status("good", "Kept")} ${esc(c.label)}. <span class="soft">Made by: ${WAYS[c.way]}</span></li>`).join("")}</ul>` : "<p>Try something below. Each change is listed here, with how it was made.</p>"}${ways.length === 3 ? "<p><strong>You used all three ways, and nothing was lost.</strong></p>" : ""}</section>
     <div class="grid wide">
-      ${card("1. The wizard", `<p>Click to change a setting.</p><h3>Smallest group shown</h3><p class="number">${min}</p>${row(btn("One fewer", "way-min", min - 1), btn("One more", "way-min", min + 1))}${quiet(`PACT never goes below ${PRIVACY_FLOOR}. Results and reports use this number right away.`)}
-        ${blank || has(kit, "ratings") ? `<h3>What the ratings mean</h3>${text("ratings", "One per line, lowest first", (t.scales[0].options || []).map(o => o.label).join("\n"), "way-ratings", "", { long: true, hint: "Never\nSometimes\nAlways" })}` : ""}`)}
-      ${card("2. The AI helper", `${quiet("Written in advance. No AI runs.")}<p><strong>You:</strong> ${esc(h.ask)}</p><p><strong>Helper:</strong> I can add this ${esc(h.setting.toLowerCase())}. ${esc(h.why)}</p><blockquote>${esc(h.text)}</blockquote>${has(kit, "intro") ? `<p>${status("good", "Added. It shows at the start of every form.")}</p>${row(btn("Take it out", "way-helper", "no"))}` : row(btn("Add it", "way-helper", "yes", { main: true }), btn("No thanks", "way-helper", "skip"))}${u.skipped && !has(kit, "intro") ? "<p>Nothing changed.</p>" : ""}`)}
-      ${card("3. GitHub", `<p>A developer edits the project's file. PACT checks it before using it.</p>${row(btn("Make a good edit", "way-file", "good", { main: true }), btn("Make an edit that breaks the rules", "way-file", "bad"))}
-        ${u.problems ? (u.problems.length ? `<p>${status("bad", "Refused. Your project didn't change.")}</p>${list(u.problems.map(esc))}` : `<p>${status("good", "Checked and accepted")}</p><p>${esc(f.setting)}: "${esc(f.text)}"</p>`) : ""}<details><summary>See the file</summary><pre tabindex="0">${esc(JSON.stringify(t, null, 2))}</pre></details>`)}</div>
-    ${card("Every change, and how it was made", (kit.changes || []).length ? `<ul class="results">${kit.changes.map(c => `<li><strong>${WAYS[c.way]}</strong>: ${esc(c.label)}</li>`).join("")}</ul>` : quiet("No changes yet."))}`;
+      ${card("1. Change a setting yourself", `<h3>How many people must answer before a group's results show?</h3><p class="number">${min} people</p>${row(btn("Fewer people", "way-min", min - 1), btn("More people", "way-min", min + 1))}
+        <p>This protects people. If only one person on a team answers, showing that team's result shows that person's answer.</p>
+        <h3>What ${min} does, with made-up teams</h3>${groupExample(min)}
+        <ul><li><strong>A low number, like 2:</strong> you see more groups, but it is easier to guess who said what.</li><li><strong>A higher number, like 5:</strong> people are better hidden, but you see fewer groups.</li><li><strong>Not sure?</strong> Use 5.</li></ul>${quiet(`PACT never goes below ${PRIVACY_FLOOR}.`)}
+        ${blank || has(kit, "ratings") ? `<h3>What do the ratings mean?</h3>${text("ratings", "Write one per line, lowest first", (t.scales[0].options || []).map(o => o.label).join("\n"), "way-ratings", "", { long: true, hint: "Never\nSometimes\nAlways" })}` : ""}`)}
+      ${card("2. Ask an AI helper", `<p>${status("watch", "Pretend for now.")} No AI runs in this demo. These requests and replies were written in advance.</p>
+        <p><strong>In the finished PACT,</strong> you would type what you want in your own words. An AI you choose would write a suggestion. Nothing changes until you say yes.</p>
+        <h3>Pick a request to see what happens</h3><div class="options">${h.requests.map(r => btn(`"${esc(r.ask)}"`, "way-ask", r.id, { on: u.ask === r.id, cls: "full" })).join("")}</div>
+        ${asked ? `<h3>The helper's reply</h3><blockquote>${esc(asked.text)}</blockquote><p><strong>If you say yes:</strong> ${esc(asked.does)}</p>${!asked.setting ? "" : added ? `<p>${status("good", "Done. It is in your list of changes.")}</p>${asked.setting === "intro" ? row(btn("Take it out", "way-helper", "undo")) : ""}` : row(btn("Yes, do it", "way-helper", "yes", { main: true }), btn("No thanks", "way-ask", ""))}` : ""}
+        <h3>What it can never do</h3>${list(["Change a score or anyone's answers", "Show a hidden group", "Send anything to anyone"])}${quiet("AI is optional. Everything in PACT works without it.")}`)}
+      ${card("3. Edit the project's file", `<p>${status("none", "For developers. You can skip this.")}</p><p>Your whole project is saved as one text file. A developer can open it on GitHub, a website for sharing files like this, and change it there.</p><p>A mistake in the file could break your project, so PACT checks every edit first. Try both kinds:</p>
+        <h3>An edit with no mistakes</h3><p>${esc(f.good)}</p>${row(btn("Try the correct edit", "way-file", "good"))}
+        <h3>An edit with mistakes</h3><p>${esc(f.bad)}</p>${row(btn("Try the broken edit", "way-file", "bad"))}
+        ${u.file === "good" ? `<p>${status("good", "Accepted.")} PACT found no mistakes, so the change was made. Every report now ends with: "${esc(f.text)}"</p>` : u.file === "bad" ? `<p>${status("bad", "Refused.")} Your project is exactly as it was. PACT found ${count(u.problems.length, "mistake")}:</p>${list(u.problems.map(esc))}` : ""}
+        <details><summary>See the file itself</summary><pre tabindex="0">${esc(JSON.stringify(t, null, 2))}</pre></details>`)}</div>`;
 }
 
 // ---------- An add-on, and the approval it needs ----------
@@ -82,13 +98,18 @@ export const buildActs = {
   "survey-done"(ctx) { const u = surveyState(ctx.kit); u.finished = Date.now() - u.began; return "top"; },
   "survey-again"(ctx) { ctx.kit.ui.survey = null; return "top"; },
   preview(ctx, key) { ctx.kit.ui.form = key; const f = formsOf(ctx.kit).find(x => x.key === key); if (f.perspective) ctx.state.role = f.role; ctx.open("collect", "forms"); return "top"; },
-  "way-min"(ctx, n) { n = Number(n); if (n >= PRIVACY_FLOOR && n <= 50) applyChange(ctx.kit, { way: "wizard", setting: "minGroup", value: n, label: `Smallest group shown is ${n}` }); },
-  "way-helper"(ctx, v) { const h = ctx.common.helper; ctx.kit.ui.ways.skipped = v === "skip"; if (v !== "skip") applyChange(ctx.kit, { way: "helper", setting: "intro", value: v === "yes" ? h.text : "", undo: v !== "yes", label: `${h.setting} added` }); },
+  "way-min"(ctx, n) { n = Number(n); if (n >= PRIVACY_FLOOR && n <= 50) applyChange(ctx.kit, { way: "wizard", setting: "minGroup", value: n, label: `Groups show once ${n} people answer` }); },
+  "way-ask"(ctx, id) { ctx.kit.ui.ways.ask = id === ctx.kit.ui.ways.ask ? null : id || null; },
+  "way-helper"(ctx, v) {
+    const { kit } = ctx, r = ctx.common.helper.requests.find(x => x.id === kit.ui.ways.ask), more = Math.min(50, groupMinimum(kit.template) + 1);
+    if (r.setting === "intro") applyChange(kit, { way: "helper", request: r.id, setting: "intro", value: v === "yes" ? r.text : "", undo: v !== "yes", label: "A welcome note starts every form" });
+    if (r.setting === "minGroup") applyChange(kit, { way: "helper", request: r.id, setting: "minGroup", value: more, label: `Groups show once ${more} people answer` });
+  },
   "way-file"(ctx, v) {
-    const f = ctx.common.file, edited = copyOf(ctx.kit.template);
+    const f = ctx.common.file, edited = copyOf(ctx.kit.template), u = ctx.kit.ui.ways;
     if (v === "bad") { edited.mySettings = { color: "red" }; edited.rules = [...(edited.rules || []), { id: "new-rule", kind: "magic" }]; } else edited.identity.disclaimer = f.text;
-    ctx.kit.ui.ways.problems = validateTemplate(edited);
-    if (!ctx.kit.ui.ways.problems.length) applyChange(ctx.kit, { way: "file", setting: "disclaimer", value: f.text, label: `${f.setting} added` });
+    u.file = v; u.problems = validateTemplate(edited);
+    if (!u.problems.length) applyChange(ctx.kit, { way: "file", setting: "disclaimer", value: f.text, label: "A note ends every report" });
   },
   addon(ctx, v) { const a = ctx.common.addon; ctx.kit.ui.addon = v; if (v !== "no") applyChange(ctx.kit, { way: "wizard", setting: "addon", id: a.id, value: v === "yes" ? a.version : "", undo: v !== "yes", label: `Add-on installed: ${a.name}` }); },
 };

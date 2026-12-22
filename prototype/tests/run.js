@@ -223,7 +223,7 @@ export function runTests(kits) {
   // ---- 7. Scores: the example's own list of scoring tests ----
   const words = html => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   const fresh = k => { const c = JSON.parse(JSON.stringify(k)); c.ui = {}; c.demo ||= {}; return c; };
-  const ctxFor = (k, role = "owner") => ({ kit: k, state: { role }, samples: kits, common: { helper: { ask: "", setting: "Welcome note", text: "Hello.", why: "" }, file: { setting: "Note", text: "Discuss." }, addon: { id: "chart", name: "Chart", version: "1.0.0", bars: [["a", 1]], needs: [], may: [], mayNot: [], tests: [] } }, link: () => "#", open() {} });
+  const ctxFor = (k, role = "owner") => ({ kit: k, state: { role }, samples: kits, common: { helper: { requests: [{ id: "note", ask: "", setting: "intro", text: "Hello.", does: "" }, { id: "safe", ask: "", setting: "minGroup", text: "", does: "" }, { id: "no", ask: "", setting: null, text: "", does: "" }] }, file: { text: "Discuss.", good: "", bad: "" }, addon: { id: "chart", name: "Chart", version: "1.0.0", bars: [["a", 1]], needs: [], may: [], mayNot: [], tests: [] } }, link: () => "#", open() {} });
   const scored = kits.find(k => k.docs.expected?.includes("## The 14 scoring tests"));
   if (scored) guard("Scores", () => {
     group = "Scores and score levels";
@@ -332,15 +332,21 @@ export function runTests(kits) {
   group = "One project, three ways";
   for (const src of kits) guard(src.template.identity.name, () => {
     const k = fresh(src), c = ctxFor(k), was = JSON.stringify(k.template); waysView(c);
-    buildActs["way-min"](c, 6); buildActs["way-helper"](c, "yes"); buildActs["way-file"](c, "good"); buildActs.addon(c, "yes"); const t3 = k.template;
+    buildActs["way-min"](c, 6); buildActs["way-ask"](c, "note"); buildActs["way-helper"](c, "yes"); buildActs["way-file"](c, "good"); buildActs.addon(c, "yes"); const t3 = k.template;
     check(`${src.template.identity.name}: all changes are kept, and the file is still sound`, [t3.privacy.minGroup, t3.content.at(-1).text, t3.identity.disclaimer, t3.modules.at(-1).id, validateTemplate(t3)], [6, "Hello.", "Discuss.", "chart", []]);
     buildActs["way-file"](c, "bad"); check(`${src.template.identity.name}: a bad edit is refused and changes nothing`, [k.template === t3, k.ui.ways.problems.length > 1], [true, true]);
     buildActs.addon(c, "remove"); check(`${src.template.identity.name}: removing the add-on undoes it`, (k.template.modules || []).some(m => m.id === "chart"), false);
     check(`${src.template.identity.name}: the sample itself is sound`, validateTemplate(JSON.parse(was)), []);
   });
+  guard("Plain words", () => {
+    const k = fresh(open || kits[0]), c = ctxFor(k), at = n => { buildActs["way-min"](c, n); return words(waysView(c)).match(/Team [A-D] , \d+ (?:person|people) answered: . (?:Hidden|Results shown)/g).map(x => /shown/.test(x)); };
+    waysView(c); check("The example teams follow the real rule: at 2, 3, 5 and 7 people", [at(2), at(3), at(5), at(7)], [[true, true, true, true], [true, true, false, false], [true, true, false, false], [true, false, false, false]]);
+    buildActs["way-ask"](c, "no"); check("A request the helper must refuse offers no yes", /data-act="way-helper"/.test(waysView(c)), false);
+    buildActs["way-ask"](c, "safe"); const before = k.template.privacy.minGroup; check("The helper only suggests. Nothing changes before a yes", k.template.privacy.minGroup, before); buildActs["way-helper"](c, "yes"); check("After a yes, the change is made and recorded", [k.template.privacy.minGroup, k.changes.at(-1).way], [before + 1, "helper"]);
+  });
   guard("Saved files", () => {
     const k = { template: toTemplate({ ...blankAnswers(), topic: "A", who: "anon", how: "scale", questions: ["One?"] }, "my-a"), ui: {}, demo: {} }, c = ctxFor(k);
-    buildActs["way-min"](c, 4); waysView(c); buildActs["way-helper"](c, "yes"); buildActs["way-file"](c, "good"); buildActs.addon(c, "yes"); applyChange(k, { way: "wizard", setting: "ratings", value: [{ value: "1", label: "Never" }, { value: "2", label: "Always" }], label: "" });
+    buildActs["way-min"](c, 4); waysView(c); buildActs["way-ask"](c, "note"); buildActs["way-helper"](c, "yes"); buildActs["way-file"](c, "good"); buildActs.addon(c, "yes"); applyChange(k, { way: "wizard", setting: "ratings", value: [{ value: "1", label: "Never" }, { value: "2", label: "Always" }], label: "" });
     const back = readFile(JSON.stringify(k.template)), again = { template: toTemplate(back.answers, "my-a") }; for (const x of back.changes) applyChange(again, x);
     const sorted = o => JSON.stringify(o, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
     check("A saved project with every setting changed loads back the same", sorted(again.template) === sorted(k.template), true);

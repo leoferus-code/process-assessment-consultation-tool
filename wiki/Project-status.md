@@ -21,7 +21,7 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 207 checks pass.
+   - A self-test page. All 211 checks pass.
    - Outlines of the written specifications.
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
@@ -33,6 +33,8 @@
    - **Discover:** who to talk to first, two views side by side, coaching, history, totals, a dashboard, and themes from comments.
    - **Act:** one plan from four sources, and an honest look at whether it helped.
    - The five review tests from the VMPI review can be tried in order.
+
+11. **Plain words on every page.** Each page says what it is for and explains its own words. This came from Ricardo's first review.
 
 ## Next step
 **Phase 1, Wave C: setup, connecting your own AI, and the first-time owner test.**

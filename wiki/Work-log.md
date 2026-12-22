@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: clearer for everyone
+- Ricardo tried Wave B and found three cards confusing. They were rewritten in plain words.
+- Added "New project" to the project menu.
+- Every page now says what it is for, and explains its own words.
+- New rule from Ricardo: people with no technical background will use PACT, so every choice must say what it does before you pick it.
+- Ricardo confirmed that saving a project as a file works.
+
 ## December 21, 2026: Phase 1, Wave B
 - Built working screens for Build, Collect, Discover and Act, all on made-up data.
 - You can fill in both sides of a form yourself, then see them compared.

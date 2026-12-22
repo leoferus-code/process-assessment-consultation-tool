@@ -2,6 +2,29 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: Ricardo's first review of Wave B, by Claude Opus 5.6 in Claude Code
+
+**His feedback**
+- The project menu needs a "New project" choice.
+- "Smallest group shown", the AI helper card, and "Make a good edit" were not clear.
+- **Standing rule from him:** lay people will use PACT. Before someone picks an option, the screen must say what it does, and how it differs from the others.
+
+**Done**
+- "+ New project" is in the project menu. Half-typed answers are kept.
+- The page is now called "Change this project". It says most people only need the first way.
+- The group setting asks a plain question, and shows made-up teams changing between shown and hidden. The real rule decides which.
+- The AI card says it is pretend, how the finished one would work, and what it can never do. It has three sample requests. One is refused on purpose.
+- The file card is marked "For developers. You can skip this." Each button says what it will do first.
+- Every page now says what it is for, with a "What do the words mean?" list. The words live in `prototype/src/help.js`.
+
+**Check results:** self-test 211 of 211; privacy (patterns only) and modularity all clear. 44 tabs clicked through at 390 and at 1280 wide, with the word lists open.
+
+**Confirmed by Ricardo:** "Save as a file" works in his browser. The file he saved loads back correctly.
+
+**Still not tested:** a real phone, a screen reader, and whether a lay person finds the new wording clear. The first-time owner test (C2) should check that.
+
+**Next:** Wave C, on Ricardo's go.
+
 ## December 21, 2026: Wave B, by Claude Opus 5.6 in Claude Code
 
 **Done:** all six packages. Where to find each one (project, then step, then tab):

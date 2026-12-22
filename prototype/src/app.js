@@ -9,6 +9,7 @@ import { queueView, compareView, coachingView, historyView, totalsView, setupVie
 import { resultsView, reviewView, themesView, ownView, dashboardView, resultActs } from "./results.js";
 import { surveyView, waysView, addonView, applyChange, buildActs, buildInputs } from "./build-screens.js";
 import { planView, outcomeView, hasPlan, hasOutcome, planActs, planInputs } from "./plan.js";
+import { helpFor } from "./help.js";
 import { START_STEPS, questionScreen, reviewScreen, soFar } from "./start-screens.js";
 import { runTests } from "../tests/run.js";
 
@@ -191,7 +192,7 @@ const facts = {
 // ---------- The screens inside each step. What a project offers comes from what its template and data hold. ----------
 
 const VIEWS = {
-  build: [["survey", "Start from a survey", k => k.demo.survey, surveyView], ["ways", "Edit it three ways", () => true, waysView], ["addon", "Add-ons", () => true, addonView]],
+  build: [["survey", "Start from a survey", k => k.demo.survey, surveyView], ["ways", "Change this project", () => true, waysView], ["addon", "Add-ons", () => true, addonView]],
   collect: [["forms", "Forms", () => true, collectHome]],
   discover: [["results", "Results", k => levelRule(k.template), resultsView], ["dashboard", "Dashboard", k => k.demo.dashboard, dashboardView], ["themes", "Themes", k => k.demo.rounds, themesView], ["own", "Answers", k => k.own, ownView],
     ["queue", "Who to talk to first", k => k.template.comparison, queueView], ["compare", "Side by side", k => k.template.comparison, compareView], ["coaching", "Coaching", k => k.template.comparison, coachingView],
@@ -217,6 +218,7 @@ function step(id) {
   return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n}. ${upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${kit.own ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
     <div class="tabs" role="navigation" aria-label="${upper(id)} screens">${views.map(v => `<a href="${ctx.link(id, v[0])}" ${v === view ? 'aria-current="page"' : ""}>${v[1]}</a>`).join("")}</div>
     ${role.id === OWNER.id ? "" : `<p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : "The template doesn't say yet what this role can see."}</p>`}
+    ${allowed ? helpFor(id, view[0]) : ""}
     ${allowed ? view[3](ctx) : card("This role can't open this page", `<p>${esc(role.label)} doesn't have permission. ${esc(kit.demo.views.status)}</p><p><button type="button" class="button main" data-act="as-owner">View as the project owner</button></p>`, "chosen")}
     ${t.identity.disclaimer ? `<p class="note">${esc(t.identity.disclaimer)}</p>` : ""}`;
 }
@@ -247,7 +249,7 @@ app.innerHTML = `<a class="skip" href="#main">Skip to the content</a>
   <main id="main"></main>`;
 const $ = id => document.getElementById(id);
 function listProjects() {
-  $("project").innerHTML = kits.map(k => `<option value="${esc(k.id)}">${k.own ? "Yours: " : ""}${esc(k.template?.identity.name)}</option>`).join("");
+  $("project").innerHTML = kits.map(k => `<option value="${esc(k.id)}">${k.own ? "Yours: " : ""}${esc(k.template?.identity.name)}</option>`).join("") + `<option value="+">+ New project</option>`;
 }
 listProjects();
 
@@ -277,7 +279,9 @@ addEventListener("hashchange", () => {
   message = "";
   if (before !== state.page + state.step + state.view + state.kit.id) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
 });
-$("project").onchange = e => { location.hash = link(state.page, kits.find(k => k.id === e.target.value)); };
+$("project").onchange = e => {
+  if (e.target.value === "+") { DO.new(); return go("#/new/about"); }
+  location.hash = link(state.page, kits.find(k => k.id === e.target.value)); };
 $("role").onchange = e => { state.role = e.target.value; state.kit.ui.form = null; draw(); };
 $("print").onclick = () => { state.printing = !state.printing; draw(); };
 $("paper").onclick = () => print();
