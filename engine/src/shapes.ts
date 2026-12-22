@@ -3,7 +3,7 @@
 
 export interface Problem { at: string; message: string }
 export type Shape =
-  | { is: "text" | "words" | "number" | "whole" | "yes-no" | "free" }
+  | { is: "text" | "words" | "file" | "number" | "whole" | "yes-no" | "free" }
   | { is: "one-of"; options: string[] }
   | { is: "list"; of: Shape; most?: number }
   | { is: "map"; of: Shape }
@@ -18,7 +18,8 @@ function group(fields: Record<string, Shape>): Shape {
   const names = Object.keys(fields);
   return { is: "group", fields: Object.fromEntries(names.map(n => [n.replace("!", ""), fields[n]!])), needs: names.filter(n => n.endsWith("!")).map(n => n.slice(0, -1)) };
 }
-export const Shapes = { text, words, number, whole, yes, free, oneOf, list, map, either, group };
+const file: Shape = { is: "file" };
+export const Shapes = { text, words, file, number, whole, yes, free, oneOf, list, map, either, group };
 
 const ONE: Record<string, string> = { items: "question", rules: "rule", scales: "answer scale", sections: "section", stages: "stage", roles: "role", teams: "team", perspectives: "side", forms: "form", measures: "measure", briefs: "brief", reports: "report", cards: "card", content: "text block", modules: "add-on", options: "choice", scopes: "scope", access: "access line", bands: "score level", tiers: "priority level" };
 const isGroup = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -29,12 +30,14 @@ function closest(wrong: string, known: string[]): string {
   const best = known.map(k => [far(wrong.slice(0, 40).toLowerCase(), k.toLowerCase()), k] as const).sort((a, b) => a[0] - b[0])[0];
   return best && best[0] <= (wrong.length < 4 ? 1 : Math.max(2, Math.floor(wrong.length / 3))) ? ` Did you mean "${best[1]}"?` : "";
 }
-const KIND = { text: "words", words: "words", number: "a number", whole: "a whole number", "yes-no": "true or false", free: "anything", list: "a list", map: "a group of settings", group: "a group of settings", "by-kind": "a rule" };
+const KIND = { text: "words", words: "words", file: "a file", number: "a number", whole: "a whole number", "yes-no": "true or false", free: "anything", list: "a list", map: "a group of settings", group: "a group of settings", "by-kind": "a rule" };
 const wanted = (s: Shape): string => (s.is === "one-of" ? `one of: ${s.options.join(", ")}` : s.is === "either" ? s.shapes.map(wanted).join(" or ") : KIND[s.is]);
+const LONGEST = 20000;
 const fits = (s: Shape, v: unknown): boolean => {
   switch (s.is) {
-    case "text": return typeof v === "string";
-    case "words": return typeof v === "string" && v.trim() !== "";
+    case "text": return typeof v === "string" && v.length <= LONGEST;
+    case "words": return typeof v === "string" && v.length <= LONGEST && v.trim() !== "";
+    case "file": return typeof v === "string" && v.trim() !== ""; // a whole file as text, of any length
     case "number": return typeof v === "number" && Number.isFinite(v);
     case "whole": return Number.isInteger(v);
     case "yes-no": return typeof v === "boolean";
@@ -57,8 +60,8 @@ export function checkShape(value: unknown, shape: Shape, path: string[] = [], pl
     return checkShape(value, known || group({ "id!": words, "kind!": text }), path, place);
   }
   if (!fits(shape, value)) {
-    const last = path.at(-1) ?? "The file", empty = shape.is === "words" && typeof value === "string";
-    out.broken.push({ at, message: path.length ? `"${last}"${inside} ${empty ? "is empty" : `must be ${wanted(shape)}`}.` : "The file must be a group of settings." });
+    const last = path.at(-1) ?? "The file", long = (shape.is === "text" || shape.is === "words") && typeof value === "string" && value.length > LONGEST, empty = shape.is === "words" && typeof value === "string";
+    out.broken.push({ at, message: path.length ? `"${last}"${inside} ${long ? `is longer than ${LONGEST} letters` : empty ? "is empty" : `must be ${wanted(shape)}`}.` : "The file must be a group of settings." });
     return out;
   }
   if (shape.is === "either") return checkShape(value, shape.shapes.find(s => fits(s, value))!, path, place);

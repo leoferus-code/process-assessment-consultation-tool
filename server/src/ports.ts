@@ -15,6 +15,7 @@ export interface Identity {
   handle(request: Request): Promise<Response>;
   // Only PACT's own code calls this, after it has checked an invitation. Nobody can sign up by themselves.
   create(person: { email: string; name: string; password: string }): Promise<string>;
+  known(accounts: string[]): Promise<string[]>; // which of these accounts exist here
 }
 export interface Files { put(id: string, body: Uint8Array, type: string): Promise<void>; get(id: string): Promise<{ body: Uint8Array; type: string } | null>; remove(id: string): Promise<void> }
 export interface Schedule { at(when: string, job: string, details: Record<string, string>): Promise<void> }

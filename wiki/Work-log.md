@@ -2,6 +2,15 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 22, 2026: add-ons, backups and separate copies
+- Ricardo decided that small teams stay protected.
+- Parts of a project can be switched off and on. Nothing is lost, and old reports still open.
+- A template can be shared without private information in it.
+- A project can be backed up, restored, moved or erased.
+- Results from the original VMPI tool can be brought in. The official scores match.
+- One command makes a separate copy of PACT. Two copies can't see each other.
+- Nothing is online.
+
 ## December 21, 2026: four more checks for the first-time test
 - The test now also checks that survey takers need no sign-in, that it works on a real phone, that it can be read aloud, and that every color has a symbol and a word.
 - Spanish comes no earlier than the pilot.

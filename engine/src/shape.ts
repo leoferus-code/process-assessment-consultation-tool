@@ -35,6 +35,7 @@ export const RULES: Record<string, Shape> = {
   suppress: group({ ...rule, minimum: whole }),
 };
 
+export const MEASURE: Shape = group({ "id!": words, label: text, kind: oneOf("weighted", "percent", "over-time"), status: text, over: text, weightsFrom: text, max: number, per: text, items: list(text) });
 const labeled = group({ "id!": words, "label!": words }), steps = list(either(number, text));
 export const TEMPLATE: Shape = group({
   "schema!": text, "id!": words, "version!": text, status: text, note: text,
@@ -59,7 +60,7 @@ export const TEMPLATE: Shape = group({
     severalObservers: group({ allowed: yes, combine: oneOf("keep-separate", "newest", "mean-with-spread") }), supportRequests: group({ enabled: yes, from: list(text), types: list(text), tracked: yes, statuses: list(text) }),
     scopes: list(labeled), cadence: group({ setBy: text, recommended: text, completionTargets: yes }), unitFields: list(labeled),
   }),
-  measures: list(group({ "id!": words, label: text, kind: oneOf("weighted", "percent", "over-time"), status: text, over: text, weightsFrom: text, max: number, per: text, items: list(text) })),
+  measures: list(MEASURE),
   rules: list({ is: "by-kind", kinds: RULES }),
   comparison: group({ method: oneOf("one-to-one", "one-to-many", "group"), pairBy: list(text), items: text, numericOnly: yes, "direction!": group({ "value!": text, "minus!": text }), consensusRating: oneOf("none"), reviewerSelectsItems: yes, alwaysVisible: list(oneOf("critical", "mustHave", "supportRequests")) }),
   briefs: list(group({ "id!": words, label: text, nextStep: text, passFail: yes, outputs: list(group({ "type!": text, onlyWhen: text, source: text })), rules: list({ is: "by-kind", kinds: RULES }) })),
@@ -74,5 +75,5 @@ export const TEMPLATE: Shape = group({
     text: either(text, list(text)), forAnswer: value, forLevel: text, section: text, label: text, heading: text, points: list(group({ label: text, text })), steps: list(text), band: text, detailLabel: text,
     detail: list(group({ step: text, good: text, breaks: text })), items: list(group({ word: text, meaning: text })), ask: text, units: list(text), sources: list(text), rate: number, empty: text,
   })),
-  modules: list(group({ "id!": words, enabled: yes, type: text, version: text, settings: free })),
+  modules: list(group({ "id!": words, enabled: yes, type: oneOf("add-on"), version: text, settings: free })),
 });

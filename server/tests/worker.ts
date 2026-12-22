@@ -1,10 +1,11 @@
-// Runs one database test inside Cloudflare's runtime. Used only by node.test.ts and cloudflare.test.ts.
+// Runs one database test inside Cloudflare's runtime. Used only by node.test.ts and cloudflare.ts.
 import { d1Database } from "../src/database-d1.ts";
 import type { D1 } from "../src/database-d1.ts";
 import { cases as records } from "./contract.ts";
 import { cases as door } from "./door.ts";
+import { cases as later } from "./later.ts";
 
-const cases = { ...records, ...door };
+const cases = { ...records, ...door, ...later };
 
 export default {
   async fetch(request: Request, env: Record<string, D1>): Promise<Response> {

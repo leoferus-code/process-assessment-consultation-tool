@@ -21,5 +21,8 @@ export * from "./records.ts";
 export * from "./totals.ts";
 export * from "./themes.ts";
 export * from "./gate.ts";
+export * from "./parts.ts";
+export * from "./modules.ts";
+export * from "./files.ts";
 export * from "./check.ts";
 export * from "./samples.ts";

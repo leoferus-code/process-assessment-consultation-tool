@@ -1,10 +1,11 @@
 // The door. The same on every host: a request comes in, an answer goes out. It works with web standards only.
 import { NeedsTwoSteps, NotForYou, NotSignedIn, openPact } from "./actions.ts";
 import { NotConnected } from "./ports.ts";
+import type { Template } from "../../engine/src/index.ts";
 import type { Connectors } from "./ports.ts";
 import { Changed, Refused } from "./records.ts";
 
-const LARGEST = 1_000_000;
+const LARGEST = 1_000_000, LARGEST_BACKUP = 25_000_000;
 const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy": "default-src 'none'; frame-ancestors 'none'" };
 const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
 
@@ -14,18 +15,20 @@ export const webTools = {
   fingerprint: async (key: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, "0")).join(""),
 };
 
-export function openDoor({ connectors, address, setupKey, tools = webTools }: { connectors: Connectors; address: string; setupKey: string; tools?: typeof webTools }) {
-  const pact = openPact({ ...tools, connectors, setupKey });
+export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: { name: string; template: Template }[]; modified?: boolean; tools?: typeof webTools }
+export function openDoor({ connectors, address, setupKey, tools = webTools, ...more }: DoorSettings) {
+  const pact = openPact({ ...tools, ...more, connectors, setupKey });
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     try {
       if (!url.pathname.startsWith("/api/")) return answer({ error: "PACT doesn't have this page." }, 404);
       // Only PACT's own pages may ask. Another site can't make a signed-in person's browser do anything.
       if (request.method !== "POST" || request.headers.get("origin") !== address || !request.headers.get("content-type")?.startsWith("application/json")) return answer({ error: "PACT only takes requests from its own pages." }, 403);
-      if (Number(request.headers.get("content-length") ?? 0) > LARGEST) return answer({ error: "This is too large." }, 413);
+      const most = url.pathname.startsWith("/api/backup/") || url.pathname.startsWith("/api/backup.") ? LARGEST_BACKUP : LARGEST;
+      if (Number(request.headers.get("content-length") ?? 0) > most) return answer({ error: "This is too large." }, 413);
       if (url.pathname.startsWith("/api/auth/")) { if (!connectors.identity) throw new NotConnected("Sign-in"); const r = await connectors.identity.handle(request), out = new Response(r.body, r); for (const [k, v] of Object.entries(HEADERS)) out.headers.set(k, v); return out; }
       const body = await request.text();
-      if (body.length > LARGEST) return answer({ error: "This is too large." }, 413);
+      if (body.length > most) return answer({ error: "This is too large." }, 413);
       let input: unknown;
       try { input = JSON.parse(body || "{}"); } catch { return answer({ error: "PACT couldn't read this request." }, 400); }
       const me = (await connectors.identity?.whoIs(request.headers)) ?? null;

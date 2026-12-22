@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** steps 1 to 8 are built. Step 9 is next. One question is open, in step 8.
+**Status:** steps 1 to 14 are built. Left: step 15, which needs Ricardo's yes, and step 16.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes
@@ -65,28 +65,32 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 - **The library:** Better Auth (D39). See `SIGN-IN.md`.
 - **Now:** every action says who may do it, in `server/src/actions.ts`. A test tries each one as nine kinds of people. A new action without a line in that test fails.
 
-### 8. Privacy on the server, with the same-answer rule [Gate, D35]. Built, with one question open.
+### 8. Privacy on the server, with the same-answer rule [Gate, D35]. Built.
 - **Done means:** the six D35 rules run on the server. When everyone in a group gives the same answer, it shows only if the group is at least twice the smallest size. Averages must not give it away either. Several filters used one after another reveal nobody.
-- **The open question: small teams lose about half of their answers.** Measured on the made-up stores, whose teams have 2 or 3 people, 297 of 660 team answers still show. Most team totals are hidden too. Strong stores lose the most, because their people agree more. Official scores don't change, and teams of 4 or more lose nothing.
+- **Decided: keep hiding (D43).** Small teams lose about half of their answers. Measured on the made-up stores, whose teams have 2 or 3 people, 297 of 660 team answers still show. Most team totals are hidden too. Strong stores lose the most, because their people agree more. Official scores don't change, and teams of 4 or more lose nothing.
 - The prototype still shows everything, so the VMPI demo is unchanged. The rule works in the real server.
 
-### 9. Add-ons [3]
+### 9. Add-ons [3]. Built.
 - **Done means:** an add-on declares what it needs, its settings and what it produces. Turning it off is safe, and old reports still open.
+- **Now:** eight ready-made parts can be switched on and off. An add-on is only data, so there is no program in it to run. Installing or removing one makes a new version of the project.
 
-### 10. Templates carry no private data [12]
+### 10. Templates carry no private data [12]. Built.
 - **Done means:** exporting a template with answers, passwords, assignments or access in the project gives a file with none of them. A test plants each one and looks for it.
 
-### 11. A project with no scores works [9]
+### 11. A project with no scores works [9]. Built.
 - **Done means:** the onboarding example collects comments and shows themes, with a smallest group of 5, and no score or color anywhere.
-- **Now:** the engine invents no score for it. The server part is left.
+- **Now:** it runs through the server from the first form to the themes. No reply holds a score.
 
-### 12. Old behavior stays [11]
+### 12. Old behavior stays [11]. Built.
 - **Done means:** new features stay off when their settings are missing. Old reports and drafts are kept. Export, bring back and undo give the same results as before.
+- **Now:** backup, restore, erase, and bringing in results codes from the original VMPI tool. Older template files are read, and what they didn't say stays closed.
+- **A backup is sealed.** It holds single answers, which even an owner may not see. Only a copy with the same backup key can open it. **If that key is lost, the backup is lost.**
 
-### 13. Separate copies from one engine [14]
+### 13. Separate copies from one engine [14]. Built.
 - **Done means:** one step makes a copy from the engine and a template. Each copy records its engine version. Two copies run side by side, and a test proves neither can see the other.
+- **Now:** `tools/make-copy.mjs` makes a copy for a client's own server or for Cloudflare. It puts nothing online.
 
-### 14. Word check [10]
+### 14. Word check [10]. Built.
 - **Done means:** no example words in the engine, and the engine's tests pass with every kit removed.
 - **Now:** both are true today, and run on every change. So do the two "any subject" tests (D40).
 - **To fix here:** the check finds "store" inside "restore". Fixed on December 21, 2026: a short list of ordinary computer words is left out.
@@ -97,6 +101,7 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 
 ### 16. The final VMPI match, and your review [8, last part]
 - **Done means:** the three made-up dealers and the dashboard demo match the original through the real server, in both places. Then the gate below.
+- **Now:** done once with SQLite on this computer, with no differences: 43 results from five made-up places. Left: the same on Cloudflare, and your review.
 
 ## The gate
 1. Every VMPI score matches the original exactly.

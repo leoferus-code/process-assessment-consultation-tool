@@ -1,4 +1,4 @@
-// The database tests. The same list runs on SQLite in Node.js and on D1 inside Cloudflare's runtime (see node.test.ts and cloudflare.test.ts).
+// The database tests. The same list runs on SQLite in Node.js and on D1 inside Cloudflare's runtime (see node.test.ts and cloudflare.ts).
 // Every subject here is made up.
 import assert from "node:assert/strict";
 import { compare, questionsFor, scoreOne, teamFacts } from "../../engine/src/index.ts";

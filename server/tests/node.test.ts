@@ -1,4 +1,4 @@
-// The shared tests on Node.js with SQLite. The same list runs on Cloudflare in cloudflare.test.ts.
+// The shared tests on Node.js with SQLite. The same list runs on Cloudflare in cloudflare.ts.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,9 +7,10 @@ import { describe, test } from "node:test";
 import { sqliteDatabase } from "../src/database-sqlite.ts";
 import { cases as records, start } from "./contract.ts";
 import { cases as door } from "./door.ts";
+import { cases as later } from "./later.ts";
 import { claim, outside, secret } from "./outside.ts";
 
-const cases = { ...records, ...door };
+const cases = { ...records, ...door, ...later };
 
 describe("Node.js with SQLite", () => {
   for (const [name, run] of Object.entries(cases)) test(name, async () => { const db = sqliteDatabase(":memory:"); try { await run(db, db.raw); } finally { db.close(); } });

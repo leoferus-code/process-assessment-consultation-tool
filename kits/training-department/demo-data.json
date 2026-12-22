@@ -3,7 +3,7 @@
   "note": "Fictional demonstration data. Names, course and dates are made up. Ratings follow the illustrative comparison in the Training discovery (2026-12-16) and the cases in the PACT v3 brief (2026-12-19).",
   "template": {
     "id": "training-department",
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "collections": [
     {

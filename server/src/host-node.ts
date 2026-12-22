@@ -1,13 +1,14 @@
 // PACT on a client's own server, with Node.js. Everything special to it is in this file and database-sqlite.ts.
 import { createServer } from "node:http";
 import type { IncomingMessage, Server } from "node:http";
+import type { Template } from "../../engine/src/index.ts";
 import { sqliteDatabase } from "./database-sqlite.ts";
 import { signIn } from "./sign-in.ts";
 import { prepare } from "./tables.ts";
 import { openDoor } from "./web.ts";
 
-export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string } // proxyHeader: only when a proxy in front always writes the caller's address there
-const LARGEST = 1_000_000, CALLER = "x-pact-caller";
+export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: { name: string; template: Template }[]; modified?: boolean } // proxyHeader: only when a proxy in front always writes the caller's address there
+const LARGEST = 25_000_000, CALLER = "x-pact-caller";
 
 async function bodyOf(request: IncomingMessage): Promise<Buffer | null> {
   const parts: Buffer[] = []; let size = 0;
@@ -18,7 +19,7 @@ export async function startNode(settings: NodeSettings): Promise<{ server: Serve
   const database = sqliteDatabase(settings.file);
   await prepare(database);
   const identity = await signIn({ raw: database.raw, secret: settings.secret, address: settings.address, callerHeader: CALLER, oneConnection: true });
-  const door = openDoor({ connectors: { database, identity }, address: settings.address, setupKey: settings.setupKey });
+  const door = openDoor({ connectors: { database, identity }, address: settings.address, setupKey: settings.setupKey, ...(settings.backupKey ? { backupKey: settings.backupKey } : {}), library: settings.library ?? [], modified: settings.modified === true });
   const server = createServer(async (req, res) => {
     try {
       const body = await bodyOf(req);

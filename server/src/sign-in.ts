@@ -63,6 +63,7 @@ export async function signIn(settings: SignInSettings): Promise<Identity> {
       }
       return answer;
     }),
+    async known(accounts) { const { internalAdapter } = await shut.$context, out: string[] = []; for (const id of accounts) if (await internalAdapter.findUserById(id)) out.push(id); return out; },
     create: ({ email, name, password }) => inTurn(async () => {
       if (password.length < SHORTEST_PASSWORD || password.length > 128) throw new Error(`Choose a password of ${SHORTEST_PASSWORD} to 128 letters.`);
       // For an email it already knows, the library answers as if all went well, with a made-up id. So look before, and check after.

@@ -2,6 +2,40 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 22, 2026: steps 9 to 14, by Claude Opus 5.6 in Claude Code
+
+**Decided by Ricardo:** small teams stay protected (D43).
+
+**Built**
+- Step 9: eight ready-made parts that switch on and off, and add-ons that are only data.
+- Step 10: sharing a template. It holds back passwords and keys, and asks about emails, phone numbers and private links.
+- Step 11: a project without scores, from the first form to the themes.
+- Step 12: sealed backups, restore, erasing a whole project, bringing in older results, and reading older template files.
+- Step 13: `node tools/make-copy.mjs <new folder> <node or cloudflare> <kit folder>`. It uploads nothing.
+- Step 14 was already done.
+
+**Corrected:** the log for step 3 said older template files are still read. Two of the four older samples were refused. Now all four are read.
+
+**VMPI match through the server:** 43 made-up results from the original, five places, no differences in the official scores.
+
+**The reviewer attacked it a third time.** The 6 fixes from last time hold. It found 9 more holes in the new code, 2 of them serious. All 9 are fixed, and each has a test. For example, an owner could have used a move to open a staff member's own form. The reviewer has not checked these last 9 fixes.
+
+**What follows from those fixes**
+- After a restore, nobody but the keeper has any rights, until an owner gives them again. PACT lists who had what.
+- After a move, unsent drafts are emptied. Sent forms still count, but can't be opened.
+- A round that was open when its backup was made can't go on after a restore.
+- Results brought in from another tool never share a round with people's own forms.
+
+**Known limits**
+- Someone with a form link can fill in several forms. PACT can't tell, so a small group could be made to look large enough.
+- One person's data can't be erased yet, only a whole project.
+- After a move, people must be invited again. Their finished rounds follow them.
+- A backup is made by hand. There is no schedule yet, and a very large project may not fit in one request.
+- When older results come in, their plans, times, names and place details are left out. PACT lists what it left out.
+- Bringing older results into Cloudflare was tested with made-up codes, not with the original's.
+
+**Next:** step 15, the private sandbox. It needs Ricardo's yes, because it puts something in a Cloudflare account. Then step 16 and the gate.
+
 ## December 21, 2026: three answers from Ricardo, relayed by another session
 
 - **Four checks were added to the first-time owner test:** no sign-in for survey takers, a real phone, read aloud, and symbols with words on every color.

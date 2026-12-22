@@ -1,7 +1,7 @@
 {
   "schema": "pact-template/0.3",
   "id": "training-department",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "status": "example",
   "note": "Example and starting point only. The 18 behaviors and their rating descriptions are written in neutral words, based on a client's two forms. The client's original wording is kept only in the private archive. Settings marked proposed need client approval.",
   "identity": {
@@ -1203,7 +1203,7 @@
   },
   "modules": [
     {
-      "id": "coaching-workspace",
+      "id": "coaching",
       "enabled": true,
       "settings": {
         "separateComments": true,
@@ -1241,7 +1241,8 @@
       "settings": {
         "detectObserverPatterns": true,
         "example": "If 20 instructors consistently disagree with one manager on the same behavior, review the observer's scoring or the standard."
-      }
+      },
+      "type": "add-on"
     }
   ]
 }

@@ -1,5 +1,8 @@
 # Changelog: Training Department example
 
+## 0.5.1, 2026-12-21
+- The coaching part now uses PACT's shared name, `coaching`. The idea for checking assessment quality is marked as an add-on. Nothing else changed.
+
 ## 0.5.0, 2026-12-21
 - Moved to the format `pact-template/0.3` (decision D36). Questions, points and rules are unchanged.
 - What each role may see is now also a list the engine can use. It follows the sentences that were there, which are still to be confirmed.

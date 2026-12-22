@@ -1,5 +1,5 @@
 // Attacks on the server, the way an outsider would do it: straight requests, not through a screen.
-// The same list runs on both hosts (see node.test.ts and cloudflare.test.ts). The subject is made up: a mountain rescue crew.
+// The same list runs on both hosts (see node.test.ts and cloudflare.ts). The subject is made up: a mountain rescue crew.
 import assert from "node:assert/strict";
 import type { Template } from "../../engine/src/index.ts";
 import { openPact } from "../src/actions.ts";
@@ -16,7 +16,7 @@ const crew = (): Template => ({
   privacy: { minGroup: 2, access: [{ role: "lead", may: ["fill-form", "comparisons", "coaching", "history"] }, { role: "climber", may: ["fill-form", "own-comparison", "own-coaching"] }, { role: "chief", may: ["totals"], whenAllowed: ["comparisons"] }, { role: "clerk", may: ["setup"] }] },
   comparison: { direction: { value: "own", minus: "seen" } }, collection: { release: { by: "lead", when: "manual" } },
 }) as Template;
-const shifts = (more: object = {}): Template => ({
+export const shifts = (more: object = {}): Template => ({
   schema: "pact-template/0.3", id: "shifts", version: "1.0.0", identity: { name: "Shift check" }, scales: [scale], sections: [{ id: "a", name: "A", weight: 100 }], items: [{ id: "x", text: "X", type: "rating", section: "a" }, { id: "y", text: "Y", type: "rating", section: "a" }, { id: "say", text: "Say", type: "text" }],
   organization: { teams: [{ id: "t", label: "T" }], roles: [{ id: "head", label: "Head", givesName: true }, { id: "hand", label: "Hand", team: "t" }] }, privacy: { minGroup: 2, access: [{ role: "head", may: ["team-reports", "totals"] }, { role: "hand", may: ["fill-form", "own-result"] }] },
   reports: [{ id: "h", type: "team-report", team: "t", roles: ["hand"], column: "Hands" }],
@@ -24,9 +24,9 @@ const shifts = (more: object = {}): Template => ({
 }) as Template;
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers };
-export async function open(db: Database, raw: unknown) {
+export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789") {
   await prepare(db);
-  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), door = openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP });
+  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), door = openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, library: [{ name: "Crew", template: crew() }] });
   let caller = 0;
   const send = async (path: string, input: unknown = {}, cookie = "", more: Record<string, string> = {}, method = "POST"): Promise<Reply> => {
     const r = await door(new Request(`${ADDRESS}/api/${path}`, { method, headers: { origin: ADDRESS, "content-type": "application/json", "x-caller": `10.0.${caller >> 8}.${caller++ & 255}`, ...(cookie ? { cookie } : {}), ...more }, ...(method === "GET" ? {} : { body: typeof input === "string" ? input : JSON.stringify(input) }) }));
@@ -49,17 +49,17 @@ async function phoneCode(uri: string): Promise<string> {
   return String((((mac[at]! & 127) << 24) | (mac[at + 1]! << 16) | (mac[at + 2]! << 8) | mac[at + 3]!) % 1e6).padStart(6, "0");
 }
 type Site = Awaited<ReturnType<typeof open>>;
-async function keeper(site: Site) { await site.ok("copy.claim", { setupKey: SETUP, email: "keeper@example.com", name: "Keeper", password: PASSWORD }); return (await site.twoSteps(await site.enter("keeper@example.com"))).cookie; }
-async function join(site: Site, owner: string, project: string, name: string, more: object, two = true) {
+export async function keeper(site: Site) { await site.ok("copy.claim", { setupKey: SETUP, email: "keeper@example.com", name: "Keeper", password: PASSWORD }); return (await site.twoSteps(await site.enter("keeper@example.com"))).cookie; }
+export async function join(site: Site, owner: string, project: string, name: string, more: object, two = true) {
   const email = `${name}@example.com`, { key } = await site.ok("member.invite", { project, email, ...more }, owner);
   await site.ok("invitation.accept", { key, name, password: PASSWORD });
   const cookie = await site.enter(email);
   return two ? (await site.twoSteps(cookie)).cookie : cookie;
 }
-const accountOf = async (site: Site, cookie: string) => (await site.identity.whoIs(new Headers({ cookie })))!.id;
+export const accountOf = async (site: Site, cookie: string) => (await site.identity.whoIs(new Headers({ cookie })))!.id;
 
 // A project where everyone has a part, with one round released and one with a single form sent.
-async function crewSite(db: Database, raw: unknown) {
+export async function crewSite(db: Database, raw: unknown) {
   const site = await open(db, raw), owner = await keeper(site), { project } = await site.ok("project.create", { name: "Crew", template: crew() }, owner);
   const lead = await join(site, owner, project, "lead", { role: "lead", reach: [{ by: "valley", name: "North" }] }), climber = await join(site, owner, project, "climber", { role: "climber" }, false), other = await join(site, owner, project, "other", { role: "climber" }, false);
   const farLead = await join(site, owner, project, "farlead", { role: "lead", reach: [{ by: "valley", name: "South" }] }), chief = await join(site, owner, project, "chief", { role: "chief", reach: "all" }), clerk = await join(site, owner, project, "clerk", { role: "clerk", reach: "all" });
@@ -124,6 +124,8 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const all = Object.keys(people), c = { collection: done }, p = { project };
     // For each action: a request, and who may get past the check.
     const table: Record<string, [object, string[]]> = {
+      "copy.about": [{}, all.slice(1)], "copy.template": [{ name: "Crew" }, ["owner"]], "backup.make": [p, ["owner"]], "backup.look": [{ file: "x" }, ["owner"]], "backup.restore": [{ file: "x" }, ["owner"]], "project.erase": [{ ...p, typeTheName: "no" }, ["owner"]], "results.bring": [{ ...p, format: {}, text: "x", roundFor: ["x"] }, ["owner"]],
+      "template.check": [{ file: "{}" }, all.slice(1)], "template.share": [p, ["owner", "clerk"]], "parts.list": [p, ["owner", "clerk"]], "parts.switch": [{ ...p, part: "scores", on: true }, ["owner"]], "addon.look": [{ ...p, addOn: {} }, ["owner"]], "addon.install": [{ ...p, addOn: {}, approved: true }, ["owner"]], "addon.remove": [{ ...p, id: "x" }, ["owner"]],
       "copy.claim": [{ setupKey: SETUP, email: "z@example.com", name: "Z", password: PASSWORD }, []], "me": [{}, all.slice(1)], "project.create": [{ name: "N", template: crew() }, ["owner"]],
       "member.invite": [{ ...p, email: "q@example.com", role: "climber" }, ["owner"]], "invitation.accept": [{ key: "nope" }, []], "invitation.list": [p, ["owner"]], "invitation.cancel": [{ ...p, invitation: "x" }, ["owner"]], "member.list": [p, ["owner", "clerk"]], "member.change": [{ ...p, account: w.who.climber, reach: [] }, ["owner"]], "member.remove": [{ ...p, account: "no-such-account" }, ["owner"]], "log.read": [p, ["owner", "clerk"]],
       "template.read": [p, ["owner", "clerk"]], "template.publish": [{ ...p, template: {} }, ["owner", "clerk"]], "collection.open": [{ ...p, label: "L" }, ["owner", "clerk"]], "seat.give": [{ ...c, perspective: "own", account: "x" }, ["owner", "clerk"]], "link.make": [c, ["owner", "clerk"]],

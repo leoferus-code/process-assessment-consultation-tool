@@ -4,14 +4,14 @@ import { acceptAnswer, checkNewVersion, checkRecord, checkTemplate, closeForm, q
 import type { AnswerValue, Collection, Given, Problem, Response, Template } from "../../engine/src/index.ts";
 import type { Database, Statement } from "./ports.ts";
 
-export const ENGINE_VERSION = "0.2.0";
+export const ENGINE_VERSION = "0.3.0";
 export class Refused extends Error { problems: Problem[]; constructor(problems: Problem[]) { super(problems.map(p => p.message).join(" ")); this.name = "Refused"; this.problems = problems; } }
 export class Changed extends Error { constructor() { super("Someone changed this a moment ago. Load it again, then try once more. Nothing was saved."); this.name = "Changed"; } }
 
 export interface Tools { now(): Date; newId(): string }
 export interface CollectionDetails { project: string; label: string; round?: number; subject?: string; event?: string; scope?: string; groups?: { by: string; name: string }[] }
 export interface FormDetails { collection: string; role?: string; perspective?: string; person?: string; stage?: string; scope?: string }
-interface FormRow { id: string; collection: string; role: string | null; perspective: string | null; person: string | null; stage: string | null; scope: string | null; state: "draft" | "submitted" | "locked"; revision: number; draft: string; sent: string | null }
+interface FormRow { id: string; collection: string; role: string | null; perspective: string | null; person: string | null; stage: string | null; scope: string | null; state: "draft" | "submitted" | "locked"; revision: number; draft: string; sent: string | null; moved?: string | null }
 export interface SavedAnswer { value: AnswerValue | null; missing: string | null; note: string | null }
 
 const refuse = (...messages: string[]): never => { throw new Refused(messages.map(message => ({ at: "", message }))); };
@@ -31,9 +31,10 @@ export function openRecords(db: Database, tools: Tools) {
   const templateOf = async (project: string, version?: string): Promise<Template> =>
     JSON.parse((await one<{ body: string }>("this version of the project", version ? "SELECT body FROM versions WHERE project = ? AND version = ?" : "SELECT v.body FROM versions v JOIN projects p ON p.id = v.project AND p.version = v.version WHERE p.id = ?", project, ...(version ? [version] : []))).body);
   const collectionOf = async (id: string) => {
-    const row = await one<{ id: string; project: string; version: string; details: string; released: string | null }>("this collection", "SELECT * FROM collections WHERE id = ?", id);
-    return { ...(JSON.parse(row.details) as CollectionDetails), id: row.id, project: row.project, version: row.version, released: row.released, kit: await templateOf(row.project, row.version) };
+    const row = await one<{ id: string; project: string; version: string; details: string; released: string | null; stopped: string | null }>("this collection", "SELECT * FROM collections WHERE id = ?", id);
+    return { ...(JSON.parse(row.details) as CollectionDetails), id: row.id, project: row.project, version: row.version, released: row.released, stopped: row.stopped ?? null, kit: await templateOf(row.project, row.version) };
   };
+  const STOPPED = "This round was still open when its backup was made, so it can't go on or show results. Start a new round.";
   const formOf = (id: string) => one<FormRow>("this form", "SELECT * FROM forms WHERE id = ?", id);
   const setting = (f: FormRow) => tidy({ stage: f.stage ?? undefined, scope: f.scope ?? undefined, perspective: f.perspective ?? undefined });
   const answersOf = async (form: string): Promise<Record<string, SavedAnswer>> => Object.fromEntries((await db.all<{ item: string; value: string | null; missing: string | null; note: string | null }>("SELECT item, value, missing, note FROM answers WHERE form = ? ORDER BY rowid", [form])).map(a => [a.item, { value: a.value === null ? null : JSON.parse(a.value), missing: a.missing, note: a.note }]));
@@ -75,6 +76,7 @@ export function openRecords(db: Database, tools: Tools) {
       checked("form", details);
       const c = await collectionOf(details.collection), { kit } = c, org = kit.organization || {}, id = tools.newId(), side = org.perspectives?.find(p => p.id === details.perspective);
       if (c.released) refuse("The results of this collection are released, so no new form can start.");
+      if (c.stopped) refuse(STOPPED);
       if (org.roles?.length ? !org.roles.some(r => r.id === details.role) : details.role !== undefined) refuse(org.roles?.length ? "Say which of the project's roles this form is for." : "This project has no roles.");
       if (org.perspectives?.length ? !side || side.role !== details.role : details.perspective !== undefined) refuse(org.perspectives?.length ? "Say which side this form is for. The side must belong to the role." : "This project has no sides.");
       if (details.stage !== undefined && !kit.stages?.some(s => s.id === details.stage)) refuse(`This project has no stage "${details.stage}".`);
@@ -83,8 +85,26 @@ export function openRecords(db: Database, tools: Tools) {
       if (kit.privacy?.anonymous && details.person !== undefined) refuse("This project is anonymous, so a form can't say who filled it in.");
       const several = (kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed, seat = !side ? null : several && details.person ? `${side.id}:${details.person}` : side.id;
       if (seat && (await db.all("SELECT 1 FROM forms WHERE collection = ? AND seat = ?", [c.id, seat])).length) refuse("There is already a form for this side.");
-      await db.batch([{ sql: "INSERT INTO forms (id, collection, role, perspective, person, stage, scope, seat, state, revision, draft) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, '{\"answers\":{},\"notes\":{}}')", values: [id, c.id, details.role ?? null, details.perspective ?? null, details.person ?? null, details.stage ?? null, scope ?? null, seat] }]);
+      // Brought-in results and people's own forms never share a round. Otherwise a made-up result could show a real one by subtracting.
+      if ((await db.all("SELECT 1 FROM forms WHERE collection = ? AND outside IS NOT NULL LIMIT 1", [c.id])).length) refuse("This round holds results from another tool, so nobody can fill in a form here. Start a new round.");
+      await onlyIf("SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE collection = ? AND outside IS NOT NULL)", [c.id], [{ sql: "INSERT INTO forms (id, collection, role, perspective, person, stage, scope, seat, state, revision, draft) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, '{\"answers\":{},\"notes\":{}}')", values: [id, c.id, details.role ?? null, details.perspective ?? null, details.person ?? null, details.stage ?? null, scope ?? null, seat] }]);
       return id;
+    },
+    // Brings in finished results from another tool. Each one keeps its own number, so the same result never counts twice.
+    async bringIn(collection: string, results: { outside: string; madeWith: string; role: string; person: string; stage?: string; sent: string; answers: Given }[]): Promise<{ added: number; already: number }> {
+      const c = await collectionOf(collection), list: Statement[] = [], known = new Set((await db.all<{ outside: string }>("SELECT outside FROM forms WHERE outside IN (SELECT value FROM json_each(?))", [JSON.stringify(results.map(r => r.outside))])).map(r => r.outside));
+      if (c.released) refuse("The results of this round are out, so nothing can be added.");
+      const fresh = [...new Map(results.filter(r => !known.has(r.outside)).map(r => [r.outside, r])).values()];
+      for (const r of fresh) {
+        const { answers, problems } = closeForm(c.kit, r.stage ? { stage: r.stage } : {}, r.answers);
+        if (problems.length) refuse(...problems);
+        const id = tools.newId();
+        list.push({ sql: "INSERT INTO forms (id, collection, role, person, stage, state, revision, draft, sent, outside, made_with) VALUES (?, ?, ?, ?, ?, 'draft', 1, '{\"answers\":{},\"notes\":{}}', ?, ?, ?)", values: [id, collection, r.role, r.person, r.stage ?? null, r.sent, r.outside, r.madeWith] },
+          { sql: "INSERT INTO answers (form, item, value, missing) SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?) ORDER BY key", values: [id, JSON.stringify(Object.entries(answers).map(([item, a]) => [item, a.value === null ? null : JSON.stringify(a.value), a.missing]))] },
+          { sql: "UPDATE forms SET state = 'submitted' WHERE id = ?", values: [id] });
+      }
+      if (list.length) await onlyIf("SELECT 1 FROM collections c WHERE id = ? AND released IS NULL AND NOT EXISTS (SELECT 1 FROM forms WHERE collection = c.id AND outside IS NULL)", [collection], list);
+      return { added: fresh.length, already: results.length - fresh.length };
     },
     // A draft is for the person filling it in. Nothing here ever reaches a result.
     async readForm(id: string) { const f = await formOf(id), c = await collectionOf(f.collection); return { id, state: f.state, revision: f.revision, sent: f.sent, version: c.version, questions: questionsFor(c.kit, setting(f)), ...(JSON.parse(f.draft) as { answers: Given; notes: Record<string, string> }) }; },
@@ -98,8 +118,9 @@ export function openRecords(db: Database, tools: Tools) {
     },
     // From here on the answers can't change. Every question gets a line, with one of six reasons if there is no answer.
     async sendForm(id: string, revision: number): Promise<{ unanswered: string[] }> {
-      const f = await formOf(id), { kit } = await collectionOf(f.collection), draft = JSON.parse(f.draft) as { answers: Given; notes: Record<string, string> };
+      const f = await formOf(id), { kit, stopped } = await collectionOf(f.collection), draft = JSON.parse(f.draft) as { answers: Given; notes: Record<string, string> };
       const { answers, unanswered, problems } = closeForm(kit, setting(f), draft.answers, draft.notes);
+      if (stopped) refuse(STOPPED);
       if (problems.length) refuse(...problems);
       const lines = Object.entries(answers).map(([item, a]) => [item, a.value === null ? null : JSON.stringify(a.value), a.missing, draft.notes[item] ?? null]);
       const sent = when(kit);
@@ -116,10 +137,12 @@ export function openRecords(db: Database, tools: Tools) {
       if (f.state === "draft") refuse("This form is already open.");
       // Group results before and after one changed form would show that person's change.
       if (c.released && !c.kit.organization?.perspectives?.length) refuse("The results of this round are out, so a form can't be opened again. Start a new round instead.");
-      await onlyIf("SELECT 1 FROM forms WHERE id = ? AND revision = ?", [id, f.revision], [{ sql: "INSERT INTO earlier (form, revision, item, value, missing, note) SELECT form, ?, item, value, missing, note FROM answers WHERE form = ?", values: [f.revision, id] }, { sql: "UPDATE forms SET state = 'draft', sent = NULL, revision = revision + 1 WHERE id = ?", values: [id] }, { sql: "UPDATE collections SET released = NULL WHERE id = ?", values: [f.collection] }]);
+      await onlyIf("SELECT 1 FROM forms WHERE id = ? AND revision = ?", [id, f.revision], [{ sql: "INSERT INTO earlier (form, revision, item, value, missing, note) SELECT form, ?, item, value, missing, note FROM answers WHERE form = ?", values: [f.revision, id] }, { sql: `UPDATE forms SET state = 'draft', sent = NULL, revision = revision + 1${f.moved ? ", moved = NULL, draft = '{\"answers\":{},\"notes\":{}}'" : ""} WHERE id = ?`, values: [id] }, { sql: "UPDATE collections SET released = NULL WHERE id = ?", values: [f.collection] }]);
     },
     async release(collection: string): Promise<void> {
-      const c = await collectionOf(collection), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ?", [collection]), sides = c.kit.organization?.perspectives || [];
+      const c = await collectionOf(collection);
+      if (c.stopped) refuse(STOPPED);
+      const forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ?", [collection]), sides = c.kit.organization?.perspectives || [];
       const named = c.kit.comparison ? Object.values({ a: c.kit.comparison.direction.value, b: c.kit.comparison.direction.minus }) : [], must = sides.length ? (named.length ? named : sides.map(p => p.id)) : [];
       if (sides.length ? forms.some(f => f.state === "draft") || must.some(id => !forms.some(f => f.perspective === id)) : !forms.some(f => f.state !== "draft")) refuse(sides.length ? "Every form must be sent before the results can be released." : "Nobody has sent a form yet.");
       // Without sides, a form somebody left unfinished doesn't hold everyone up. It can't be sent once the round is closed.

@@ -91,6 +91,8 @@ The original wording of each is kept below for the record.
 - Two standing tests: new words give the same results, and made-up projects run from start to finish (`MODULARITY.md`, pass marks 6 and 7).
 - Added under this decision: answers as a number, a date, or several choices; and more than two sides in one project.
 
+**D43. Small teams stay protected.** When everyone in a team gave the same answer, PACT hides it unless the team is at least twice the smallest size. Ricardo, December 21, 2026: "Yes, keep hiding." He knew that teams of two or three lose about half of their answers in reports. Official scores don't change. It applies to every project.
+
 **D42. Spanish: not before the pilot.** PACT's own words stay in English until then. A project's questions can already be in any language. Relayed from another session of Ricardo's on December 21, 2026: 'Record Spanish as "not before the pilot". Yes.'
 
 **D41. Server privacy, as built in Phase 2.** These follow from D35 and D38. Ricardo can change any of them.

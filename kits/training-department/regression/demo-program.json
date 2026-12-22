@@ -3,7 +3,7 @@
   "note": "Fictional 12-instructor program from the Training demo (data.js, December 2026). Names are replaced with labels I1 to I12 and locations with A to C. Ratings are unchanged. A missing item means unanswered.",
   "template": {
     "id": "training-department",
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "collections": [
     {

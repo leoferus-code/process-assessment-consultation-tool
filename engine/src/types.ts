@@ -57,10 +57,10 @@ export interface Template {
   comparison?: { direction: { value: string; minus: string }; alwaysVisible?: string[]; [field: string]: unknown };
   collection?: {
     release?: { by: string; [field: string]: unknown }; scopes?: { id: string; label: string }[]; scopeSetBy?: string; scopeShownTo?: string[]; sequence?: string[];
-    drafts?: { roles?: string[] }; supportRequests?: { from?: string[] }; [field: string]: unknown };
+    drafts?: { roles?: string[] }; supportRequests?: { enabled?: boolean; from?: string[] }; [field: string]: unknown };
   forms?: { id: string; perspective?: string; [field: string]: unknown }[];
   briefs?: { id: string; rules?: Rule[]; [field: string]: unknown }[];
-  modules?: { id: string; [field: string]: unknown }[];
+  modules?: { id: string; enabled?: boolean; type?: string; version?: string; [field: string]: unknown }[];
   content?: { id: string; type: string; text?: unknown; forAnswer?: Answer; [field: string]: unknown }[];
 }
 

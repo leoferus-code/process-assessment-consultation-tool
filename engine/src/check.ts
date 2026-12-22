@@ -1,4 +1,6 @@
 // Is this template sound? Every problem comes back in plain words, with the place to look.
+import { bringUpToDate } from "./files.ts";
+import { PARTS } from "./parts.ts";
 import { checkShape } from "./shapes.ts";
 import { FORMATS, TEMPLATE } from "./shape.ts";
 import { COUNTABLE } from "./cards.ts";
@@ -16,11 +18,11 @@ export function checkTemplate(input: unknown): Problem[] {
 export const validateTemplate = (t: unknown): string[] => checkTemplate(t).map(p => p.message);
 
 // For a file somebody hands over. It is used whole, or not at all.
-export function readTemplate(file: string): { template: Template; problems: [] } | { template: null; problems: Problem[] } {
+export function readTemplate(file: string): { template: Template; problems: []; changes: string[] } | { template: null; problems: Problem[] } {
   let parsed: unknown;
   try { parsed = JSON.parse(file.replace(/^\uFEFF/, "")); } catch { return { template: null, problems: [{ at: "the file", message: "PACT can't read this file. It may be damaged, or not a PACT template." }] }; }
-  const problems = checkTemplate(parsed);
-  return problems.length ? { template: null, problems } : { template: parsed as Template, problems: [] };
+  const { template, changes } = bringUpToDate(parsed), problems = checkTemplate(template);
+  return problems.length ? { template: null, problems } : { template: template as Template, problems: [], changes };
 }
 
 function checkMeaning(t: Template): Problem[] {
@@ -159,6 +161,13 @@ function checkMeaning(t: Template): Problem[] {
   };
   for (const r of rules) if (r && typeof r === "object") checkRule(r, "rules", false);
   for (const b of (t.briefs || []) as { id: string; rules?: Rule[] }[]) for (const r of b.rules || []) checkRule(r, `briefs > ${b.id}`, true);
+
+  // Ready-made parts and add-ons
+  for (const m of t.modules || []) {
+    const at = `modules > ${m.id}`, part = Object.hasOwn(PARTS, m.id) ? PARTS[m.id] : undefined;
+    if (!part && m.type !== "add-on" && m.version === undefined) say(at, `PACT has no part called "${m.id}". Use one of: ${Object.keys(PARTS).join(", ")}. An add-on must say that it is one.`);
+    if (part && m.enabled === true && !(part.has(t) && part.parts.every(p => PARTS[p]!.has(t)))) say(at, `"${part.name}" is switched on, but the project doesn't have what it needs: ${part.needs.toLowerCase()}.`);
+  }
 
   // What people see
   const reported = new Map<string, string>();

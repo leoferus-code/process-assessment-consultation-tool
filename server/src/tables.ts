@@ -50,13 +50,27 @@ export const STEPS: string[][] = [[
   "CREATE TABLE log (at TEXT NOT NULL, account TEXT, project TEXT, what TEXT NOT NULL, about TEXT) STRICT",
   "CREATE INDEX log_project ON log (project, at)",
   never("log", "UPDATE"), never("log", "DELETE"),
+], [
+  // A result from another tool keeps its own number, so bringing it in twice adds nothing.
+  "ALTER TABLE forms ADD COLUMN outside TEXT",
+  "ALTER TABLE forms ADD COLUMN made_with TEXT",
+  "CREATE UNIQUE INDEX forms_outside ON forms (outside)",
+  // After a move, a sent form still counts, but nobody can open it: PACT can't be sure the new account is the same person.
+  "ALTER TABLE forms ADD COLUMN moved TEXT",
+  // A round that was open when its backup was made. It never gives results, because two versions of one round could be compared.
+  "ALTER TABLE collections ADD COLUMN stopped TEXT",
+  // Erasing a whole project is the only way past the rules below. It happens in one step, or not at all.
+  "CREATE TABLE erasing (project TEXT PRIMARY KEY) STRICT",
+  "DROP TRIGGER answers_no_delete", never("answers", "DELETE", `WHEN ${SENT} AND NOT EXISTS (SELECT 1 FROM erasing)`),
+  "DROP TRIGGER earlier_no_delete", never("earlier", "DELETE", "WHEN NOT EXISTS (SELECT 1 FROM erasing)"),
+  "DROP TRIGGER log_no_delete", never("log", "DELETE", "WHEN NOT EXISTS (SELECT 1 FROM erasing e WHERE e.project = OLD.project)"),
 ]];
 
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.
-export async function prepare(db: Database): Promise<number> {
+export async function prepare(db: Database, upTo = STEPS.length): Promise<number> {
   await db.batch([{ sql: "CREATE TABLE IF NOT EXISTS steps (step INTEGER PRIMARY KEY, at TEXT NOT NULL) STRICT" }]);
   const [last] = await db.all<{ step: number | null }>("SELECT MAX(step) AS step FROM steps"), done = last?.step ?? 0;
   if (done > STEPS.length) throw new Error("This database was made by a newer version of PACT. Update PACT first. Nothing was changed.");
-  for (let i = done; i < STEPS.length; i++) await db.batch([...STEPS[i]!.map((sql): Statement => ({ sql })), { sql: "INSERT INTO steps (step, at) VALUES (?, ?)", values: [i + 1, new Date().toISOString()] }]);
-  return STEPS.length;
+  for (let i = done; i < upTo; i++) await db.batch([...STEPS[i]!.map((sql): Statement => ({ sql })), { sql: "INSERT INTO steps (step, at) VALUES (?, ?)", values: [i + 1, new Date().toISOString()] }]);
+  return Math.max(done, upTo);
 }
