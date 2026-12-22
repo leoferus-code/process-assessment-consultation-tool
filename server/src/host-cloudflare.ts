@@ -18,9 +18,19 @@ async function open(env: Env) {
   const identity = await signIn({ raw: env.DB, secret: env.PACT_SECRET, address: env.PACT_ADDRESS, callerHeader: "cf-connecting-ip" });
   return openDoor({ connectors: { database, identity }, address: env.PACT_ADDRESS, setupKey: env.PACT_SETUP_KEY ?? "", ...(env.PACT_BACKUP_KEY ? { backupKey: env.PACT_BACKUP_KEY } : {}), library: typeof PACT_LIBRARY === "undefined" ? [] : PACT_LIBRARY });
 }
+// Cloudflare starts several copies of the program at once. On a new or updated site they all prepare the database, and only one can be first.
+// The others fail on what the first one just made. So they wait a moment and look again: every step that is already there is skipped.
+async function openPatiently(env: Env) {
+  for (let turn = 1; ; turn++) try { return await open(env); } catch (e) { if (turn === 6) throw e; await new Promise(r => setTimeout(r, turn * 100 + Math.random() * 100)); }
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    door ??= open(env).catch(e => { door = null; throw e; });
-    return (await door)(request);
+    try {
+      door ??= openPatiently(env).catch(e => { door = null; throw e; });
+      return await (await door)(request);
+    } catch (e) {
+      console.error(e instanceof Error ? e.stack : e); // for the person who runs the copy
+      return Response.json({ error: "PACT can't start right now. Nothing was lost. Please try again in a minute." }, { status: 503, headers: { "cache-control": "no-store", "retry-after": "60" } });
+    }
   },
 };

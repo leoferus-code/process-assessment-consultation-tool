@@ -24,8 +24,10 @@ for (const folder of existsSync(kits) ? readdirSync(kits).filter(d => existsSync
       }
       const back = await r.asResponses([c]); assert.deepEqual(back.kit, kit);
       back.responses.forEach((x, n) => assert.deepEqual(scoreOne(kit, x.answers, x.stage), scoreOne(kit, direct[n]!.answers, direct[n]!.stage)));
+      back.responses.forEach((x, n) => { direct[n]!.date = x.date; }); // the official answers are the newest ones, so both need the same dates
       const facts = teamFacts(kit, back.responses); assert(!/PRIVATE/.test(JSON.stringify([facts, back.responses])));
       assert.deepEqual(facts.items, teamFacts(kit, direct).items);
+      if (kit.comparison) assert(compare(kit, (await r.asCollection(c)).collection).ranked.length, "A comparison of nothing proves nothing");
       if (kit.comparison) assert.deepEqual(compare(kit, (await r.asCollection(c)).collection).ranked, compare(kit, { id: c, submissions: sides.map((s, n) => ({ perspective: s.id, state: "submitted", answers: direct[n]!.answers })) }).ranked);
     }
   } finally { db.close(); }

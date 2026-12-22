@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 22, 2026: the private test site is online
+- PACT now runs on the real Cloudflare, under its own name, with made-up data only.
+- Sign-in, comparisons, small-group privacy, backup and erase all work there. All 8 online tests pass.
+- Testing it led to a bug: the first visitors of a brand-new site could see an error page. It is fixed.
+- Ricardo wants to keep the test site.
+- The live VMPI tool was not touched.
+
 ## December 22, 2026: add-ons, backups and separate copies
 - Ricardo decided that small teams stay protected.
 - Parts of a project can be switched off and on. Nothing is lost, and old reports still open.

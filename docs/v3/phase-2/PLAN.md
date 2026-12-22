@@ -1,6 +1,6 @@
 # Phase 2 plan: the common foundation
 
-**Status:** steps 1 to 14 are built. Left: step 15, which needs Ricardo's yes, and his review in step 16.
+**Status:** steps 1 to 15 are built. Left: Ricardo's review in step 16.
 **Source:** `docs/v3/ROADMAP.md`, Phase 2, and decisions D30 to D38.
 
 ## What Phase 2 makes
@@ -95,9 +95,9 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 - **Now:** both are true today, and run on every change. So do the two "any subject" tests (D40).
 - **To fix here:** the check finds "store" inside "restore". Fixed on December 21, 2026: a short list of ordinary computer words is left out.
 
-### 15. A private sandbox [13]
+### 15. A private sandbox [13]. Built.
 - **Done means:** PACT runs on its own Cloudflare names, `pact-sandbox` and `pact-sandbox-db`, with made-up data only.
-- **Needs your yes first.** I create no account and publish nothing before that.
+- **Now:** it is online, and all 8 groups of online tests pass. Ricardo wants to keep it.
 
 ### 16. The final VMPI match, and your review [8, last part]
 - **Done means:** the three made-up dealers and the dashboard demo match the original through the real server, in both places. Then the gate below.

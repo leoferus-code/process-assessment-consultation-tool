@@ -2,6 +2,26 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 22, 2026: step 15, the private sandbox, by Claude Opus 5.6 in Claude Code
+
+**Ricardo said yes,** and asked to keep the sandbox when the tests are done. Don't delete it.
+
+**Online now:** the program `pact-sandbox` and the database `pact-sandbox-db`, with made-up data only. Both names were free. The live VMPI tool and its database were not touched.
+
+**Tested on the real Cloudflare:** `node tools/test-online.mjs <the copy's folder> <kit folder> [more kits]`. All 8 groups pass: strangers, two-step sign-in, a two-sided comparison equal to the engine's, backup, erase and restore, comments hidden at 4 people and shown at 5, a scored survey, sign-out, and guessing passwords. Requests took about 0.1 to 0.7 seconds.
+
+**A bug it led to:** Cloudflare starts several copies of the program at once. On an empty database, all of them made the tables, and only one could be first. The others gave an error page. Repeated locally every time, then fixed in `host-cloudflare.ts`, with a test. One error 500 was seen online just after the first publishing. This may have been the cause, but its text wasn't kept, so that is not proven.
+
+**A weak test, now repaired:** the made-up answers skipped questions that use the default scale. So "every kit through the database" compared almost nothing for those kits. It now compares real answers, and passes.
+
+**Where its keys are:** in the main checkout, `Backup/pact-sandbox/`. Git ignores that folder. They are random test keys. Without them the sandbox can't be tested again, only made again.
+
+**Not tested:** which Cloudflare plan the account has, a VMPI match on the real Cloudflare (it passed in the local runtime), many people at once, and a real phone.
+
+**Idea from Ricardo, not decided:** host a client's PACT for a limited time, hand over the results, then remove it.
+
+**Next:** step 16, Ricardo's gate review. Then his separate yes to merge into `main`.
+
 ## December 22, 2026: steps 9 to 14, by Claude Opus 5.6 in Claude Code
 
 **Decided by Ricardo:** small teams stay protected (D43).
@@ -33,7 +53,7 @@ Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 - A backup is made by hand. There is no schedule yet, and a very large project may not fit in one request.
 - When older results come in, their plans, times, names and place details are left out. PACT lists what it left out.
 
-**Next:** step 15, the private sandbox. It needs Ricardo's yes, because it puts something in a Cloudflare account. Then the gate review.
+**Next:** step 15, the private sandbox (done, see above).
 
 ## December 21, 2026: three answers from Ricardo, relayed by another session
 

@@ -64,6 +64,8 @@ All names must be new and unique to this person. Never reuse the VMPI names (`ch
 1. **Install the publishing tool in the project:** `npm install` (wrangler is a dev dependency once Phase 2 adds it).
 2. **Sign in with the fewest permissions,** in the person's own interactive terminal:
    `npx wrangler login --scopes account:read user:read workers_scripts:write d1:write`
+   - On Windows, write `npx.cmd` instead of `npx` if PowerShell says that running scripts is disabled.
+   - The approval page works for only two minutes. Ask the person to be ready first. An older tab ends in "localhost refused to connect".
    - Lesson learned: some agent shells can't see the saved sign-in. If `whoami` says "not logged in" right after a successful sign-in, run Cloudflare commands in the person's terminal instead.
    - Lesson learned: the default `wrangler login` asks for far more access, including billing. Always pass `--scopes`.
 3. **Check for name clashes** before you create anything: `wrangler d1 list`, and `wrangler deployments list --name <worker>`. That command returns "does not exist" for a free name.
@@ -79,6 +81,7 @@ All names must be new and unique to this person. Never reuse the VMPI names (`ch
    - a request from another site returns 403
    - a damaged result code returns 400
 9. **Test the round trip:** send one made-up result, confirm it saved (`wrangler d1 execute ... "SELECT key FROM results"`), have the person see it on the dashboard, then delete it, or leave it if they say so.
+   - For a copy made with `tools/make-copy.mjs`: `node tools/test-online.mjs <the copy's folder> <kit folder>`. It runs only on an address with the word "sandbox" in it, because it writes made-up data.
 10. **Sign out** when setup is done (`wrangler logout`), unless the person wants to keep making changes. The site keeps running.
 
 **New-address DNS trap.** A brand-new `*.workers.dev` name, or a renamed subdomain, can be cached as "not found" by the person's DNS (home routers, Pi-hole, Tailscale) for up to about 30 minutes. Before you call the site broken:

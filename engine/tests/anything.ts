@@ -1,5 +1,6 @@
 // Makes up projects nobody has a template for: random words in several alphabets, and a random choice of every setting.
 // The same seed always makes the same project.
+import { scaleOf } from "../src/index.ts";
 import type { Given, Item, Rule, Template } from "../src/index.ts";
 
 export function dice(seed: number) {
@@ -51,7 +52,7 @@ export function fillIn(kit: Template, seed: number, items: Item[], gaps = 0.15):
   const d = dice(seed), out: Given = {};
   for (const i of items) {
     if (d.chance(gaps)) { if (d.chance(0.3)) out[i.id] = { missing: "skipped" }; continue; }
-    const values = (kit.scales || []).find(s => s.id === i.scale)?.options.map(o => o.value) || [];
+    const values = scaleOf(kit, i)?.options.map(o => o.value) || []; // a question without its own scale uses the project's default
     out[i.id] = i.type === "text" ? `${d.pick(["yes", "no", "だ", "'; DROP TABLE x;--"])} ${d.upTo(99)}` : i.type === "number" ? d.upTo(10) : i.type === "date" ? `2026-0${1 + d.upTo(8)}-1${d.upTo(9)}` : i.type === "many" ? d.some(values) : d.pick(values);
   }
   return out;

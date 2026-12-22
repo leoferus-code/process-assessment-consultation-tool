@@ -19,7 +19,8 @@
     "@types/node": "24.19.5",
     "esbuild": "0.28.2",
     "miniflare": "5.20261217.1",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "wrangler": "4.176.2"
   },
   "dependencies": {
     "better-auth": "1.7.31"
