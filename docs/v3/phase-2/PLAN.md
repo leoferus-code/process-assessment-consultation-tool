@@ -118,4 +118,4 @@ The number in brackets is the package number in the roadmap. "Gate" marks what w
 - `engine/src`: the calculations. `engine/tests`: tests with a made-up subject.
 - `kits/<name>/tests`: each example's own tests. They read that kit's `expected-results.md`, and fail if a line has no test.
 - `kits/vmpi/results-code.json`: how the original writes a results code, as data.
-- The private comparison with the original stays outside this repository.
+- The private comparison with the original is in the private repository, in `phase-2-match/`.
