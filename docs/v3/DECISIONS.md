@@ -83,6 +83,21 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+**D29. Clients bring their own AI, through two doors.**
+- Decided 2026-12-22. Ricardo: "I want it to be possible for the client to provide API or subscription based access to their preferred AI platform for dashboard and/or any data analysis work that would benefit from AI." He approved the design below ("Add it to both").
+- **Door 1, AI inside PACT.** The client adds an API key, or points PACT at a model on their own server. Built first, in Phase 4.
+- **Door 2, PACT inside the client's AI app.** The client connects the AI app they already subscribe to, and asks questions there. Built right after Door 1, read-only to start.
+- **Why two doors.** A subscription cannot be used as a key. Checked on the companies' own pages on 2026-12-22:
+  - Anthropic does not let other products offer Claude login, or route requests through a user's Claude plan (https://code.claude.com/docs/en/legal-and-compliance).
+  - OpenAI bills its API separately from ChatGPT subscriptions (https://help.openai.com/en/articles/8156019-how-can-i-move-my-chatgpt-subscription-to-the-api).
+  - Claude accepts custom connectors on every plan, with one on Free (https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp). ChatGPT lists them for Business, Enterprise and Edu (https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta).
+  - These rules change often. Check them again before building either door.
+- **Risks, raised once:**
+  - Private comments could reach an outside company. Sending comments and names is off until the client turns it on.
+  - When Ricardo hosts a client's copy, the key must be the client's own and billed to them. Claude usage cannot be resold.
+- **What would change the order:** if the first clients have subscriptions but cannot get an API key, Door 2 goes first.
+- Full design: `ARCHITECTURE.md`, section 10.
+
 **D28. Standing rule: client builds stay private.**
 - Decided 2026-12-19. Ricardo: "Make this a rule for PACT. Client specific build information goes into a private branch."
 - GitHub cannot make a branch private, only a whole repository. So the rule uses the private repository: anything specific to one client lives only in `leoferus-code/pact-private-archive`, never on any branch of the public repository.

@@ -1,8 +1,10 @@
 # Words explained
 
 - **Agent:** an AI helper, such as Claude Code, that reads and changes the project's files.
+- **API key:** a long password that lets one program use another company's service, and bills the owner for it.
 - **Branch:** a working copy of the files. Changes are made there first, so the official copy stays safe.
 - **Commit:** saving a set of changes, with a note that says what changed.
+- **Connector:** a safe link that lets an AI app ask PACT questions, and see only what that person is allowed to see.
 - **Engine:** the tool itself: the survey, the dashboard, the reports and the server. It has no subject words in it.
 - **Example:** a saved template that can be shown and copied.
 - **GitHub:** the website that stores the project's files and their full history.

@@ -2,6 +2,12 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 22, 2026: mockup, and bring your own AI
+- Made a mockup of the prototype: a "How it works" page and eight screens. Ricardo approved the look.
+- Wrote the look into the Phase 1 brief, so any agent can match it.
+- Ricardo decided that clients can use their own AI (D29), with an API key or the AI app they already pay for. Added it to the plan, the design and the roadmap.
+- Phase 1 has not started yet.
+
 ## December 22, 2026: Phase 1 brief
 - Wrote a brief for Phase 1, the clickable prototype, so any agent can take over the work (Claude, or GPT when Claude isn't available).
 - The brief uses only the neutral examples, because this repository is public.

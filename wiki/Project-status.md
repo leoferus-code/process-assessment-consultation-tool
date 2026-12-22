@@ -6,6 +6,7 @@
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
 - **No building has started.** The tool itself does not exist yet. Only plans, examples and checks exist.
 - **Every decision is made.** None are open (see [Decisions](Decisions)).
+- **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
 
 ## Done so far
 1. **Phase 0, setup.** Folder, GitHub, Google Drive copy, and a frozen copy of the original VMPI tool for reference.

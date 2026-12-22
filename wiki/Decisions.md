@@ -2,7 +2,7 @@
 
 Ricardo makes every decision. The full record, with his words, is in `docs/v3/DECISIONS.md`.
 
-**Open decisions:** none, as of December 19, 2026.
+**Open decisions:** none, as of December 22, 2026.
 
 ## The main decisions, in plain words
 - **D1. Version 3 replaces the earlier plans.** Older plans are kept for the record.
@@ -21,3 +21,4 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 - **D26. PACT is free for everyone,** under the Apache 2.0 license. Anyone may use, change, host and share it. This replaces D14, "all rights reserved."
 - **D27. Public code, private client material.** Client names, client documents and the original VMPI copy are kept in a separate private repository, and were erased from the public history. See [Public and private](Public-and-private).
 - **D28. Client builds always go in the private repository.** This is a standing rule for every client, checked automatically.
+- **D29. Clients bring their own AI.** They can add an API key, or connect the AI app they already pay for. PACT still does all the math, and private answers stay private.

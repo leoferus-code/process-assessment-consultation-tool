@@ -127,6 +127,10 @@ flowchart LR
 7. [TR] **Assessment-quality analytics:** observer patterns, and repeated support requests across places.
 8. [v3] **Tests:** conflicting rules, rejected AI suggestions, and a complete manual workflow. Results are identical with AI off.
 9. [v2] Block unsupported claims, and flag insufficient evidence.
+10. [D29] **Bring your own AI, Door 1:** the AI gate, API keys, a model on the client's own server, spending limits, the preview of what is sent, and the log.
+11. [D29] **Bring your own AI, Door 2:** a read-only connector for the client's own AI app. After Door 1. Check the providers' current rules first.
+
+Packages 10 and 11 add a rough 4 to 8 agent days (judgment, not measured), mostly for Door 2.
 
 **Gate.** A complete case runs without a model. The Wholesale plan runs through to reassessment. The Training follow-up cases give met, missed or inconclusive correctly.
 
@@ -174,6 +178,7 @@ flowchart LR
 - Phase 4: 10 to 25
 - Phase 5: 8 to 20
 - **Total: about 46 to 101 agent days,** plus Ricardo's review time at each gate.
+- Bring your own AI (D29) adds a rough 4 to 8 days, for **about 50 to 109** in all.
 
 The biggest factors are:
 - the number of hosting targets

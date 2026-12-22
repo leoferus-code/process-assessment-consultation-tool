@@ -143,7 +143,7 @@ Rules that hold in all three:
 1. Download PACT, or create a personal copy.
 2. Open the setup wizard.
 3. Connect a hosting account, or choose this device or a self-managed server.
-4. Connect a supported agent subscription, API or local model, or continue with rules only. Check that the provider supports the integration. Explain data sharing and possible charges before turning it on.
+4. Connect the client's own AI, or continue with rules only: an API key, a model on their own server, or the AI app they already subscribe to (D29). Check that the provider supports the integration. Explain data sharing and possible charges before turning it on.
 5. Create an administrator account.
 6. Choose a starter template, or start blank.
 7. Publish after checking access, audience and the preview.
@@ -324,6 +324,15 @@ PACT should be able to find problems with the assessment process, not only with 
 - A client with no rubric can start with a question. The agent proposes a rubric and shows how it would classify examples. Without approval, the analysis is labeled exploratory, with no pass or fail judgments.
 - **Every finding shows** an observation, evidence, interpretation, limits and a proposed next step. If evidence is weak, PACT recommends what to collect next. If the model is unavailable, the numbers and rules still work.
 - Analysis agents stay separate from coding agents. Each is limited to its project and permissions.
+
+### Bring your own AI (D29)
+PACT does the math. The client's own AI explains it, on the client's own account.
+- **Door 1, AI inside PACT.** The client adds an API key, or uses a model on their own server. "Explain this" drafts summaries, themes, questions and next steps. A person accepts, edits or rejects each one.
+- **Door 2, PACT inside their AI app.** A subscription cannot be used as a key. Instead, the client connects PACT to the AI app they already pay for, and asks questions there. Read-only to start.
+- **Always:** small groups and unreleased answers are never sent. Comments and names stay off until the owner turns them on. The owner sees what would be sent, sets a spending limit, and can disconnect at any time.
+- When Ricardo hosts a copy, the AI account must be the client's own and billed to them.
+- Design and tests: `docs/v3/ARCHITECTURE.md`, section 10.
+
 - **Coaching suggestions** (recommended questions and development activities) are an add-on module. They can come from an approved knowledge library, rules, optional AI, or a mix. The reviewer keeps editorial control.
 
 ### Specialist helpers and knowledge

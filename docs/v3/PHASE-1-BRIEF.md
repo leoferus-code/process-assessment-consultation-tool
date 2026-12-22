@@ -29,7 +29,7 @@
 3. `docs/v3/ROADMAP.md`, Phase 1: the ten work packages and the gate.
 4. `docs/v3/MODULARITY.md`: the five rules, the shared template shape, and the list of rule kinds.
 5. `docs/v3/ARCHITECTURE.md`: the four building blocks, one calculation service, access, and the visual standard (section 8).
-6. `docs/v3/DECISIONS.md`: every decision, D1 to D28. None are open.
+6. `docs/v3/DECISIONS.md`: every decision, D1 to D29. None are open.
 7. `kits/README.md`, then each example's `README.md` and `expected-results.md`.
 8. `kits/training-department/regression/priority-cases.md`: the single priority order (D22) with worked cases.
 9. `docs/agents/PLAYBOOK.md`, sections 9 (wiki) and 10 (public and private).
@@ -77,6 +77,14 @@ Ties go to the larger gap, then the lower observer rating, then list order. Ever
   - The prototype is a design tool, not the engine. Phase 2 may throw its code away. Its screens, flows and the shared priority function are what carry forward.
 - `docs/v3/phase-1/`: the written specifications (section 6).
 - `docs/v3/phase-1/PROGRESS.md`: the hand-over log (section 9). Create it at the start.
+
+**The look (approved by Ricardo on 2026-12-22, from a mockup).** Follow it on every screen.
+- **Colors:** page `#020814`, cards `#081329` with a `#1C3157` outline, text `#F2F7FF`, quieter text `#A9BDDD`, main blue `#42AEFF`, attention `#FFC266`, critical `#FF9A8F`.
+- **Selected or main card:** a `#17508F` to `#0A1F4A` gradient, a `#42AEFF` outline and a soft blue glow. One per screen.
+- **Type:** Barlow (600) for headings and large numbers. Atkinson Hyperlegible for everything else, at 15 px or larger.
+- **Shapes:** 20 px corners on cards, and fully rounded buttons and menu items at least 44 px tall.
+- **Home graphic:** the project as a hub, joined to Build, Collect, Discover and Act.
+- **Say that topics are examples.** The home page states that words such as "instructor" come from the example, not from PACT.
 
 **Why no framework:** Ricardo reviews on any device, and a second agent can take over without an install step. The real interface technology (D12: evaluate TypeScript and React) is decided at the gate, not by the prototype.
 
@@ -157,6 +165,12 @@ Each package lists what to build and what "done" means. Numbers match `ROADMAP.m
 - The "an update is available" notice, with security fixes marked clearly, and the owner's choice to apply or decline.
 - Written migration and restore test steps.
 - **Done when:** a reviewer can follow each mode to a private preview.
+
+**C1a. "Connect your AI" screen (D29).**
+- Three choices: no AI, an API key (or a model on their own server), and the AI app they already subscribe to.
+- What may be shared, with comments and names off by default, and a live preview of what would be sent.
+- Everything is simulated. Never ask for, accept or store a real key.
+- **Done when:** a reviewer can say, without help, what leaves PACT under each choice.
 
 **C2. First-time owner test (package 5).**
 - A person who has not seen PACT explains why one finding appeared, then changes the rule behind it without help.

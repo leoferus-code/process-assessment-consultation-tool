@@ -210,6 +210,13 @@ Every requirement from every earlier source, where it lives in v3, how it will b
 | TR-27 | Privacy rules are per project. A paired observation template shows each side's answers after release. VMPI hides staff answers from the manager. | §10 | Both examples | new |
 | V3-26 | Browser storage and role switching in a demo cannot prove access control. | §10 | — | new |
 
+## Added after the plan
+
+| ID | Requirement | Where | Proof | Status |
+|---|---|---|---|---|
+| D29-01 | Clients can use their own AI by API key or by subscription, for the dashboard and analysis. | PLAN §7, ARCHITECTURE 10, P4.10, P4.11 | Tests in ARCHITECTURE 10 | new, 2026-12-22 |
+| D29-02 | AI never sees small groups or unreleased answers. Comments and names are off by default. | ARCHITECTURE 10 | Privacy tests through both doors | new, 2026-12-22 |
+
 ## The VMPI reference (baseline behavior to keep, in the VMPI example)
 
 | ID | Requirement | Where | Proof | Status |

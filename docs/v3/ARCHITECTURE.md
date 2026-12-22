@@ -145,3 +145,42 @@ flowchart LR
 - **Customization** stays in templates and extensions. A copy whose engine has been edited is flagged as "modified," and updates warn before they overwrite anything.
 - **No remote control.** The engine repository cannot change, read or switch off a copy.
 - **Three hosting modes, one engine:** self-hosted (the client's computer or server, possibly offline), hosted by Ricardo (a separate copy per client in his account), and the client's own cloud account. The same release package installs and updates all three. A copy can move between modes using the export, restore and migration tests in `PLAN.md`, section 4a.
+
+## 10. Bring your own AI (D29)
+
+PACT does the math. The client's own AI explains it, on the client's own account. AI is optional, and every calculation gives the same result without it.
+
+```mermaid
+flowchart LR
+  DATA["Answers, evidence"] --> CALC["Calculation service"]
+  CALC --> GATE["AI gate, on the server<br/>(privacy, release, permissions, log)"]
+  GATE -- "Door 1: API key or own model" --> MODEL["Client's AI provider"]
+  MODEL --> DRAFT["Draft, labeled as AI"]
+  DRAFT --> PERSON{"A person accepts,<br/>edits or rejects"}
+  APP["Client's AI app<br/>(their subscription)"] -- "Door 2: connector, signed in to PACT" --> GATE
+```
+
+**Door 1: AI inside PACT.**
+- One neutral connection type with an adapter for each provider, including a model on the client's own server. Templates and screens never name a provider.
+- The key is stored encrypted on the server, or in the host's secret store. It is never shown again, never in a template, an export, a log or git.
+- The client sets a monthly limit. PACT stops at the limit, and everything else keeps working.
+- Uses: explain a finding, group comments into themes, suggest questions to ask, draft next steps, and suggest how to map an existing survey.
+
+**Door 2: PACT inside the client's AI app.**
+- PACT offers a connector (the MCP standard). The person signs in to PACT, and the app gets only what that person may see.
+- Read-only to start. Tools return calculated results with their counts, rule and version, not raw answers.
+- Adding drafts to a plan can come later, and always waits for a person's approval in PACT.
+- The copy must be reachable by the AI app: over the internet, or through the provider's secure tunnel where the client's plan has one.
+
+**The AI gate. Both doors go through it, on the server:**
+- Small groups and unreleased answers are never sent. No setting can change that.
+- Comments and names are off by default. The copy's owner turns each one on.
+- The client can preview exactly what would be sent.
+- Every request is logged: when, which provider, which kind of information, and who asked. The log does not repeat the content.
+- Text written by respondents is treated as information, never as instructions to the AI.
+
+**What the AI may not do:** calculate or change a score, change a rating, a rule or a priority order, release results, or send anything to anyone.
+
+**What every AI answer shows:** the numbers, counts and sources behind it, and that AI wrote it. A statement with no source is flagged.
+
+**Tests:** results are identical with AI off, with each provider, and when a provider fails. Hidden groups stay hidden in both doors. A comment that contains instructions does not change what the AI may do. Removing the connection deletes the key.
