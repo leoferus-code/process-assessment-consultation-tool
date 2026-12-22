@@ -77,6 +77,9 @@ blockquote{margin:0 0 12px;padding-left:16px;border-left:3px solid var(--line);w
 #task{position:fixed;inset:auto 0 0;z-index:6;background:#0B1D3F;border-top:2px solid var(--blue);max-height:46vh;overflow:auto}#task .inside{max-width:1180px;margin:0 auto;padding:14px 28px}#task p{margin:0 0 8px}#task .field{margin:8px 0}#task .moves{margin:8px 0 0}.testing main{padding-bottom:50vh}
 .big-line{font-size:21px}.sent dt{color:#9AD7FF}#t-notes{white-space:pre-wrap;max-height:none}
 
+.next{border-color:var(--blue)}.next .moves{margin-bottom:0}
+div.help{padding:10px 0 10px 18px}.help p{margin:0}
+
 /* Plain help on every page */
 .help{border-left:4px solid var(--blue);padding:4px 0 4px 18px}.help summary{gap:4px 14px}.help summary::before{display:none}.help .more{color:var(--link);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}.help dt{font-size:18px;font-weight:700;color:var(--text)}.help dl{margin-top:8px}
 
@@ -1550,10 +1553,72 @@ const HELP = {
   "act/outcome": ["Check whether the plan really helped.", [["Done", "The work was finished. That doesn't prove it helped."], ["Target met", "The result you wanted happened."], ["Can't be claimed", "Nobody measured it before, so nobody can say it changed."]]],
 };
 const helpKeys = window.PACT.helpKeys = Object.keys(HELP);
+
+// What to do on each page: one instruction, starting with a verb.
+const DO_HERE = {
+  "build/survey": "Go through lists 2 and 3. Say yes or no to each suggestion, and answer each question.",
+  "build/ways": "Change a setting if you want to. If the project looks right, you can leave everything as it is.",
+  "build/addon": "Read what the add-on may do, then approve or decline it. You can also skip this page.",
+  "collect/forms": "Press Start on a form, answer it, and send it.",
+  "discover/queue": "Tap the first person on the list.",
+  "discover/compare": "Read the top item on the list, then look at both people's answers.",
+  "discover/coaching": "Write down one next step, then choose how the talk ended.",
+  "discover/history": "Look at whether the two views moved closer. This page is only for reading.",
+  "discover/leaders": "Look for the group with the most reviews. This page is only for reading.",
+  "discover/setup": "Move a line up to see who it would affect. Save it only if you like the result.",
+  "discover/results": "Read the score, then the list called \"What to fix first\".",
+  "discover/review": "Press the buttons in each test and watch what stays hidden.",
+  "discover/dashboard": "Pick the question you need to answer. Then read the next step PACT suggests.",
+  "discover/themes": "Read what came up most. Tap a round to compare.",
+  "discover/own": "Send at least two forms, so there is something to show.",
+  "act/plan": "Add or remove tasks until the plan looks right. Mark each one done as you go.",
+  "act/outcome": "Read the three answers in order, then decide what happens now.",
+  "setup/copy": "Choose where your copy should run, then follow the seven steps.",
+  "setup/updates": "Read each notice, then choose now, later or skip.",
+  "setup/move": "Nothing to do now. Come back to these steps if you ever move your copy.",
+  "ai/connect": "Pick one of the three choices. \"No AI\" is fine.",
+};
+const READ_ONLY = "Nothing to do here. This page only shows how the project is set up.";
+
+// ---------- Where to go next ----------
+
+// The main path through a project, in order. A page a project doesn't have is skipped. Other pages are extras.
+const PATH = [
+  ["build/survey", "Check your survey", "Say yes or no to what PACT suggests."],
+  ["build/ways", "Check the settings", "See how the project works, and change it if you want."],
+  ["collect/forms", "Fill in a form", "See what people will be asked, and answer it yourself."],
+  ["discover/results", "See the results", "Find out how things are going, and what to fix first."],
+  ["discover/dashboard", "See the numbers", "Pick a question and see what PACT suggests."],
+  ["discover/themes", "See what people said", "Read the ideas that came up most."],
+  ["discover/own", "See the answers", "Results show here once enough people answer."],
+  ["discover/queue", "See who to talk to first", "The most urgent person is at the top."],
+  ["discover/compare", "Compare both views", "See two people's answers to the same question."],
+  ["discover/coaching", "Plan the talk", "Agree on one next step together."],
+  ["act/plan", "Make the plan", "Decide who does what, and by when."],
+  ["act/outcome", "Check if it helped", "See whether the work made a difference."],
+];
+const PAGE_ORDER = ["build", "collect", "discover", "act"];
+
+// here: "page/view". open: the pages this project and role can use. Always returns somewhere to go.
+window.PACT.nextStep = nextStep;
+function nextStep(here, open) {
+  const path = PATH.filter(([key]) => open.includes(key)), [page] = here.split("/"), at = path.findIndex(([key]) => key === here);
+  const found = at >= 0 ? path[at + 1] : page === "setup" && here !== "setup/move" ? ["ai/connect", "Choose whether to use AI", "Optional. You can say no."]
+    : PAGE_ORDER.includes(page) ? path.find(([key]) => PAGE_ORDER.indexOf(key.split("/")[0]) > PAGE_ORDER.indexOf(page)) : path[0];
+  const again = path.find(([key]) => key === "collect/forms") || path[0];
+  const [key, label, why] = found || [again[0], "Ask again", "Go around once more, to see whether things changed."];
+  return { key, label, why };
+}
+window.PACT.nextCard = nextCard;
+function nextCard(here, open, link, reading) {
+  const n = nextStep(here, open), edit = here === "build/about";
+  return `<section class="card next ${reading ? "chosen" : ""}"><h2>${reading ? "What to do next" : "Finished here?"}</h2><p>${n.why}</p><p class="moves"><a class="button main" href="${link(...n.key.split("/"))}">Next: ${n.label}</a>${edit ? `<a class="button" href="${link("build", "ways")}">Change something first</a>` : ""}</p></section>`;
+}
 window.PACT.helpFor = helpFor;
 function helpFor(page, view) {
-  const [what, words] = HELP[`${page}/${view}`] || [];
-  return !what ? "" : `<details class="help"><summary><span><strong>What this page is for.</strong> ${what}</span><span class="more">What do the words mean?</span></summary><dl>${words.map(([w, m]) => `<div><dt>${w}</dt><dd>${m}</dd></div>`).join("")}</dl></details>`;
+  const key = `${page}/${view}`, [what, words] = HELP[key] || [];
+  if (!what) return `<div class="help"><p><strong>What to do.</strong> ${READ_ONLY}</p></div>`;
+  return `<details class="help"><summary><span><strong>What this page is for.</strong> ${what}<br><strong>What to do.</strong> ${DO_HERE[key]}</span><span class="more">What do the words mean?</span></summary><dl>${words.map(([w, m]) => `<div><dt>${w}</dt><dd>${m}</dd></div>`).join("")}</dl></details>`;
 }
 
 })();
@@ -1759,6 +1824,7 @@ const { resultsView, reviewView, themesView, ownView, dashboardView, groupReport
 const { waysView, surveyView, applyChange, buildActs } = window.PACT;
 const { whatIsSent, aiView, aiActs } = window.PACT;
 const { copyView, updatesView, setupActs } = window.PACT;
+const { nextStep, helpKeys, helpFor } = window.PACT;
 const { ruleChanged, notesFrom, blankTest } = window.PACT;
 const { planView, planActs } = window.PACT;
 const { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } = window.PACT;
@@ -2141,6 +2207,17 @@ function runTests(kits) {
     setupView(c); compareActs.level(c, 2); compareActs.level(c, 1); check("Moved but not saved doesn't count", ruleChanged(k), false); compareActs["order-save"](c); check("Saved counts", ruleChanged(k), true);
     check("The notes hold only what the person gave", notesFrom({ ...blankTest(), label: "Sam", words: "Safety first", times: [65000] }).split("\n").slice(0, 4), ["Tester: Sam", "Time to explain the finding: 1 min 5 sec", "Hints used: 0", "In their own words: Safety first"]);
   });
+
+  // ---- 14. Always a next step ----
+  group = "Always a next step";
+  guard("Next step", () => {
+    const pages = helpKeys;
+    check("Every page says what to do", pages.filter(p => !/What to do\.<\/strong> [A-Z]/.test(helpFor(...p.split("/")))), []);
+    const walk = open => { const seen = []; let at = "build/about"; while (!seen.includes(at)) { seen.push(at); at = nextStep(at, open).key; } return [seen, at]; };
+    const two = pages.filter(p => !/survey|results|dashboard|themes|own/.test(p)), [seen, back] = walk(two);
+    check("Following Next goes through a whole project, then around again", [seen, back], [["build/about", "collect/forms", "discover/queue", "discover/compare", "discover/coaching", "act/plan", "act/outcome"], "collect/forms"]);
+    check("Next never sends someone to a page they can't open", [two, ["build/ways", "collect/forms"], ["build/ways", "collect/forms", "discover/leaders"]].flatMap(open => [...pages, "build/about", "collect/about", "discover/about", "act/about"].map(p => nextStep(p, open).key).filter(k => !open.includes(k) && k !== "ai/connect")), []);
+  });
   return results;
 }
 
@@ -2157,7 +2234,7 @@ const { queueView, compareView, coachingView, historyView, totalsView, setupView
 const { resultsView, reviewView, themesView, ownView, dashboardView, resultActs } = window.PACT;
 const { surveyView, waysView, addonView, applyChange, buildActs, buildInputs } = window.PACT;
 const { planView, outcomeView, hasPlan, hasOutcome, planActs, planInputs } = window.PACT;
-const { helpFor } = window.PACT;
+const { helpFor, nextCard } = window.PACT;
 const { copyView, updatesView, moveView, setupActs } = window.PACT;
 const { aiView, aiActs } = window.PACT;
 const { blankTest, testPage, testBar, testActs, testInputs } = window.PACT;
@@ -2381,16 +2458,21 @@ const aboutView = id => { const t = state.kit.template; return `<div class="grid
 function step(id) {
   const { kit } = state, t = kit.template, role = rolesOf(kit).find(r => r.id === state.role);
   if (id === "collect" && kit.ui.form) return formScreen(ctx);
-  const views = [...VIEWS[id].filter(v => v[2](kit)), ...(facts[id] ? [["about", "What it says now", null, () => aboutView(id)]] : [])];
+  const views = [...VIEWS[id].filter(v => v[2](kit)), ...(facts[id] ? [["about", "Summary", null, () => aboutView(id)]] : [])];
   const wanted = state.view || (id === "discover" && startFor(kit, state.role)) || views[0][0];
   const view = views.find(v => v[0] === wanted) || views[0];
   const allowed = id !== "discover" || view[0] === "about" || mayOpen(kit, state.role, view[0]);
-  const access = (t.privacy?.access || []).find(a => a.role === role.id);
+  const access = (t.privacy?.access || []).find(a => a.role === role.id), reading = view[0] === "about";
+  // Every page this project has, and this role may open.
+  const open = Object.entries(VIEWS).flatMap(([page, list]) => list.filter(v => v[2](kit) && (page !== "discover" || mayOpen(kit, state.role, v[0]))).map(v => `${page}/${v[0]}`));
+  const next = allowed ? nextCard(`${id}/${view[0]}`, open, ctx.link, reading) : "";
   return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n ? `${STEPS[id].n}. ` : ""}${STEPS[id].title || upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${kit.own && facts[id] ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
     ${views.length < 2 ? "" : `<div class="tabs" role="navigation" aria-label="${upper(id)} screens">${views.map(v => `<a href="${ctx.link(id, v[0])}" ${v === view ? 'aria-current="page"' : ""}>${v[1]}</a>`).join("")}</div>`}
     ${role.id === OWNER.id || !facts[id] ? "" : `<p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : "The template doesn't say yet what this role can see."}</p>`}
     ${allowed ? helpFor(id, view[0]) : ""}
+    ${reading ? next : ""}
     ${allowed ? view[3](ctx) : card("This role can't open this page", `<p>${esc(role.label)} doesn't have permission. ${esc(kit.demo.views.status)}</p><p><button type="button" class="button main" data-act="as-owner">View as the project owner</button></p>`, "chosen")}
+    ${reading ? "" : next}
     ${t.identity.disclaimer && facts[id] ? `<p class="note">${esc(t.identity.disclaimer)}</p>` : ""}`;
 }
 

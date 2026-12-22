@@ -21,7 +21,7 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 231 checks pass.
+   - A self-test page. All 234 checks pass.
    - Outlines of the written specifications.
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
@@ -40,6 +40,8 @@
    - **Setup:** a pretend walk-through for each place a copy can run, with updates, moving and restoring.
    - **AI:** three choices, and the exact list of what would be sent. Hidden and unreleased answers never go.
    - **The first-time owner test** is ready to run. The page gives the tasks and keeps the time.
+
+13. **A next step on every page.** Each page says what to do there, and has one button to the next page.
 
 ## Next step
 **The first-time owner test, then Wave D.**

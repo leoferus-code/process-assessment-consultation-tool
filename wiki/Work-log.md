@@ -2,6 +2,11 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: always a next step
+- Ricardo asked how anyone would know what to do next on a page that only shows information.
+- Every page now says what to do there, and has one "Next" button that leads through the whole project.
+- All 234 checks pass.
+
 ## December 21, 2026: new picture on Home
 - Ricardo asked for the Home picture to be a cascade. It starts with your project, then steps down through Build, Collect, Discover and Act.
 

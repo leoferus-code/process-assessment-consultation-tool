@@ -24,7 +24,67 @@ const HELP = {
   "act/outcome": ["Check whether the plan really helped.", [["Done", "The work was finished. That doesn't prove it helped."], ["Target met", "The result you wanted happened."], ["Can't be claimed", "Nobody measured it before, so nobody can say it changed."]]],
 };
 export const helpKeys = Object.keys(HELP);
+
+// What to do on each page: one instruction, starting with a verb.
+const DO_HERE = {
+  "build/survey": "Go through lists 2 and 3. Say yes or no to each suggestion, and answer each question.",
+  "build/ways": "Change a setting if you want to. If the project looks right, you can leave everything as it is.",
+  "build/addon": "Read what the add-on may do, then approve or decline it. You can also skip this page.",
+  "collect/forms": "Press Start on a form, answer it, and send it.",
+  "discover/queue": "Tap the first person on the list.",
+  "discover/compare": "Read the top item on the list, then look at both people's answers.",
+  "discover/coaching": "Write down one next step, then choose how the talk ended.",
+  "discover/history": "Look at whether the two views moved closer. This page is only for reading.",
+  "discover/leaders": "Look for the group with the most reviews. This page is only for reading.",
+  "discover/setup": "Move a line up to see who it would affect. Save it only if you like the result.",
+  "discover/results": "Read the score, then the list called \"What to fix first\".",
+  "discover/review": "Press the buttons in each test and watch what stays hidden.",
+  "discover/dashboard": "Pick the question you need to answer. Then read the next step PACT suggests.",
+  "discover/themes": "Read what came up most. Tap a round to compare.",
+  "discover/own": "Send at least two forms, so there is something to show.",
+  "act/plan": "Add or remove tasks until the plan looks right. Mark each one done as you go.",
+  "act/outcome": "Read the three answers in order, then decide what happens now.",
+  "setup/copy": "Choose where your copy should run, then follow the seven steps.",
+  "setup/updates": "Read each notice, then choose now, later or skip.",
+  "setup/move": "Nothing to do now. Come back to these steps if you ever move your copy.",
+  "ai/connect": "Pick one of the three choices. \"No AI\" is fine.",
+};
+const READ_ONLY = "Nothing to do here. This page only shows how the project is set up.";
+
+// ---------- Where to go next ----------
+
+// The main path through a project, in order. A page a project doesn't have is skipped. Other pages are extras.
+const PATH = [
+  ["build/survey", "Check your survey", "Say yes or no to what PACT suggests."],
+  ["build/ways", "Check the settings", "See how the project works, and change it if you want."],
+  ["collect/forms", "Fill in a form", "See what people will be asked, and answer it yourself."],
+  ["discover/results", "See the results", "Find out how things are going, and what to fix first."],
+  ["discover/dashboard", "See the numbers", "Pick a question and see what PACT suggests."],
+  ["discover/themes", "See what people said", "Read the ideas that came up most."],
+  ["discover/own", "See the answers", "Results show here once enough people answer."],
+  ["discover/queue", "See who to talk to first", "The most urgent person is at the top."],
+  ["discover/compare", "Compare both views", "See two people's answers to the same question."],
+  ["discover/coaching", "Plan the talk", "Agree on one next step together."],
+  ["act/plan", "Make the plan", "Decide who does what, and by when."],
+  ["act/outcome", "Check if it helped", "See whether the work made a difference."],
+];
+const PAGE_ORDER = ["build", "collect", "discover", "act"];
+
+// here: "page/view". open: the pages this project and role can use. Always returns somewhere to go.
+export function nextStep(here, open) {
+  const path = PATH.filter(([key]) => open.includes(key)), [page] = here.split("/"), at = path.findIndex(([key]) => key === here);
+  const found = at >= 0 ? path[at + 1] : page === "setup" && here !== "setup/move" ? ["ai/connect", "Choose whether to use AI", "Optional. You can say no."]
+    : PAGE_ORDER.includes(page) ? path.find(([key]) => PAGE_ORDER.indexOf(key.split("/")[0]) > PAGE_ORDER.indexOf(page)) : path[0];
+  const again = path.find(([key]) => key === "collect/forms") || path[0];
+  const [key, label, why] = found || [again[0], "Ask again", "Go around once more, to see whether things changed."];
+  return { key, label, why };
+}
+export function nextCard(here, open, link, reading) {
+  const n = nextStep(here, open), edit = here === "build/about";
+  return `<section class="card next ${reading ? "chosen" : ""}"><h2>${reading ? "What to do next" : "Finished here?"}</h2><p>${n.why}</p><p class="moves"><a class="button main" href="${link(...n.key.split("/"))}">Next: ${n.label}</a>${edit ? `<a class="button" href="${link("build", "ways")}">Change something first</a>` : ""}</p></section>`;
+}
 export function helpFor(page, view) {
-  const [what, words] = HELP[`${page}/${view}`] || [];
-  return !what ? "" : `<details class="help"><summary><span><strong>What this page is for.</strong> ${what}</span><span class="more">What do the words mean?</span></summary><dl>${words.map(([w, m]) => `<div><dt>${w}</dt><dd>${m}</dd></div>`).join("")}</dl></details>`;
+  const key = `${page}/${view}`, [what, words] = HELP[key] || [];
+  if (!what) return `<div class="help"><p><strong>What to do.</strong> ${READ_ONLY}</p></div>`;
+  return `<details class="help"><summary><span><strong>What this page is for.</strong> ${what}<br><strong>What to do.</strong> ${DO_HERE[key]}</span><span class="more">What do the words mean?</span></summary><dl>${words.map(([w, m]) => `<div><dt>${w}</dt><dd>${m}</dd></div>`).join("")}</dl></details>`;
 }

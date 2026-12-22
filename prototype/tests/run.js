@@ -9,6 +9,7 @@ import { resultsView, reviewView, themesView, ownView, dashboardView, groupRepor
 import { waysView, surveyView, applyChange, buildActs } from "../src/build-screens.js";
 import { whatIsSent, aiView, aiActs } from "../src/ai.js";
 import { copyView, updatesView, setupActs } from "../src/setup.js";
+import { nextStep, helpKeys, helpFor } from "../src/help.js";
 import { ruleChanged, notesFrom, blankTest } from "../src/owner-test.js";
 import { planView, planActs } from "../src/plan.js";
 import { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } from "../src/start.js";
@@ -389,6 +390,17 @@ export function runTests(kits) {
     check("The owner test starts with the rule unchanged", ruleChanged(k), false);
     setupView(c); compareActs.level(c, 2); compareActs.level(c, 1); check("Moved but not saved doesn't count", ruleChanged(k), false); compareActs["order-save"](c); check("Saved counts", ruleChanged(k), true);
     check("The notes hold only what the person gave", notesFrom({ ...blankTest(), label: "Sam", words: "Safety first", times: [65000] }).split("\n").slice(0, 4), ["Tester: Sam", "Time to explain the finding: 1 min 5 sec", "Hints used: 0", "In their own words: Safety first"]);
+  });
+
+  // ---- 14. Always a next step ----
+  group = "Always a next step";
+  guard("Next step", () => {
+    const pages = helpKeys;
+    check("Every page says what to do", pages.filter(p => !/What to do\.<\/strong> [A-Z]/.test(helpFor(...p.split("/")))), []);
+    const walk = open => { const seen = []; let at = "build/about"; while (!seen.includes(at)) { seen.push(at); at = nextStep(at, open).key; } return [seen, at]; };
+    const two = pages.filter(p => !/survey|results|dashboard|themes|own/.test(p)), [seen, back] = walk(two);
+    check("Following Next goes through a whole project, then around again", [seen, back], [["build/about", "collect/forms", "discover/queue", "discover/compare", "discover/coaching", "act/plan", "act/outcome"], "collect/forms"]);
+    check("Next never sends someone to a page they can't open", [two, ["build/ways", "collect/forms"], ["build/ways", "collect/forms", "discover/leaders"]].flatMap(open => [...pages, "build/about", "collect/about", "discover/about", "act/about"].map(p => nextStep(p, open).key).filter(k => !open.includes(k) && k !== "ai/connect")), []);
   });
   return results;
 }

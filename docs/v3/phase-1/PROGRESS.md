@@ -2,6 +2,21 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: every page says what to do next, by Claude Opus 5.6 in Claude Code
+
+**Feedback from Ricardo:** on the Build page "What it says now", nobody could tell what to do next.
+
+**Done**
+- Every project page now has one instruction, "What to do", and one "Next" button.
+- The main path is one list, `PATH`, in `prototype/src/help.js`. A page a project doesn't have, or a role can't open, is skipped. After the last page it goes around again.
+- "What it says now" is now "Summary". It says there is nothing to do there, and puts the next step at the top.
+- **Keep this rule for new pages:** add the page to `HELP` and `DO_HERE`. A test fails if a page has no instruction.
+- The cascade picture on Home is unchanged.
+
+**Check results:** self-test 234 of 234; privacy (patterns only) and modularity all clear. 72 screens at 390 and 72 at 1280 wide. The Next button was followed from start to finish in all four samples.
+
+**Next:** the first-time owner test, then Wave D.
+
 ## December 21, 2026: Home picture is now a cascade, by Claude Opus 5.6 in Claude Code
 
 Ricardo asked for this. The picture on Home starts with "Your project", then steps down through Build, Collect, Discover and Act. It replaces the hub described in section 4 of `PHASE-1-BRIEF.md`. **Use the cascade from now on.** Checked at 390 and 1280 wide. Self-test: 231 of 231.

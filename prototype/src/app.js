@@ -9,7 +9,7 @@ import { queueView, compareView, coachingView, historyView, totalsView, setupVie
 import { resultsView, reviewView, themesView, ownView, dashboardView, resultActs } from "./results.js";
 import { surveyView, waysView, addonView, applyChange, buildActs, buildInputs } from "./build-screens.js";
 import { planView, outcomeView, hasPlan, hasOutcome, planActs, planInputs } from "./plan.js";
-import { helpFor } from "./help.js";
+import { helpFor, nextCard } from "./help.js";
 import { copyView, updatesView, moveView, setupActs } from "./setup.js";
 import { aiView, aiActs } from "./ai.js";
 import { blankTest, testPage, testBar, testActs, testInputs } from "./owner-test.js";
@@ -233,16 +233,21 @@ const aboutView = id => { const t = state.kit.template; return `<div class="grid
 function step(id) {
   const { kit } = state, t = kit.template, role = rolesOf(kit).find(r => r.id === state.role);
   if (id === "collect" && kit.ui.form) return formScreen(ctx);
-  const views = [...VIEWS[id].filter(v => v[2](kit)), ...(facts[id] ? [["about", "What it says now", null, () => aboutView(id)]] : [])];
+  const views = [...VIEWS[id].filter(v => v[2](kit)), ...(facts[id] ? [["about", "Summary", null, () => aboutView(id)]] : [])];
   const wanted = state.view || (id === "discover" && startFor(kit, state.role)) || views[0][0];
   const view = views.find(v => v[0] === wanted) || views[0];
   const allowed = id !== "discover" || view[0] === "about" || mayOpen(kit, state.role, view[0]);
-  const access = (t.privacy?.access || []).find(a => a.role === role.id);
+  const access = (t.privacy?.access || []).find(a => a.role === role.id), reading = view[0] === "about";
+  // Every page this project has, and this role may open.
+  const open = Object.entries(VIEWS).flatMap(([page, list]) => list.filter(v => v[2](kit) && (page !== "discover" || mayOpen(kit, state.role, v[0]))).map(v => `${page}/${v[0]}`));
+  const next = allowed ? nextCard(`${id}/${view[0]}`, open, ctx.link, reading) : "";
   return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n ? `${STEPS[id].n}. ` : ""}${STEPS[id].title || upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${kit.own && facts[id] ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
     ${views.length < 2 ? "" : `<div class="tabs" role="navigation" aria-label="${upper(id)} screens">${views.map(v => `<a href="${ctx.link(id, v[0])}" ${v === view ? 'aria-current="page"' : ""}>${v[1]}</a>`).join("")}</div>`}
     ${role.id === OWNER.id || !facts[id] ? "" : `<p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : "The template doesn't say yet what this role can see."}</p>`}
     ${allowed ? helpFor(id, view[0]) : ""}
+    ${reading ? next : ""}
     ${allowed ? view[3](ctx) : card("This role can't open this page", `<p>${esc(role.label)} doesn't have permission. ${esc(kit.demo.views.status)}</p><p><button type="button" class="button main" data-act="as-owner">View as the project owner</button></p>`, "chosen")}
+    ${reading ? "" : next}
     ${t.identity.disclaimer && facts[id] ? `<p class="note">${esc(t.identity.disclaimer)}</p>` : ""}`;
 }
 
