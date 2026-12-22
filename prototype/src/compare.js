@@ -44,6 +44,11 @@ export function queueView(ctx) {
     ${report && kit.demo?.queue ? `<h2 class="big">Your open tasks</h2><div class="grid">${report.cards.map(name => { const q = kit.demo.queue.find(x => x.card === name); return q ? `<div class="card tight"><span class="number">${cardCount(q)}</span><span>${esc(name)}</span></div>` : ""; }).join("")}</div>` : ""}`;
 }
 
+export function firstInList(kit) {
+  const order = byUrgency(orderOf(kit.template)), x = program(kit).map(c => ({ c, lead: resultOf(kit, c).lead })).filter(y => y.lead).sort((a, b) => order(a.lead, b.lead))[0];
+  return x ? nameOf(kit, x.c) : "";
+}
+
 // ---------- Two views side by side ----------
 
 function chosenSubject(ctx) {
@@ -77,7 +82,7 @@ export function compareView(ctx) {
         <h3>Why it is ${entry ? "on the list" : "here"}</h3>${list([...(entry ? entry.reasons.map(x => esc(upper(x.why))) : []), ...sel.findings.map(f => esc(upper(f.finding)) + (f.autoAssign === false ? ". Recommended, not assigned" : "")), ...sel.responses.map(x => `${esc(sides.find(s => s.id === x.perspective).label)}: ${esc(x.response)}`)])}
         ${sel.supportRequests.map(q => `<h3>Request for help</h3><p>${esc(upper(q.type))}: ${esc(q.issue || "No details yet")} ${status("watch", esc(upper(q.status || "received")))}</p>`).join("")}
         <p class="soft">Both ratings stay as given. PACT never blends them into one.</p>
-        <p><a class="button" href="${ctx.link("discover", "coaching")}">Open the coaching page</a></p></section></div>
+        <p><a class="button" href="${ctx.link("discover", "coaching")}">Open the coaching page</a></p>${entry && mayOpen(kit, state.role, "setup") ? `<p><a class="button" href="${ctx.link("discover", "setup")}">Change what comes first</a></p>` : ""}</section></div>
       <p class="note">Coverage: ${r.coverage.paired} of ${r.coverage.eligible} questions have a rating from both sides.</p>`}`;
 }
 
@@ -156,7 +161,7 @@ export const compareActs = {
   "order-undo"(ctx) { ctx.kit.ui.order = null; },
   "order-save"(ctx) {
     const { kit } = ctx; kit.pristine ||= copyOf(kit.template.rules);
-    kit.template = { ...kit.template, rules: kit.template.rules.map(r => (r.kind === "tier" ? { ...reordered(r, kit.ui.order), explain: "This project's own order. See Setup for each level." } : r)) };
+    kit.template = { ...kit.template, rules: kit.template.rules.map(r => (r.kind === "tier" ? { ...reordered(r, kit.ui.order), explain: "This project's own order. See \"What comes first\" for each level." } : r)) };
     kit.ui.order = null;
   },
   "order-reset"(ctx) { const { kit } = ctx; kit.template = { ...kit.template, rules: kit.pristine }; kit.pristine = null; kit.ui.order = null; },

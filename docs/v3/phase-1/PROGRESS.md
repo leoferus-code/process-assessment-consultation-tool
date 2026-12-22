@@ -2,6 +2,28 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: Wave C, by Claude Opus 5.6 in Claude Code
+
+**Done**
+- **C1, setup and copies.** The "Setup" page: seven steps for each of the three hosting modes, ending in a private preview. Hosting by someone else stops until the agreement is signed. "Updates" shows a security fix and a normal update, each with now, later or skip. "Move or restore" lists the steps and the five checks. The written tests are in `SPEC-hosting-and-updates.md`, section 4.
+- **C1a, connect your AI.** The "AI" page: three choices, each saying what leaves PACT and who pays. The preview is built from the open project by the real group-privacy rule. No screen has a place to type a key or password.
+- **C2, prepared but not run.** The "First-time owner test" page gives two tasks, times them, counts hints and builds the notes. It is linked from Home. The script is in `owner-test.md`.
+
+**Check results**
+- Self-test: 231 of 231 checks pass; 11 lines are listed as not tested, with reasons. Privacy (patterns only) and modularity: all clear.
+- 72 screens checked at 390 wide and 72 at 1280 wide, plus every setup step in each mode, and the owner test from start to finish.
+
+**Not tested:** a real phone, a screen reader, the "Copy the notes" button on a phone, and a real first-time person.
+
+**Choices made, for Ricardo to confirm at the gate** (adds to the earlier lists)
+7. **One person's released result goes to an AI only when names are switched on.** Without that, a result about one person would go out as if it were a group.
+8. **A project's official result may go to an AI,** though it comes from one person's form, because it stands for the whole place.
+9. **The Discover page that sets the priority order is now called "What comes first",** because "Setup" now means setting up a copy.
+
+**Next:** run C2 with the person Ricardo chooses, put the notes in `owner-test.md`, then Wave D (the gate pack).
+
+**Blocked:** C2 needs Ricardo to choose the tester. Wave D waits for his go.
+
 ## December 21, 2026: Ricardo's first review of Wave B, by Claude Opus 5.6 in Claude Code
 
 **His feedback**

@@ -2,6 +2,14 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: Phase 1, Wave C
+- Built the Setup pages: where a copy runs, updates, and moving or restoring a copy.
+- Built the AI page. It shows exactly what an AI would get, and hidden or unreleased answers are never on that list.
+- Nothing is real yet. No page asks for a password, a key or a payment.
+- Wrote the test steps for backups, moving a copy, and updates that go wrong.
+- Prepared the first-time owner test. It still needs a person.
+- All 231 checks pass. Not tested yet: a real phone, a screen reader, and a real first-time person.
+
 ## December 21, 2026: clearer for everyone
 - Ricardo tried Wave B and found three cards confusing. They were rewritten in plain words.
 - Added "New project" to the project menu.

@@ -7,6 +7,9 @@ import { formsOf, formScreen, collectHome, collectActs, collectInputs } from "..
 import { queueView, compareView, setupView, totalsView, compareActs } from "../src/compare.js";
 import { resultsView, reviewView, themesView, ownView, dashboardView, groupReport, resultActs } from "../src/results.js";
 import { waysView, surveyView, applyChange, buildActs } from "../src/build-screens.js";
+import { whatIsSent, aiView, aiActs } from "../src/ai.js";
+import { copyView, updatesView, setupActs } from "../src/setup.js";
+import { ruleChanged, notesFrom, blankTest } from "../src/owner-test.js";
 import { planView, planActs } from "../src/plan.js";
 import { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } from "../src/start.js";
 
@@ -352,6 +355,40 @@ export function runTests(kits) {
     check("A saved project with every setting changed loads back the same", sorted(again.template) === sorted(k.template), true);
     check("A saved file with an unsafe group size is refused", Boolean(readFile(JSON.stringify({ ...k.template, privacy: { ...k.template.privacy, minGroup: 1 } })).problem), true);
     k.sentIn = [{ answers: { Q1: "1" } }]; check("A new project hides results until enough people answer", /1 of 4 needed/.test(words(ownView(c))), true);
+  });
+
+  // ---- 12. What an AI could get ----
+  group = "What an AI could get";
+  guard("AI", () => {
+    const all = { comments: true, names: true }, sent = (k, o = all) => JSON.stringify(whatIsSent(k, o));
+    for (const src of kits) check(`${src.template.identity.name}: with every switch on, nothing hidden or unreleased gets out`, (() => {
+      const k = fresh(src); k.forms = { x: { notes: { A1: "PRIVATE DEVICE NOTE" } } };
+      const notes = k.collections.flatMap(c => c.submissions.flatMap(q => Object.values(q.evidence || {})));
+      return [/HIDDEN QUOTE|PRIVATE DEVICE/.test(sent(k)), notes.some(n => sent(k).includes(JSON.stringify(n).slice(1, -1)))];
+    })(), [false, false]);
+    const k = fresh(kit), c = k.collections.find(x => x.id === "I1"), note = "Picked up the meter";
+    c.released = true;
+    check("One person's released result needs the names switch", [sent(k, {}).includes("Coaches"), sent(k, { comments: true }).includes(note), sent(k, { names: true }).includes("Instructor 1"), sent(k).includes(note)], [false, false, true, true]);
+    check("Levels with too few people are left out", whatIsSent(k).filter(([a]) => a.startsWith("Starts with")).map(([, v]) => v), ["7 people"]);
+    if (scored) check("A group of one is left out, a group of three is in", [/Advisor"|Group: Advisor/.test(sent(scored)), /Group: Technician/.test(sent(scored))], [false, true]);
+    if (open) check("Comments go only when switched on", [sent(open, {}).includes("ask anything"), sent(open).includes("ask anything")], [false, true]);
+    const c2 = ctxFor(k); aiView(c2); aiActs["ai-choice"](c2, "none"); check("No AI: the page says nothing leaves PACT, and offers nothing to send", [/Nothing leaves PACT/.test(words(aiView(c2))), /ai-ask|ai-connect/.test(aiView(c2))], [true, false]);
+    const before = JSON.stringify(compare(k.template, c)); aiActs["ai-choice"](c2, "account"); aiActs["ai-connect"](c2); aiActs["ai-ask"](c2); aiActs["ai-decide"](c2, "keep");
+    check("Using AI changes no result, and is written down", [JSON.stringify(compare(k.template, c)) === before, k.ui.ai.log.length, k.ui.ai.log[0].includes("Coaches")], [true, 1, false]);
+    check("No screen has a place to type a key or password", /<input|<textarea|type="password"/.test(aiView(c2)), false);
+  });
+
+  // ---- 13. Setup, updates and the owner test ----
+  group = "Setup, updates and the owner test";
+  guard("Setup", () => {
+    const k = fresh(kit), c = { ...ctxFor(k), setup: { host: "H", modes: ["own", "host", "cloud"].map(id => ({ id, name: id, plain: "", good: "", hard: "", who: ["", "", "", ""], pay: "", steps: Array(7).fill("s"), checks: [] })), duties: ["", "", "", ""], agreement: ["x"], updates: [{ id: "fix", version: "1", security: true, changes: "", results: "", backup: "" }] } };
+    for (const id of ["own", "cloud"]) { copyView(c); setupActs["set-mode"](c, id); for (let i = 1; i <= 7; i++) setupActs["set-step"](c, i); check(`Seven steps lead to a private preview: ${id}`, /private preview is ready/.test(copyView(c)), true); }
+    setupActs["set-mode"](c, "host"); for (let i = 1; i <= 7; i++) setupActs["set-step"](c, i); check("Hosted by someone else: it stops until the agreement is signed", k.ui.setup.at, 2);
+    setupActs["set-agree"](c); for (let i = 3; i <= 7; i++) setupActs["set-step"](c, i); check("Then it continues to the preview", /private preview is ready/.test(copyView(c)), true);
+    updatesView(c); setupActs["set-update"](c, "fix:skip"); check("Skipping a security fix still warns", /still open/.test(updatesView(c)), true);
+    check("The owner test starts with the rule unchanged", ruleChanged(k), false);
+    setupView(c); compareActs.level(c, 2); compareActs.level(c, 1); check("Moved but not saved doesn't count", ruleChanged(k), false); compareActs["order-save"](c); check("Saved counts", ruleChanged(k), true);
+    check("The notes hold only what the person gave", notesFrom({ ...blankTest(), label: "Sam", words: "Safety first", times: [65000] }).split("\n").slice(0, 4), ["Tester: Sam", "Time to explain the finding: 1 min 5 sec", "Hints used: 0", "In their own words: Safety first"]);
   });
   return results;
 }

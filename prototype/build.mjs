@@ -94,7 +94,7 @@ const ran = results.filter(r => !r.skip), failed = ran.filter(r => !r.pass);
 
 // ---------- 4. One self-contained page ----------
 
-const script = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+const script = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
   `(() => {\n${text(join(HERE, dir, f))
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
     .replace(/^export (function|const) (\w+)/gm, (_, kind, name) => (kind === "function" ? `window.PACT.${name} = ${name};\nfunction ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`).join("\n");
@@ -102,7 +102,7 @@ const inline = s => s.replaceAll("</script", "<\\/script").replaceAll("<!--", "<
 const page = text(join(HERE, "src/index.html"))
   .replace("/*STYLE*/", () => text(join(HERE, "src/style.css")))
   .replace("/*KITS*/", () => JSON.stringify(kits).replaceAll("<", "\\u003c"))
-  .replace("/*EXAMPLE*/", () => JSON.stringify({ ...json(join(HERE, "content/start-example.json")), common: json(join(HERE, "content/common.json")) }).replaceAll("<", "\\u003c"))
+  .replace("/*EXAMPLE*/", () => JSON.stringify({ ...json(join(HERE, "content/start-example.json")), common: json(join(HERE, "content/common.json")), setup: json(join(HERE, "content/setup.json")) }).replaceAll("<", "\\u003c"))
   .replace("/*SCRIPT*/", () => inline(script));
 
 console.log("\nPACT prototype\n");

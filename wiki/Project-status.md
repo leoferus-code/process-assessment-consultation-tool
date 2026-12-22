@@ -4,7 +4,7 @@
 
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
-- **Phase 1 is well under way.** Waves A and B are built, and wait for Ricardo to look at them.
+- **Phase 1 is well under way.** Waves A, B and C are built. One part of Wave C, a test with a first-time person, waits for Ricardo to choose someone.
 - **The real tool does not exist yet.** Phase 1 makes a clickable prototype and written specifications only.
 - **Every decision is made.** None are open (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
@@ -21,7 +21,7 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 211 checks pass.
+   - A self-test page. All 231 checks pass.
    - Outlines of the written specifications.
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
@@ -36,14 +36,20 @@
 
 11. **Plain words on every page.** Each page says what it is for and explains its own words. This came from Ricardo's first review.
 
+12. **Phase 1, Wave C: setup and AI.**
+   - **Setup:** a pretend walk-through for each place a copy can run, with updates, moving and restoring.
+   - **AI:** three choices, and the exact list of what would be sent. Hidden and unreleased answers never go.
+   - **The first-time owner test** is ready to run. The page gives the tasks and keeps the time.
+
 ## Next step
-**Phase 1, Wave C: setup, connecting your own AI, and the first-time owner test.**
-- Wave C starts when Ricardo says go.
+**The first-time owner test, then Wave D.**
+- Someone who has never seen PACT tries two small tasks.
+- Wave D is the last part of Phase 1: one review pack for Ricardo, with every decision and a new estimate.
 - Still no real building, sign-in or deployment.
 - Phase 1 ends with Ricardo's review.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Try the Wave B screens, then say go for Wave C.
-- Choose someone who has never seen PACT for the first-time owner test.
+- Choose someone who has never seen PACT, and run the first-time owner test with them.
+- Look at the Setup and AI pages, then say go for Wave D.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

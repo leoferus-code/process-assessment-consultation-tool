@@ -12,5 +12,6 @@
 - The AI connections
 - The technology (D12)
 - Any new neutral template fields (see `PROGRESS.md`)
+- The choices listed as 1 to 9 in `PROGRESS.md`
 - The release rule: may the releasing role open the comparison before release? (see `PROGRESS.md`)
 ## 6. New estimate for Phases 2 to 5

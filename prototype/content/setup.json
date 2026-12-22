@@ -1,0 +1,28 @@
+{
+  "note": "Words for the setup, update and AI screens. Everything here is pretend: no account, password, key or payment is ever asked for.",
+  "host": "Ricardo",
+  "modes": [
+    { "id": "own", "name": "Your own computer or server", "plain": "PACT runs on a machine you control.", "good": "Your data stays on your own machine.", "hard": "You keep it running and make the backups. Other people can't reach it until someone sets up a safe way in.",
+      "who": ["You", "You", "You", "You"], "pay": "Nothing extra, if you already have the machine.",
+      "steps": ["Download PACT to the machine.", "Open the setup page on that machine.", "Choose \"this machine\". PACT checks that it has room and stays on.", "Choose an AI, or carry on without one.", "Make the first sign-in. It belongs to you.", "Pick a sample to start from, or start from scratch.", "Look at a private preview. Only you can open it."],
+      "checks": [["good", "There is room for the data"], ["good", "Backups have a place to go"], ["watch", "Only you can reach it. Other people need a safe way in first."]] },
+    { "id": "host", "name": "Hosted by @host", "plain": "@host runs a separate copy just for you.", "good": "The least work for you.", "hard": "@host holds your data, so you both sign a written agreement first.",
+      "who": ["@host", "@host", "You and @host", "You decide, @host does it"], "pay": "Whatever the agreement says.",
+      "steps": ["Ask @host for your own copy.", "Open the private setup page you are sent.", "Read and sign the hosting agreement. Nothing is set up before that.", "Choose an AI, or carry on without one. The AI account must be yours.", "Make the first sign-in. It belongs to you.", "Pick a sample to start from, or start from scratch.", "Look at a private preview. Only you can open it."],
+      "checks": [["good", "Your copy is separate from every other client's"], ["good", "Backups are on"], ["good", "The agreement is signed"]] },
+    { "id": "cloud", "name": "Your own cloud account", "plain": "PACT runs online, in an account you own.", "good": "People can reach it from anywhere, and it stays yours.", "hard": "You own the account and the bill. You need a company that offers this, such as Cloudflare.",
+      "who": ["Your cloud company", "You", "You", "You"], "pay": "Your cloud company may charge. Check its prices before you start.",
+      "steps": ["Make your own copy of PACT.", "Open the setup page.", "Connect your cloud account. PACT asks only for what it needs.", "Choose an AI, or carry on without one.", "Make the first sign-in. It belongs to you.", "Pick a sample to start from, or start from scratch.", "Look at a private preview. Only you can open it."],
+      "checks": [["good", "The account is connected"], ["good", "Backups have a place to go"], ["watch", "Look at your cloud company's prices before inviting people"]] }
+  ],
+  "duties": ["Keeps it running", "Makes backups", "Decides who gets in", "Decides when to update"],
+  "agreement": ["Who can see your data, and when", "How it is kept safe", "How often it is backed up, and who can restore it", "What happens if something goes wrong", "How you get your data back, and when it is deleted, if you leave"],
+  "updates": [
+    { "id": "fix", "version": "3.1.1", "security": true, "changes": "Closes a hole that could let someone guess a private link.", "results": "No. Every score and report stays the same.", "backup": "PACT saves a backup first, by itself." },
+    { "id": "new", "version": "3.2.0", "security": false, "changes": "Adds larger text on phone forms, and a new way to handle \"not sure\" answers.", "results": "Yes, for new reports. Reports you already saved keep their old numbers.", "backup": "PACT saves a backup first, by itself." }
+  ],
+  "move": {
+    "steps": ["Make a full backup of the old copy.", "Set up an empty new copy in the new place.", "Load the backup into the new copy.", "Connect the sign-in, AI and email again. Passwords and keys are never inside a backup.", "Check the five things below.", "Send people to the new address.", "Keep the old copy, switched off, until you are sure."],
+    "checks": [["Questions and rules", "Same count, same wording, same version"], ["Answers", "Same number, including unanswered ones"], ["Files and notes", "Every one opens"], ["Who can see what", "Each role sees the same pages as before"], ["Results", "Every score and every hidden group is the same"]]
+  }
+}
