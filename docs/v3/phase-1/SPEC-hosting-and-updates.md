@@ -1,6 +1,6 @@
 # Specification: hosting and updates
 
-**Status:** updated in Wave C. The technology evaluation is filled in Wave D.
+**Status:** complete for the Phase 1 gate.
 **Source:** decisions D11, D12, D25, D26 and D29, and `docs/v3/ARCHITECTURE.md`, sections 7, 9 and 10.
 
 ## 1. How an update reaches a copy
@@ -106,7 +106,43 @@ Setup stops until both sides have signed. This list is a starting point. **A law
 
 **When it is disconnected,** the key is deleted. **At the monthly limit,** the AI stops and PACT keeps working.
 
+**What was checked about AI apps (December 21, 2026).** Claude accepts custom connectors on every plan, with one on the free plan. The copy has to be reachable from the internet. Larger organizations can use a tunnel instead. For ChatGPT, the sources we found disagree about which plans allow it. Check again before building.
+
 **Still to design (Phase 4):** a comment that contains instructions for the AI must be treated only as text.
 
 ## 7. Technology evaluation (D12)
-To fill (D1), with a recommendation. To compare: TypeScript and React, Cloudflare Workers with D1 and R2, and a portable local server.
+Facts checked on December 21, 2026, on the makers' own pages. Prices and limits change, so check again before Phase 2 starts.
+
+**Recommendation: TypeScript everywhere, React for the screens, and one small server program that runs in two places.**
+
+**The language: TypeScript.** It is JavaScript with checks that catch mistakes before anything runs. In Phase 1, a mistake that broke typing in forms passed every code test. A type check would not have caught that exact one, but it catches many like it.
+
+**The screens: React.**
+- *For:* the prototype redraws a whole page on every click, and needs special code to keep the cursor and open sections in place. React does this by itself. Most coding agents know it well.
+- *Against:* it adds an install step and regular updates.
+- *Other choice:* plain code, as now. It works, but it gets harder to change as the wizard and dashboards grow.
+
+**The calculation service: plain TypeScript, with no React and no host in it.** Every screen, report and AI request uses it. `prototype/src/logic.js` is the starting point.
+
+**The first host: Cloudflare Workers, with its D1 database.**
+- Free plan: 100,000 visits a day, 5 million rows read a day, 100,000 rows written a day, and 500 MB for each database.
+- Since September 1, 2026, a free database gives errors once it passes a daily limit, until midnight UTC.
+- Paid plan: from 5 US dollars a month for the account. It raises the limits, and keeps 30 days of database history instead of 7.
+- So: free is fine for trying things out. **Use the paid plan for any real client.**
+- R2, the file storage, is needed only when attachments arrive. Leave it out of the first version.
+
+**The second host: a client's own server.**
+- The same program runs on Node.js, which now includes a small built-in database (SQLite).
+- D1 is also built on SQLite, so most of the database work is shared. That has to be proven by running every test in both places.
+- Cloudflare's local copy of D1 is made for development. Nothing we found says it is meant for real use, so it isn't the plan.
+
+**Sign-in.** Use a proven sign-in library, never one we write ourselves. It must work in both places. Choosing it is the first task of Phase 2.
+
+**Rule for all of it:** no screen and no calculation may mention a host. Anything special to one host sits behind a small connector.
+
+**Sources**
+- https://developers.cloudflare.com/workers/platform/pricing/
+- https://developers.cloudflare.com/d1/platform/pricing/
+- https://developers.cloudflare.com/d1/platform/limits/
+- https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/
+- https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp

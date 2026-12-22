@@ -114,9 +114,21 @@ const tested = kits.some(k => k.docs.priority);
 const results = tested ? runTests(kits) : [];
 const ran = results.filter(r => !r.skip), failed = ran.filter(r => !r.pass);
 
+// ---------- The review pack, read from its own document so there is only one copy ----------
+
+function reviewFrom(md) {
+  const safe = s => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "$1");
+  const html = body => body.trim().split(/\n\n+/).map(b => { const lines = b.split("\n"), kind = lines.every(l => /^- /.test(l)) ? "ul" : lines.every(l => /^\d+\. /.test(l)) ? "ol" : "";
+    if (kind) return `<${kind}>${lines.map(l => `<li>${safe(l.replace(/^(- |\d+\. )/, ""))}</li>`).join("")}</${kind}>`;
+    if (lines.some(l => /^- /.test(l))) { const at = lines.findIndex(l => /^- /.test(l)); return `<p>${safe(lines.slice(0, at).join(" "))}</p><ul>${lines.slice(at).map(l => `<li>${safe(l.slice(2))}</li>`).join("")}</ul>`; }
+    return `<p>${safe(lines.join(" "))}</p>`; }).join("");
+  const [head, ...rest] = md.split(/\n## /), sections = rest.map(s => { const at = s.indexOf("\n"), [intro, ...parts] = s.slice(at).split(/\n### /); return { title: s.slice(0, at), html: html(intro), decisions: parts.map(d => { const n = d.indexOf("\n"), [, no, title] = d.slice(0, n).match(/^Decision (\d+): (.+)$/); return { no: Number(no), title, html: html(d.slice(n)) }; }) }; });
+  return { intro: html(head.replace(/^# .+\n/, "")), sections };
+}
+
 // ---------- 4. One self-contained page ----------
 
-const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
   `(() => {\n${text(join(HERE, dir, f))
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
     .replace(/^export (function|const) (\w+)/gm, (_, kind, name) => (kind === "function" ? `window.PACT.${name} = ${name};\nfunction ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
@@ -133,7 +145,7 @@ const inline = s => s.replaceAll("</script", "<\\/script").replaceAll("<!--", "<
 const page = text(join(HERE, "src/index.html"))
   .replace("/*STYLE*/", () => text(join(HERE, "src/style.css")))
   .replace("/*KITS*/", () => JSON.stringify(kits).replaceAll("<", "\\u003c"))
-  .replace("/*EXAMPLE*/", () => JSON.stringify({ ...json(join(HERE, "content/start-example.json")), common: json(join(HERE, "content/common.json")), setup: json(join(HERE, "content/setup.json")) }).replaceAll("<", "\\u003c"))
+  .replace("/*EXAMPLE*/", () => JSON.stringify({ ...json(join(HERE, "content/start-example.json")), common: json(join(HERE, "content/common.json")), setup: json(join(HERE, "content/setup.json")), review: reviewFrom(text(join(HERE, "../docs/v3/phase-1/GATE-REVIEW.md"))) }).replaceAll("<", "\\u003c"))
   .replace("/*SCRIPT*/", () => inline(script));
 
 console.log("\nPACT prototype\n");

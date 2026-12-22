@@ -4,7 +4,7 @@
 
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
-- **Phase 1 is well under way.** Waves A, B and C are built. One part of Wave C, a test with a first-time person, waits for Ricardo to choose someone.
+- **Phase 1 is well under way.** All four waves are built, and it waits for Ricardo's review. One part, a test with a first-time person, is on hold.
 - **The real tool does not exist yet.** Phase 1 makes a clickable prototype and written specifications only.
 - **Every decision is made.** None are open (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
@@ -21,7 +21,7 @@
 8. **Phase 1, Wave A.**
    - The prototype's page frame, in the approved look, with four sample projects to switch between.
    - Two shared rules: what to talk about first, and keeping small groups hidden.
-   - A self-test page. All 256 checks pass.
+   - A self-test page. All 257 checks pass.
    - Outlines of the written specifications.
 9. **"Start from scratch."** Five short questions make a new, empty project on any subject.
    - Three of the questions can hold the client's exact words.
@@ -45,15 +45,18 @@
 
 14. **The full instructor demo is inside PACT.** An overview, forms for each person, color tiles, a coaching plan and a guided tour, with made-up people.
 
+15. **Phase 1, Wave D: the review pack.** Eight decisions, each with a recommendation, a 10-minute tour and a new estimate.
+
 ## Next step
-**Wave D.**
+**Ricardo's review of Phase 1.**
+- The review is linked at the top of the prototype's Home page. It can be read aloud.
+- After his answers, Phase 1 is merged into main, and Phase 2 can start when he says go.
 - The first-time owner test is on hold, because nobody outside can test yet.
-- Wave D is the last part of Phase 1: one review pack for Ricardo, with every decision and a new estimate.
 - Still no real building, sign-in or deployment.
 - Phase 1 ends with Ricardo's review.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Look at the new instructor sample, then say go for Wave D.
+- Answer the eight decisions in the Phase 1 review.
 - Later: choose someone for the first-time owner test.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

@@ -2,6 +2,23 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: Wave D, the review pack, by Claude Opus 5.6 in Claude Code
+
+**Done**
+- `GATE-REVIEW.md`: what was built, a 10-minute tour, what was and wasn't tested, eight decisions with recommendations, and a new estimate for Phases 2 to 5.
+- The same document is a page in the prototype, linked at the top of Home. The build reads it, so there is only one copy. Each decision has buttons, and the answers can be copied. They stay in that browser.
+- The specifications are complete for the gate. What is left says "to fill (Phase 2 design)".
+- The technology comparison (D12) is in `SPEC-hosting-and-updates.md`, section 7, with facts checked on the makers' own pages.
+- `ROADMAP.md` points to the new estimate.
+
+**Check results:** self-test 257 of 257; privacy (patterns only) and modularity all clear. The 10-minute tour was followed word for word, by button name. That found two problems, both fixed: two buttons called "Next" during the guided tour, and the tour staying open after switching projects.
+
+**Still open in Phase 1:** the first-time owner test (C2), on hold. Decision 8 asks whether to go on without it.
+
+**Next:** Ricardo's answers to the eight decisions. Then write them into `DECISIONS.md` and the roadmap, and merge to `main` only with his yes.
+
+**Blocked:** waits for Ricardo's review. Phase 2 will need access to the private repository.
+
 ## December 21, 2026: the full instructor demo, and hidden samples, by Claude Opus 5.6 in Claude Code
 
 **Asked by Ricardo:** replace the instructor example with his demo, with all of its functions. He saw a mock-up first. He also asked for a hidden switch to hide any sample.

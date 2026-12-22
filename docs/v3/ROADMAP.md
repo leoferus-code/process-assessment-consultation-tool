@@ -163,6 +163,8 @@ Packages 10 and 11 add a rough 4 to 8 agent days (judgment, not measured), mostl
 
 ## Estimates (not validated)
 
+**New estimate, December 21, 2026:** Phase 1 took a little over 2 hours on the clock, against a guess of 3.5 to 6 days. The new figures for Phases 2 to 5 are in `docs/v3/phase-1/GATE-REVIEW.md`: about 27 to 65 agent hours, plus about 14 hours of Ricardo's time. They wait for his approval at the gate. The older figures below are kept for history.
+
 **v1 and v2 preliminary estimate,** in agent working days:
 - Phase 1: 1 to 2
 - Phase 2: 3 to 5

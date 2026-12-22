@@ -1,6 +1,6 @@
 # Specification: privacy and versions
 
-**Status:** updated in Wave B. "To fill" means a later wave fills it in.
+**Status:** complete for the Phase 1 gate.
 **Source:** `docs/v3/ARCHITECTURE.md`, sections 4 and 6, and `docs/v3/MODULARITY.md`, rule 4.
 
 **Important:** the prototype shows these rules. It does not protect anything. Real protection has to run on a server (Phase 2).
@@ -46,7 +46,7 @@ flowchart LR
 - A theme and its quote appear only when enough people said it. The count shows as "or more", never exact.
 - Private device notes are never part of what is sent.
 
-**Not covered yet, for Phase 2:** several filters used one after another, and a group where everyone gave the same answer.
+**Not covered yet, for Phase 2:** several filters used one after another, and a group where everyone gave the same answer. Proposed rule for the second: when everyone in a group gives the same answer, show "everyone agreed" only if the group is at least twice the minimum size. Otherwise hide the answer. This is a proposal, not tested.
 
 ## 5. Versions
 - Every result records its template version. A rule change never rewrites an old result.
@@ -57,4 +57,4 @@ flowchart LR
 ## 6. Export, bring back, undo
 - Exporting and bringing back must give the same questions, answers, permissions and results.
 - Undoing a setting keeps later answers and their versions.
-- Test steps: to fill (C1).
+- Test steps: `SPEC-hosting-and-updates.md`, section 4.

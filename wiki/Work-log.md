@@ -2,6 +2,14 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: Phase 1, Wave D
+- Wrote the Phase 1 review: what was built, what was not tested, and eight decisions with recommendations.
+- Put the review inside the prototype, with a button for each decision.
+- Compared the technology choices, using current facts. Free Cloudflare databases now stop with errors after a daily limit, so the review recommends the paid plan for real clients.
+- Made a new estimate for the later phases.
+- Following the review's own tour found two small problems in the guided tour. Both are fixed.
+- All 257 checks pass. Phase 1 now waits for Ricardo's review.
+
 ## December 21, 2026: the full instructor demo
 - Ricardo's instructor demo now replaces the old instructor sample, with all of its functions. A checklist shows where each one is.
 - The people, places and stories are made up. The original wording stays private.

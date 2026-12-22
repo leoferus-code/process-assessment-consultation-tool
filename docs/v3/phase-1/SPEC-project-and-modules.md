@@ -1,6 +1,6 @@
 # Specification: projects and add-ons
 
-**Status:** updated in Wave B. "To fill" means a later wave fills it in.
+**Status:** complete for the Phase 1 gate. "To fill" marks design work that belongs to Phase 2.
 **Source:** `docs/v3/ARCHITECTURE.md`, section 2, and `PLAN.md`, section 5.
 
 ## 1. From a project to a decision
@@ -75,4 +75,28 @@ Each one declares, before anyone installs it:
 
 The file format, and what happens to old reports: to fill (Phase 2 design).
 
-**Module list for the gate:** to fill (D1).
+**Module list proposed for the gate**
+
+Always on, in every project:
+- questions and forms, with stages and scopes
+- drafts, notes and missing reasons
+- group privacy and release
+- versions and frozen reports
+- the summary and the plain-word help on every page
+
+Ready-made, and switched on when a project needs them:
+- **Scores:** levels, limits, official result, fixes
+- **Two sides:** comparison, what comes first, coloured tiles
+- **Coaching:** comments, causes, shared plan
+- **Overview and totals:** key numbers, areas, places
+- **Themes:** grouped comments, with no scores
+- **Dashboard questions:** two or more decisions from the same numbers
+- **Action plan:** four sources, schedules, "did it help?"
+- **Requests:** help requests, and asking someone for a form
+- **Start from a survey**
+
+Later, not in the first version:
+- AI connections
+- a public catalog of add-ons
+- scheduled email reports
+- attachments and photos

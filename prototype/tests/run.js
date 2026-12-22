@@ -11,6 +11,7 @@ import { waysView, surveyView, applyChange, buildActs } from "../src/build-scree
 import { whatIsSent, aiView, aiActs } from "../src/ai.js";
 import { copyView, updatesView, setupActs } from "../src/setup.js";
 import { nextStep, helpKeys, helpFor } from "../src/help.js";
+import { answersText } from "../src/review.js";
 import { ruleChanged, notesFrom, blankTest } from "../src/owner-test.js";
 import { planView, planActs } from "../src/plan.js";
 import { blankAnswers, toTemplate, toAnswers, readFile, projectId, emptyParts, beforePublishing } from "../src/start.js";
@@ -440,5 +441,8 @@ export function runTests(kits) {
     k.reset(); check("Resetting puts the sample back", k.changedAny(), false);
     check("The tour's steps all point at real pages and people", k.demo.tour.every(s => k.template.organization.roles.some(x => x.id === s.role) && (!s.person || at(s.person)) && (!s.item || k.template.items.some(x => x.id === s.item))), true);
   });
+
+  group = "The review";
+  check("Answers copy as plain sentences, with notes, and unanswered ones say so", answersText([{ no: 1, title: "One?" }, { no: 2, title: "Two?" }, { no: 3, title: "Three?" }], { 1: { say: "yes" }, 2: { say: "talk", note: " Why? " } }), "Decision 1, One? Yes, as you recommend.\nDecision 2, Two? Let's talk about it. Note: Why?\nDecision 3, Three? Not answered yet.");
   return results;
 }

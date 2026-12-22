@@ -1,6 +1,6 @@
 # Specification: the template
 
-**Status:** updated in Wave B. "Settled" means the prototype runs it. "To fill" means a later wave fills it in.
+**Status:** complete for the Phase 1 gate. "Settled" means the prototype runs it. "To fill" means a later wave fills it in.
 **Source:** `docs/v3/MODULARITY.md`. Format name: `pact-template/0.2-draft`.
 
 ## 1. What a template does
@@ -25,7 +25,25 @@ Every section is optional except the first group. A template never adds its own 
 - **What is worked out:** `measures`, `rules`, `comparison`, `briefs`
 - **What people see and do:** `reports`, `actions`, `content`, `modules`
 
-Fields inside each section, with types and limits: to fill (D1, from what the screens turned out to use).
+**Fields in use today.** This list was read from the four samples by a script on December 21, 2026. Phase 2 turns it into the validator, with limits.
+- **`identity`** (group, 4 of 4 samples): `name` text, `purpose` text, `disclaimer` text.
+- **`terms`:** any words the project uses, as text. For example `subject`, `unit`.
+- **`organization`** (group, 3 of 4 samples): `roles` list, `perspectives` list, `teams` list.
+- **`privacy`** (group, 3 of 4 samples): `anonymous` yes or no, `matchAcrossRounds` yes or no, `minGroup` number, `minGroupStatus` text, `access` list, `notesStayOnDevice` yes or no, `staffTallyMinimum` number, `combineLoneStaff` yes or no, `hideLastLoneResponse` yes or no.
+- **`stages`** (list, 1 of 4 samples): `id` text, `label` text, `hidesItemsMarkedHidden` yes or no, `usesAltWording` yes or no, `scoredAs` text.
+- **`scales`** (list, 3 of 4 samples): `id` text, `options` list, `default` yes or no.
+- **`sections`** (list, 3 of 4 samples): `id` text, `name` text, `order` number, `weight` number.
+- **`items`** (list, 4 of 4 samples): `id` text, `type` text, `text` text, `optional` yes or no, `scale` text, `scored` yes or no, `order` number, `section` text, `title` text, `critical` yes or no, `shared` yes or no, `scopes` list, `anchors` group, `fix` text, `mustHave` yes or no, `team` text, `textAt` group, `fixAt` group, `hiddenAt` list, `meters` list.
+- **`forms`** (list, 1 of 4 samples): `id` text, `perspective` text, `title` text, `summaryFields` list.
+- **`collection`** (group, 2 of 4 samples): `rounds` group, `sequence` list, `lockOnSubmit` yes or no, `blindUntilRelease` yes or no, `scopeSetBy` text, `scopeShownTo` list, `hideOutOfScopeItems` yes or no, `keepRecordOfExcluded` yes or no, `invitation` group, `release` group, `drafts` group, `severalObservers` group, `supportRequests` group, `scopes` list, `scopeMapStatus` text, `cadence` group.
+- **`measures`** (list, 4 of 4 samples): `id` text, `label` text, `kind` text, `status` text, `over` text, `weightsFrom` text, `max` number, `per` text, `items` list.
+- **`rules`** (list, 4 of 4 samples): `id` text, `kind` text, `appliesTo` list, `bands` list, `explain` text, `between` text, `size` text, `levels` list, `status` text, `missing` list, `scope` text, `when` group, `then` group, `where` group, `by` text, `cases` list, `replaces` text, `tiers` list, `ties` list, `unranked` group, `keepAllReasons` yes or no, `useUnrounded` yes or no, `from` group, `pick` text, `enabled` yes or no, `measure` text, `target` text, `keys` list, `keepTop` number.
+- **`comparison`** (group, 1 of 4 samples): `method` text, `pairBy` list, `items` text, `numericOnly` yes or no, `direction` group, `consensusRating` text, `reviewerSelectsItems` yes or no, `alwaysVisible` list.
+- **`briefs`** (list, 2 of 4 samples): `id` text, `passFail` yes or no, `outputs` list, `label` text, `nextStep` text, `rules` list.
+- **`reports`** (list, 1 of 4 samples): `id` text, `type` text, `cards` list.
+- **`actions`** (group, 2 of 4 samples): `owners` list, `example` group.
+- **`content`** (list, 2 of 4 samples): `id` text, `type` text, `forAnswer` text, `text` text, `lastDay` text, `audience` text, `textSource` text, `steps` list.
+- **`modules`** (list, 1 of 4 samples): `id` text, `enabled` yes or no, `settings` group, `type` text.
 
 ## 3. Rule kinds
 Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be switched off with `enabled: false`.
@@ -62,7 +80,7 @@ Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be 
 - **New version:** a change of meaning, points, scale, items or audience.
 - Every result records its template id and version.
 - **Settled:** two rounds with different questions are compared on the shared questions only. The extra ones are listed apart, and each round keeps its own official score.
-- How the owner is warned before a change that alters meaning: to fill (D1).
+- **Before a change that alters meaning,** the owner sees: what will change, which reports keep the old meaning, and that results from before and after can't be compared directly. They confirm, and the version number goes up. A wording fix needs no warning. Not shown in the prototype.
 
 ## 6. Proposed neutral additions
 None is in use. Each needs Ricardo's yes at the gate. The list is in `PROGRESS.md`.

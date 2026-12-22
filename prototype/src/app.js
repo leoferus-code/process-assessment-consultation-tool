@@ -13,6 +13,7 @@ import { keeper, hiddenSamples, setHidden } from "./keep.js";
 import { helpFor, nextCard } from "./help.js";
 import { copyView, updatesView, moveView, setupActs } from "./setup.js";
 import { aiView, aiActs } from "./ai.js";
+import { reviewPage, reviewLine, reviewActs, reviewInputs } from "./review.js";
 import { blankTest, testPage, testBar, testActs, testInputs } from "./owner-test.js";
 import { START_STEPS, questionScreen, reviewScreen, soFar } from "./start-screens.js";
 import { runTests } from "../tests/run.js";
@@ -88,9 +89,9 @@ function readAddress() {
     return;
   }
   const kit = shown().find(k => k.id === decodeURIComponent(kitId || "")) || (isHidden(state.kit) ? firstShown() : state.kit);
-  if (kit !== state.kit) state.role = OWNER.id;
+  if (kit !== state.kit) { if (beforeTour && kit !== beforeTour.kit) endTour(false); state.role = OWNER.id; }
   state.kit = kit;
-  state.page = page === "owner-test" || PAGES.some(([id]) => id === page) ? page : "home";
+  state.page = page === "owner-test" || page === "review" || PAGES.some(([id]) => id === page) ? page : "home";
   state.view = view || "";
   // A link can open one person's form directly.
   if (state.page === "collect" && person && kit.collections.some(c => c.id === person)) { kit.ui ||= {}; Object.assign(kit.ui, { person, form: form || null }); }
@@ -141,6 +142,7 @@ function home() {
       ${topicNote(t)}
       <p class="moves"><a class="button main" href="#/new/about" data-do="new">Start from scratch</a><a class="button" href="${link("build")}">Look around this sample</a></p>
     </header>${cascade()}</div>
+    ${hidden.size ? "" : `<section class="card split"><span><strong>Phase 1 is ready for your review.</strong> ${reviewLine(example.review)}</span><a class="button" href="${link("review")}">Open the review</a></section>`}
     <h2 class="big">Start a project</h2>
     <a class="card chosen first" href="#/new/about" data-do="new"><span class="title">Start from scratch</span><span>Any subject. Five short questions. It starts empty: no roles, no scores and no borrowed words.</span><span class="button main">${typed() && !draft.kit ? "Continue" : "Start"}</span></a>
     <p class="moves"><button type="button" class="button" data-do="load">Load a saved project</button><input type="file" id="file" accept=".json,application/json" hidden aria-label="Load a saved project"></p>
@@ -220,7 +222,7 @@ const VIEWS = {
   act: [["plan", "Action plan", hasPlan, planView], ["outcome", "Did it help?", hasOutcome, outcomeView]],
 };
 const ctx = {
-  state, get samples() { return samples.filter(k => !isHidden(k)); }, common: example.common, setup: example.setup, test: blankTest(),
+  state, get samples() { return samples.filter(k => !isHidden(k)); }, common: example.common, setup: example.setup, review: example.review, test: blankTest(),
   draw: () => draw(),
   leave(url) { const a = document.createElement("a"); a.href = url; a.click(); },
   tour: () => state.tour >= 0,
@@ -281,7 +283,7 @@ function selfTest() {
 
 let beforeTour = null;
 function tourTo(n) {
-  const kit = state.kit, steps = kit.demo.tour;
+  const kit = beforeTour?.kit || state.kit, steps = kit.demo.tour;
   if (n < 0 || n >= steps.length) return endTour(true);
   if (!beforeTour) { beforeTour = { kit, role: state.role, hash: location.hash || link("home", kit) }; kit.practice(); }
   const s = steps[n];
@@ -298,7 +300,7 @@ function endTour(back) {
 }
 function tourBar() {
   const steps = (beforeTour?.kit || state.kit).demo.tour, s = steps[state.tour], b = (label, n, main) => `<button type="button" class="button ${main ? "main" : ""}" data-act="tour-go" data-arg="${n}">${label}</button>`;
-  return `<div class="inside"><p><strong>Guided tour, ${state.tour + 1} of ${steps.length}: ${esc(s.title)}.</strong> ${esc(s.text)}</p><div class="moves">${state.tour ? b("Back", state.tour - 1) : ""}${b(state.tour < steps.length - 1 ? "Next" : "Finish", state.tour + 1, true)}${b("Leave the tour", -1)}</div></div>`;
+  return `<div class="inside"><p><strong>Guided tour, ${state.tour + 1} of ${steps.length}: ${esc(s.title)}.</strong> ${esc(s.text)}</p><div class="moves">${state.tour ? b("Previous step", state.tour - 1) : ""}${b(state.tour < steps.length - 1 ? "Next step of the tour" : "Finish the tour", state.tour + 1, true)}${b("Leave the tour", -1)}</div></div>`;
 }
 
 // ---------- Hidden panel: choose which samples show. Tap the demo label five times, or press Ctrl + Shift + H. ----------
@@ -343,12 +345,12 @@ function draw() {
   $("project").value = state.kit.id;
   $("role").innerHTML = rolesOf(state.kit).map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join("");
   $("role").value = state.role;
-  $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : state.page === "owner-test" ? testPage(ctx) : step(state.page);
+  $("main").innerHTML = state.page === "home" ? home() : state.page === "new" ? (state.step === "review" ? reviewScreen(draft.answers, { build: link("build"), collect: link("collect") }) : questionScreen(state.step, draft.answers, example.hints)) : state.page === "self-test" ? selfTest() : state.page === "owner-test" ? testPage(ctx) : state.page === "review" ? reviewPage(ctx) : step(state.page);
   const busy = ctx.test.on || state.tour >= 0;
   $("task").hidden = !busy;
   $("task").innerHTML = ctx.test.on ? testBar(ctx) : busy ? tourBar() : "";
   document.body.classList.toggle("testing", busy);
-  document.title = state.page === "new" ? "Start from scratch | PACT prototype" : `${PAGES.find(([id]) => id === state.page)?.[1] || "First-time owner test"}: ${state.kit.template.identity.name} | PACT prototype`;
+  document.title = state.page === "new" ? "Start from scratch | PACT prototype" : `${PAGES.find(([id]) => id === state.page)?.[1] || (state.page === "review" ? "Phase 1 review" : "First-time owner test")}: ${state.kit.template.identity.name} | PACT prototype`;
   // The questions are about a new project, so the switches for the open one step aside.
   const form = state.page === "collect" && Boolean(state.kit.ui.form);
   document.querySelectorAll(".bar label").forEach(l => (l.hidden = form || (state.page === "new" && state.step !== "review")));
@@ -403,11 +405,11 @@ const DO = {
   load() { $("file").click(); },
 };
 // Screens name an action in data-act or data-in. The screen files say what it does.
-const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...buildActs, ...planActs, ...setupActs, ...aiActs, ...testActs, "as-owner"() { state.role = OWNER.id; },
+const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...buildActs, ...planActs, ...setupActs, ...aiActs, ...testActs, ...reviewActs, "as-owner"() { state.role = OWNER.id; },
   "tour-go"(_, n) { tourTo(Number(n)); return "top"; },
   "reset-sample"() { if (confirm("Put this sample back to how it started? Your changes to it will be gone.")) state.kit.reset(); return "top"; },
   "sample-switch"(_, id) { toggleSample(id); } };
-const INPUTS = { ...collectInputs, ...compareInputs, ...buildInputs, ...planInputs, ...testInputs };
+const INPUTS = { ...collectInputs, ...compareInputs, ...buildInputs, ...planInputs, ...testInputs, ...reviewInputs };
 const toTop = () => { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); };
 app.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
@@ -424,6 +426,7 @@ app.addEventListener("click", e => {
   scrollTo(0, y);
   if (then === "detail" && innerWidth < 761) $("detail").scrollIntoView();
   if (then === "ask") $("ask").scrollIntoView({ block: "center" });
+  if (String(then).startsWith("decision-")) { $(then).scrollIntoView(); $(then).querySelector("button").focus({ preventScroll: true }); return; }
   const same = then && $(then) || [...document.querySelectorAll(`[data-act="${act}"]`)].find(x => x.dataset.arg === arg);
   (same || $("main").querySelector("h1")).focus({ preventScroll: true });
 });
