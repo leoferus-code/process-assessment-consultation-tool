@@ -1,16 +1,17 @@
 {
   "schema": "pact-template/0.2-draft",
   "id": "vmpi-readiness",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "status": "example",
-  "note": "Extracted mechanically from the frozen pact-private-archive/baseline/core.js (2026-12-05). Wording, points and flags are unchanged. Results made by the live VMPI tool are treated as this template's version 1.0.0; version 1.0.1 changes the file layout only and scores them identically. Content still hard-coded in the baseline pages is listed in README.md.",
+  "note": "Questions, points and flags were extracted mechanically from the frozen original (2026-12-05) and are unchanged. Results made by the live VMPI tool are treated as this template's version 1.0.0; 1.0.1 and 1.1.0 score them identically. Version 1.1.0 adds the page wording, the team reports and the plan owners. README.md says how to change it for another department or another subject.",
   "identity": {
     "name": "VMPI Readiness Check",
     "purpose": "Measure how ready a service department is for video multipoint inspection, by role, and give fixes.",
-    "disclaimer": "Not an audit, and not a manufacturer standard."
+    "disclaimer": "A self-check to help your store plan. It is not an audit or a certification. The points and colors are proposed and have not been validated. They are not a manufacturer standard."
   },
   "terms": {
     "unit": "store",
+    "units": "stores",
     "unitCode": "dealer code",
     "official": "Service Manager"
   },
@@ -83,7 +84,37 @@
     "notesStayOnDevice": true,
     "staffTallyMinimum": 2,
     "combineLoneStaff": true,
-    "hideLastLoneResponse": true
+    "hideLastLoneResponse": true,
+    "access": [
+      {
+        "role": "sm",
+        "sees": "The team reports. Staff answers show by team only."
+      },
+      {
+        "role": "gm",
+        "sees": "The team reports. Staff answers show by team only."
+      },
+      {
+        "role": "pm",
+        "sees": "Their own form and their own result."
+      },
+      {
+        "role": "om",
+        "sees": "Their own form and their own result."
+      },
+      {
+        "role": "te",
+        "sees": "Their own form and their own result."
+      },
+      {
+        "role": "ad",
+        "sees": "Their own form and their own result."
+      },
+      {
+        "role": "pa",
+        "sees": "Their own form and their own result."
+      }
+    ]
   },
   "stages": [
     {
@@ -551,6 +582,26 @@
       "team": "manager"
     }
   ],
+  "collection": {
+    "unitFields": [
+      {
+        "id": "name",
+        "label": "Store name"
+      },
+      {
+        "id": "code",
+        "label": "Dealer code"
+      },
+      {
+        "id": "place",
+        "label": "City and state"
+      },
+      {
+        "id": "platform",
+        "label": "Video MPI platform"
+      }
+    ]
+  },
   "measures": [
     {
       "id": "overall",
@@ -685,8 +736,89 @@
       ],
       "keepTop": 5,
       "explain": "Must-haves first, in question order. Then most points lost. Then question order. Show the top 5."
+    },
+    {
+      "id": "team-gap",
+      "kind": "gap",
+      "between": "groups",
+      "size": "percentage points",
+      "levels": [
+        {
+          "gap": 60,
+          "finding": "Big gap"
+        },
+        {
+          "gap": 25,
+          "finding": "Smaller gap"
+        }
+      ],
+      "explain": "Teams 25 points or more apart on a question see it differently. From 60 points it is a big gap. Not sure answers are left out."
     }
   ],
+  "reports": [
+    {
+      "id": "management",
+      "type": "team-report",
+      "label": "Management",
+      "team": "manager",
+      "roles": [
+        "sm",
+        "gm",
+        "pm",
+        "om"
+      ],
+      "column": "Other managers",
+      "people": "Managers",
+      "work": "manager"
+    },
+    {
+      "id": "technicians",
+      "type": "team-report",
+      "label": "Technicians",
+      "team": "technician",
+      "roles": [
+        "te"
+      ],
+      "column": "Technicians",
+      "people": "Technicians",
+      "work": "technician"
+    },
+    {
+      "id": "parts",
+      "type": "team-report",
+      "label": "Parts",
+      "team": "parts",
+      "roles": [
+        "pa"
+      ],
+      "column": "Parts",
+      "people": "Parts team",
+      "work": "parts"
+    },
+    {
+      "id": "advisors",
+      "type": "team-report",
+      "label": "Advisors",
+      "team": "advisor",
+      "roles": [
+        "ad"
+      ],
+      "column": "Advisors",
+      "people": "Advisors",
+      "work": "advisor"
+    }
+  ],
+  "actions": {
+    "owners": [
+      "Service Manager",
+      "General Manager",
+      "Parts Manager",
+      "Lead advisor",
+      "Lead technician",
+      "Other manager"
+    ],
+    "note": "Marking a task Done does not change your score. Retake the check when you are ready."
+  },
   "content": [
     {
       "id": "not-sure-fix-prefix",
@@ -695,11 +827,217 @@
       "text": "Find out first whether this is in place. If it is not:"
     },
     {
-      "id": "exchange",
-      "lastDay": "2027-01-12",
-      "audience": "managers",
-      "textSource": "pact-private-archive/baseline/dealer.src.html line 135",
-      "type": "dated-panel"
+      "id": "welcome",
+      "type": "welcome",
+      "heading": "How ready is your store for video MPI?",
+      "text": [
+        "Video MPI means video multi-point inspection. A technician records a short video of what they found. The advisor sends it with the estimate, and the customer decides.",
+        "It usually breaks when work passes from one person to the next. This check helps you find where."
+      ],
+      "points": [
+        {
+          "label": "Time",
+          "text": "about 10 to 15 minutes."
+        },
+        {
+          "label": "Who",
+          "text": "the Service Manager gives the store's official answers. The General Manager, advisors, technicians and Parts can take it too. Each person answers alone."
+        },
+        {
+          "label": "Be honest",
+          "text": "answer for how your store works today. A low score is a starting point."
+        },
+        {
+          "label": "Your answers",
+          "text": "staff answers are shown by team, never person by person. Notes always stay on this device."
+        }
+      ]
+    },
+    {
+      "id": "loop",
+      "type": "process",
+      "label": "The video MPI loop, in order",
+      "steps": [
+        "Customer",
+        "Advisor",
+        "Technician",
+        "Parts",
+        "Advisor",
+        "Customer"
+      ],
+      "band": "The manager measures and coaches every step",
+      "detailLabel": "The nine steps, and how each one breaks",
+      "detail": [
+        {
+          "step": "Customer to advisor",
+          "good": "The advisor says at write-up that a video is coming and why.",
+          "breaks": "the customer is not prepared and ignores it."
+        },
+        {
+          "step": "Advisor to technician",
+          "good": "The RO (repair order) carries the customer's concerns.",
+          "breaks": "the technician records without knowing what the customer cares about."
+        },
+        {
+          "step": "Technician records",
+          "good": "Each recommendation is explained in plain language.",
+          "breaks": "the video is rushed, technical, or missing."
+        },
+        {
+          "step": "Technician to Parts to advisor",
+          "good": "Parts returns price and availability, and the estimate is built.",
+          "breaks": "a slow quote misses the selling window."
+        },
+        {
+          "step": "Advisor to customer",
+          "good": "The advisor previews the video, then sends it with the estimate.",
+          "breaks": "it is late, unwatched, or not sent."
+        },
+        {
+          "step": "Customer to advisor",
+          "good": "The advisor presents with the video and asks for a decision.",
+          "breaks": "the advisor does not use the video."
+        },
+        {
+          "step": "Advisor to technician and Parts",
+          "good": "Approved work is dispatched, parts are on hand, and the technician hears the outcome.",
+          "breaks": "parts delay the job, or the technician never learns whether the video helped."
+        },
+        {
+          "step": "Advisor to customer again",
+          "good": "Declined work is recorded and followed up.",
+          "breaks": "nobody revisits it."
+        },
+        {
+          "step": "Manager across every step",
+          "good": "The manager measures handoffs, coaches roles, and reads feedback.",
+          "breaks": "nobody holds the standard."
+        }
+      ]
+    },
+    {
+      "id": "tip-a",
+      "type": "section-tip",
+      "section": "A",
+      "text": "Without named owners and follow-up, stores slide back within about a month."
+    },
+    {
+      "id": "tip-b",
+      "type": "section-tip",
+      "section": "B",
+      "text": "Coach the handoff and the presentation. Do not coach a customer's choice to decline."
+    },
+    {
+      "id": "tip-c",
+      "type": "section-tip",
+      "section": "C",
+      "text": "Honest all-green videos count. Never reward exaggerated urgency."
+    },
+    {
+      "id": "tip-d",
+      "type": "section-tip",
+      "section": "D",
+      "text": "A slow quote can miss the time when the customer is ready to decide. Set your own target with Parts."
+    },
+    {
+      "id": "tip-e",
+      "type": "section-tip",
+      "section": "E",
+      "text": "Rules for repair approval differ by state. Check yours with your compliance contact or attorney."
+    },
+    {
+      "id": "tip-f",
+      "type": "section-tip",
+      "section": "F",
+      "text": "A high send rate alone is a trap. Short, useless clips can reach it. Always look at quality and approval too."
+    },
+    {
+      "id": "numbers",
+      "type": "definitions",
+      "section": "F",
+      "label": "What these numbers mean",
+      "items": [
+        {
+          "word": "RO",
+          "meaning": "repair order."
+        },
+        {
+          "word": "Send rate",
+          "meaning": "inspected ROs where a video went to the customer."
+        },
+        {
+          "word": "View rate",
+          "meaning": "videos sent that the customer opened. Opened does not prove watched."
+        },
+        {
+          "word": "Approval conversion",
+          "meaning": "recommended work the customer approved. Count by dollars or by lines, but always the same way."
+        },
+        {
+          "word": "Declined-service dollars",
+          "meaning": "dollars recommended and not approved."
+        },
+        {
+          "word": "Time to estimate",
+          "meaning": "video recorded to estimate complete."
+        },
+        {
+          "word": "Time to customer",
+          "meaning": "video recorded to video and estimate sent."
+        },
+        {
+          "word": "Weekly 10-RO sample",
+          "meaning": "every week, pull 10 ROs from the prior week, taking every Nth one so nobody picks the good ones."
+        }
+      ],
+      "text": "Trust your own count first. Use the vendor report as a cross-check."
+    },
+    {
+      "id": "time-to-estimate",
+      "type": "starting-number",
+      "section": "D",
+      "label": "Usual time to estimate",
+      "ask": "How long does it usually take from video recorded to estimate complete?",
+      "text": "Optional and not scored. There is no standard to match. This is your own starting number.",
+      "units": [
+        "minutes",
+        "hours"
+      ],
+      "sources": [
+        "Measured",
+        "A guess",
+        "Don't know"
+      ]
+    },
+    {
+      "id": "one-point",
+      "type": "value-calculator",
+      "label": "What one point is worth",
+      "ask": "Dollars you recommend on video MPIs in a month",
+      "rate": 0.01,
+      "text": "One added point of approval conversion is worth about ${amount} each month. This is your own estimate. It is not a promise.",
+      "empty": "Type a number to see what one added point of approval conversion is worth each month. It is your own estimate, not a promise."
+    },
+    {
+      "id": "headline-green",
+      "type": "headline",
+      "forLevel": "green",
+      "label": "Ready",
+      "text": "Keep the weekly habits going. Retake this check in a few months."
+    },
+    {
+      "id": "headline-yellow",
+      "type": "headline",
+      "forLevel": "yellow",
+      "label": "Getting ready",
+      "text": "Pilot with one or two people while closing gaps."
+    },
+    {
+      "id": "headline-red",
+      "type": "headline",
+      "forLevel": "red",
+      "label": "Not ready yet",
+      "text": "Start with the must-haves. This is your starting point."
     }
   ]
 }

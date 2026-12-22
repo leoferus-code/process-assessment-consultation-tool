@@ -2,6 +2,13 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 21, 2026: the full VMPI example
+- Ricardo asked for the complete VMPI build inside the demo, so he can show it to clients. Private details were removed first.
+- It now has four made-up stores, a page that shows where teams differ, a report for each team, an action plan with owners, and a guided tour.
+- The scores match the original tool exactly. The live VMPI tool was not touched.
+- The example's own page explains how to change it for another service department, or for a similar subject.
+- All 285 checks pass.
+
 ## December 21, 2026: Phase 1 approved
 - Ricardo said yes to all eight decisions in the Phase 1 review. They are now in the decision list.
 - The first-time owner test moves to before Phase 3.

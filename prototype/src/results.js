@@ -1,14 +1,9 @@
 // Discover, for scored projects, open comments and dashboards. Every group goes through suppress() first.
-import { scoreOne, officialOf, levelRule, levelOf, suppress, filterIsSafe, groupMinimum, questionsFor, runBrief, changeCard, scaleOf } from "./logic.js";
-import { esc, list, count, card, quiet, upper, btn, row, option, status, bar, copyOf, niceDate } from "./ui.js";
+import { scoreOne, officialOf, levelRule, levelOf, suppress, filterIsSafe, groupMinimum, teamColumns, questionsFor, runBrief, changeCard, scaleOf } from "./logic.js";
+import { esc, list, count, card, quiet, upper, btn, row, option, text, status, bar, copyOf, niceDate } from "./ui.js";
+import { answersIn, unitsOf, unitNow, unitPick, levelChip, headlineFor, heldBack, measuredBars, fixList, biggestGap, numberLine, officialPair, changeText, contentOf } from "./units.js";
 
 const pct = n => `${Math.round(n)}%`;
-export const answersIn = kit => [...(kit.demo?.responses || []), ...(kit.sentIn || [])];
-// A level's sign comes from its place in the template's list: best, worst, or in between.
-export function levelChip(kit, level, rule = levelRule(kit)) {
-  const order = rule.bands.map(b => b.band), i = order.indexOf(level);
-  return level ? status(i === 0 ? "good" : i === order.length - 1 ? "bad" : "watch", esc(upper(level))) : status("none", "No score");
-}
 const roleOf = (kit, id) => kit.template.organization.roles.find(r => r.id === id);
 
 // People who gave only a role are shown as groups, never one by one.
@@ -21,24 +16,30 @@ export function groupReport(kit, responses) {
 }
 
 export function resultsView(ctx) {
-  const { kit } = ctx, t = kit.template, all = answersIn(kit), official = officialOf(t, all), s = official && scoreOne(t, official.answers, official.stage);
-  if (!s?.complete) return card("No official result yet", "<p>PACT needs one complete form from the role the template names.</p>", "chosen");
-  const group = groupReport(kit, all), named = all.filter(r => r !== official && roleOf(kit, r.role).givesName);
-  return `<section class="card chosen"><h2>${esc(kit.demo?.unit || t.identity.name)}</h2><p class="number">${Math.round(s.overall)} ${levelChip(t, s.level)}</p>
-      <p>Official result: ${esc(roleOf(kit, official.role).label)}, ${niceDate(official.date)}.</p>
-      ${s.reasons.map(r => `<p><strong>${r.changed ? "Held back." : "Also noted."}</strong> ${esc(r.explain)} (${esc(r.because.join(", "))})</p>`).join("")}</section>
-    <div class="grid wide">${card("Sections", s.sections.map(x => bar(esc(x.name), x.score)).join(""))}
-      ${card("Teams, from the official form", s.teams.map(x => `${bar(esc(x.name), x.score)}<p>${levelChip(t, x.level)}</p>`).join(""))}
-      ${card("What to fix first", `<ol>${s.fixes.slice(0, (t.rules.find(r => r.kind === "sort") || {}).keepTop || 5).map(f => `<li>${esc(f.text)} <span class="quiet">Source: question ${esc(f.id)}${f.mustHave ? ", a must-have" : ""}</span></li>`).join("")}</ol>`)}
-      ${card("Others who gave a name", `<ul class="results">${named.map(r => { const x = scoreOne(t, r.answers, r.stage); return `<li>${esc(roleOf(kit, r.role).label)}, ${niceDate(r.date)}: ${x.complete ? `<strong>${Math.round(x.overall)}</strong> ${levelChip(t, x.level)}` : "not complete, so no score"}</li>`; }).join("")}</ul>`)}
-      ${card("People who gave only a role", groupList(group))}</div>`;
+  const { kit } = ctx, t = kit.template, all = answersIn(kit), pair = officialPair(kit, all), { official, score: s } = pair, unit = unitNow(kit);
+  if (!s) return unitPick(kit) + card("No official result yet", "<p>PACT needs one complete form from the role the template names.</p>", "chosen");
+  const group = groupReport(kit, pair.people), named = pair.people.filter(r => r !== official && roleOf(kit, r.role).givesName), head = headlineFor(t, s.level), gap = biggestGap(s);
+  // Someone whose team was joined with a person who gave only a role isn't listed alone. Subtracting would give that person away.
+  const joined = teamColumns(t, all).columns.filter(c => !c.official && c.people.some(r => !roleOf(kit, r.role).givesName)).flatMap(c => c.people), listed = named.filter(r => !joined.includes(r));
+  return `${unitPick(kit)}<section class="card chosen"><h2>${esc(unit?.name || kit.demo?.unit || t.identity.name)}</h2><p class="number">${Math.round(s.overall)} ${levelChip(t, s.level)}</p>
+      ${head ? `<p><strong>${esc(head.label)}.</strong> ${esc(head.text)}</p>` : ""}<p>Official result: ${esc(roleOf(kit, official.role).label)}, ${niceDate(official.date)}.${pair.earlier ? ` ${changeText(pair)} since ${niceDate(pair.before.date)}.` : ""}${gap.length && gap.length < s.sections.length ? ` Biggest gap: ${esc(gap.join(", "))}.` : ""}</p>
+      ${heldBack(s)}</section>
+    <div class="grid wide">${card("What to fix first", fixList(t, s))}
+      ${card("Sections", s.sections.map(x => bar(esc(x.name), x.score)).join(""))}
+      ${card("Teams, from the official form", measuredBars(t, s.teams))}
+      ${s.meters.map(m => card(esc(m.name), measuredBars(t, [m]) + contentOf(t, "starting-number").map(c => `<p><strong>${esc(c.label)}:</strong> ${esc(numberLine(c, official))}</p>`).join(""))).join("")}
+      ${card("Others who gave a name", listed.length ? `<ul class="results">${listed.map(r => { const x = scoreOne(t, r.answers, r.stage); return `<li>${esc(roleOf(kit, r.role).label)}, ${niceDate(r.date)}: <strong>${Math.round(x.overall)}</strong> ${levelChip(t, x.level)}</li>`; }).join("")}</ul>` : quiet(named.length ? "Counted with a team, so a smaller group can't be worked out." : "Nobody yet."))}
+      ${card("People who gave only a role", groupList(group))}
+      ${contentOf(t, "value-calculator").map(c => card(esc(c.label), `${text("worth", esc(c.ask), kit.ui.worth, "worth", c.id)}<p id="worth-says" role="status">${esc(worthText(c, kit.ui.worth))}</p>`)).join("")}</div>`;
 }
+const worthText = (c, v) => { const n = Number(String(v || "").replace(/[$,\s]/g, "")); return n > 0 && Number.isFinite(n) ? c.text.replace("{amount}", Math.round(n * c.rate).toLocaleString("en-US")) : c.empty; };
+export const resultInputs = { worth(ctx, id, v) { ctx.kit.ui.worth = v; const out = document.getElementById("worth-says"); if (out) out.textContent = worthText(contentOf(ctx.kit.template, "value-calculator").find(c => c.id === id), v); } };
 const groupList = g => `<ul class="results">${g.groups.map(x => `<li><strong>${esc(x.label)}</strong>: ${x.hidden ? "hidden, because the group is too small" : x.count ? `${count(x.count, "person", "people")}, average ${Math.round(x.average)}` : "nobody yet"}</li>`).join("")}</ul>${quiet(`Groups under ${g.minimum} people are hidden.`)}`;
 
 // ---------- The five review tests, in order ----------
 
 export function reviewView(ctx) {
-  const { kit } = ctx, t = kit.template, all = answersIn(kit), ui = (kit.ui.review ||= { stage: t.stages[0].id, people: 1, best: null }), min = groupMinimum(t);
+  const { kit } = ctx, t = kit.template, all = answersIn(kit, unitsOf(kit)[0]), ui = (kit.ui.review ||= { stage: t.stages[0].id, people: 1, best: null }), min = groupMinimum(t);
   const head = (n, title, line) => `<h2 class="big">Test ${n} of 5: ${title}</h2><p class="lead">${line}</p>`;
 
   // 1. Stage change

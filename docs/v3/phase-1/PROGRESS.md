@@ -2,6 +2,31 @@
 
 Newest first. The next agent starts here, then reads `docs/v3/PHASE-1-BRIEF.md`.
 
+## December 21, 2026: the full VMPI example, by Claude Opus 5.6 in Claude Code
+
+**Asked by Ricardo:** build the VMPI handoff into the demo, without private details, so he can show it to clients (D38).
+
+**Done**
+- New pages in Discover: all stores, where teams differ, and four team reports. Results now has the headline, the change since last time, speed to estimate and the one-point calculator.
+- The form has the welcome text, the process steps, tips, word meanings, must-have marks and the optional time question. After sending, a person sees their own result.
+- The action plan has owners and dates, and one plan for each store. There is a seven-step guided tour.
+- All wording is data in `kits/vmpi/template.json` 1.1.0. New code: `prototype/src/units.js` and `teams.js`, and `teamColumns`, `tallyOf`, `sumOf` and `columnScores` in `logic.js`. None of it names a topic.
+
+**Changed on purpose from the original**
+- **Nobody who gave only a role is shown alone, even to the project owner.** The original's private dashboard compared single people. Here, teams are compared.
+- **A named person is not listed alone when their team was joined with one staff member.** Otherwise subtracting would show that staff member's score.
+- In the demo a form can be sent with blanks. It then gets no score.
+
+**Check results**
+- Self-test 285 of 285. All 14 scoring tests but the three about results codes now run, and so do the report privacy tests.
+- Compared with the original's own code, outside this repository: 45,000 random answer sets and about 26,000 team columns, no differences.
+- Privacy (with the private word list) and modularity: all clear. 133 screens at 390 and 133 at 1280 wide.
+- Fixed an older problem found on the way: "What comes first" could scroll sideways on a phone.
+
+**Not tested:** a real phone, a screen reader, other browsers, and printing on paper.
+
+**Not in the demo:** results codes, survey links for a store, sign-in, backup and import, deleting results. They need the real engine.
+
 ## December 21, 2026: Phase 1 approved, recorded by Claude Opus 5.6 in Claude Code
 
 - Ricardo: "Yes to all eight decisions." Recorded as D30 to D37 in `docs/v3/DECISIONS.md`, and in the roadmap.

@@ -1,5 +1,6 @@
 // Collect: the forms. One question at a time, built for a phone, keyboard and screen reader.
 import { questionsFor, scaleOf, needsFor, canOpen } from "./logic.js";
+import { contentOf, unitsOf, unitNow, unitPick, answersIn, ownResult } from "./units.js";
 import { esc, list, count, card, quiet, upper, btn, row, text, pickList, status, dateIn, isDate, niceDate, toneOf, TONE_WORDS, copyOf } from "./ui.js";
 
 // Which forms a project has comes from its template: one per perspective, one per role, or one for everybody.
@@ -52,7 +53,7 @@ const notesMissing = (kit, form, f) => questions(kit, form, f).filter(i => (!f.b
 // Made-up answers, where the example has some, so nobody has to fill in a long form to see what follows.
 function demoFor(kit, form) {
   const worked = kit.collections.find(c => c.id === kit.demo?.worked)?.submissions.find(s => s.perspective === form.perspective);
-  return worked || (form.perspective ? null : kit.demo?.responses?.find(r => r.role === form.role)) || null;
+  return worked || (form.perspective ? null : answersIn(kit).find(r => r.role === form.role) || kit.demo?.responses?.find(r => r.role === form.role)) || null;
 }
 
 // ---------- Session details and asking for a form ----------
@@ -115,19 +116,31 @@ export function tiles(t, qs, answers, act, now) {
   return `<div class="tiles">${qs.map((q, i) => { const v = answers[q.id], o = scaleOf(t, q)?.options.find(x => x.value === v); return `<button type="button" class="tile ${toneOf(t, o?.points)} ${now === q.id ? "now" : ""}" data-act="${act}" data-arg="${act === "form-go" ? i : esc(q.id)}" aria-label="${esc(`${q.id} ${q.title || q.text}: ${v ? `${v}, ${o?.label}` : "no answer"}`)}"><b>${esc(v ?? "–")}</b><small>${esc(q.id)}</small></button>`; }).join("")}</div>`;
 }
 
+// How the work flows, and where each step tends to break.
+const processCard = p => card(esc(p.label), `<ol class="flow">${p.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>${p.band ? `<p><strong>${esc(p.band)}.</strong></p>` : ""}
+  <details><summary><span class="title">${esc(p.detailLabel)}</span></summary><ol class="spaced">${p.detail.map(d => `<li><strong>${esc(d.step)}.</strong> ${esc(d.good)}<br><span class="quiet">Breaks when ${esc(d.breaks)}</span></li>`).join("")}</ol></details>`);
+const wordsCard = c => `<details class="card"><summary><span class="title">${esc(c.label)}</span></summary><dl>${c.items.map(i => `<div><dt>${esc(i.word)}</dt><dd>${esc(i.meaning)}</dd></div>`).join("")}</dl><p>${esc(c.text)}</p></details>`;
+// An optional number with no right answer. It is never scored.
+const startingNumber = (c, f) => { const v = f.numbers?.[c.id] || {}; return card(esc(c.ask), `${quiet(esc(c.text))}${text("num", esc(c.label), v.amount, "form-number", `${c.id}:amount`)}
+  ${pickList("num-unit", "Unit", c.units.map(u => [u, upper(u)]), v.unit || c.units[0], "form-number", `${c.id}:unit`)}${pickList("num-from", "How do you know?", [["", "Choose one, or skip"], ...c.sources.map(s => [s, s])], v.source || "", "form-number", `${c.id}:source`)}`); };
+
 export function formScreen(ctx) {
   const { kit } = ctx, t = kit.template, form = formsOf(kit).find(f => f.key === kit.ui.form), f = begin(kit, form), qs = questions(kit, form, f);
   const reading = f.state === "sent" && f.view, whose = personOf(kit) ? `${esc(personOf(kit).name)}. ` : "", mine = ctx.state.role === "owner" || ctx.state.role === form.role;
   const back = btn(reading ? "Close" : "Leave and keep the draft", "form-leave");
   if (form.perspective && !mine && !mayRead(kit, ctx.state.role, form)) return `<div class="phone"><h1 tabindex="-1">This form is hidden</h1>${card("", "<p>You can read it after it is released.</p>", "chosen")}${row(btn("Back to the forms", "form-leave", "", { main: true }))}</div>`;
   if (f.state === "sent" && !f.view) return `<div class="phone"><h1 tabindex="-1">Sent. Thank you.</h1>${card("", `<p>${status("good", "Delivered (simulated)")}</p><p>${form.perspective ? "The other side can't see your answers until they are released." : t.privacy?.anonymous ? "Your answers were added to the group with no name." : "Your answers were added to the results."}</p>${form.perspective && formsOf(kit).every(x => sent(kit, x.key)) && mayRead(kit, ctx.state.role, formsOf(kit).find(x => x !== form && x.key !== form.key)) ? `<p>Both forms are in.</p><p><a class="button" href="${ctx.link("discover", "compare")}">See them side by side</a></p>` : ""}${t.privacy?.notesStayOnDevice ? "<p>Your private notes stayed on this device.</p>" : ""}`, "chosen")}
+    ${form.perspective || !f.last ? "" : ownResult(kit, f.last)}
     ${row(btn("Back to the forms", "form-leave", "", { main: true }))}</div>`;
 
   if (f.at < 0) { // the start page
-    const first = t.collection?.scopeSetBy, scopes = t.collection?.scopes;
-    return `<div class="phone">${quiet(whose + esc(form.label))}<h1 tabindex="-1">Before you start</h1>
+    const first = t.collection?.scopeSetBy, scopes = t.collection?.scopes, [hello] = contentOf(t, "welcome");
+    return `<div class="phone">${quiet(whose + esc(form.label))}<h1 tabindex="-1">${esc(hello?.heading || "Before you start")}</h1>
+      ${(hello?.text || []).map(x => `<p>${esc(x)}</p>`).join("")}
       ${noteOf(kit) ? `<p>${esc(noteOf(kit))}</p>` : ""}${form.direction ? `<p>${esc(form.direction)}</p>` : ""}
-      ${card("What to know", list([`${count(qs.length, "question")}.`, form.perspective ? "The other side can't see your answers until they are released." : t.privacy?.anonymous ? "Nobody will know which answers are yours." : form.names === false ? "You give your role, not your name." : form.names ? "Your name goes with your answers." : "You can stop and come back.", "Your draft stays here until you send it."]))}
+      ${card("What to know", list([...(hello?.points || []).map(p => `<strong>${esc(p.label)}:</strong> ${esc(p.text)}`), `${count(qs.length, "question")}.`, form.perspective ? "The other side can't see your answers until they are released." : t.privacy?.anonymous ? "Nobody will know which answers are yours." : form.names === false ? "You give your role, not your name." : form.names ? "Your name goes with your answers." : "You can stop and come back.", "Your draft stays here until you send it."]))}
+      ${contentOf(t, "process").filter(p => p.detail).map(processCard).join("")}
+      ${unitsOf(kit).length ? unitPick(kit) + card("Already filled in for you", `<dl class="facts">${(t.collection?.unitFields || []).map(x => `<div><dt>${esc(x.label)}</dt><dd>${esc(unitNow(kit)[x.id] || "Not filled in")}</dd></div>`).join("")}</dl>`) : ""}
       ${t.stages ? pickList("stage", "Where is this place today?", t.stages.map(s => [s.id, s.label]), f.stage, "form-stage") + `<p id="stage-note" class="quiet">This stage has ${count(qs.length, "question")}.</p>` : ""}
       ${scopes ? (first === form.key ? pickList("scope", "What are you rating?", scopes.map(s => [s.id, s.label]), f.scope, "form-scope") + quiet("The other person will see this choice, so you both rate the same thing.")
         : card("What you are rating", `<p><strong>${esc(scopes.find(s => s.id === f.scope)?.label)}</strong></p><p>Chosen on the first form, so you both rate the same thing. ${count((t.items || []).length - qs.length, "question is", "questions are")} left out.</p>`)) : ""}
@@ -149,7 +162,7 @@ export function formScreen(ctx) {
       ${row(notes.length ? "" : btn("Send", "form-send", "", { main: true }), btn("Back to the questions", "form-go", qs.length - 1), back)}</div>`;
   }
 
-  const item = qs[f.at], scale = scaleOf(t, item), value = f.answers[item.id], need = needOf(kit, form, f, item), ask = t.collection?.supportRequests;
+  const item = qs[f.at], scale = scaleOf(t, item), sec = !form.perspective && t.sections?.find(s => s.id === item.section), value = f.answers[item.id], need = needOf(kit, form, f, item), ask = t.collection?.supportRequests;
   const locked = reading ? "disabled" : "", rubric = item.anchors ? `<details class="card"><summary><span class="title">What every rating means</span></summary>${list(Object.entries(item.anchors).reverse().map(([v, x]) => `<strong>${esc(v)} ${esc(scale?.options.find(o => o.value === v)?.label)}.</strong> ${esc(x)}`), "spaced")}</details>` : "";
   const prompt = kit.demo?.prompts?.[item.id]?.[form.perspective];
   const wantsNote = form.perspective && (t.rules || []).some(r => r.kind === "require");
@@ -159,9 +172,11 @@ export function formScreen(ctx) {
       return `<label class="choice ${on ? "picked" : ""}"><input type="radio" name="answer" value="${esc(o.value)}" ${on ? "checked" : ""} ${locked} data-in="form-answer" data-arg="${esc(item.id)}"><span>${item.anchors ? `<b>${o.missing ? "–" : esc(o.value)}</b> ` : ""}${esc(o.label)}${meaning && (on || !item.anchors) ? `<small>${esc(meaning)}</small>` : ""}</span></label>`; }).join("")}</fieldset>`;
   const request = f.requests[item.id];
   return `<div class="phone"><div class="meter" aria-hidden="true"><i class="fill" style="--done:${(100 * (f.at + 1)) / qs.length}%"></i></div>
-    ${quiet(`${whose}${esc(form.label)}: question ${f.at + 1} of ${qs.length}`)}${reading ? `<p>${status("none", "Sent, so this is only for reading.")}</p>` : ""}
-    <h1 tabindex="-1" class="ask">${esc(item.title || item.text)}</h1>${item.title ? `<p>${esc(item.text)}</p>` : ""}${item.critical ? `<p>${status("watch", "Critical. It is always reviewed.")}</p>` : ""}
+    ${sec?.weight ? quiet(`${esc(sec.name)}. This section is worth ${sec.weight} points.`) : ""}${quiet(`${whose}${esc(form.label)}: question ${f.at + 1} of ${qs.length}`)}${reading ? `<p>${status("none", "Sent, so this is only for reading.")}</p>` : ""}
+    <h1 tabindex="-1" class="ask">${esc(item.title || item.text)}</h1>${item.title ? `<p>${esc(item.text)}</p>` : ""}${item.critical ? `<p>${status("watch", "Critical. It is always reviewed.")}</p>` : ""}${item.mustHave ? `<p>${status("watch", "Must-have")}</p>` : ""}
     ${field}${rubric}
+    ${sec ? contentOf(t, "section-tip").filter(c => c.section === sec.id).map(c => `<p class="note"><strong>Tip.</strong> ${esc(c.text)}</p>`).join("") + contentOf(t, "definitions").filter(c => c.section === sec.id).map(wordsCard).join("") : ""}
+    ${sec && qs.filter(q => q.section === sec.id).at(-1) === item ? contentOf(t, "starting-number").filter(c => c.section === sec.id).map(c => startingNumber(c, f)).join("") : ""}
     ${wantsNote ? text("note", `${prompt ? `${esc(prompt)}<br>` : ""}${esc(form.prompt || "Note")} ${need ? (need.required ? `(needed${need.need === "justification" ? ": say why" : ""})` : "(optional)") : ""}`, f.notes[item.id], "form-note", item.id, { long: true, readonly: reading }) : ""}
     ${t.privacy?.notesStayOnDevice ? text("note", "Private note. It stays on this device and is never sent.", f.notes[item.id], "form-note", item.id, { long: true }) : ""}
     ${reading && request ? card("Asked for help", `<p>${esc(upper(request.type))}: ${esc(request.issue || "")}</p>`) : ""}
@@ -219,7 +234,7 @@ const steps = {
       if (f.scope) kit.live.scope = f.scope;
       kit.live.submissions.push({ perspective: form.perspective, state: "submitted", answers: keep(f.answers), evidence: keep(f.notes), summary: f.summary,
         supportRequests: Object.entries(f.requests).filter(([id]) => asked.has(id)).map(([item, r]) => ({ ...r, item, status: "received" })) });
-    } else if (!form.perspective) (kit.sentIn ||= []).push({ role: form.role, stage: f.stage, date: new Date().toLocaleDateString("en-CA"), answers: keep(f.answers) }); // private notes are not copied
+    } else if (!form.perspective) { f.last = { role: form.role, stage: f.stage, date: new Date().toLocaleDateString("en-CA"), answers: keep(f.answers), ...(unitsOf(kit).length ? { unit: unitNow(kit).id } : {}), ...(f.numbers ? { numbers: copyOf(f.numbers) } : {}) }; (kit.sentIn ||= []).push(f.last); } // private notes are not copied
     return "top";
   },
 };
@@ -232,6 +247,7 @@ const typing = {
   "form-answer"(ctx, id, v) { current(ctx).f.answers[id] = v; return "draw"; },
   "form-text"(ctx, id, v) { current(ctx).f.answers[id] = v; },
   "form-note"(ctx, id, v) { current(ctx).f.notes[id] = v; },
+  "form-number"(ctx, arg, v) { const { f } = current(ctx), [id, part] = arg.split(":"); ((f.numbers ||= {})[id] ||= {})[part] = v; },
   "form-summary"(ctx, id, v) { current(ctx).f.summary[id] = v; },
   "form-request-type"(ctx, id, v) { const { f } = current(ctx); if (v) f.requests[id] = { ...f.requests[id], type: v }; else delete f.requests[id]; return "draw"; },
   "form-request"(ctx, id, v) { current(ctx).f.requests[id].issue = v; },

@@ -232,6 +232,12 @@ None, as of 2026-12-21.
 - From the v1 kickoff list. Which wholesale documents can you provide for the Kit Builder interview? Examples: checklists, the returns procedure, KPIs.
 
 
+**D38. The full VMPI example is public, with private details removed.**
+- Decided 2026-12-21. Ricardo: "Just build it into the demo for now. Anonymize anything that is private so that it can be pushed to git. I just want this build to be available as an example I can show clients."
+- He also wants it to become a template for any service department, and for similar investigations. `kits/vmpi/README.md` says how.
+- Removed: his email address and name, the manufacturer's name, its event and its contact role. All stores and answers are made up.
+- The live VMPI tool was not touched. This is still the prototype, not the engine.
+
 ## Data gaps found while reconciling
 - **`PACT v2 - Complete guide.html`** (1.5 MB) and **`PACT v2.zip`** (2.2 MB) in the "PACT - v2" folder were not opened. They are too large to read here. I assume the guide is the v2 plan with its visuals, and the zip is the v2 package. If either holds the demo, it may save the upload in D7.
 - **Short marketing files were not read:** the LinkedIn video, `Teaser.txt` and `Feed-post.txt`, and the teaser images. None states product requirements.

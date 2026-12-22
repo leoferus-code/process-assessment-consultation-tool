@@ -25,6 +25,7 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 
 ## Decided at the Phase 1 review
 Ricardo said yes to all eight.
+- **D38. The full VMPI example is public,** with private details removed. Decided right after the review.
 - **D30. The prototype's screens are the plan** for the real product.
 - **D31. The first version has everything in the prototype except AI.**
 - **D32. Copies run in a cloud account first,** then on a client's own server. Real clients use the paid plan, from 5 dollars a month.

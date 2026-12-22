@@ -12,7 +12,7 @@ The new engine must give exactly these results with `template.json`. They come f
 7. D2, D3 and D4 "Not yet": the total is 80 or more, Parts is Red, so the color is Yellow, and the reason names Parts.
 8. Band edges use the unrounded number: 79.96 is Yellow, 80 is Green, 49.99 is Red, 50 is Yellow.
 9. A missing answer (D3) blocks the score.
-10. Fix order is F1, C2, A2, D2, B2: must-haves first, then most points lost, then question order.
+10. Everything "In place" except F1 and A3 "Partly", and A2, B2, C2 and D2 "Not yet": the fix order is F1, C2, A2, D2, B2: must-haves first, then most points lost, then question order.
 11. The must-haves are A1, C1, D1, E1, E2 and F1, and the section weights add up to 100.
 12. A results code rebuilds the same record, and carries no notes.
 13. A code survives email line wraps and reply marks, and a damaged code is refused.

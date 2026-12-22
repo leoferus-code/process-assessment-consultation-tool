@@ -6,7 +6,9 @@ import { blankAnswers, toTemplate, projectId, uniqueId, readFile } from "./start
 import { esc, list, count, card, quiet, upper, copyOf } from "./ui.js";
 import { collectHome, formScreen, collectActs, collectInputs } from "./collect.js";
 import { queueView, compareView, coachingView, historyView, totalsView, setupView, mayOpen, startFor, firstInList, compareActs, compareInputs } from "./compare.js";
-import { resultsView, reviewView, themesView, ownView, dashboardView, resultActs } from "./results.js";
+import { resultsView, reviewView, themesView, ownView, dashboardView, resultActs, resultInputs } from "./results.js";
+import { unitInputs, openUnit } from "./units.js";
+import { unitsView, differView, reportsView, teamReports, teamActs } from "./teams.js";
 import { surveyView, waysView, addonView, applyChange, buildActs, buildInputs } from "./build-screens.js";
 import { planView, outcomeView, hasPlan, hasOutcome, planActs, planInputs } from "./plan.js";
 import { keeper, hiddenSamples, setHidden } from "./keep.js";
@@ -23,7 +25,7 @@ const readSamples = () => JSON.parse(document.getElementById("kits").textContent
 const kits = readSamples();
 const samples = [...kits];
 // Samples with named people remember what someone changes, in this browser only.
-for (const k of kits) if (k.demo?.people) keeper(k, readSamples().find(x => x.id === k.id));
+for (const k of kits) if (k.demo?.people || k.demo?.tour) keeper(k, readSamples().find(x => x.id === k.id), Boolean(k.demo.people));
 let hidden = hiddenSamples();
 const isHidden = k => hidden.has(k.id);
 const shown = () => kits.filter(k => !isHidden(k));
@@ -216,7 +218,7 @@ const facts = {
 const VIEWS = {
   build: [["survey", "Start from a survey", k => k.demo.survey, surveyView], ["ways", "Change this project", () => true, waysView], ["addon", "Add-ons", () => true, addonView]],
   collect: [["forms", "Forms", () => true, collectHome]],
-  discover: [["results", "Results", k => levelRule(k.template), resultsView], ["dashboard", "Dashboard", k => k.demo.dashboard, dashboardView], ["themes", "Themes", k => k.demo.rounds, themesView], ["own", "Answers", k => k.own, ownView],
+  discover: [["units", k => `All ${k.template.terms?.units || "places"}`, k => k.demo.units, unitsView], ["results", "Results", k => levelRule(k.template), resultsView], ["differ", "Where teams differ", k => teamReports(k.template).length, differView], ["reports", "Team reports", k => teamReports(k.template).length, reportsView], ["dashboard", "Dashboard", k => k.demo.dashboard, dashboardView], ["themes", "Themes", k => k.demo.rounds, themesView], ["own", "Answers", k => k.own, ownView],
     ["queue", "Overview", k => k.template.comparison, queueView], ["compare", "Side by side", k => k.template.comparison, compareView], ["coaching", "Coaching plan", k => k.template.comparison, coachingView],
     ["history", "History", k => k.demo.history, historyView], ["leaders", "Totals", k => k.template.comparison, totalsView], ["setup", "What comes first", k => k.template.comparison, setupView], ["review", "Five review tests", k => k.demo.privacyDemo, reviewView]],
   setup: [["copy", "Set up a copy", () => true, copyView], ["updates", "Updates", () => true, updatesView], ["move", "Move or restore", () => true, moveView]],
@@ -257,7 +259,7 @@ function step(id) {
   const open = Object.entries(VIEWS).flatMap(([page, list]) => list.filter(v => v[2](kit) && (page !== "discover" || mayOpen(kit, state.role, v[0]))).map(v => `${page}/${v[0]}`));
   const next = allowed ? nextCard(`${id}/${view[0]}`, open, ctx.link, reading) : "";
   return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n ? `${STEPS[id].n}. ` : ""}${STEPS[id].title || upper(id)}</h1><p class="lead">${STEPS[id].line}</p>${kit.own && facts[id] ? `<p><button type="button" class="button" data-do="edit">Change my five answers</button></p>` : ""}</header>
-    ${views.length < 2 ? "" : `<div class="tabs" role="navigation" aria-label="${upper(id)} screens">${views.map(v => `<a href="${ctx.link(id, v[0])}" ${v === view ? 'aria-current="page"' : ""}>${v[1]}</a>`).join("")}</div>`}
+    ${views.length < 2 ? "" : `<div class="tabs" role="navigation" aria-label="${upper(id)} screens">${views.map(v => `<a href="${ctx.link(id, v[0])}" ${v === view ? 'aria-current="page"' : ""}>${typeof v[1] === "function" ? esc(v[1](kit)) : v[1]}</a>`).join("")}</div>`}
     ${role.id === OWNER.id || !facts[id] ? "" : `<p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : "The template doesn't say yet what this role can see."}</p>`}
     ${allowed ? helpFor(id, view[0]) : ""}
     ${reading ? next : ""}
@@ -290,8 +292,9 @@ function tourTo(n) {
   if (!beforeTour) { beforeTour = { kit, role: state.role, hash: location.hash || link("home", kit) }; kit.practice(); }
   const s = steps[n];
   state.tour = n; state.role = s.role;
+  if (s.unit) openUnit(kit, s.unit);
   Object.assign(kit.ui, { person: s.person || kit.ui.person, item: s.item || null, form: null, more: false });
-  if (s.form) { ACTS["form-open"](ctx, s.form); kit.forms[`${s.person}/${s.form}`].at = kit.template.items.findIndex(i => i.id === s.item); state.role = s.role; }
+  if (s.form) { ACTS["form-open"](ctx, s.form); kit.forms[`${s.person || "live"}/${s.form}`].at = kit.template.items.findIndex(i => i.id === s.item); state.role = s.role; }
   go(`${link(s.page, kit)}/${s.view}`);
 }
 function endTour(back) {
@@ -408,11 +411,11 @@ const DO = {
   load() { $("file").click(); },
 };
 // Screens name an action in data-act or data-in. The screen files say what it does.
-const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...buildActs, ...planActs, ...setupActs, ...aiActs, ...testActs, ...reviewActs, "as-owner"() { state.role = OWNER.id; },
+const ACTS = { ...collectActs, ...compareActs, ...resultActs, ...teamActs, ...buildActs, ...planActs, ...setupActs, ...aiActs, ...testActs, ...reviewActs, "as-owner"() { state.role = OWNER.id; },
   "tour-go"(_, n) { tourTo(Number(n)); return "top"; },
   "reset-sample"() { if (confirm("Put this sample back to how it started? Your changes to it will be gone.")) state.kit.reset(); return "top"; },
   "sample-switch"(_, id) { toggleSample(id); } };
-const INPUTS = { ...collectInputs, ...compareInputs, ...buildInputs, ...planInputs, ...testInputs, ...reviewInputs };
+const INPUTS = { ...collectInputs, ...compareInputs, ...unitInputs, ...resultInputs, ...buildInputs, ...planInputs, ...testInputs, ...reviewInputs };
 const toTop = () => { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); };
 app.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");

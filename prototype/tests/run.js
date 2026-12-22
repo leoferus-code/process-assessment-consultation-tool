@@ -2,11 +2,13 @@
 // (expected-results.md and regression/priority-cases.md), not typed in again here.
 // A line in those documents that no test covers counts as a FAILURE, so nothing is skipped quietly.
 // This file may name example items. The application code in prototype/src may not.
-import { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion, byUrgency, scoreOne, officialOf, levelRule, levelOf, questionsFor, runBrief, changeCard, sampleChange, validateTemplate } from "../src/logic.js";
+import { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion, byUrgency, scoreOne, officialOf, levelRule, levelOf, questionsFor, runBrief, changeCard, sampleChange, validateTemplate, teamColumns, tallyOf, sumOf, columnScores } from "../src/logic.js";
 import { formsOf, formScreen, collectHome, collectActs, collectInputs } from "../src/collect.js";
 import { keeper } from "../src/keep.js";
 import { queueView, compareView, coachingView, setupView, totalsView, compareActs, compareInputs, numbers, mayOpen, subjects } from "../src/compare.js";
 import { resultsView, reviewView, themesView, ownView, dashboardView, groupReport, resultActs } from "../src/results.js";
+import { unitsView, differView, differences, reportsView, teamReport, teamReports, teamActs } from "../src/teams.js";
+import { unitsOf, answersIn, officialPair, openUnit } from "../src/units.js";
 import { waysView, surveyView, applyChange, buildActs } from "../src/build-screens.js";
 import { whatIsSent, aiView, aiActs } from "../src/ai.js";
 import { copyView, updatesView, setupActs } from "../src/setup.js";
@@ -246,12 +248,53 @@ export function runTests(kits) {
       7: n => { const x = run(fill("2", { D2: "0", D3: "0", D4: "0" })); check(n, [x.overall >= 80, x.level, x.reasons.at(-1).because], [true, "yellow", ["Parts"]]); },
       8: n => check(n, [79.96, 80, 49.99, 50].map(v => levelOf(levelRule(st), v)), ["yellow", "green", "red", "yellow"]),
       9: n => { const x = run({ ...fill("2"), D3: undefined }); check(n, [x.complete, x.overall, x.missing], [false, null, ["D3"]]); },
-      10: n => { skip(n, "The document doesn't say which answers produce this list, so only the order's rules are tested.");
+      10: n => { check(n, run(fill("2", { F1: "1", C2: "0", B2: "0", A2: "0", A3: "1", D2: "0" })).fixes.slice(0, 5).map(f => f.id), ["F1", "C2", "A2", "D2", "B2"]);
         const x = run(fill("2", { F1: "1", C2: "0", A2: "1", A1: "0" })).fixes; check("Fix order: must-haves in question order, then most points lost", x.map(f => f.id), ["A1", "F1", "C2", "A2"]); },
       11: n => check(n, [must, st.sections.reduce((a, q) => a + q.weight, 0)], [["A1", "C1", "D1", "E1", "E2", "F1"], 100]),
     };
     for (const line of section(scored.docs.expected, "## The 14 scoring tests").split("\n").filter(l => /^\d+\. /.test(l)).map(plain)) { const n = parseInt(line, 10); if (T[n]) guard(line, () => T[n](line)); else skip(line, "Result codes belong to the real engine (Phase 2)."); }
-    for (const b of bullets(section(scored.docs.expected, "## Report privacy tests"))) skip(b, "Runs against the frozen original's reports in Phase 2.");
+    group = "Team reports and privacy";
+    let seed = 7; const any = () => "210x"[(seed = (seed * 1103515245 + 12345) % 2147483648) >> 16 & 3], answers = f => Object.fromEntries(st.items.map(i => [i.id, f(i)]));
+    const form = (role, f = any, stage = "run") => ({ role, stage, date: "2026-12-03", name: "SECRET NAME", notes: { A1: "SECRET NOTE" }, answers: answers(f) });
+    const kitWith = responses => { const x = fresh(scored); x.demo.units = [{ id: "u", name: "<img src=x> & Sons" }]; x.demo.responses = responses; return x; };
+    const every = x => teamReports(st).map(r => teamReport(x, r)), R = {
+      "511 team-size": b => {
+        let runs = 0; const bad = [];
+        for (let sm = 0; sm < 2; sm++) for (let m = 0; m < 4; m++) for (let te = 0; te < 4; te++) for (let ad = 0; ad < 4; ad++) for (let pa = 0; pa < 4; pa++) {
+          const l = Object.entries({ sm, gm: m, te, ad, pa }).flatMap(([role, n]) => Array.from({ length: n }, () => form(role)));
+          if (!l.length) continue;
+          const g = teamColumns(st, l), staff = g.columns.filter(c => !c.official); runs++;
+          if (!staff.every(c => c.people.length > 1) || g.count + g.hidden !== l.length || g.hidden > 1 || (g.hidden && staff.length)) bad.push([sm, m, te, ad, pa]);
+          if (st.items.some(i => { const x = sumOf(st, g.columns, i); return x && x.total !== g.columns.reduce((n, c) => n + (tallyOf(st, c, i) || []).reduce((a, v) => a + v, 0), 0); })) bad.push("tally");
+          if (g.columns.length && runs % 40 === 0 && every(kitWith(l)).some(h => /SECRET|NaN|undefined|null%/.test(h))) bad.push("leak");
+        }
+        check(b, [runs, bad], [511, []]);
+      },
+      "Mixed stages": b => { const l = [form("sm"), form("te"), form("te", any, "none"), form("ad"), form("ad")], g = teamColumns(st, l), f2 = st.items.find(i => i.id === "F2"); check(b, [tallyOf(st, g.columns.find(c => c.people[0].role === "te"), f2), sumOf(st, g.columns, f2).total, /Check the stage/.test(reportsView(ctxFor(kitWith(l))))], [null, 3, true]); },
+      "Averages equal": b => { const l = [form("sm"), form("te"), form("te"), form("te")], c = teamColumns(st, l).columns[1], s = columnScores(st, [c]), each = l.slice(1).map(x => scoreOne(st, x.answers, x.stage)), avg = f => each.reduce((n, x) => n + f(x), 0) / 3; check(b, [s.overall - avg(x => x.overall), ...s.teams.map((x, i) => x.score - avg(y => y.teams[i].score)), s.meters[0].score - avg(x => x.meters[0].score)].every(d => Math.abs(d) < 1e-6), true); },
+      "The facts section": b => { const h = every(kitWith([form("sm"), form("te"), form("te"), form("ad")])), same = h.map(x => x.slice(x.indexOf("The full facts"))); check(b, [new Set(same).size, h.some(x => x.includes("<img") || /SECRET/.test(x))], [1, false]); },
+    };
+    for (const b of bullets(section(scored.docs.expected, "## Report privacy tests"))) guard(b, () => { const key = Object.keys(R).find(x => b.startsWith(x)); if (key) R[key](b); else check(b, "no test covers this line", "covered"); });
+    const lone = kitWith([form("sm"), form("gm", () => "2"), form("ad", () => "0")]), loneText = words(resultsView(ctxFor(lone)));
+    check("A named person joined with one staff member isn't listed alone, so nobody can subtract", [/Counted with a team/.test(loneText), /General Manager or Dealer Principal, /.test(loneText)], [true, false]);
+
+    group = "Several places";
+    const many = fresh(scored), cm = ctxFor(many); cm.open = () => {};
+    check("Each made-up place has the level it is meant to show", unitsOf(many).map(u => officialPair(many, answersIn(many, u)).score.level), ["yellow", "green", "red", "yellow"]);
+    check("Only the first form of a place counts as the first check", unitsOf(many).map(u => Boolean(officialPair(many, answersIn(many, u)).before)), [true, true, false, false]);
+    check("The page of every place counts them by level", /1 ✓ Green 2 ! Yellow 1 ✕ Red 0 No official score/.test(words(unitsView(cm))), true);
+    planActs["plan-top"](cm); teamActs["unit-open"](cm, "demo"); const other = words(resultsView(cm)); planView(cm);
+    check("Opening another place changes the results, and keeps each plan apart", [/Demo Motors/.test(other), many.ui.plan.tasks.length], [true, 0]);
+    openUnit(many, "sample"); check("Coming back finds the first plan as it was", [many.ui.plan.tasks.length, many.ui.plan.tasks[0].must], [5, true]);
+    const seen = teamColumns(st, answersIn(many)), gaps = differences(st, seen.columns, st.items); check("Not sure alone never makes a gap", differences(st, teamColumns(st, [form("sm", () => "2"), form("te", () => "x"), form("te", () => "x")]).columns, st.items).big.length, 0);
+    check("Big gaps come first, and the page shows them", [gaps.big.length > 0, gaps.big.every(r => r.gap >= 60), words(differView(cm)).includes(gaps.big[0].item.text)], [true, true, true]);
+    collectActs["form-open"](cm, "te"); check("The first page explains the process and fills in the place", [/The video MPI loop/.test(formScreen(cm)), /Sample Motors/.test(formScreen(cm))], [true, true]);
+    collectActs["form-demo"](cm); const before = answersIn(many).length; collectActs["form-send"](cm); const sentPage = words(formScreen(cm));
+    check("After sending, a person sees their own result and who is official", [/Your result/.test(sentPage), /This is your view\. The official score comes from the Service Manager's answers/.test(sentPage), answersIn(many).length - before, answersIn(many, unitsOf(many)[1]).length], [true, true, 1, 9]);
+    collectActs["form-clear"](cm, "te"); collectActs["form-open"](cm, "te"); collectInputs["form-answer"](cm, "A1", "2"); collectActs["form-send"](cm); check("With an answer missing there is no score", /No score yet/.test(words(formScreen(cm))), true);
+    check("Staff roles can't open anyone's results", ["te", "ad", "pa", "pm"].map(role => ["units", "results", "differ", "reports", "review"].some(v => mayOpen(many, role, v))), [false, false, false, false]);
+    check("The tour's steps point at real roles, places, questions and forms", many.demo.tour.every(s => (s.role === "owner" || st.organization.roles.some(r => r.id === s.role)) && unitsOf(many).some(u => u.id === s.unit) && (!s.item || st.items.some(i => i.id === s.item)) && (!s.form || st.organization.roles.some(r => r.id === s.form))), true);
+    group = "Scores and score levels";
     for (const b of bullets(section(scored.docs.expected, "## Demo stores")).filter(b => !/^(Green|Yellow|Red):/.test(b))) skip(b, "Needs the private original's answers, so it runs in Phase 2.");
 
     group = "The five review tests";
@@ -401,7 +444,7 @@ export function runTests(kits) {
     const pages = helpKeys;
     check("Every page says what to do", pages.filter(p => !/What to do\.<\/strong> [A-Z]/.test(helpFor(...p.split("/")))), []);
     const walk = open => { const seen = []; let at = "build/about"; while (!seen.includes(at)) { seen.push(at); at = nextStep(at, open).key; } return [seen, at]; };
-    const two = pages.filter(p => !/survey|results|dashboard|themes|own/.test(p)), [seen, back] = walk(two);
+    const two = pages.filter(p => !/survey|units|results|differ|reports|dashboard|themes|own/.test(p)), [seen, back] = walk(two);
     check("Following Next goes through a whole project, then around again", [seen, back], [["build/about", "collect/forms", "discover/queue", "discover/compare", "discover/coaching", "act/plan", "act/outcome"], "collect/forms"]);
     check("Next never sends someone to a page they can't open", [two, ["build/ways", "collect/forms"], ["build/ways", "collect/forms", "discover/leaders"]].flatMap(open => [...pages, "build/about", "collect/about", "discover/about", "act/about"].map(p => nextStep(p, open).key).filter(k => !open.includes(k) && k !== "ai/connect")), []);
   });

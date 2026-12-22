@@ -23,7 +23,7 @@ nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;pad
 .demo{color:var(--attention);align-self:center;margin-right:auto}
 label{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--quiet);min-width:0}
 select,.button{min-height:44px;border-radius:999px;border:1px solid #5C7FB5;background:var(--card);color:var(--text);font:400 17px var(--body);padding:0 20px;max-width:100%}
-.button{display:inline-flex;align-items:center;cursor:pointer;text-decoration:none;background:transparent}
+.button{position:relative;display:inline-flex;align-items:center;cursor:pointer;text-decoration:none;background:transparent}
 .button.main{background:var(--blue);border-color:var(--blue);color:#03101F;font-weight:700}
 [hidden]{display:none!important}
 
@@ -129,6 +129,10 @@ pre{max-height:340px;overflow:auto;background:#04102A;border:1px solid var(--lin
   html{scroll-padding-top:120px}
   .bar,main{padding-left:16px;padding-right:16px}.demo,.bar label:nth-of-type(1),select{width:100%}.bar label:nth-of-type(2){flex:1}
 }
+
+/* Teams, reports and the process flow */
+.flow{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px 30px}.flow li{position:relative;margin:0;padding:8px 14px;border:1px solid var(--blue);border-radius:999px}.flow li+li::before{content:"→";position:absolute;left:-25px;color:var(--link)}
+.mix{display:flex;flex-wrap:wrap;gap:4px 16px}.mixes{display:grid;gap:0 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.report .barline strong{font-size:16px}.pairs .field{margin:8px 0}
 
 /* Print view: dark text on white, everything open, no menus. Used on screen and on paper. */
 .printing{--page:#fff;--card:#fff;--line:#9AA7BA;--text:#0B1524;--quiet:#3D4B60;--link:#0B4F8A;--glow:#fff;--critical:#A3200F;--attention:#7A4A00}

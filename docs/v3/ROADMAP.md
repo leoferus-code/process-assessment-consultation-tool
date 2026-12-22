@@ -72,7 +72,7 @@ flowchart LR
 6. [v3] **One calculation service** for every screen, report, export and AI summary.
 7. [v2] **Provider connections:** database, files, identity, scheduled work and AI, each swappable.
 8. [v1][v2] **VMPI parity.**
-   - Move all VMPI content into `kits/vmpi/`, including the list under "Still to move from the baseline" in `kits/vmpi/README.md`.
+   - Move all VMPI content into `kits/vmpi/`, Done early, on 2026-12-21: page wording, team reports and plan owners (kit version 1.1.0). Left: results codes and the real server.
    - Pass the 14 scoring tests and the report privacy tests.
    - Match the three generated demo dealers and the dashboard demo.
 9. [v2] **An unscored project works.** Use `kits/onboarding-anonymous/`.

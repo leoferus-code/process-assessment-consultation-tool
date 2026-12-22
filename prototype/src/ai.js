@@ -1,6 +1,7 @@
 // Connect your AI: three choices, and exactly what would leave PACT under each. No AI runs and no key is ever asked for.
 import { compare, programCoverage, orderOf, describe, scoreOne, officialOf, levelRule, groupMinimum, suppress } from "./logic.js";
-import { groupReport, answersIn } from "./results.js";
+import { groupReport } from "./results.js";
+import { answersIn } from "./units.js";
 import { subjects, reasonText } from "./compare.js";
 import { esc, list, count, card, quiet, upper, btn, row, option, status } from "./ui.js";
 

@@ -1,5 +1,12 @@
 # Changelog: VMPI example
 
+## 1.1.0, 2026-12-21
+- Added the page wording from the original: welcome, process steps, section tips, word meanings, the optional time question, the one-point calculator, and a headline for each color.
+- Added the four team reports, the action plan owners, the store fields, and what each role may see.
+- Added one rule, `team-gap`: how far apart two teams must be before it counts as a difference.
+- Removed the panel about a manufacturer event. The disclaimer no longer names a manufacturer.
+- Questions, points, weights, must-haves and fixes are unchanged. Earlier results score exactly the same.
+
 ## 1.0.1, 2026-12-19
 - File layout moved to the shared format `pact-template/0.2-draft` (decision D23). Questions, points, weights and flags are unchanged.
 - Results under 1.0.0 score exactly the same. Nothing about meaning changed.

@@ -13,7 +13,7 @@ They are examples, not modes. The engine never assumes any of them.
 
 | Folder | What it shows | Status |
 |---|---|---|
-| `vmpi/` | Process adoption. Several roles, one official role, must-haves, Green/Yellow/Red, fixes. | Full data from the frozen baseline. Parity test. |
+| `vmpi/` | Process adoption. Several places, several roles, one official role, must-haves, Green/Yellow/Red, fixes, team reports. | Complete, with page wording, four made-up stores and a guided tour. Parity test. |
 | `training-department/` | Two perspectives on one subject. Blind manager observation and instructor self-assessment, gaps, coaching, follow-up. | All 18 behaviors and rating descriptions, in neutral wording (the client's originals are private), plus the 12-instructor demo and its priority regression cases. Settings partly proposed. |
 | `wholesale-parts/` | Operational analysis. Weakest process, management against staff, two briefs, a mixed-source action plan. | Skeleton. Questions are written in the interview. |
 | `onboarding-anonymous/` | Anonymous, qualitative, unscored, one-time or recurring. | Skeleton, with example questions. |

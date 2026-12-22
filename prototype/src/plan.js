@@ -1,29 +1,31 @@
 // Act: one plan from four sources, and an honest look at whether it worked.
 import { decideSuggestion, judge, canClaimChange, sampleChange, scoreOne, officialOf } from "./logic.js";
-import { esc, list, count, card, quiet, btn, row, text, status, whenText, copyOf } from "./ui.js";
+import { answersIn, unitPick, unitNow } from "./units.js";
+import { esc, list, count, card, quiet, btn, row, text, pickList, status, whenText, copyOf } from "./ui.js";
 
 const SOURCE = { import: "From your imported file", library: "From the ready-made list", own: "Written by you", agent: "Drafted by AI, accepted by you" };
 export const hasPlan = kit => Boolean(kit.template.actions || kit.demo?.plan || (kit.template.items || []).some(i => i.fix));
 
 function planOf(kit) {
   if (kit.ui.plan) return kit.ui.plan;
-  const d = kit.demo?.plan, official = kit.demo?.responses && officialOf(kit.template, kit.demo.responses);
-  const fixes = official ? scoreOne(kit.template, official.answers, official.stage).fixes.map(f => ({ text: f.text, owner: "", when: { amount: 30, unit: "days" } })) : [];
+  const d = kit.demo?.plan, official = kit.demo?.responses && officialOf(kit.template, answersIn(kit));
+  const fixes = official ? scoreOne(kit.template, official.answers, official.stage).fixes.map(f => ({ text: f.text, from: f.id, must: f.mustHave, owner: "", when: { amount: 30, unit: "days" } })) : [];
   return (kit.ui.plan = { goal: d?.goal || "", tasks: copyOf(d?.tasks || []).map(t => ({ ...t, done: false })), library: copyOf(d?.library || fixes), ai: true, imported: false, importing: false, draft: d?.draft ? "open" : "", next: 1, preset: null, choice: "" });
 }
 
 export function planView(ctx) {
-  const { kit } = ctx, p = planOf(kit), d = kit.demo?.plan, t = kit.template, presets = t.actions?.example?.presets || [], done = p.tasks.filter(x => x.done).length;
+  const { kit } = ctx, p = planOf(kit), d = kit.demo?.plan, t = kit.template, presets = t.actions?.example?.presets || [], owners = t.actions?.owners || [], done = p.tasks.filter(x => x.done).length;
   if (!hasPlan(kit)) return card("No action plan", "<p>This project doesn't use one.</p>", "chosen");
   const preset = presets.find(x => x.id === p.preset), label = x => `${x.steps.join(", ")} ${x.unit}`;
   const offered = p.ai && p.tasks.find(x => x.suggestion && !x.decided);
-  const task = (x, i) => `<li class="task"><div class="when">${whenText(x.when)}</div><div><strong>${esc(x.text)}</strong><p class="quiet">${x.owner ? `${esc(x.owner)}. ` : ""}${SOURCE[x.source]}${x.edited ? ", edited with AI" : ""}</p>
+  const task = (x, i) => `<li class="task"><div class="when">${whenText(x.when)}</div><div><strong>${esc(x.text)}</strong><p class="quiet">${x.owner ? `${esc(x.owner)}. ` : ""}${SOURCE[x.source]}${x.from ? `, question ${esc(x.from)}${x.must ? ", a must-have" : ""}` : ""}${x.edited ? ", edited with AI" : ""}</p>
+      ${owners.length ? `<div class="pairs">${pickList(`who-${x.id}`, "Who owns it", [["", "Choose"], ...[...new Set([...owners, x.owner].filter(Boolean))].map(o => [o, o])], x.owner, "plan-who", x.id)}${pickList(`due-${x.id}`, "When", [...new Set([7, 14, 30, 60, 90, x.when.unit === "days" ? x.when.amount : 30])].sort((a, b) => a - b).map(n => [String(n), `In ${n} days`]), String(x.when.amount), "plan-when", x.id)}</div>` : ""}
       ${p.ai && x.suggestion && !x.decided ? `<div class="card chosen"><h3>AI suggests an edit</h3><p>"${esc(x.suggestion.text)}"</p><p>${esc(x.suggestion.why)}</p>${row(btn("Use this edit", "plan-edit", `${x.id}:accept`, { main: true }), btn("Keep mine", "plan-edit", `${x.id}:reject`))}</div>` : ""}
       ${x.decided ? `<p>${status("good", x.decided === "accept" ? "You used the edit. Your first wording is kept in the history." : "You kept your own words.")}</p>${row(btn("Undo", "plan-edit", `${x.id}:undo`))}` : ""}
-      ${row(btn("Done", "plan-done", x.id, { on: x.done }), i ? btn(`Move up<span class="sr"> ${esc(x.text)}</span>`, "plan-up", x.id) : "", btn(`Remove<span class="sr"> ${esc(x.text)}</span>`, "plan-remove", x.id))}</div></li>`;
+      ${row(owners.length && !x.done ? btn("Started", "plan-started", x.id, { on: x.started }) : "", btn("Done", "plan-done", x.id, { on: x.done }), i ? btn(`Move up<span class="sr"> ${esc(x.text)}</span>`, "plan-up", x.id) : "", btn(`Remove<span class="sr"> ${esc(x.text)}</span>`, "plan-remove", x.id))}</div></li>`;
   const im = d?.import;
-  return `${row(btn(p.ai ? "AI help is on" : "AI help is off", "plan-ai", "", { on: p.ai }))}${p.ai ? "" : `<p class="note">${status("good", "Everything below still works without AI.")}</p>`}
-    <section class="card ${offered ? "" : "chosen"}"><h2>${esc(p.goal || "The plan")}</h2><p>${p.tasks.length ? `${done} of ${count(p.tasks.length, "task")} done.` : "No tasks yet. Add one below."}</p><ol class="tasks">${p.tasks.map(task).join("")}</ol></section>
+  return `${unitPick(kit)}${row(btn(p.ai ? "AI help is on" : "AI help is off", "plan-ai", "", { on: p.ai }))}${p.ai ? "" : `<p class="note">${status("good", "Everything below still works without AI.")}</p>`}
+    <section class="card ${offered ? "" : "chosen"}"><h2>${esc(p.goal || (unitNow(kit) ? `The plan for ${unitNow(kit).name}` : "The plan"))}</h2><p>${p.tasks.length ? `${done} of ${count(p.tasks.length, "task")} done.` : "No tasks yet. Add one below."}</p><ol class="tasks">${p.tasks.map(task).join("")}</ol>${!p.tasks.length && p.library.length > 1 && owners.length ? row(btn(`Add the top ${Math.min(5, p.library.length)} fixes`, "plan-top", "", { main: true })) : ""}${t.actions?.note ? `<p class="quiet">${esc(t.actions.note)}</p>` : ""}</section>
     <h2 class="big">Add to the plan</h2><div class="grid wide">
       ${card("Write your own", text("own-text", "What needs to happen", p.ownText, "plan-own", "ownText") + text("own-who", "Who does it", p.ownWho, "plan-own", "ownWho") + row(btn("Add it", "plan-add-own", "", { main: true })))}
       ${p.library.length ? card("Pick a ready-made one", `<div class="options">${p.library.slice(0, 5).map((x, i) => btn(esc(x.text), "plan-library", i, { cls: "full" })).join("")}</div>`) : ""}
@@ -53,6 +55,8 @@ const add = (p, x) => p.tasks.push({ id: `n${p.next++}`, done: false, ...x });
 const byId = (p, id) => p.tasks.find(x => x.id === id);
 export const planActs = {
   "plan-ai"(ctx) { const p = planOf(ctx.kit); p.ai = !p.ai; },
+  "plan-top"(ctx) { const p = planOf(ctx.kit); for (const x of p.library.splice(0, 5)) add(p, { ...x, source: "library" }); return "top"; },
+  "plan-started"(ctx, id) { const x = byId(planOf(ctx.kit), id); x.started = !x.started; },
   "plan-done"(ctx, id) { const x = byId(planOf(ctx.kit), id); x.done = !x.done; },
   "plan-up"(ctx, id) { const t = planOf(ctx.kit).tasks, i = t.findIndex(x => x.id === id); [t[i - 1], t[i]] = [t[i], t[i - 1]]; },
   "plan-remove"(ctx, id) { const p = planOf(ctx.kit); p.tasks = p.tasks.filter(x => x.id !== id); },
@@ -69,4 +73,4 @@ export const planActs = {
   outcome(ctx, x) { planOf(ctx.kit).choice = x; },
   visit(ctx, n) { const p = planOf(ctx.kit); p.visit = Number(n); p.choice = ""; },
 };
-export const planInputs = { "plan-own"(ctx, key, v) { planOf(ctx.kit)[key] = v; } };
+export const planInputs = { "plan-who"(ctx, id, v) { byId(planOf(ctx.kit), id).owner = v; return "draw"; }, "plan-when"(ctx, id, v) { byId(planOf(ctx.kit), id).when = { amount: Number(v), unit: "days" }; return "draw"; }, "plan-own"(ctx, key, v) { planOf(ctx.kit)[key] = v; } };

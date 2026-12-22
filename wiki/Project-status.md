@@ -49,6 +49,8 @@
 
 15. **Phase 1, Wave D: the review pack.** Eight decisions, each with a recommendation, a 10-minute tour and a new estimate.
 
+16. **The full VMPI example is inside PACT.** Four made-up stores, the survey, results, team reports, an action plan and a guided tour. It is ready to show, and it can be copied for another service department.
+
 ## Next step
 **Phase 2: the foundation.** Real sign-in, real data, and scores that match the original VMPI tool exactly.
 - It starts when Ricardo says go.

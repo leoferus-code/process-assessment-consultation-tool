@@ -305,13 +305,15 @@ export function levelOf(rule, score) {
 export function scoreOne(kit, answers, stage) {
   const rule = levelRule(kit), items = questionsFor(kit, { stage });
   const missing = items.filter(i => answers[i.id] === undefined || answers[i.id] === null).map(i => i.id);
-  if (!rule || missing.length) return { complete: false, missing, questions: items.length, overall: null, level: null, sections: [], teams: [], reasons: [], fixes: [] };
+  if (!rule || missing.length) return { complete: false, missing, questions: items.length, overall: null, level: null, sections: [], teams: [], meters: [], reasons: [], fixes: [] };
   const optionOf = i => scaleOf(kit, i).options.find(o => o.value === answers[i.id]);
   const top = i => Math.max(...scaleOf(kit, i).options.map(o => o.points ?? 0));
   const share = list => percent(list.reduce((n, i) => n + (optionOf(i).points ?? 0), 0), list.reduce((n, i) => n + top(i), 0));
   const measured = (list, extra) => { const score = share(list); return { ...extra, score, level: levelOf(rule, score) }; };
   const sections = kit.sections.map(s => measured(items.filter(i => i.section === s.id), { id: s.id, name: s.name, weight: s.weight })).filter(s => s.score !== null);
   const teams = (kit.organization?.teams || []).map(t => measured(items.filter(i => i.team === t.id), { id: t.id, name: t.label })).filter(t => t.score !== null);
+  // A meter is a score for a few chosen questions, such as one thing the project cares about most. It never changes the total.
+  const meters = (kit.measures || []).filter(m => m.items).map(m => measured(items.filter(i => m.items.includes(i.id)), { id: m.id, name: m.label })).filter(m => m.score !== null);
   const overall = sections.reduce((n, s) => n + s.score * s.weight, 0) / sections.reduce((n, s) => n + s.weight, 0);
 
   let level = levelOf(rule, overall);
@@ -338,7 +340,7 @@ export function scoreOne(kit, answers, stage) {
     }
     return 0;
   });
-  return { complete: true, missing, questions: items.length, overall, level, sections, teams, reasons, fixes };
+  return { complete: true, missing, questions: items.length, overall, level, sections, teams, meters, reasons, fixes };
 }
 
 // Which submission counts as the official one, from the template's "select" rule.
@@ -346,6 +348,55 @@ export function officialOf(kit, responses) {
   const rule = ruleOf(kit, "select");
   const from = rule ? responses.filter(r => r.role === rule.from.role) : [];
   return from.sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+}
+
+// Someone who answers again replaces their own earlier answers.
+export const latestOf = responses => responses.filter(r => !r.person || !responses.some(x => x.person === r.person && x.date > r.date));
+
+// ---------- Teams side by side, with nobody standing alone ----------
+
+// The template's team reports say which roles belong together. The official form stands by itself, because it speaks for the place.
+// A team that is too small is joined with another small team, or with the smallest team that is large enough.
+// If there is nobody to join, it is left out and only counted. Every number in a team report comes from these columns.
+export function teamColumns(kit, responses) {
+  const floor = groupMinimum(kit), now = latestOf(responses.filter(r => scoreOne(kit, r.answers, r.stage).complete)), official = officialOf(kit, now);
+  const place = r => kit.organization.teams.findIndex(t => t.id === r.team); // the template's own team order settles ties
+  const teams = (kit.reports || []).filter(r => r.type === "team-report").sort((a, b) => place(a) - place(b)).map(r => ({ ids: [r.id], names: [r.column], people: now.filter(x => x !== official && r.roles.includes(x.role)) })).filter(g => g.people.length);
+  const join = list => ({ ids: list.flatMap(g => g.ids), names: list.flatMap(g => g.names), people: list.flatMap(g => g.people) });
+  const small = teams.filter(g => g.people.length < floor), columns = teams.filter(g => g.people.length >= floor);
+  let hidden = 0;
+  if (small.length) {
+    const joined = join(small);
+    if (joined.people.length >= floor) columns.push(joined);
+    else if (columns.length) { const least = columns.reduce((a, b) => (b.people.length < a.people.length ? b : a)); columns.splice(columns.indexOf(least), 1, join([least, joined])); }
+    else hidden = joined.people.length;
+  }
+  if (official) columns.unshift({ ids: ["official"], names: [kit.organization.roles.find(r => r.id === official.role).label], people: [official], official: true });
+  return { columns, hidden, count: columns.reduce((n, g) => n + g.people.length, 0), official };
+}
+
+// How many people gave each answer to one question, or null when too few were asked it.
+export function tallyOf(kit, column, item) {
+  const said = column.people.filter(r => !(item.hiddenAt || []).includes(r.stage)).map(r => r.answers[item.id]).filter(Boolean);
+  return !said.length || (!column.official && said.length < groupMinimum(kit)) ? null : scaleOf(kit, item).options.map(o => said.filter(v => v === o.value).length);
+}
+// Several columns together. "percent" counts not knowing as nothing in place. "firm" leaves it out, so it never looks like disagreement.
+export function sumOf(kit, columns, item) {
+  const tallies = columns.map(c => tallyOf(kit, c, item)).filter(Boolean);
+  if (!tallies.length) return null;
+  const options = scaleOf(kit, item).options, top = Math.max(...options.map(o => o.points ?? 0)), counts = options.map((_, i) => tallies.reduce((n, t) => n + t[i], 0));
+  const total = counts.reduce((a, b) => a + b, 0), sure = counts.reduce((n, c, i) => n + (options[i].missing ? 0 : c), 0), got = counts.reduce((n, c, i) => n + (options[i].missing ? 0 : c * (options[i].points ?? 0)), 0);
+  return { counts, total, unsure: total - sure, percent: percent(got, total * top), firm: percent(got, sure * top) };
+}
+// The scores of one or more columns: each section, each team's work, each meter, and the total.
+export function columnScores(kit, columns) {
+  const average = items => { const l = items.map(i => sumOf(kit, columns, i)).filter(Boolean).map(x => x.percent); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
+  const sections = kit.sections.map(s => ({ id: s.id, name: s.name, weight: s.weight, score: average(kit.items.filter(i => i.section === s.id)) }));
+  return {
+    sections, overall: sections.every(s => s.score !== null) ? sections.reduce((n, s) => n + s.score * s.weight, 0) / sections.reduce((n, s) => n + s.weight, 0) : null,
+    teams: (kit.organization?.teams || []).map(t => ({ id: t.id, name: t.label, score: average(kit.items.filter(i => i.team === t.id)) })),
+    meters: (kit.measures || []).filter(m => m.items).map(m => ({ id: m.id, name: m.label, score: average(kit.items.filter(i => m.items.includes(i.id))) })),
+  };
 }
 
 // ---------- Analysis briefs: one set of numbers, different decisions ----------

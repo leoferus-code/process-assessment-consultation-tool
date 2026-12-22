@@ -79,6 +79,7 @@ const kits = folders.map(d => {
   const collections = [demo, ...regression].flatMap(x => collectionsFrom(x, template));
   addPeople(collections, demoText, template);
   if (demoText.responses) demoText.responses = demoText.responses.map(r => spread(template, r));
+  for (const u of demoText.units || []) if (u.responses) u.responses = u.responses.map(r => spread(template, r));
   if (demoText.sharedOnly) demoText.sharedOnly.earlier = spread(template, demoText.sharedOnly.earlier);
   return {
     id: template.id, template, demo: demoText, collections,
@@ -128,7 +129,7 @@ function reviewFrom(md) {
 
 // ---------- 4. One self-contained page ----------
 
-const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "upload.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
+const pieces = [["src", "logic.js"], ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "units.js"], ["src", "upload.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "teams.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>
   `(() => {\n${text(join(HERE, dir, f))
     .replace(/^import \{([^}]+)\} from "[^"]+";$/gm, "const {$1} = window.PACT;")
     .replace(/^export (async function|function|const) (\w+)/gm, (_, kind, name) => (kind !== "const" ? `window.PACT.${name} = ${name};\n${kind} ${name}` : `const ${name} = window.PACT.${name}`))}\n})();`);
