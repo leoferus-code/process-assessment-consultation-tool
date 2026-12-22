@@ -91,6 +91,13 @@ The original wording of each is kept below for the record.
 - Two standing tests: new words give the same results, and made-up projects run from start to finish (`MODULARITY.md`, pass marks 6 and 7).
 - Added under this decision: answers as a number, a date, or several choices; and more than two sides in one project.
 
+**D44. Temporary client sites, one separate site per client.** Ricardo, December 22, 2026: "we can build a client a PACT solution, host it for a limited time, give them their results, and remove it." After a critique, he said: "Yes, add it."
+- Each client gets their own copy, with its own program, database and address. The private test site is kept for testing, and never holds client data.
+- It is a time-limited form of "Hosted by Ricardo" (D25), not a fourth way to host.
+- The steps, the removal checklist and what must exist first: `docs/v3/phase-1/SPEC-hosting-and-updates.md`, section 5a. The work is in Phase 5, package 7c.
+- This approves the plan only. Each client site still needs Ricardo's yes before it goes online.
+- Recommended, not decided: a separate Cloudflare account for client sites, and a neutral web address.
+
 **D43. Small teams stay protected.** When everyone in a team gave the same answer, PACT hides it unless the team is at least twice the smallest size. Ricardo, December 21, 2026: "Yes, keep hiding." He knew that teams of two or three lose about half of their answers in reports. Official scores don't change. It applies to every project.
 
 **D42. Spanish: not before the pilot.** PACT's own words stay in English until then. A project's questions can already be in any language. Relayed from another session of Ricardo's on December 21, 2026: 'Record Spanish as "not before the pilot". Yes.'

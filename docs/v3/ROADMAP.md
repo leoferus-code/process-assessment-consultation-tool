@@ -156,6 +156,7 @@ Packages 10 and 11 add a rough 4 to 8 agent days (judgment, not measured), mostl
 7. [v2] Pilot with an independent owner, and resolve blockers.
 7a. [D25] **Updates for copies Ricardo cannot reach.** Numbered releases with plain notes, an "update available" notice on each copy's dashboard, a one-step update with backup and rollback, and an off switch for the check. Test it on a client-owned copy that Ricardo has no access to.
 7b. [D25] **All three hosting modes** from one release package: self-hosted (including offline), hosted by Ricardo, and the client's own cloud account. Move one made-up copy between two modes and check that its results, versions and permissions survive.
+7c. [D44] **Temporary client sites.** One separate copy per client, with an end date. Build what is missing: a results file that opens without PACT, password reset, erasing one person's data, and removal with a checklist. Also needed first: a hosting agreement and an outside security review. Test the whole cycle on made-up data: create, collect, hand over, remove, then return from the sealed backup. Not in the current estimates. Steps: `docs/v3/phase-1/SPEC-hosting-and-updates.md`, section 5a.
 8. [v3] **Report three results separately:**
    - Can the owner create the project?
    - Can a manager explain a finding and schedule a check?

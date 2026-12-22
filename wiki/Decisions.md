@@ -25,6 +25,7 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 
 ## Decided at the Phase 1 review
 Ricardo said yes to all eight.
+- **D44. Temporary client sites.** Ricardo can host a client's copy for an agreed time, hand over the results, and then remove it. Each client gets a separate site. Decided on December 22, 2026, after the review.
 - **D43. Small teams stay protected.** When everyone in a small team gives the same answer, it stays hidden.
 - **D42. Spanish comes no earlier than the pilot.** Your own questions can already be in any language.
 - **D41. Privacy on the server.** Group results show once a round is closed, and owners need two-step sign-in.

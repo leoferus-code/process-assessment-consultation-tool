@@ -24,7 +24,7 @@ Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
 ## December 22, 2026: steps 9 to 14, by Claude Opus 5.6 in Claude Code
 
-**Decided by Ricardo:** small teams stay protected (D43).
+**Decided by Ricardo:** small teams stay protected (D43). Temporary client sites are in the plan, for Phase 5 (D44).
 
 **Built**
 - Step 9: eight ready-made parts that switch on and off, and add-ons that are only data.

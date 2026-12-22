@@ -131,6 +131,7 @@ Rules that hold in all three:
 - **The engine never assumes one host.** Anything host-specific (database, files, sign-in, scheduled work) sits behind a swappable connection.
 - **Self-hosted copies may have no internet.** They can still learn about updates from the release list by email or by downloading the release notes, and they can be updated from a downloaded release package.
 - **When Ricardo hosts,** he holds the client's data. That needs a written hosting agreement covering privacy, backups, security and who can see what (D26).
+- **A copy Ricardo hosts can be temporary (D44).** It has an agreed end date. The client gets their results, confirms them, and then the site is removed. Each client has a separate site. Details: `docs/v3/phase-1/SPEC-hosting-and-updates.md`, section 5a.
 
 
 - **Cloudflare is the first hosted option.** Business rules stay independent of the host.

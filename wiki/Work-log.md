@@ -2,6 +2,12 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 22, 2026: temporary client sites are in the plan
+- Ricardo decided that PACT can be hosted for a client for a limited time, and then removed.
+- Each client gets a separate site. The test site stays for testing only.
+- The plan now has the steps, a removal checklist, and what must be built first.
+- Only the plan changed. No client site exists.
+
 ## December 22, 2026: the private test site is online
 - PACT now runs on the real Cloudflare, under its own name, with made-up data only.
 - Sign-in, comparisons, small-group privacy, backup and erase all work there. All 8 online tests pass.

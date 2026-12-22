@@ -91,6 +91,45 @@ In plain words, it must say:
 
 Setup stops until both sides have signed. This list is a starting point. **A lawyer should check the real agreement.**
 
+## 5a. Temporary client sites (D44)
+A client's own copy, hosted by Ricardo until an agreed end date, then removed. One client, one site, one database. Nothing is shared with another client or with the test site.
+
+**The steps**
+1. **Agree in writing** (section 5), with three additions: the end date, what the client receives, and what is removed and when.
+2. **Make a separate copy** for the client. Client details stay in the private repository (D28).
+3. **Collect** the answers, then close the round.
+4. **Hand over the results** in a file that opens without PACT. Offer a sealed backup too, so the client can come back for a follow-up round. Agree who keeps the backup and its key.
+5. **The client confirms** in writing that the results open and are complete. Nothing is removed before that. If the end date passes with no confirmation, the site stops collecting, and Ricardo decides what happens next.
+6. **Remove the site**, using the checklist below.
+7. **Send a removal note:** what was removed, when, what was kept, and who keeps it.
+
+**The removal checklist**
+- the program and its web address
+- the database
+- backups, unless the agreement says who keeps one
+- keys, passwords and sign-ins
+- stored logs
+- downloaded files and copies on any computer
+
+**Be honest about two things**
+- **"Removed" may not mean gone at once.** Cloudflare can take a live database back to an earlier point for 7 days on the free plan, and 30 days on the paid plan. Its pages, read on December 22, 2026, did not say whether that also covers a deleted database. Check before writing a promise into an agreement.
+- **Whoever runs the hosting can technically reach the data.** Do not promise full anonymity. Say who has access.
+
+**What must exist before the first one**
+- the screens (Phase 3)
+- a results file that opens without PACT, with hidden groups still hidden
+- a way to reset a password
+- a way to erase one person's data
+- a removal tool or checklist, tested on made-up data
+- the written hosting agreement, checked by a lawyer
+- an outside security review
+
+**Recommended, not decided**
+- **A separate Cloudflare account for client sites.** The live VMPI tool is in the current one. Limits are shared across an account, and a mistake there could reach that tool.
+- **A neutral web address** that Ricardo owns.
+
+**Cost.** The paid plan starts at 5 US dollars a month for the whole account, not for each site. Heavy use, a web address and the reviews cost extra.
+
 ## 6. Connecting an AI (D29)
 **Three choices.** Each one says what leaves PACT and who pays.
 - **No AI.** Nothing leaves. Everything works.

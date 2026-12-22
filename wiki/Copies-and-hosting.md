@@ -22,6 +22,17 @@ Each client picks one of three:
 
 All three run the same master and get the same updates. A copy can move from one to another later.
 
+## Temporary sites
+Ricardo can host a client's copy for a limited time. This is planned, not ready yet.
+1. Agree on the end date and the data rules in writing.
+2. Make a separate site for that client.
+3. Collect the answers.
+4. Hand over the results, in a file that opens without PACT.
+5. The client confirms that everything is there.
+6. Remove the site, and send a note that says what was removed.
+
+The client can also keep a locked backup, to come back later and see whether things improved.
+
 ## How updates reach the copies
 1. A fix or upgrade is made in the master and released with a note.
 2. Each copy's dashboard shows **"Update available,"** with what changed and whether it's a security fix.
