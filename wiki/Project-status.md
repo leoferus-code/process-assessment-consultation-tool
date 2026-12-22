@@ -14,7 +14,7 @@
 2. **Version 3 plan.** Brings together every earlier plan, the Training discovery and the v3 brief.
 3. **Saved examples.** Five examples are saved as starting points (see [Saved examples](Saved-examples)).
 4. **Modularity check.** A check that proves the templates don't force the tool to know about one subject. It reports **0 problems** today.
-5. **Everything up to Phase 1 is on main,** the copy GitHub shows first. Phase 1 work stays on its own branch until Ricardo approves it.
+5. **Everything through Phase 1 is on main,** the copy GitHub shows first.
 6. **How PACT is shared is decided:** one master, many independent copies, hosted wherever each client wants (D25).
 7. **PACT is free for everyone** under the Apache 2.0 license. Client information is kept in a separate private repository (D26, D27), and that is now a standing rule with an automatic check (D28).
 
