@@ -8,6 +8,7 @@
   },
   "scripts": {
     "doctor": "node tools/doctor.mjs",
+    "prototype": "node prototype/build.mjs",
     "check:modularity": "node tools/check-modularity.mjs",
     "check:privacy": "node tools/check-privacy.mjs"
   }

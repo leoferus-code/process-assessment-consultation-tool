@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PACT prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow:wght@600&display=swap">
+<style>/* The look Ricardo approved on 2026-12-22 (PHASE-1-BRIEF.md, section 4). One glowing card per screen. */
+:root{--page:#020814;--card:#081329;--line:#1C3157;--text:#F2F7FF;--quiet:#A9BDDD;--blue:#42AEFF;--attention:#FFC266;--critical:#FF9A8F;--link:#7CC8FF;
+  --glow:linear-gradient(135deg,#17508F,#0A1F4A 75%);--head:Barlow,"Segoe UI",sans-serif;--body:"Atkinson Hyperlegible",Verdana,sans-serif}
+*{box-sizing:border-box}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--page);color:var(--text);font:400 18px/1.5 var(--body)}
+a{color:var(--link)}
+h1,h2,.title,.number,.logo{font-family:var(--head);font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(34px,5.2vw,54px);margin:0}h1:focus{outline:none}
+h2{font-size:25px;margin:0 0 12px}h2.big{font-size:31px;margin:20px 0 0}
+p{margin:0 0 12px}ul,ol{margin:0 0 12px;padding-left:24px}li{margin:6px 0}.spaced li{margin:12px 0}
+:focus-visible{outline:3px solid #9AD7FF;outline-offset:3px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--blue);color:#03101F;padding:12px 20px;border-radius:999px}
+
+nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:10px 28px;background:var(--page);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-size:23px}.logo svg{color:var(--blue)}
+#menu{display:flex;flex-wrap:wrap;gap:4px}
+#menu a{display:flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:999px;color:#C6D5EC;text-decoration:none;font-size:17px}
+#menu a:hover{border-color:var(--line)}
+#menu a[aria-current]{background:#12305E;border-color:var(--blue);color:#fff;font-weight:700}
+
+.bar{max-width:1180px;margin:0 auto;padding:16px 28px 0;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end}
+.demo{color:var(--attention);align-self:center;margin-right:auto}
+label{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--quiet);min-width:0}
+select,.button{min-height:44px;border-radius:999px;border:1px solid #5C7FB5;background:var(--card);color:var(--text);font:400 17px var(--body);padding:0 20px;max-width:100%}
+.button{display:inline-flex;align-items:center;cursor:pointer;text-decoration:none;background:transparent}
+.button.main{background:var(--blue);border-color:var(--blue);color:#03101F;font-weight:700}
+[hidden]{display:none!important}
+
+main{max-width:1180px;margin:0 auto;padding:28px 28px 64px;display:flex;flex-direction:column;gap:20px}
+main>*{margin:0}
+.lead{font-size:20px;color:var(--quiet);max-width:46em}.quiet{color:var(--quiet)}
+main>header>*{margin:0 0 10px}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;align-items:center}
+.hero header>*{margin:0 0 18px}
+.note{border-top:1px solid var(--line);padding-top:14px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.grid.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;color:var(--text);overflow-wrap:anywhere}
+a.card{display:flex;flex-direction:column;gap:12px;text-decoration:none}a.card:hover{border-color:var(--blue)}
+.card>:last-child{margin-bottom:0}
+.chosen{background:var(--glow);border-color:var(--blue);box-shadow:0 0 36px rgba(66,174,255,.22)}
+.title{font-size:23px}.number{font-size:40px;margin:0 0 8px}
+.status{margin-top:auto;font-weight:700;color:var(--link)}.chosen .status{color:#fff}
+.hub{margin:0}.hub svg{display:block;width:100%;max-width:560px;margin:auto}
+.hub text{font:600 25px var(--head);fill:#fff}.hub .hit{fill:transparent}.hub a:hover text{fill:var(--link)}
+.hub figcaption{font-size:16px;color:var(--quiet);text-align:center}
+summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+summary::before{content:"+";font:600 26px var(--head);width:18px}details[open] summary::before{content:"–"}
+summary .title{flex:1 1 220px}
+.results{list-style:none;padding:0;margin-top:12px}.results li{padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.pass{color:#9AD7FF}.fail{color:var(--critical)}
+
+@media (max-width:640px){
+  nav{padding:8px 12px;gap:0}.logo{display:none}
+  #menu{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}#menu a{justify-content:center;padding:0 8px}
+  html{scroll-padding-top:120px}
+  .bar,main{padding-left:16px;padding-right:16px}.demo,label:nth-of-type(1),select{width:100%}label:nth-of-type(2){flex:1}
+}
+
+/* Print view: dark text on white, everything open, no menus. Used on screen and on paper. */
+.printing{--page:#fff;--card:#fff;--line:#9AA7BA;--text:#0B1524;--quiet:#3D4B60;--link:#0B4F8A;--glow:#fff;--critical:#A3200F;--attention:#7A4A00}
+.printing nav,.printing .hub,.printing label,.printing .button.main:not(#paper){display:none}
+.printing .chosen{box-shadow:none;border-width:3px}.printing .chosen .status,.printing .pass{color:var(--link)}
+@media print{
+  body{--page:#fff;--card:#fff;--line:#9AA7BA;--text:#0B1524;--quiet:#3D4B60;--link:#0B4F8A;--glow:#fff;--critical:#A3200F;--attention:#7A4A00;font-size:12pt}
+  nav,label,.button,.hub{display:none!important}.card{break-inside:avoid;box-shadow:none!important}details.card{break-inside:auto}
+  .chosen .status,.pass{color:var(--link)!important}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>This prototype needs JavaScript turned on.</noscript>
+<script id="kits" type="application/json">[{"id":"onboarding-anonymous","template":{"schema":"pact-template/0.2-draft","id":"onboarding-anonymous","version":"0.2.0","status":"example-skeleton","note":"Qualitative and anonymous. No official score, no traffic lights, no pairing and no automotive words.","identity":{"name":"New employee onboarding feedback","purpose":"Learn what helps and what gets in the way in a new employee's first weeks."},"privacy":{"anonymous":true,"matchAcrossRounds":false,"minGroup":5,"minGroupStatus":"proposed"},"scales":[{"id":"o4-prepared","options":[{"value":"1","label":"Not at all"},{"value":"2","label":"A little"},{"value":"3","label":"Mostly"},{"value":"4","label":"Fully"}]}],"items":[{"id":"O1","type":"text","text":"What helped you most in your first two weeks?"},{"id":"O2","type":"text","text":"What was hardest to find out, or to get done?"},{"id":"O3","type":"text","text":"What one thing should we change for the next person?"},{"id":"O4","type":"rating","optional":true,"text":"How prepared did you feel to do your job by the end of week two?","scale":"o4-prepared","scored":false}],"collection":{"rounds":{"modes":["one-time","recurring"]}},"measures":[],"rules":[],"briefs":[{"id":"themes","passFail":false,"outputs":[{"type":"themes"},{"type":"quotes","onlyWhen":"group meets privacy.minGroup","source":"quotes, only when the group is large enough"}]}]},"collections":[],"followUps":[],"hasDemoData":false,"docs":{"expected":null,"priority":null}},{"id":"training-department","template":{"schema":"pact-template/0.2-draft","id":"training-department","version":"0.4.0","status":"example","note":"Example and starting point only. The 18 behaviors and their rating descriptions are written in neutral words, based on a client's two forms. The client's original wording is kept only in the private archive. Settings marked proposed need client approval.","identity":{"name":"Instructor observation and self-assessment","purpose":"Compare an observer's ratings with the instructor's self-ratings on the same observable behaviors, discuss the differences, agree next steps, and check them at the next observation.","disclaimer":"Fictional demonstration data. Thresholds are proposed for discussion."},"terms":{"subject":"instructor","subjects":"instructors","unit":"training location","event":"course session"},"organization":{"roles":[{"id":"instructor","label":"Instructor","givesName":true},{"id":"manager","label":"Manager","givesName":true},{"id":"senior-manager","label":"Senior manager","givesName":true},{"id":"director","label":"Director","givesName":true},{"id":"consultant","label":"Consultant","givesName":true}],"perspectives":[{"id":"observer","label":"Observer's ratings","evidencePrompt":"What I saw, and its effect","role":"manager","form":"observer"},{"id":"self","label":"Self-assessment","direction":"Rate what you actually did most of the time, not what you meant to do. Give one real example to back up each rating.","evidencePrompt":"My example or reflection","role":"instructor","form":"self"}]},"privacy":{"access":[{"role":"instructor","sees":"Own released comparisons, own history, the manager's released ratings and comments on their own assessments, the coaching workspace and shared plan."},{"role":"manager","sees":"All observations, comparisons, coaching and history for assigned instructors, and organizational analytics."},{"role":"senior-manager","sees":"Totals first, with drill-down where permitted (proposed; to confirm)."},{"role":"director","sees":"Totals first, with drill-down where permitted (proposed; to confirm)."},{"role":"consultant","sees":"Configuration, analytics and engagement oversight, subject to client permissions (to confirm)."}]},"scales":[{"id":"four-point","options":[{"value":"4","label":"Exceeds standard","points":4},{"value":"3","label":"Meets standard","points":3},{"value":"2","label":"Partly meets; coaching needed","points":2},{"value":"1","label":"Does not meet","points":1},{"value":"N/O","label":"Not observed","missing":"not_observed"},{"value":"N/A","label":"Not applicable","missing":"not_applicable"}],"default":true}],"sections":[{"id":"S1","name":"Getting ready","order":1},{"id":"S2","name":"Teaching in the classroom","order":2},{"id":"S3","name":"Guiding hands-on practice","order":3},{"id":"S4","name":"Keeping the course sound","order":4},{"id":"S5","name":"Safety and responsibility","order":5},{"id":"S6","name":"Wrapping up and improving","order":6}],"items":[{"id":"1.1","order":1,"section":"S1","title":"Everything ready","text":"Rooms, equipment, tools, software and safety gear are ready before learners need them.","critical":false,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Avoidable gaps in preparation stop the planned activity or badly damage it.","2":"Learners wait while things are set up or fixed, but the activity still gets done.","3":"What is needed works when it is needed, activities start on time, and small problems do not interrupt learning.","4":"Everything is ready and tested, a backup is in place, and no time is lost between activities."}},{"id":"1.2","order":2,"section":"S1","title":"Clear plan for the session","text":"Tells learners the goals, the order of activities, the breaks, and what finishing well looks like.","critical":false,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Learners do not know what to do or what counts as finishing.","2":"Key expectations are unclear, so learners keep needing to be redirected.","3":"Goals, order of activities, breaks and what counts as finishing are all clear.","4":"The plan is clear and tied to real work, and learners can say what they are expected to learn or do."}},{"id":"2.1","order":3,"section":"S2","title":"Clear and on topic","text":"Explains the material clearly, sticks to the planned topic, and avoids side stories that pull attention away.","critical":false,"shared":true,"scopes":["full","classroom","follow-up"],"anchors":{"1":"Side topics take the place of the planned material, so required learning is lost.","2":"Frequent side stories or too much detail use up time and hide the main points.","3":"Mostly on topic. Stories and examples have a purpose and do not slow the session down.","4":"Short and clear. Examples support the goals, side topics are steered back, and explanations change to fit the learners."}},{"id":"2.2","order":4,"section":"S2","title":"Keeps everyone involved","text":"Uses questions, discussion, examples and pace to keep learners taking part, rather than lecturing one way.","critical":false,"shared":true,"scopes":["full","classroom","follow-up"],"anchors":{"1":"Almost all talking, with little real participation, even when learners have clearly tuned out.","2":"Mostly talking. A few learners do most of the answering, or long lectures limit participation.","3":"Asks real questions often, and many learners answer and ask their own.","4":"Brings in the whole group with questions and scenarios, and acts quickly to re-engage the room when attention drops."}},{"id":"2.3","order":5,"section":"S2","title":"Checks understanding","text":"Checks often whether learners understand, and changes the explanation, example or pace based on what they show.","critical":false,"shared":true,"scopes":["full","classroom","follow-up"],"anchors":{"1":"Does not check understanding, and carries on even when confusion is obvious.","2":"Relies on asking \"Any questions?\" or on volunteers, and sometimes misses signs of confusion.","3":"Checks understanding from time to time with real questions, and clears up confusion when it appears.","4":"Uses several kinds of checks, such as explaining back, predicting or demonstrating, and changes the teaching based on the results."}},{"id":"2.4","order":6,"section":"S2","title":"Shows why it matters","text":"Links the material to the real problems, decisions and tasks learners will face on the job.","critical":false,"shared":true,"scopes":["full","classroom","follow-up"],"anchors":{"1":"The material is mostly facts to memorize, with little link to real work.","2":"Gives some real-work examples, but not consistently.","3":"Uses real examples and explains why the material matters for the job.","4":"Always links ideas to real problems, decisions and checks on the job, and learners make those links themselves."}},{"id":"3.1","order":7,"section":"S3","title":"Clear start to practice","text":"Before hands-on work starts, explains the task, its purpose, the safety steps, who does what, and what counts as done.","critical":true,"shared":true,"scopes":["full","shop","follow-up"],"anchors":{"1":"Learners start without enough direction or safety information, so the activity fails or is unsafe.","2":"Instructions are incomplete, and groups keep stopping to ask what should have been explained at the start.","3":"Clearly explains the task, purpose, safety, roles and expected result before work starts.","4":"Learners can explain the task, the expected result, the safety steps, their roles and the purpose before they begin."}},{"id":"3.2","order":8,"section":"S3","title":"Moves among the groups","text":"Moves among all the groups and watches the work, instead of staying in one place and waiting to be asked for help.","critical":false,"shared":true,"scopes":["full","shop","follow-up"],"anchors":{"1":"Mostly absent. A lot of hands-on work happens without anyone watching or helping.","2":"Moves around unevenly, or stays too long with one group, so some groups are hardly seen.","3":"Moves around regularly, watches each group, stays available, and coaches when needed.","4":"Moves around with a plan, watches how every group works, spots problems early, and coaches well. No group is missed."}},{"id":"3.3","order":9,"section":"S3","title":"Coaches, does not take over","text":"Uses prompts, questions and short demonstrations, while making sure every learner still does the hands-on practice.","critical":false,"shared":true,"scopes":["full","shop","follow-up"],"anchors":{"1":"Does most of the task, or gives answers that take away real practice.","2":"Often gives the exact steps or does work learners should do, so learning becomes just following steps.","3":"Guides without doing the task, and learners do the required hands-on work themselves.","4":"Questions make learners think, safe struggle is allowed, demonstrations have a purpose, and control goes back to the learner."}},{"id":"3.4","order":10,"section":"S3","title":"Corrects and explains why","text":"Gives feedback quickly, and links what learners see and measure in practice back to the ideas behind it.","critical":false,"shared":true,"scopes":["full","shop","follow-up"],"anchors":{"1":"Serious mistakes or wrong methods are left uncorrected.","2":"Corrects what learners do but rarely explains why, and misses chances to link practice to ideas.","3":"Corrects mistakes and explains how the hands-on results connect to the classroom material.","4":"Learners explain their own results and why, and what they observe is always tied back to how things work."}},{"id":"4.1","order":11,"section":"S4","title":"Teaches the whole course","text":"Covers all the required classroom and hands-on learning, without skipping parts or swapping them for unrelated activities.","critical":true,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Required learning is skipped, replaced or changed in a major way.","2":"Required parts are shortened or changed without good reason, or extra talk uses up needed time.","3":"All required parts are covered in the planned order, and any extra material supports the goals.","4":"All requirements are met, and careful adjustments clearly improve learning without weakening the course."}},{"id":"4.2","order":12,"section":"S4","title":"Confirms each person can do it","text":"Before signing someone off, watches them do the work and has them explain, show or apply what they learned.","critical":true,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"People are signed off without real evidence that each one can do it.","2":"Checks are uneven. Some people are signed off mainly because their group finished.","3":"Before sign-off, each person must do, explain or show the required learning.","4":"Each person does the work and answers follow-up questions or handles a changed situation, which proves understanding, not just step-following."}},{"id":"4.3","order":13,"section":"S4","title":"Honest completion records","text":"Records someone as complete only after they have shown the required work and understanding. Any gaps are written down and made up.","critical":true,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Completion is recorded even though requirements were not met, or without enough evidence.","2":"Records are uneven, late or unclear for individual people.","3":"Completion is recorded only after the requirements are met.","4":"Completion records are clear, on time, accurate and easy to trace."}},{"id":"5.1","order":14,"section":"S5","title":"Leads on safety","text":"Shows, watches for and enforces the required safety steps, and stops work at once if a required step is missing.","critical":true,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Critical: a required safety step is knowingly skipped, unsafe behavior is ignored, or the instructor shows an unsafe method.","2":"Safety rules are explained, but watching and enforcing them is uneven.","3":"Required safety gear and steps are used, safety is actively watched, and unsafe behavior is corrected at once.","4":"Spots hazards ahead of time, explains the safety steps, and learners always work safely."}},{"id":"5.2","order":15,"section":"S5","title":"Stays responsible for the group","text":"Stays responsible for and available to the group throughout. Any handover is clear and to a qualified person.","critical":true,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Learners are left without proper supervision, or responsibility is handed to someone not qualified.","2":"Is sometimes unavailable or absent without proper cover.","3":"Stays responsible and available throughout classroom and hands-on activities.","4":"Anticipates what the group needs and stays fully present through changes and competing demands."}},{"id":"5.3","order":16,"section":"S5","title":"Accurate and honest information","text":"Gives accurate information, says when unsure, checks answers, and does what was promised.","critical":true,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Knowingly gives wrong information, often presents guesses as facts, or does not correct serious errors.","2":"Presents uncertain information as fact, or does not always check back as promised.","3":"Gives accurate information, says when unsure, checks, and follows up.","4":"Shows how to reach answers from evidence, checks hard questions against reliable sources, and uses checking as a chance to teach."}},{"id":"6.1","order":17,"section":"S6","title":"Ends the session well","text":"Reviews the goals and main points, answers remaining questions, and links the learning to the job.","critical":false,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"The session ends without any real wrap-up of the learning.","2":"The wrap-up is short, incomplete or mostly admin.","3":"Reviews the goals and main points, and answers remaining questions.","4":"Learners sum up what they learned and explain how they will use it on the job."}},{"id":"6.2","order":18,"section":"S6","title":"Reports problems to fix","text":"Writes down and passes on problems with the course, equipment, rooms or process, with a clear owner or next step.","critical":false,"shared":true,"scopes":["full","classroom","shop","follow-up"],"anchors":{"1":"Repeated serious problems are not written down or passed on.","2":"Notices problems but does not always write them down or pass them on.","3":"Writes down and passes on real problems with the course, equipment, rooms or process.","4":"Records the evidence, suggests a practical fix, and follows important problems through the right channel."}}],"forms":[{"id":"observer","perspective":"observer","title":"Observation form","summaryFields":["Strengths to keep","Up to 3 behaviors to develop first","Agreed action or support","How we will know it worked","Follow-up date","Manager's review"]},{"id":"self","perspective":"self","title":"Self-assessment form","summaryFields":["What I should keep doing","Up to 3 behaviors I want to develop first","Actions or support I need","How I will show improvement","Follow-up date","Topics I want to discuss with my manager"]}],"collection":{"sequence":["observer","self"],"lockOnSubmit":true,"blindUntilRelease":true,"scopeSetBy":"observer","scopeShownTo":["self"],"hideOutOfScopeItems":true,"keepRecordOfExcluded":true,"invitation":{"generateLink":true,"generateEmailDraft":true,"send":"manual"},"release":{"by":"manager","when":"manual","note":"The manager decides whether to release before or during coaching, and must press the button."},"drafts":{"resume":"cross-device","roles":["manager","instructor"]},"severalObservers":{"allowed":true,"combine":"keep-separate"},"supportRequests":{"enabled":true,"from":["self"],"types":["investigation","assistance","resources","equipment"],"tracked":true,"statuses":["received","assigned","approved","declined","completed"]},"scopes":[{"id":"full","label":"Full class"},{"id":"classroom","label":"Classroom only"},{"id":"shop","label":"Shop only"},{"id":"follow-up","label":"Follow-up"}],"scopeMapStatus":"proposed","cadence":{"setBy":"management","recommended":"quarterly","completionTargets":true}},"measures":[{"id":"instructor-performance-improvement","label":"Instructor performance improvement","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"changes-in-self-perception","label":"Changes in self-perception","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"changes-in-manager-instructor-alignment","label":"Changes in manager/instructor alignment","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"recurring-disagreements","label":"Recurring disagreements","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"critical-behavior-compliance","label":"Critical behavior compliance","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"coaching-completion","label":"Coaching completion","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"development-action-completion","label":"Development action completion","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"manager-scoring-consistency","label":"Manager scoring consistency","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"differences-between-training-locations","label":"Differences between training locations","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"differences-between-courses","label":"Differences between courses","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"systemic-equipment-facility-and-curriculum-issues","label":"Systemic equipment, facility and curriculum issues","kind":"over-time","status":"named in discovery; method to be defined"},{"id":"manager-effectiveness","label":"Manager effectiveness","kind":"over-time","status":"named in discovery; method to be defined"}],"comparison":{"method":"one-to-one","pairBy":["subject","event","round","item"],"items":"shared","numericOnly":true,"direction":{"value":"self","minus":"observer"},"consensusRating":"none","reviewerSelectsItems":true,"alwaysVisible":["critical","supportRequests"]},"rules":[{"id":"performance-standard","kind":"band","appliesTo":["item"],"bands":[{"band":"meets-standard","from":3},{"band":"below-standard","below":3}],"explain":"A rating of 3 or more meets the standard."},{"id":"gap-levels","kind":"gap","between":"perspectives","size":"absolute","levels":[{"gap":0,"finding":"aligned"},{"gap":1,"finding":"discuss"},{"gap":2,"finding":"investigate"},{"gap":3,"finding":"high-priority investigation"}],"status":"approved by Ricardo for the example on 2026-12-16; client to confirm","missing":[{"pair":["N/O","numeric"],"finding":"evidence gap"},{"pair":["N/A","numeric"],"finding":"applicability disagreement"}],"explain":"Compare the two ratings on each shared item. A gap of 1 means discuss, 2 investigate, 3 high-priority investigation. A number against Not observed is an evidence gap; against Not applicable, an applicability disagreement."},{"id":"shared-strength","kind":"flag","scope":"item","when":{"allPerspectives":{"answer":{"gte":4}}},"then":{"finding":"shared-strength"},"explain":"When both sides rate an item 4, it is a shared strength."},{"id":"shared-development-need","kind":"flag","scope":"item","when":{"allPerspectives":{"answer":{"lte":2}}},"then":{"finding":"shared-development-need","recommend":"development","autoAssign":false},"explain":"When both sides rate an item 2 or below, development is recommended. It is never assigned automatically."},{"id":"critical-review","kind":"flag","scope":"item","where":{"item":{"critical":true}},"by":"any-perspective","cases":[{"when":{"answer":{"eq":"1"}},"then":{"response":"Immediate management review"}},{"when":{"answer":{"eq":"2"}},"then":{"response":"Corrective coaching required"}},{"when":{"answer":{"eq":"3"}},"then":{"response":"Meets standard"}},{"when":{"answer":{"eq":"4"}},"then":{"response":"Exceeds standard"}},{"when":{"answer":{"eq":"N/O"}},"then":{"response":"Observation outstanding"}},{"when":{"answer":{"eq":"N/A"}},"then":{"response":"Justification required"}}],"replaces":"In the client's original forms, a 1 on any critical item showed a follow-up message. The rules above replace it.","explain":"On a critical item, a rating from either side triggers the matching response, such as Immediate management review for a 1."},{"id":"evidence","kind":"require","appliesTo":["observer","self"],"status":"proposed","cases":[{"when":{"answer":{"in":["4","2","1"]}},"then":{"need":"evidence"}},{"when":{"answer":{"in":["3"]}},"then":{"need":"evidence","optional":true}},{"when":{"answer":{"eq":"N/O"}},"then":{"need":"evidence","optional":true,"requiredWhen":{"item":{"critical":true}}}},{"when":{"answer":{"eq":"N/A"}},"then":{"need":"justification"}}],"explain":"Ratings of 4, 2 and 1 need evidence; a 3 may have it. Not observed needs evidence only on critical items. Not applicable needs a justification. The same for both sides."},{"id":"priority-order","kind":"tier","scope":"item","status":"decided 2026-12-19 (D22): default on every screen; each client can change it","tiers":[{"tier":1,"when":{"all":[{"item":{"critical":true}},{"anyPerspective":{"answer":{"eq":1}}}]}},{"tier":2,"when":{"all":[{"item":{"critical":true}},{"anyPerspective":{"answer":{"eq":2}}}]}},{"tier":3,"when":{"gap":{"in":[3,2]}}},{"tier":4,"when":{"allPerspectives":{"answer":{"lte":2}}}},{"tier":5,"when":{"gap":{"eq":1}}}],"ties":[{"field":"gap","order":"desc"},{"field":"answer.observer","order":"asc"},{"field":"order","order":"asc"}],"unranked":{"fromRule":"gap-levels","findings":["evidence gap","applicability disagreement"]},"keepAllReasons":true,"explain":"Critical items rated 1 by either side come first, then critical items rated 2, then gaps of 3 and 2, then items both rated 2 or below, then gaps of 1. Ties go to the larger gap, then the lower observer rating, then list order. Evidence gaps and applicability disagreements are listed, not ranked."}],"reports":[{"id":"reviewer-queue","type":"work-queue","cards":["Observations in progress","Invitations awaiting sending","Outstanding self-assessments","Coaching sessions awaiting scheduling","Critical findings requiring review","Unresolved instructor requests","Overdue development actions","Follow-up observations due"]}],"actions":{"owners":["Instructor","Manager","Senior manager","Curriculum development team","Facilities or equipment support","Consultant"]},"modules":[{"id":"coaching-workspace","enabled":true,"settings":{"separateComments":true,"sharedActionPlan":true,"guidedQuestions":["What evidence informed each rating?","Were both parties evaluating the same period of instruction?","Did they interpret the scoring standard differently?","What additional evidence would help explain the difference?"],"contributingFactors":["Different interpretations of the rubric","Different observation windows","Evidence unavailable to one party","Inconsistent instructor behavior","Observer calibration opportunity","Course or environmental constraints","Other","Further investigation needed"],"acknowledgment":{"allowContinuedDisagreement":true,"explain":"The instructor can acknowledge the discussion happened while recording continued disagreement."}}},{"id":"coaching-suggestions","enabled":true,"type":"add-on"},{"id":"assessment-quality","enabled":true,"settings":{"detectObserverPatterns":true,"example":"If 20 instructors consistently disagree with one manager on the same behavior, review the observer's scoring or the standard."}}]},"collections":[{"id":"E1","label":"Advanced Diagnostics, December 2026","subject":"Alex Morgan (fictional instructor)","round":1,"scope":"full","submissions":[{"id":"E1-observer","role":"manager","perspective":"observer","respondent":"Jordan Lee (fictional manager)","state":"submitted","answers":{"1.1":"4","1.2":"3","2.1":"3","2.2":"2","2.3":"2","2.4":"4","3.1":"3","3.2":"3","3.3":"2","3.4":"3","4.1":"3","4.2":"N/O","4.3":"3","5.1":"1","5.2":"3","5.3":"4","6.1":"3","6.2":"3"},"evidence":{"2.2":"Only three technicians participated consistently. Several appeared disengaged during the afternoon session.","5.1":"Fictional: a team began a high-voltage check without the required gloves, and work was not stopped."}},{"id":"E1-self","role":"instructor","perspective":"self","respondent":"Alex Morgan (fictional instructor)","state":"submitted","answers":{"1.1":"4","1.2":"3","2.1":"3","2.2":"4","2.3":"3","2.4":"2","3.1":"3","3.2":"4","3.3":"2","3.4":"3","4.1":"3","4.2":"4","4.3":"3","5.1":"4","5.2":"3","5.3":"4","6.1":"N/A","6.2":"3"},"evidence":{"2.2":"I asked questions throughout the course and used several real-world diagnostic scenarios."},"supportRequests":[{"item":"1.1","type":"equipment","priority":"high","issue":"Two diagnostic stations are unavailable.","impact":"Students must share equipment, reducing practice time.","requested":"Repair or replacement","owner":"Training center manager","status":"received"}]}]},{"id":"E2","label":"Electrical diagnostics class, visit 1 (v3 brief example)","subject":"Instructor B (fictional)","round":1,"scope":"shop","submissions":[{"id":"E2-observer","role":"manager","perspective":"observer","state":"submitted","answers":{"3.3":"2"},"evidence":{"3.3":"Took the meter and finished the test for two teams."}},{"id":"E2-self","role":"instructor","perspective":"self","state":"submitted","answers":{"3.3":"4"},"evidence":{"3.3":"Asked learners to predict voltage."}}],"action":{"finding":"3.3 gap +2 (self minus observer)","agreedStep":"Try two prompts before demonstrating, and hand the meter back.","target":"All four teams perform the test and explain their readings.","baselineNote":"Visit 1 did not record how many teams explained a reading, so no measured change on the combined target can be claimed later.","status":"completed","outcome":"unverified"}},{"id":"I1","label":"I1","details":["Location A","Electrical diagnostics"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"4","2.2":"2","2.3":"4","2.4":"3","3.1":"4","3.2":"3","3.3":"2","3.4":"3","4.1":"3","4.2":"4","4.3":"4","5.1":"4","5.2":"4","5.3":"4","6.1":"3","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"4","2.2":"2","2.3":"4","2.4":"3","3.1":"4","3.2":"4","3.3":"4","3.4":"3","4.1":"3","4.2":"3","4.3":"4","5.1":"4","5.2":"4","5.3":"4","6.1":"3","6.2":"1"}}]},{"id":"I2","label":"I2","details":["Location B","Brake systems"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"3","2.2":"1","2.3":"1","2.4":"3","3.1":"1","3.2":"1","3.3":"1","3.4":"1","4.1":"1","4.2":"1","4.3":"1","5.1":"1","5.2":"1","5.3":"2","6.1":"1","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"4","2.2":"2","2.3":"1","2.4":"3","3.1":"1","3.2":"1","3.3":"2","3.4":"1","4.1":"2","4.2":"1","4.3":"1","5.1":"1","5.2":"1","5.3":"1","6.1":"2","6.2":"1"}}]},{"id":"I3","label":"I3","details":["Location C","Powertrain fundamentals"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"2","2.2":"2","2.3":"4","2.4":"2","3.1":"2","3.2":"2","3.3":"3","3.4":"2","4.1":"3","4.2":"2","4.3":"2","5.1":"2","5.2":"2","5.3":"2","6.1":"1","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"2","2.2":"2","2.3":"4","2.4":"2","3.1":"2","3.2":"2","3.3":"2","3.4":"2","4.1":"2","4.2":"2","4.3":"2","5.1":"2","5.2":"2","5.3":"4","6.1":"1","6.2":"2"}}]},{"id":"I4","label":"I4","details":["Location A","Climate control"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"2","2.1":"1","2.2":"4","2.3":"2","2.4":"4","3.1":"2","3.2":"4","3.3":"2","3.4":"1","4.1":"4","4.2":"4","4.3":"2","5.1":"4","5.2":"4","5.3":"1","6.1":"1","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"4","1.2":"2","2.1":"1","2.2":"4","2.3":"4","2.4":"4","3.1":"3","3.2":"2","3.3":"4","3.4":"1","4.1":"4","4.2":"4","4.3":"2","5.1":"4","5.2":"4","5.3":"1","6.1":"1","6.2":"1"}}]},{"id":"I5","label":"I5","details":["Location C","Shop fundamentals"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"1","1.2":"4","2.1":"2","2.2":"2","2.3":"1","2.4":"2","3.1":"3","3.2":"2","3.3":"1","3.4":"2","4.1":"2","4.2":"2","4.3":"1","5.1":"1","5.2":"2","5.3":"2","6.1":"2","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"1","1.2":"4","2.1":"2","2.2":"2","2.3":"1","2.4":"2","3.1":"3","3.2":"2","3.3":"1","3.4":"2","4.1":"3","4.2":"2","4.3":"1","5.1":"3","5.2":"2","5.3":"2","6.1":"1","6.2":"1"}}]},{"id":"I6","label":"I6","details":["Location B","Electrical diagnostics"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"1","2.1":"2","2.2":"1","2.3":"1","2.4":"2","3.1":"1","3.2":"1","3.3":"3","3.4":"1","4.1":"1","4.2":"1","4.3":"2","5.1":"1","5.2":"1","5.3":"3","6.1":"3","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"1","1.2":"4","2.1":"1","2.2":"2","2.3":"3","2.4":"2","3.1":"1","3.2":"1","3.3":"3","3.4":"1","4.1":"1","4.2":"1","4.3":"3","5.1":"1","5.2":"1","5.3":"3","6.1":"1","6.2":"1"}}]},{"id":"I7","label":"I7","details":["Location A","Steering and suspension"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"1","2.1":"4","2.2":"4","2.3":"4","2.4":"4","3.1":"2","3.2":"4","3.3":"3","3.4":"4","4.1":"4","4.2":"1","4.3":"4","5.1":"4","5.2":"4","5.3":"2","6.1":"2","6.2":"1"}},{"perspective":"self","state":"submitted","answers":{"1.1":"4","1.2":"1","2.1":"4","2.2":"4","2.3":"4","2.4":"2","3.1":"3","3.2":"3","3.3":"2","3.4":"4","4.1":"4","4.2":"1","4.3":"4","5.1":"4","5.2":"4","5.3":"2","6.1":"2","6.2":"1"}}]},{"id":"I8","label":"I8","details":["Location C","Service information"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"2","1.2":"4","2.1":"3","2.2":"2","2.3":"2","2.4":"2","3.1":"N/A","3.2":"N/A","3.3":"N/A","3.4":"N/A","4.1":"2","4.2":"2","4.3":"3","5.1":"2","5.2":"3","5.3":"2","6.1":"1","6.2":"3"}},{"perspective":"self","state":"submitted","answers":{"1.1":"2","1.2":"4","2.1":"3","2.2":"2","2.3":"3","2.4":"2","3.1":"N/A","3.2":"N/A","3.3":"N/A","3.4":"N/A","4.1":"3","4.2":"2","4.3":"4","5.1":"1","5.2":"2","5.3":"2","6.1":"1","6.2":"3"}}]},{"id":"I9","label":"I9","details":["Location B","Network diagnostics"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"4","1.2":"2","2.1":"2","2.2":"3","2.3":"2","2.4":"2","3.1":"1","3.2":"1","3.3":"1","3.4":"2","4.1":"3","4.2":"1","4.3":"1","5.1":"1","5.2":"2","5.3":"N/O","6.1":"2","6.2":"N/O"}},{"perspective":"self","state":"submitted","answers":{"1.1":"2","1.2":"4","2.1":"1","2.2":"2","2.3":"2","2.4":"2","3.1":"1","3.2":"1","3.3":"1","3.4":"2","4.1":"1","4.2":"1","4.3":"1","5.1":"1","5.2":"2","5.3":"N/O","6.1":"3","6.2":"N/O"}}]},{"id":"I10","label":"I10","details":["Location C","Brake systems"],"scope":"full","submissions":[{"perspective":"observer","state":"draft","answers":{"1.1":"4","1.2":"3","2.1":"3","2.2":"4","2.3":"3","2.4":"4","3.1":"4","3.2":"3"}},{"perspective":"self","state":"submitted","answers":{"1.1":"4","1.2":"4","2.1":"3","2.2":"4","2.3":"3","2.4":"4","3.1":"4","3.2":"3","3.3":"3","3.4":"3","4.1":"3","4.2":"4","4.3":"3","5.1":"4","5.2":"4","5.3":"3","6.1":"3","6.2":"3"}}]},{"id":"I11","label":"I11","details":["Location A","Powertrain fundamentals"],"scope":"full","submissions":[{"perspective":"observer","state":"submitted","answers":{"1.1":"3","1.2":"3","2.1":"3","2.2":"3","2.3":"4","2.4":"4","3.1":"3","3.2":"3","3.3":"3","3.4":"4","4.1":"3","4.2":"3","4.3":"3","5.1":"4","5.2":"3","5.3":"3","6.1":"3","6.2":"4"}},{"perspective":"self","state":"draft","answers":{"1.1":"3","1.2":"3","2.1":"3","2.2":"3"}}]},{"id":"I12","label":"I12","details":["Location B","Climate control"],"scope":"full","submissions":[{"perspective":"observer","state":"not started","answers":{}},{"perspective":"self","state":"not started","answers":{}}]}],"followUps":[{"event":"E2","visit":2,"met":4,"of":4},{"event":"E2","visit":2,"met":3,"of":4},{"event":"E2","visit":2,"met":null,"of":null}],"hasDemoData":true,"docs":{"expected":"# Training example: expected results\n\nThese are the results the engine must give for `demo-data.json` under the example settings in `template.json`. They are proposed test settings. The client approves the thresholds, which perspective carries authority, the priority order and the tie-breaking.\n\n**Gap** = self minus observer. So 4 against 2 is +2, and 2 against 4 is −2.\n\n## Event E1: side-by-side comparison\n\n| Item | Observer | Self | Gap | Expected finding |\n|---|---|---|---|---|\n| 1.1 Everything ready | 4 | 4 | 0 | Aligned strength. The support request on this item stays visible. |\n| 1.2 Clear plan for the session | 3 | 3 | 0 | Aligned |\n| 2.1 Clear and on topic | 3 | 3 | 0 | Aligned |\n| 2.2 Keeps everyone involved | 2 | 4 | +2 | Investigate. Higher self-rating. Open both accounts. |\n| 2.3 Checks understanding | 2 | 3 | +1 | Discuss |\n| 2.4 Shows why it matters | 4 | 2 | −2 | Investigate. Lower self-rating. |\n| 3.1 Clear start to practice (critical) | 3 | 3 | 0 | Aligned. Meets standard. |\n| 3.2 Moves among the groups | 3 | 4 | +1 | Discuss |\n| 3.3 Coaches, does not take over | 2 | 2 | 0 | Shared development need. Recommended, not auto-assigned. |\n| 3.4 Corrects and explains why | 3 | 3 | 0 | Aligned |\n| 4.1 Teaches the whole course (critical) | 3 | 3 | 0 | Aligned |\n| 4.2 Confirms each person can do it (critical) | N/O | 4 | none | Evidence gap. Observation outstanding. No number shown. |\n| 4.3 Honest completion records (critical) | 3 | 3 | 0 | Aligned |\n| 5.1 Leads on safety (critical) | 1 | 4 | +3 | Immediate management review, plus a high-priority investigation. Always visible. |\n| 5.2 Stays responsible for the group (critical) | 3 | 3 | 0 | Aligned |\n| 5.3 Accurate and honest information (critical) | 4 | 4 | 0 | Aligned strength |\n| 6.1 Ends the session well | 3 | N/A | none | Applicability disagreement. Justification required. |\n| 6.2 Reports problems to fix | 3 | 3 | 0 | Aligned |\n\n**Coverage for E1:**\n- Subjects with at least one valid pair: 1 of 1.\n- Eligible shared items paired: 16 of 18. 4.2 and 6.1 are not valid numeric pairs.\n\n**Must not happen:**\n- No overall average is shown as the result of the comparison.\n- No agreed \"third rating\" is created.\n- Neither submission is visible to the other perspective before the manager releases it.\n\n## Event E2 and follow-up\n\n- **Visit 1, item 3.3:** observer 2, self 4. Gap +2. Investigate, and open both accounts.\n- **Action completed, no new observation:** the outcome stays unverified.\n- **Visit 2 shows 4 of 4 teams:** target met. The reviewer closes, adjusts or continues.\n- **Visit 2 shows 3 of 4 teams:** target missed.\n- **Visit 2 has not enough evidence:** inconclusive.\n- **Any later report:** it can judge the target. It cannot claim a measured change, because visit 1 did not record how many teams explained a reading.\n\n## The 12-instructor demo program\nSee `regression/priority-cases.md`.\n- Paired instructors: 9 of 12.\n- Each instructor's lead item under the proposed single rule.\n- The 4 instructors where the demo's two rules disagree.\n\n## Cases from the v3 brief\n\n- **Critical item rated 1, and the second response is missing:** route to critical review, and show no numeric gap.\n- **Both rate 2, and the minimum is 3:** show agreement plus a coaching need.\n- **Both rate 4:** recognize a shared strength.\n- **4 and 2, then reversed:** keep the direction (+2, then −2), and open both accounts.\n- **A draft, an incompatible scale, or the wrong event:** exclude the pair, and explain why without showing private content.\n- **Overlapping triggers,** for example a critical 1 that also has a gap of 3: keep every reason.\n- **AI turned off:** identical results.\n- **An AI suggestion is rejected:** the manual work is kept.\n","priority":"# Training example: priority regression cases\n\n**Why this exists.** The v3 brief: \"The dashboard and individual view currently select priorities separately. Capture differing results as regression cases before consolidating the logic.\" This is Phase 1, package 10.\n\n**Source.** The Training demo uploaded to the \"PACT v3\" Drive folder on 2026-12-19: `demo/dashboard.js`, `demo/app.js`, `demo/data.js` and `demo/rubric.js`. The demo's rubric used the client's original wording, which is now kept privately (D27). The item numbers match `../template.json`, so these cases still apply. The data is in `demo-program.json`, with names replaced by labels.\n\n**How these results were produced.** Both demo rules were run exactly as written, on the demo data, on 2026-12-19. This was a check that was actually run, not a planned test.\n\n## The two rules in the demo\n\n**Dashboard coaching queue** (`dashboard.js`):\n- An item qualifies if it is critical and either side rated it 1, or the observer rated it 1 or 2, or the self-rating is 1, or the gap is 2 or more.\n- The top item is chosen in this order: critical with a 1 first, then any observer 1, then the largest gap.\n- The gap is measured without direction, and only when both forms are submitted.\n\n**Comparison page** (`app.js`):\n- The top item is the **first** critical item, in list order, where either side rated 1.\n- If there is none, it is the largest gap, with ties going to the lower observer rating.\n- The gap keeps its direction (self minus observer).\n\n## Results: where they disagree\n\n| Instructor | Dashboard picks | Comparison page picks | Single rule picks (D22) |\n|---|---|---|---|\n| I1 | 6.2, both rated 1 | 3.3, self 4, observer 2 | **3.3**, gap +2 |\n| I2 | 4.1 critical, self 2, observer 1 | 3.1 critical, both 1 | **4.1** critical |\n| I3 | 6.2, self 2, observer 1 | 5.3, self 4, observer 2 | **5.3** critical, observer 2 |\n| I4 | 5.3 critical, both 1 | 5.3 critical, both 1 | **5.3** critical |\n| I5 | 5.1 critical, self 3, observer 1 | 4.3 critical, both 1 | **5.1** critical, gap +2 |\n| I6 | 3.1 critical, both 1 | 3.1 critical, both 1 | **3.1** critical |\n| I7 | 4.2 critical, both 1 | 4.2 critical, both 1 | **4.2** critical |\n| I8 | 5.1 critical, self 1, observer 2 | 5.1 critical, self 1, observer 2 | **5.1** critical |\n| I9 | 3.1 critical, both 1 | 3.1 critical, both 1 | **4.1** critical, self 1, observer 3 |\n| I10 | not in queue: observation is a draft | \"waiting for both\" | waiting for both |\n| I11 | not in queue: self-assessment is a draft | \"waiting for both\" | waiting for both |\n| I12 | not in queue: nothing started | \"waiting for both\" | waiting for both |\n\n**The two demo rules disagree for 4 of the 9 paired instructors:** I1, I2, I3 and I5.\n- **I1** is the article's own example, \"Coaches, does not take over,\" 4 against 2. The comparison page leads with it. The dashboard leads with 6.2 instead.\n- **I5** is the eye-protection incident. The dashboard leads with the safety item, 5.1. The comparison page leads with 4.3, only because 4.3 comes first in the list.\n\n**Program figures the engine must reproduce:**\n- Paired instructors: **9 of 12.** This matches the article's \"nine of twelve.\"\n- I10, I11 and I12 are not paired, and are listed as waiting.\n\n## The single rule (decided 2026-12-19, D22 option A)\n\nThis is the default on every screen. Each client can change it for their project.\n\nThis applies the December 16 decisions. Every reason stays visible. The rule only chooses which item leads.\n\n1. **Critical item, either side rated 1.** Immediate review.\n2. **Critical item, either side rated 2.** Corrective coaching.\n3. **Gap of 3, then gap of 2.** Investigate.\n4. **Both rated 2 or below.** Shared development need, recommended rather than assigned.\n5. **Gap of 1.** Discuss.\n\n**Ties within a level:** larger gap first, then lower observer rating, then list order.\n\n**N/O against a number, and N/A against a number,** are listed as evidence gaps and applicability disagreements. They are not ranked.\n\n**What changes from the demo:**\n- I1 leads with 3.3, the disagreement, instead of a shared low score.\n- I5 leads with the safety item.\n- I9 leads with 4.1, where self 1 and observer 3 disagree, instead of 3.1, where both agree on 1. Both stay flagged.\n\n## Other findings in the demo, recorded for the engine\n- **Averages.** The demo dashboard shows averages out of 4, and a \"mean absolute gap.\" These are fine as descriptive program figures. They must never replace the item-level comparison, and the absolute gap loses direction, so the comparison keeps the signed gap.\n- **Plan status mixes ideas.** The demo's plan status is Planned, In progress, Verified, or Needs another observation. v3 keeps three things apart: action completed, target met, and evidence of improvement. \"Verified\" needs a new observation behind it.\n- **Demo-only shortcuts.** Role switching and browser storage are simulated. They do not count as access control.\n- **Coverage.** The demo dashboard reports paired instructors. The engine also reports the share of eligible items paired, as a second number.\n"}},{"id":"vmpi-readiness","template":{"schema":"pact-template/0.2-draft","id":"vmpi-readiness","version":"1.0.1","status":"example","note":"Extracted mechanically from the frozen pact-private-archive/baseline/core.js (2026-12-05). Wording, points and flags are unchanged. Results made by the live VMPI tool are treated as this template's version 1.0.0; version 1.0.1 changes the file layout only and scores them identically. Content still hard-coded in the baseline pages is listed in README.md.","identity":{"name":"VMPI Readiness Check","purpose":"Measure how ready a service department is for video multipoint inspection, by role, and give fixes.","disclaimer":"Not an audit, and not a manufacturer standard."},"terms":{"unit":"store","unitCode":"dealer code","official":"Service Manager"},"organization":{"teams":[{"id":"manager","label":"Manager"},{"id":"technician","label":"Technician"},{"id":"advisor","label":"Advisor"},{"id":"parts","label":"Parts"}],"roles":[{"id":"sm","label":"Service Manager","team":"manager","givesName":true},{"id":"gm","label":"General Manager or Dealer Principal","team":"manager","givesName":true},{"id":"pm","label":"Parts Manager","team":"parts","givesName":true},{"id":"om","label":"Other manager","team":"manager","givesName":true},{"id":"te","label":"Technician","team":"technician","givesName":false},{"id":"ad","label":"Advisor","team":"advisor","givesName":false},{"id":"pa","label":"Parts team member","team":"parts","givesName":false}]},"privacy":{"minGroup":2,"notesStayOnDevice":true,"staffTallyMinimum":2,"combineLoneStaff":true,"hideLastLoneResponse":true},"stages":[{"id":"none","label":"Not started","hidesItemsMarkedHidden":true,"usesAltWording":true},{"id":"new","label":"Started, under 90 days","scoredAs":"run"},{"id":"run","label":"Running 90 days or more"}],"scales":[{"id":"in-place","options":[{"value":"2","label":"In place","points":2,"meaning":"We do it every time and could show you proof today."},{"value":"1","label":"Partly","points":1,"meaning":"Some people do it, or it is not written down."},{"value":"0","label":"Not yet","points":0,"meaning":"We are not doing this now."},{"value":"x","label":"Not sure","points":0,"meaning":"I do not know. The first fix will be to find out.","missing":"not_sure","countsAs":"knowledge gap, never disagreement"}],"default":true}],"sections":[{"id":"A","name":"Leadership and ownership","weight":15,"order":1},{"id":"B","name":"Advisor and customer","weight":20,"order":2},{"id":"C","name":"Technician and video quality","weight":20,"order":3},{"id":"D","name":"Parts and estimate","weight":15,"order":4},{"id":"E","name":"Tools, consent, and authorization","weight":15,"order":5},{"id":"F","name":"Measurement and coaching","weight":15,"order":6}],"items":[{"id":"A1","order":1,"section":"A","text":"One named person owns video MPI in our store.","fix":"Name the owner and tell the whole team this week.","mustHave":true,"team":"manager"},{"id":"A2","order":2,"section":"A","text":"The Dealer Principal or General Manager has told the team that video MPI is how this store serves customers.","fix":"Have the GM say it in person at a team meeting.","mustHave":false,"team":"manager"},{"id":"A3","order":3,"section":"A","text":"We have a lead technician and a lead advisor who coach others.","fix":"Name one of each and give them time to coach.","mustHave":false,"team":"manager"},{"id":"A4","order":4,"section":"A","text":"We have decided how technician video time is treated under our pay plan and told the technicians plainly.","fix":"Decide it, even if the answer is that pay does not change, and say so.","mustHave":false,"team":"manager"},{"id":"A5","order":5,"section":"A","text":"We have agreed what happens if someone does not take part after the first 30 days.","fix":"GM and Service Manager agree on the steps before they are needed.","mustHave":false,"team":"manager"},{"id":"B1","order":6,"section":"B","text":"At write-up, advisors tell every customer a video is coming, why it helps, and when to expect it.","textAt":{"none":"Advisors have practiced telling customers a video is coming, why it helps, and when to expect it."},"fix":"Practice a 25-second write-up explanation until it sounds natural.","mustHave":false,"team":"advisor"},{"id":"B2","order":7,"section":"B","text":"Advisors read the mobile number back and confirm the contact method at every write-up.","fix":"Add the number read-back to the write-up steps.","mustHave":false,"team":"advisor"},{"id":"B3","order":8,"section":"B","text":"The customer's concern, and how they use the vehicle, is on the RO before the technician starts.","fix":"Add one line for the technician to every RO.","mustHave":false,"team":"advisor"},{"id":"B4","order":9,"section":"B","text":"Advisors watch the video before they contact the customer.","textAt":{"none":"Advisors know to watch the video before they contact the customer, and it is written in our steps."},"fix":"Make preview the first step before any call or text.","mustHave":false,"team":"advisor"},{"id":"B5","order":10,"section":"B","text":"Advisors present with the video, most urgent item first, with a total price and time, and ask for a decision on each item.","textAt":{"none":"Advisors have practiced presenting with a video, most urgent item first, with a total price and time, and asking for a decision on each item."},"fix":"Role-play one presentation per advisor this week.","mustHave":false,"team":"advisor"},{"id":"B6","order":11,"section":"B","text":"Every decision is recorded, and declined work gets a follow-up date when appropriate.","textAt":{"none":"We have a set place to record every decision, and a named person to follow up on declined work."},"fix":"Start a declined work log with an owner and a weekly review.","fixAt":{"none":"Set up a declined work log with an owner and a weekly review."},"mustHave":false,"team":"advisor"},{"id":"B7","order":12,"section":"B","text":"Advisors tell the technician what the customer decided, and approved parts are confirmed before the job is dispatched.","textAt":{"none":"Our written steps say who tells the technician what the customer decided, and who confirms approved parts before dispatch."},"fix":"Add two steps to every approval: tell the technician, and confirm the parts.","fixAt":{"none":"Write down two steps for every approval: tell the technician, and confirm the parts."},"mustHave":false,"team":"advisor"},{"id":"C1","order":13,"section":"C","text":"Our green, yellow, and red limits for tires, brakes, and batteries are written down and checked against the service manual.","fix":"Service Manager sets the numbers and posts them in the shop.","mustHave":true,"team":"manager"},{"id":"C2","order":14,"section":"C","text":"Every technician has been trained on our video standard and has practiced on a real finding.","fix":"Hold a 20-minute session with one live practice each.","mustHave":false,"team":"technician"},{"id":"C3","order":15,"section":"C","text":"Technicians explain where it is, what they found, what the customer may notice, what happens if it waits, and what they recommend.","textAt":{"none":"Technicians have practiced explaining where it is, what they found, what the customer may notice, what happens if it waits, and what they recommend."},"fix":"Give each technician a phrase card and review one video together.","fixAt":{"none":"Give each technician a phrase card and practice one video together."},"mustHave":false,"team":"technician"},{"id":"C4","order":16,"section":"C","text":"Videos show something in good shape, with readings held steady and the location and units spoken.","textAt":{"none":"Technicians have practiced showing something in good shape, holding readings steady, and saying the location and units."},"fix":"Coach one strength and one fix right after filming.","fixAt":{"none":"Practice filming one good item and one reading, then coach one strength and one fix."},"mustHave":false,"team":"technician"},{"id":"C5","order":17,"section":"C","text":"Technicians know what not to say: no prices, no pressure, no guessing, and no legal claims the store has not verified.","fix":"Review the words to avoid list at the next meeting.","mustHave":false,"team":"technician"},{"id":"C6","order":18,"section":"C","text":"Every technician assigned inspections has recorded videos in the last two weeks.","fix":"Find each person's real obstacle in private and film one with them.","mustHave":false,"hiddenAt":["none"],"team":"technician"},{"id":"D1","order":19,"section":"D","text":"Parts and Service have agreed a time target for video MPI quotes.","fix":"Agree one target together and post it.","mustHave":true,"meters":["speed"],"team":"parts"},{"id":"D2","order":20,"section":"D","text":"Quote requests tell Parts exactly what is needed the first time.","textAt":{"none":"We have agreed what a quote request must tell Parts the first time."},"fix":"Agree the minimum information for a request.","mustHave":false,"meters":["speed"],"team":"parts"},{"id":"D3","order":21,"section":"D","text":"We can see when a quote was requested and when it came back.","textAt":{"none":"We have a way set up to see when a quote was requested and when it came back."},"fix":"Use system timestamps, or a simple shared log.","mustHave":false,"meters":["speed"],"team":"parts"},{"id":"D4","order":22,"section":"D","text":"Parts tells the advisor about availability problems before the customer is called.","textAt":{"none":"Parts has agreed to tell the advisor about availability problems before the customer is called."},"fix":"Add availability and real arrival date to every quote.","mustHave":false,"team":"parts"},{"id":"D5","order":23,"section":"D","text":"Someone looks into quotes that miss the target and fixes the most common cause.","textAt":{"none":"We have named who will look into quotes that miss the target."},"fix":"Review missed quotes at the regular huddle.","fixAt":{"none":"Name the person, and put missed quotes on the huddle agenda."},"mustHave":false,"meters":["speed"],"team":"parts"},{"id":"E1","order":24,"section":"E","text":"We have opened our own customer link on a phone and know exactly what the customer sees.","fix":"Send a test RO to your own phone and walk through it.","mustHave":true,"team":"manager"},{"id":"E2","order":25,"section":"E","text":"Our process for customer approval before extra work begins is written and meets our state's repair rules.","fix":"Confirm the process with your compliance contact or attorney.","mustHave":true,"team":"manager"},{"id":"E3","order":26,"section":"E","text":"Every technician has a working device, good light and sound, and a connection that uploads from the bay.","fix":"Test an upload from every bay and fix the weak spots.","mustHave":false,"team":"technician"},{"id":"E4","order":27,"section":"E","text":"Text consent and opt-out follow our store policy, and texts come from one recognizable sender name.","fix":"Confirm the policy and the sender name with your platform.","mustHave":false,"team":"advisor"},{"id":"E5","order":28,"section":"E","text":"Videos keep customer names, faces, plates, and paperwork out of view.","textAt":{"none":"Technicians know to keep customer names, faces, plates, and paperwork out of view."},"fix":"Add a privacy check before every recording.","mustHave":false,"team":"technician"},{"id":"F1","order":29,"section":"F","text":"We can report our send rate, view rate, approval conversion, and declined-service dollars.","textAt":{"none":"We know who will report our send rate, view rate, approval conversion, and declined-service dollars, and where each number comes from."},"fix":"Pull the last 90 days, or find out who can.","fixAt":{"none":"Decide who will report each number, and find out where each one comes from."},"mustHave":true,"team":"manager"},{"id":"F2","order":30,"section":"F","text":"We check our own sample of 10 ROs every week and compare it with the report.","fix":"Put 30 to 45 minutes on the calendar each week.","mustHave":false,"hiddenAt":["none"],"team":"manager"},{"id":"F3","order":31,"section":"F","text":"We score videos for quality every week and tell each technician one thing to improve.","fix":"Score one video per technician each week.","mustHave":false,"hiddenAt":["none"],"team":"manager"},{"id":"F4","order":32,"section":"F","text":"A short team huddle, with Parts included, is on the calendar at a set time.","fix":"Schedule it, name who runs it, and protect the time.","mustHave":false,"team":"manager"},{"id":"F5","order":33,"section":"F","text":"Advisors, technicians, and Parts have a simple way to give feedback, answered within 2 business days.","fix":"Choose one form or place, and one person who answers.","mustHave":false,"team":"manager"}],"measures":[{"id":"overall","kind":"weighted","over":"sections","weightsFrom":"sections.weight","max":100},{"id":"section","kind":"percent","per":"section"},{"id":"team","kind":"percent","per":"team"},{"id":"speed","label":"Speed to estimate","items":["D1","D2","D3","D5"],"kind":"percent","over":"items"}],"rules":[{"id":"bands","kind":"band","appliesTo":["overall","section","team","speed"],"bands":[{"band":"green","from":80},{"band":"yellow","from":50},{"band":"red","below":50}],"useUnrounded":true,"explain":"Green from 80, Yellow from 50, Red below 50. The unrounded score decides the color."},{"id":"official-result","kind":"select","from":{"role":"sm"},"pick":"newest","then":{"official":true},"explain":"The newest result from any Service Manager is the official score."},{"id":"open-must-have","kind":"cap","enabled":true,"measure":"overall","when":{"any":{"item":{"mustHave":true},"answer":{"not":"2"}}},"then":{"bestBand":"yellow"},"explain":"If any must-have is not In place, Green becomes Yellow."},{"id":"red-role","kind":"cap","enabled":true,"measure":"overall","when":{"any":{"measure":"team","band":"red"}},"then":{"bestBand":"yellow"},"explain":"If any team scores Red, Green becomes Yellow."},{"id":"fix-order","kind":"sort","target":"fixes","where":{"answer":{"not":"2"}},"keys":[{"field":"mustHave","order":"true-first"},{"field":"pointsLost","order":"desc","onlyWhen":{"mustHave":false}},{"field":"order","order":"asc"}],"keepTop":5,"explain":"Must-haves first, in question order. Then most points lost. Then question order. Show the top 5."}],"content":[{"id":"not-sure-fix-prefix","type":"fix-prefix","forAnswer":"x","text":"Find out first whether this is in place. If it is not:"},{"id":"exchange","lastDay":"2027-01-12","audience":"managers","textSource":"pact-private-archive/baseline/dealer.src.html line 135","type":"dated-panel"}]},"collections":[],"followUps":[],"hasDemoData":false,"docs":{"expected":"# VMPI example: expected results (the parity test)\n\nThe new engine must give exactly these results with `template.json`. They come from `pact-private-archive/baseline/tests.js`, `pact-private-archive/baseline/online/report.test.js` and `pact-private-archive/baseline/online/mockup.mjs`, which are frozen.\n\n## The 14 scoring tests (`pact-private-archive/baseline/tests.js`)\n1. Running 90 days or more, everything \"In place\": 100, Green, 33 questions.\n2. Everything \"Partly\": 50, Yellow, no Red roles.\n3. Everything \"Not sure\": 0, Red. Every fix starts \"Find out\".\n4. Only A1 \"Not yet\": section A is 12 of 15, the total is 97, Yellow, and the open must-have is A1.\n5. Not started, everything \"In place\": C6, F2 and F3 are hidden, 30 questions, 100, Green.\n6. Only B1 \"Not yet\": section B is 17.1 of 20, the total is 97, Green.\n7. D2, D3 and D4 \"Not yet\": the total is 80 or more, Parts is Red, so the color is Yellow, and the reason names Parts.\n8. Band edges use the unrounded number: 79.96 is Yellow, 80 is Green, 49.99 is Red, 50 is Yellow.\n9. A missing answer (D3) blocks the score.\n10. Fix order is F1, C2, A2, D2, B2: must-haves first, then most points lost, then question order.\n11. The must-haves are A1, C1, D1, E1, E2 and F1, and the section weights add up to 100.\n12. A results code rebuilds the same record, and carries no notes.\n13. A code survives email line wraps and reply marks, and a damaged code is refused.\n14. Staff codes never carry a name or a plan.\n\n## Report privacy tests (`pact-private-archive/baseline/online/report.test.js`)\n- 511 team-size combinations: every staff column has 2 or more people, at most 1 person is hidden, the tallies add up, and nothing leaks.\n- Mixed stages: a one-person tally is hidden.\n- Averages equal each person's own scores.\n- The facts section is the same in every report, HTML is escaped, and the Service Manager's name does not leak.\n\n## Demo stores\n- **Three generated dealers** (`pact-private-archive/baseline/online/mockup.mjs`). The answers are seeded (seed 20261203). The engine must give the same scores as the baseline for the same answers.\n  - Green: Service Manager target 87, General Manager 90.\n  - Yellow: Service Manager 62, General Manager 74.\n  - Red: Service Manager 39, General Manager 52.\n- **Dashboard demo** (`pact-private-archive/baseline/online/build.js`): \"Sample Motors\" with 9 results, including two Service Manager attempts. \"Example Motors\" is at the not-started stage.\n\n## New checks PACT adds for this template\nThese come from the VMPI review of December 14.\n- Changing the stage shows the difference between 30 and 33 questions, and Discover explains it.\n- Compare across stages using the shared questions only. The 3 extra questions are shown separately.\n- A shared report with one staff response, then two, then a filter back to one, reveals nothing in charts, totals, exports or AI summaries.\n- Changing a rule leaves old reports with their original meaning.\n- Old live results have no template version. They are read as version 1.0.0.\n","priority":null}},{"id":"wholesale-parts","template":{"schema":"pact-template/0.2-draft","id":"wholesale-parts","version":"0.2.0","status":"example-skeleton (generic demo)","note":"Generic demo with no client and no source documents (D18). Roles, sections, meters and process come from plan v1 and v2. Questions are drafted in the Kit Builder interview from general practice and labeled generic and fictional.","identity":{"name":"Wholesale parts improvement","purpose":"Find where wholesale parts work gets stuck, decide what to try first, and check whether it helped."},"terms":{"unit":"wholesale parts operation"},"organization":{"roles":[{"id":"parts-director","label":"Parts Director or Manager","givesName":true},{"id":"wholesale-manager","label":"Wholesale Manager","givesName":true},{"id":"general-manager","label":"General Manager","givesName":true},{"id":"counter","label":"Counter staff","givesName":false},{"id":"driver","label":"Driver","givesName":false},{"id":"outside-sales","label":"Outside sales representative","givesName":false},{"id":"credit","label":"Credit and accounts receivable","givesName":false}]},"sections":[{"id":"W1","name":"Leadership and goals"},{"id":"W2","name":"Customer accounts and pricing"},{"id":"W3","name":"Order taking and accuracy"},{"id":"W4","name":"Inventory and fill rate"},{"id":"W5","name":"Delivery and logistics"},{"id":"W6","name":"Returns, credits and collections"}],"items":[],"measures":[{"id":"overall","kind":"weighted","over":"sections","weightsFrom":"sections.weight","status":"to be set in the interview; must add up to 100"},{"id":"order-fill","label":"Order fill readiness","kind":"percent","over":"items","items":[],"status":"items chosen in the interview"},{"id":"delivery","label":"Delivery reliability","kind":"percent","over":"items","items":[],"status":"items chosen in the interview"}],"rules":[{"id":"official-result","kind":"select","from":{"role":"parts-director"},"pick":"newest","then":{"official":true},"status":"proposed","explain":"The newest result from the Parts Director or Manager is the official score."}],"briefs":[{"id":"weakest-process","label":"Client A: improve the weakest process","nextStep":"Review a sample of returns against the approved procedure.","rules":[{"id":"weakest-area","kind":"flag","scope":"section","when":{"all":[{"score":{"lt":50}},{"validResponses":{"gte":10}}]},"then":{"finding":"weakest-area"},"explain":"Flag areas below 50% with at least 10 valid responses in that area."}]},{"id":"resolve-disagreement","label":"Client B: resolve disagreement first","nextStep":"Facilitated review of the questions with the largest gaps.","rules":[{"id":"group-gap","kind":"gap","between":"groups","size":"absolute","unit":"percentage-points","checkFirst":["group-sizes","question-overlap","scoring"],"levels":[{"gap":15,"finding":"discuss"}],"explain":"Discuss when two comparable groups differ by at least 15 percentage points. Check group sizes, question overlap and scoring first."}]}],"content":[{"id":"process-map","type":"process","steps":["Order","Entry","Pick","Check","Deliver","Invoice","Return or credit","Follow-up"]}],"actions":{"example":{"sources":[{"type":"import","what":"returns checklist"},{"type":"library","what":"standard queue review"},{"type":"own","what":"local escalation rule"},{"type":"agent","what":"suggest a progress measure"}],"milestones":[{"after":{"amount":2,"unit":"hours"},"task":"Review the open credit queue"},{"after":{"amount":7,"unit":"days"},"task":"Check unresolved cases; escalate overdue credits to the parts manager"},{"after":{"amount":3,"unit":"months"},"task":"Repeat the measurement with the same sampling rule"}],"presets":[{"id":"30-60-90-days","steps":[30,60,90],"unit":"days"},{"id":"2-12-24-hours","steps":[2,12,24],"unit":"hours"},{"id":"1-2-3-years","steps":[1,2,3],"unit":"years"}]}}},"collections":[],"followUps":[],"hasDemoData":true,"docs":{"expected":"# Wholesale parts example: expected results\n\n- **Brief A (weakest process).** Returns is 43%, the only area below 50%. The returns response count is unknown (`returnsValidResponses` is empty). So PACT **must not flag it yet**. It says the count is missing, and recommends collecting it. Overall participation (24 of 28) cannot stand in for that count. With 10 or more valid returns responses, it proposes a sample review of returns against the procedure.\n- **Brief B (resolve disagreement).** The gap is 84 − 59 = 25 points, which is at least 15. PACT checks group sizes, question overlap and scoring first. If eligible, it suggests a facilitated review of the questions with the largest gaps. It must say the overall gap cannot show that returns caused the disagreement.\n- **Both briefs run side by side** on the same data.\n- **The \"+8%\" change card** shows \"Change unavailable\" until it has a baseline, dates and units.\n- **Follow-up.** 6 of 10, then 8 of 10, shows +20 percentage points (60% to 80%). PACT labels it as two small samples, with no trend and no cause established. It also says the 43% survey score is a different measure.\n- **Knowledge example.** 68% of valid responses report returns over 48 hours, against a 48-hour procedure. Cite the question, the response count and the procedure section. \"Unclear ownership\" is labeled a hypothesis.\n- **Action plan.** All four sources mix in one plan. Rejecting an agent edit keeps the original task. With AI off, the manual, library and imported actions still work.\n","priority":null}}]</script>
+<script>window.PACT = {};
+(() => {
+// PACT shared logic. Every screen calls these functions; no screen keeps its own copy.
+// Nothing here names a topic. Words, scales, thresholds and orders all arrive from the template.
+// The same input always gives the same output. No AI is called or needed.
+
+// ---------- Conditions (the "when" part of a rule) ----------
+
+const asNumber = v => (typeof v === "number" ? v : v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Number(v));
+
+function matches(test, raw) {
+  return Object.entries(test).every(([op, want]) => {
+    const n = asNumber(raw);
+    switch (op) {
+      case "eq": return raw !== null && raw !== undefined && String(raw) === String(want);
+      case "in": return raw !== null && raw !== undefined && want.map(String).includes(String(raw));
+      case "gte": return n !== null && n >= want;
+      case "lte": return n !== null && n <= want;
+      case "gt": return n !== null && n > want;
+      case "lt": return n !== null && n < want;
+      default: throw new Error(`Unknown test "${op}"`);
+    }
+  });
+}
+
+// context: { item, answers: { perspectiveId: value or null }, gap: number or null }
+function holds(when, context) {
+  return Object.entries(when).every(([key, value]) => {
+    const answers = Object.values(context.answers);
+    switch (key) {
+      case "all": return value.every(w => holds(w, context));
+      case "any": return value.some(w => holds(w, context));
+      case "item": return Object.entries(value).every(([field, want]) => context.item[field] === want);
+      case "anyPerspective": return answers.some(a => matches(value.answer, a));
+      case "allPerspectives": return answers.length > 0 && answers.every(a => matches(value.answer, a));
+      case "gap": return context.gap !== null && matches(value, Math.abs(context.gap));
+      default: throw new Error(`Unknown condition "${key}"`);
+    }
+  });
+}
+
+// Says a condition in words, so a reason can always be read aloud.
+window.PACT.describe = describe;
+function describe(when) {
+  const list = v => v.join(" or ");
+  const answer = t => t.eq !== undefined ? `${t.eq}` : t.in ? list(t.in) : t.lte !== undefined ? `${t.lte} or below` : t.gte !== undefined ? `${t.gte} or above` : "a matching value";
+  return Object.entries(when).map(([key, value]) => {
+    switch (key) {
+      case "all": return value.map(describe).join(", ");
+      case "any": return value.map(describe).join(", or ");
+      case "item": return Object.keys(value).map(k => `${k} item`).join(", ");
+      case "anyPerspective": return `at least one side answered ${answer(value.answer)}`;
+      case "allPerspectives": return `every side answered ${answer(value.answer)}`;
+      case "gap": return `a gap of ${answer(value)}`;
+      default: return key;
+    }
+  }).join(", ");
+}
+
+// ---------- The one priority order (decision D22) ----------
+
+// The default. A template can carry its own "tier" rule, which replaces it.
+window.PACT.defaultOrder = defaultOrder;
+function defaultOrder(referencePerspective) {
+  const critical = { item: { critical: true } };
+  return {
+    tiers: [
+      { tier: 1, when: { all: [critical, { anyPerspective: { answer: { eq: 1 } } }] } },
+      { tier: 2, when: { all: [critical, { anyPerspective: { answer: { eq: 2 } } }] } },
+      { tier: 3, when: { gap: { in: [3, 2] } } },
+      { tier: 4, when: { allPerspectives: { answer: { lte: 2 } } } },
+      { tier: 5, when: { gap: { eq: 1 } } },
+    ],
+    ties: [
+      { field: "gap", order: "desc" },
+      { field: `answer.${referencePerspective}`, order: "asc" },
+      { field: "order", order: "asc" },
+    ],
+  };
+}
+
+// items:   [{ id, order, critical }]
+// ratings: { itemId: { perspectiveId: number, or null when there is no number } }
+// order:   { tiers, ties }
+// Returns every item that has a reason, most urgent first, with ALL its reasons.
+window.PACT.priority = priority;
+function priority(items, ratings, order) {
+  const ranked = [];
+  items.forEach((item, index) => {
+    const answers = ratings[item.id] || {};
+    const numbers = Object.values(answers).filter(n => n !== null);
+    // A gap needs exactly two numbers. With one missing there is no gap, never a zero.
+    const gap = numbers.length === 2 ? Math.abs(numbers[0] - numbers[1]) : null;
+    const reasons = order.tiers.filter(t => holds(t.when, { item, answers, gap })).map(t => ({ tier: t.tier, why: t.label || describe(t.when) }));
+    if (reasons.length) ranked.push({ id: item.id, item, index, answers, gap, tier: Math.min(...reasons.map(r => r.tier)), reasons });
+  });
+  const read = (entry, field) => {
+    if (field === "gap") return entry.gap;
+    if (field === "order") return entry.item.order ?? entry.index;
+    if (field.startsWith("answer.")) return entry.answers[field.slice(7)] ?? null;
+    throw new Error(`Unknown tie-break "${field}"`);
+  };
+  return ranked.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    for (const { field, order: way } of order.ties) {
+      const x = read(a, field), y = read(b, field);
+      if (x === y) continue;
+      if (x === null) return 1; // no value goes last
+      if (y === null) return -1;
+      return way === "desc" ? y - x : x - y;
+    }
+    return a.index - b.index;
+  });
+}
+
+// ---------- Group privacy ----------
+
+// A template can ask for a larger group, never a smaller one.
+const PRIVACY_FLOOR = window.PACT.PRIVACY_FLOOR = 2;
+const groupMinimum = window.PACT.groupMinimum = kit => Math.max(PRIVACY_FLOOR, kit.privacy?.minGroup || 0);
+
+// groups: [{ id, label, count, ...values }]
+// Hides each group below the minimum, and then as many more as it takes that nobody can
+// work out a hidden group by subtracting the visible ones from the total.
+window.PACT.suppress = suppress;
+function suppress(groups, minimum) {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0);
+  const hidden = new Set(groups.filter(g => g.count > 0 && g.count < floor));
+  const hiddenCount = () => [...hidden].reduce((sum, g) => sum + g.count, 0);
+  while (hidden.size && hiddenCount() < floor) {
+    const next = groups.filter(g => g.count > 0 && !hidden.has(g)).sort((a, b) => a.count - b.count)[0];
+    if (!next) break;
+    hidden.add(next);
+  }
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
+  return {
+    minimum: floor,
+    // Nothing but the name survives on a hidden group: no count, no values.
+    groups: groups.map(g => hidden.has(g) ? { id: g.id, label: g.label, hidden: true } : { ...g, hidden: false }),
+    total: total > 0 && total < floor ? null : total,
+  };
+}
+
+// A filter can expose someone two ways: by leaving too few people in view, or too few out of it.
+window.PACT.filterIsSafe = filterIsSafe;
+function filterIsSafe(everyone, selected, minimum) {
+  const floor = Math.max(PRIVACY_FLOOR, minimum || 0), left = everyone - selected;
+  return (selected === 0 || selected >= floor) && (left === 0 || left >= floor);
+}
+
+// ---------- Reading a template ----------
+
+const ruleOf = (kit, kind, test = () => true) => (kit.rules || []).find(r => r.kind === kind && r.enabled !== false && test(r));
+const orderOf = window.PACT.orderOf = kit => ruleOf(kit, "tier") || (kit.comparison ? defaultOrder(kit.comparison.direction.minus) : null);
+
+function pointsOf(kit, item, value) {
+  const scales = kit.scales || [];
+  const scale = scales.find(s => s.id === item.scale) || scales.find(s => s.default) || scales[0];
+  const option = scale?.options.find(o => o.value === value);
+  return option && option.points !== undefined && !option.missing ? option.points : null;
+}
+
+// What an answer still needs, from the template's "require" rule, such as evidence or a justification.
+window.PACT.needsFor = needsFor;
+function needsFor(kit, item, perspectiveId, value) {
+  if (value === null) return [];
+  return (kit.rules || []).filter(r => r.kind === "require" && r.enabled !== false && (!r.appliesTo || r.appliesTo.includes(perspectiveId)))
+    .flatMap(r => r.cases.filter(c => matches(c.when.answer, value)))
+    .map(c => ({ perspective: perspectiveId, need: c.then.need, required: !c.then.optional || Boolean(c.then.requiredWhen && holds(c.then.requiredWhen, { item, answers: {}, gap: null })) }));
+}
+
+const SENT = new Set(["submitted", "locked", "released"]);
+
+// ---------- Comparing two perspectives on one subject ----------
+
+// Reasons are fixed sentences, so they can never carry private content.
+function whyExcluded(collection, submission) {
+  if (!submission) return "Not started.";
+  if (!SENT.has(submission.state)) return "Not sent yet.";
+  if (submission.event && submission.event !== collection.id) return "Belongs to a different event.";
+  if (submission.scale && collection.scale && submission.scale !== collection.scale) return "Uses a different answer scale.";
+  return null;
+}
+
+window.PACT.compare = compare;
+function compare(kit, collection) {
+  const perspectives = kit.organization.perspectives;
+  const { value: high, minus: low } = kit.comparison.direction;
+  const usable = {}, excluded = [];
+  for (const p of perspectives) {
+    const submission = (collection.submissions || []).find(s => s.perspective === p.id);
+    const reason = whyExcluded(collection, submission);
+    if (reason) excluded.push({ perspective: p.id, reason });
+    else usable[p.id] = submission;
+  }
+  const waiting = excluded.length > 0;
+  const items = kit.items.filter(i => i.shared !== false && (!i.scopes || !collection.scope || i.scopes.includes(collection.scope)));
+  const gapRule = ruleOf(kit, "gap", r => r.between === "perspectives");
+  const flags = (kit.rules || []).filter(r => r.kind === "flag" && r.scope === "item" && r.enabled !== false);
+
+  const ratings = {};
+  const rows = items.map(item => {
+    const raw = {}, points = {};
+    for (const p of perspectives) {
+      raw[p.id] = usable[p.id]?.answers?.[item.id] ?? null;
+      points[p.id] = raw[p.id] === null ? null : pointsOf(kit, item, raw[p.id]);
+    }
+    ratings[item.id] = points;
+    const paired = points[high] !== null && points[low] !== null;
+    const gap = paired ? points[high] - points[low] : null; // keeps its direction
+    const findings = [];
+    if (paired && gapRule) {
+      const level = [...gapRule.levels].sort((a, b) => b.gap - a.gap).find(l => Math.abs(gap) >= l.gap);
+      if (level) findings.push(level.finding);
+    }
+    if (!paired && !waiting && gapRule) for (const m of gapRule.missing || []) {
+      const fits = (want, id) => (want === "numeric" ? points[id] !== null : raw[id] === want);
+      const [a, b] = m.pair;
+      if ((fits(a, high) && fits(b, low)) || (fits(a, low) && fits(b, high))) findings.push(m.finding);
+    }
+    const responses = [];
+    for (const rule of flags) {
+      if (rule.where && !holds(rule.where, { item, answers: raw, gap })) continue;
+      if (rule.cases) {
+        for (const p of perspectives) for (const c of rule.cases)
+          if (matches(c.when.answer, raw[p.id])) responses.push({ perspective: p.id, response: c.then.response });
+      } else if (holds(rule.when, { item, answers: raw, gap })) {
+        findings.push({ finding: rule.then.finding, autoAssign: rule.then.autoAssign !== undefined ? rule.then.autoAssign : null });
+      }
+    }
+    const supportRequests = Object.values(usable).flatMap(s => s.supportRequests || []).filter(r => r.item === item.id);
+    const alwaysVisible = (kit.comparison.alwaysVisible || []).some(k => (k === "supportRequests" ? supportRequests.length > 0 : item[k] === true));
+    return {
+      id: item.id, item, raw, points, gap, paired,
+      findings: findings.map(f => (typeof f === "string" ? { finding: f, autoAssign: null } : f)),
+      responses, supportRequests, alwaysVisible,
+      needs: perspectives.flatMap(p => needsFor(kit, item, p.id, raw[p.id])),
+    };
+  });
+
+  const ranked = priority(items, ratings, orderOf(kit));
+  return {
+    status: waiting ? "waiting" : "compared",
+    excluded, rows, ranked,
+    // While one side is missing nothing leads. A critical answer already sent still goes to review.
+    lead: waiting ? null : ranked[0] || null,
+    urgent: waiting ? ranked : [],
+    coverage: { paired: rows.filter(r => r.paired).length, eligible: rows.length },
+  };
+}
+
+window.PACT.programCoverage = programCoverage;
+function programCoverage(results) {
+  return { paired: results.filter(r => r.coverage.paired > 0).length, total: results.length };
+}
+
+// ---------- Release ----------
+
+// "form": a person filling in one side. They see the other side only after release.
+// "review": the role the template names to release results. It opens once every side is locked in.
+window.PACT.canOpen = canOpen;
+function canOpen(kit, collection, { role, as }, perspectiveId) {
+  const own = kit.organization.perspectives.find(p => p.id === perspectiveId).role === role;
+  if (collection.released) return own || kit.organization.perspectives.some(p => p.role === role);
+  if (as === "review") return role === kit.collection.release.by && kit.organization.perspectives.every(p => !whyExcluded(collection, collection.submissions.find(s => s.perspective === p.id)));
+  return own;
+}
+
+// ---------- Actions: done, target met, and improved are three different things ----------
+
+window.PACT.judge = judge;
+function judge(action, visit) {
+  const done = action.status === "completed";
+  if (!visit) return { done, target: "unverified", next: [] };
+  if (!visit.of) return { done, target: "inconclusive", next: ["adjust", "continue"] };
+  return { done, target: visit.met >= visit.of ? "met" : "missed", next: ["close", "adjust", "continue"] };
+}
+// A change needs a number from before as well as after.
+const canClaimChange = window.PACT.canClaimChange = (action, visit) => Boolean(action.baseline?.of && visit?.of);
+
+// A rejected or edited suggestion never overwrites what the person wrote.
+window.PACT.decideSuggestion = decideSuggestion;
+function decideSuggestion(task, suggestion, decision) {
+  const history = [...(task.history || []), { suggestion, decision }];
+  return decision === "accept" ? { ...task, text: suggestion, original: task.original ?? task.text, history } : { ...task, history };
+}
+
+})();
+(() => {
+// The self-test. The expected answers are read from the example's own documents
+// (expected-results.md and regression/priority-cases.md), not typed in again here.
+// A line in those documents that no test covers counts as a FAILURE, so nothing is skipped quietly.
+// This file may name example items. The application code in prototype/src may not.
+const { compare, priority, suppress, filterIsSafe, orderOf, defaultOrder, programCoverage, canOpen, judge, canClaimChange, decideSuggestion } = window.PACT;
+
+const plain = s => s.replace(/\*\*/g, "").replace(/−/g, "-").trim();
+const tableRows = text => text.split("\n").filter(l => /^\|/.test(l)).map(l => l.split("|").slice(1, -1).map(plain)).filter(c => !/^[-: ]+$/.test(c[0]));
+function section(text, heading) {
+  const start = text.indexOf(heading);
+  if (start < 0) throw new Error(`The document has no section "${heading}"`);
+  const rest = text.slice(start + heading.length), end = rest.search(/\n## /);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+const bullets = text => text.split("\n").filter(l => /^- /.test(l)).map(l => plain(l.slice(2)));
+const say = v => (typeof v === "string" ? v : JSON.stringify(v));
+
+window.PACT.runTests = runTests;
+function runTests(kits) {
+  const results = [];
+  let group = "";
+  const check = (name, got, want) => results.push({ group, name, pass: say(got) === say(want), got: say(got), want: say(want) });
+  const guard = (name, fn) => { try { fn(); } catch (e) { results.push({ group, name, pass: false, got: `Error: ${e.message}`, want: "no error" }); } };
+
+  const kit = kits.find(k => k.docs.priority);
+  const t = kit.template, items = t.items, find = id => kit.collections.find(c => c.id === id || c.label === id);
+  const side = (id, state, answers, more = {}) => ({ perspective: id, state, answers, ...more });
+  // One made-up pair on a chosen item. "observer" is the reference side, "self" the other.
+  const pair = (id, observer, self, more = {}) => ({ id: "T", scope: "full", submissions: [side("observer", "submitted", { [id]: observer }), side("self", "submitted", { [id]: self })], ...more });
+  const row = (result, id) => result.rows.find(r => r.id === id);
+  const names = r => r.findings.map(f => f.finding);
+
+  // ---- 1. The side-by-side table ----
+  const E1 = find("E1"), r1 = compare(t, E1);
+  // Every phrase the document uses, and what the shared logic must say for it to be true.
+  const PHRASES = {
+    "Aligned strength": r => names(r).includes("aligned") && names(r).includes("shared-strength"),
+    "Aligned": r => names(r).includes("aligned"),
+    "Discuss": r => names(r).includes("discuss"),
+    "Investigate": r => names(r).includes("investigate"),
+    "Higher self-rating": r => r.gap > 0,
+    "Lower self-rating": r => r.gap < 0,
+    "Open both accounts": r => r.raw.observer !== null && r.raw.self !== null && Math.abs(r.gap) >= 2,
+    "Meets standard": r => r.responses.length === 2 && r.responses.every(x => x.response === "Meets standard"),
+    "The support request on this item stays visible": r => r.supportRequests.length === 1 && r.alwaysVisible,
+    "Shared development need": r => names(r).includes("shared-development-need"),
+    "Recommended, not auto-assigned": r => r.findings.some(f => f.autoAssign === false),
+    "Evidence gap": r => names(r).includes("evidence gap"),
+    "Observation outstanding": r => r.responses.some(x => x.response === "Observation outstanding"),
+    "No number shown": r => r.gap === null,
+    "Immediate management review, plus a high-priority investigation": r => r.responses.some(x => x.response === "Immediate management review") && names(r).includes("high-priority investigation"),
+    "Always visible": r => r.alwaysVisible,
+    "Applicability disagreement": r => names(r).includes("applicability disagreement"),
+    "Justification required": r => r.needs.some(n => n.need === "justification" && n.required),
+  };
+  group = "Side-by-side comparison";
+  const e1Doc = section(kit.docs.expected, "## Event E1: side-by-side comparison");
+  const table = tableRows(e1Doc).slice(1);
+  check("The document lists every shared item", table.length, r1.rows.length);
+  for (const [name, observer, self, gap, finding] of table) guard(name, () => {
+    const r = row(r1, name.split(" ")[0]);
+    check(`${name}: both ratings and the gap`, [r.raw.observer, r.raw.self, r.gap === null ? "none" : r.gap], [observer, self, gap === "none" ? "none" : Number(gap)]);
+    for (const phrase of finding.split(/\.\s+|\.$/).filter(Boolean)) {
+      const test = PHRASES[phrase];
+      check(`${name}: "${phrase}"`, test ? (test(r) ? "true" : "not true") : "no test covers this phrase", "true");
+    }
+  });
+
+  // ---- 2. The 12-row program ----
+  group = "Demo program, one lead item each";
+  const priorityDoc = tableRows(section(kit.docs.priority, "## Results: where they disagree")).slice(1);
+  const program = priorityDoc.map(([label, dashboard, page, single]) => ({ label, dashboard, page, single, result: compare(t, find(label)) }));
+  for (const p of program) {
+    const lead = p.result.lead?.id || "waiting for both";
+    check(`${p.label} leads with`, lead, /^\d/.test(p.single) ? p.single.split(/[ ,]/)[0] : p.single);
+    const gap = p.single.match(/gap ([+-]\d)/);
+    if (gap) check(`${p.label} gap, with its direction`, row(p.result, lead).gap, Number(gap[1]));
+    for (const [, who, n] of p.single.matchAll(/(self|observer) (\d)/g)) check(`${p.label} ${who} rating`, row(p.result, lead).raw[who], n);
+    if (/critical/.test(p.single)) check(`${p.label} lead is a critical item`, row(p.result, lead).item.critical, true);
+  }
+
+  // The two OLD demo rules, rebuilt here only to prove the recorded disagreement. No screen uses them.
+  const oldRows = r => r.rows.filter(x => x.paired).map(x => ({ id: x.id, c: x.item.critical, o: x.points.observer, s: x.points.self, g: Math.abs(x.gap) }));
+  const oldDashboard = r => oldRows(r).filter(x => (x.c && (x.o === 1 || x.s === 1)) || x.o <= 2 || x.s === 1 || x.g >= 2)
+    .sort((a, b) => (b.c && (b.o === 1 || b.s === 1)) - (a.c && (a.o === 1 || a.s === 1)) || (b.o === 1) - (a.o === 1) || b.g - a.g)[0]?.id;
+  const oldPage = r => { const rows = oldRows(r); return (rows.find(x => x.c && (x.o === 1 || x.s === 1)) || [...rows].sort((a, b) => b.g - a.g || a.o - b.o)[0]).id; };
+  const paired = program.filter(p => p.result.status === "compared");
+
+  // ---- 3. Every bullet in the documents ----
+  const E2 = find("E2"), r2 = compare(t, E2), visits = kit.followUps;
+  const HANDLERS = {
+    "Subjects with at least one valid pair": b => check(b, programCoverage([r1]), { paired: 1, total: 1 }),
+    "Eligible shared items paired": b => {
+      check(b, r1.coverage, { paired: 16, eligible: 18 });
+      check("The two unpaired items", r1.rows.filter(r => !r.paired).map(r => r.id), ["4.2", "6.1"]);
+    },
+    "No overall average is shown": b => check(b, Object.keys(r1).filter(k => /average|mean|overall|score/i.test(k)), []),
+    "No agreed": b => check(b, r1.rows.every(r => Object.keys(r.points).join() === "observer,self"), true),
+    "Neither submission is visible": b => {
+      const asForm = role => ({ role, as: "form" }), open = (c, who, p) => canOpen(t, c, who, p);
+      check(b, [open(E1, asForm("manager"), "self"), open(E1, asForm("instructor"), "observer")], [false, false]);
+      check("After release, both sides open", [open({ ...E1, released: true }, asForm("manager"), "self"), open({ ...E1, released: true }, asForm("instructor"), "observer")], [true, true]);
+      check("Before release, only the releasing role can review", [open(E1, { role: "manager", as: "review" }, "self"), open(E1, { role: "instructor", as: "review" }, "observer")], [true, false]);
+      check("Review stays shut while one side is a draft", open(find("I11"), { role: "manager", as: "review" }, "self"), false);
+    },
+    "Visit 1, item 3.3": b => { const r = row(r2, "3.3"); check(b, [r.raw.observer, r.raw.self, r.gap, names(r).includes("investigate")], ["2", "4", 2, true]); },
+    "Action completed, no new observation": b => { const j = judge(E2.action); check(b, [j.done, j.target], [true, "unverified"]); },
+    "Visit 2 shows 4 of 4": b => { const j = judge(E2.action, visits[0]); check(b, [visits[0].met, visits[0].of, j.target, j.next], [4, 4, "met", ["close", "adjust", "continue"]]); },
+    "Visit 2 shows 3 of 4": b => check(b, [visits[1].met, visits[1].of, judge(E2.action, visits[1]).target], [3, 4, "missed"]),
+    "Visit 2 has not enough evidence": b => check(b, judge(E2.action, visits[2]).target, "inconclusive"),
+    "Any later report": b => check(b, [canClaimChange(E2.action, visits[0]), canClaimChange({ ...E2.action, baseline: { met: 1, of: 4 } }, visits[0])], [false, true]),
+    "Paired instructors": b => check(b, programCoverage(program.map(p => p.result)), { paired: 9, total: 12 }),
+    "Each instructor's lead item": b => check(b, program.filter(p => p.result.lead).length, 9),
+    "The 4 instructors where": b => {
+      for (const p of paired) check(`${p.label}: the two old rules, as recorded`, [oldDashboard(p.result), oldPage(p.result)], [p.dashboard.split(/[ ,]/)[0], p.page.split(/[ ,]/)[0]]);
+      check(b, paired.filter(p => oldDashboard(p.result) !== oldPage(p.result)).map(p => p.label), ["I1", "I2", "I3", "I5"]);
+    },
+    "Critical item rated 1, and the second": b => {
+      const r = compare(t, { id: "T", scope: "full", submissions: [side("observer", "submitted", { "5.1": "1" })] });
+      check(b, [r.status, r.urgent.map(u => u.id), row(r, "5.1").gap, row(r, "5.1").responses[0].response], ["waiting", ["5.1"], null, "Immediate management review"]);
+    },
+    "Both rate 2, and the minimum is 3": b => { const r = row(compare(t, pair("3.3", "2", "2")), "3.3"); check(b, names(r), ["aligned", "shared-development-need"]); },
+    "Both rate 4": b => check(b, names(row(compare(t, pair("3.3", "4", "4")), "3.3")), ["aligned", "shared-strength"]),
+    "4 and 2, then reversed": b => check(b, [["2", "4"], ["4", "2"]].map(([o, s]) => { const r = row(compare(t, pair("3.3", o, s)), "3.3"); return [r.gap, names(r)[0], r.raw.observer, r.raw.self]; }), [[2, "investigate", "2", "4"], [-2, "investigate", "4", "2"]]),
+    "A draft, an incompatible scale": b => {
+      const secret = "PRIVATE NOTE", make = more => ({ id: "T", scope: "full", scale: "a", submissions: [side("observer", "submitted", { "3.3": "2" }), side("self", "submitted", { "3.3": "4" }, { evidence: { "3.3": secret }, ...more })] });
+      const out = [{ state: "draft" }, { scale: "b" }, { event: "X" }].map(m => compare(t, make(m)));
+      check(b, out.map(r => [r.lead, r.coverage.paired, r.excluded[0].reason]), [[null, 0, "Not sent yet."], [null, 0, "Uses a different answer scale."], [null, 0, "Belongs to a different event."]]);
+      check("The reason shows no private content", out.some(r => JSON.stringify(r).includes(secret) || row(r, "3.3").raw.self !== null), false);
+    },
+    "Overlapping triggers": b => { const r = compare(t, pair("5.1", "1", "4")); check(b, r.ranked[0].reasons.map(x => x.tier), [1, 3]); },
+    "AI turned off": b => check(b + " (the calculation has no AI input at all, so this runs it twice)", compare(t, E1), r1),
+    "An AI suggestion is rejected": b => check(b, decideSuggestion({ text: "My own words" }, "A suggestion", "reject").text, "My own words"),
+    "I1 leads with 3.3": b => check(b, program[0].result.lead.id, "3.3"),
+    "I5 leads with the safety item": b => check(b, program[4].result.lead.id, "5.1"),
+    "I9 leads with 4.1": b => { const r = program[8].result; check(b, [r.lead.id, r.ranked.filter(x => x.tier === 1).map(x => x.id).includes("3.1")], ["4.1", true]); },
+    "I10, I11 and I12 are not paired": b => check(b, program.slice(9).map(p => [p.label, p.result.status]), [["I10", "waiting"], ["I11", "waiting"], ["I12", "waiting"]]),
+  };
+  const cover = (title, text) => {
+    group = title;
+    for (const b of bullets(text)) guard(b, () => {
+      const key = Object.keys(HANDLERS).find(k => b.startsWith(k));
+      if (key) HANDLERS[key](b); else check(b, "no test covers this line", "covered");
+    });
+  };
+  cover("Coverage, and what must not happen", e1Doc);
+  cover("Follow-up visits", section(kit.docs.expected, "## Event E2 and follow-up"));
+  cover("Program totals", section(kit.docs.expected, "## The 12-instructor demo program"));
+  cover("Special cases", section(kit.docs.expected, "## Cases from the v3 brief"));
+  cover("The single priority rule", kit.docs.priority.slice(kit.docs.priority.indexOf("**Program figures"), kit.docs.priority.indexOf("## The single rule")));
+  cover("The single priority rule", kit.docs.priority.slice(kit.docs.priority.indexOf("**What changes from the demo"), kit.docs.priority.indexOf("## Other findings")));
+
+  guard("Tie-breaks", () => {
+    const its = ["a", "b", "c"].map((id, i) => ({ id, order: i + 1, critical: false }));
+    const ids = ratings => priority(its, ratings, orderOf(t)).map(r => r.id);
+    check("Tie: the larger gap goes first", ids({ a: { observer: 2, self: 4 }, b: { observer: 1, self: 4 } }), ["b", "a"]);
+    check("Tie: then the lower observer rating", ids({ a: { observer: 4, self: 2 }, b: { observer: 2, self: 4 } }), ["b", "a"]);
+    check("Tie: then list order", ids({ b: { observer: 2, self: 4 }, c: { observer: 2, self: 4 }, a: { observer: 2, self: 4 } }), ["a", "b", "c"]);
+    const strip = o => ({ tiers: o.tiers.map(({ tier, when }) => ({ tier, when })), ties: o.ties });
+    check("The template's order is the same as PACT's default", strip(orderOf(t)), strip(defaultOrder(t.comparison.direction.minus)));
+  });
+
+  // ---- 4. Group privacy (these cases are mine; the brief names the function but lists no cases for A1) ----
+  group = "Group privacy";
+  const hidden = (counts, min) => suppress(counts.map((count, i) => ({ id: "g" + i, label: "G" + i, count, score: 50 })), min);
+  check("One person: hidden, and no total", [hidden([1], 2).groups[0], hidden([1], 2).total], [{ id: "g0", label: "G0", hidden: true }, null]);
+  check("Two people: shown", hidden([2], 2).groups[0].hidden, false);
+  check("Two people, then filtered back to one: refused", [filterIsSafe(2, 2, 2), filterIsSafe(2, 1, 2)], [true, false]);
+  check("A filter that leaves only one person out: refused", filterIsSafe(6, 5, 2), false);
+  check("One small group: a second is hidden so subtraction fails", hidden([1, 6, 3], 2).groups.map(g => g.hidden), [true, false, true]);
+  check("A hidden group keeps no count and no score", JSON.stringify(hidden([4, 9], 5).groups[0]), JSON.stringify({ id: "g0", label: "G0", hidden: true }));
+  check("A template cannot go below PACT's floor of 2", hidden([1], 1).groups[0].hidden, true);
+
+  // ---- 5. Every template loads through the same code ----
+  group = "Every template";
+  for (const k of kits) guard(k.template.identity.name, () => {
+    check(`${k.template.identity.name}: loads, with an order only if it compares`, Boolean(orderOf(k.template)), Boolean(k.template.comparison));
+    for (const c of k.collections) if (k.template.comparison) compare(k.template, c);
+  });
+  return results;
+}
+
+})();
+(() => {
+// PACT prototype: the page frame. A design tool, not the engine.
+// Every word about a subject on screen comes from the template that is loaded.
+// This file never checks which template is running. If a screen differs, a setting in the template says so.
+const { orderOf, describe, compare, programCoverage, groupMinimum } = window.PACT;
+const { runTests } = window.PACT;
+
+const kits = JSON.parse(document.getElementById("kits").textContent);
+const app = document.getElementById("app");
+
+// ---------- Small helpers ----------
+
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const list = (items, cls = "") => `<ul class="${cls}">${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
+const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const fact = (label, body) => `<section class="card"><h2>${label}</h2>${body}</section>`;
+const nothing = text => `<p class="quiet">${text}</p>`;
+const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+const PAGES = [["home", "Home"], ["build", "Build"], ["collect", "Collect"], ["discover", "Discover"], ["act", "Act"], ["self-test", "Self-test"]];
+const STEPS = {
+  build: { n: 1, line: "Set up the project. You can start from a survey you already use." },
+  collect: { n: 2, line: "Each person answers alone, on their phone." },
+  discover: { n: 3, line: "See where people agree, where they don't, and what to talk about first." },
+  act: { n: 4, line: "Agree on a next step, then go back and check whether it helped." },
+};
+const NEXT = {
+  build: ["Start from a survey you already have: your wording, PACT's suggestions and the open questions, kept apart.", "One project edited three ways: the wizard, an AI helper and GitHub. Nothing is lost.", "An add-on asking for approval before it is installed."],
+  collect: ["Phone forms you can fill in.", "Answers hidden from the other side until they are released.", "Drafts, and asking for help from any question."],
+  discover: ["A list of who to talk to first, with the reason.", "Two views side by side.", "A dashboard that answers two different questions from the same numbers.", "Small groups staying hidden after a filter."],
+  act: ["One plan built from four sources: imported, ready-made, your own and AI drafts.", "Rejecting an AI edit without losing your words.", "Done, target met and improved, tracked as three separate things."],
+};
+
+// ---------- What is open now. Nothing is saved. ----------
+
+// Start on the project with the most demo data, whichever that is.
+const fullest = [...kits].sort((a, b) => b.collections.length - a.collections.length)[0];
+const state = { kit: fullest, role: "owner", page: "home", printing: false };
+const OWNER = { id: "owner", label: "Project owner" };
+const rolesOf = kit => [OWNER, ...(kit.template.organization?.roles || (kit.template.privacy?.anonymous ? [{ id: "respondent", label: "Person answering (anonymous)" }] : []))];
+
+function readAddress() {
+  const [, kitId, page] = location.hash.split("/");
+  const kit = kits.find(k => k.id === decodeURIComponent(kitId || "")) || state.kit;
+  if (kit !== state.kit) state.role = OWNER.id;
+  state.kit = kit;
+  state.page = PAGES.some(([id]) => id === page) ? page : "home";
+}
+const link = (page, kit = state.kit) => `#/${encodeURIComponent(kit.id)}/${page}`;
+
+// ---------- Words borrowed from the template, to show that they are examples ----------
+
+function exampleWords(t) {
+  const words = [...Object.values(t.terms || {}), ...(t.organization?.roles || []).map(r => r.label)].filter(w => typeof w === "string");
+  const different = words.map(w => w.toLowerCase()).filter((w, i, all) => !all.slice(0, i).some(earlier => w.startsWith(earlier))); // skips plurals
+  return different.slice(0, 2);
+}
+function topicNote(t) {
+  const words = exampleWords(t).map(w => `"${esc(w)}"`).join(" and ");
+  return `<p class="note"><strong>The topics here are only examples.</strong> ${words ? `Words like ${words} come from the sample project, not from PACT.` : "This sample project's questions come from its template, not from PACT."} Yours would use your own roles, questions and words.</p>`;
+}
+
+// ---------- Screens ----------
+
+function hub() {
+  const nodes = [["build", 85, 80], ["collect", 355, 80], ["discover", 355, 300], ["act", 85, 300]];
+  return `<figure class="hub"><svg viewBox="0 0 440 380" role="group" aria-label="Your project in the center, joined to Build, Collect, Discover and Act">
+    <defs><radialGradient id="glow"><stop offset="0" stop-color="#1B62B8" stop-opacity=".7"/><stop offset="1" stop-color="#020814" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="220" cy="190" rx="215" ry="185" fill="url(#glow)"/>
+    ${nodes.map(([, x, y]) => `<path d="M220 190 Q${(x + 220) / 2} ${y} ${x} ${y}" fill="none" stroke="#3E9BE6" stroke-width="3"/>`).join("")}
+    <circle cx="220" cy="190" r="62" fill="#081A3C" stroke="#D6EEFF" stroke-width="4"/>
+    <text x="220" y="184" text-anchor="middle">Your</text><text x="220" y="212" text-anchor="middle">project</text>
+    ${nodes.map(([id, x, y]) => `<a href="${link(id)}"><title>Open ${upper(id)}</title><circle class="hit" cx="${x}" cy="${y + 12}" r="46"/><circle cx="${x}" cy="${y}" r="17" fill="#081A3C" stroke="#9AD7FF" stroke-width="4"/><text x="${x}" y="${y + 48}" text-anchor="middle">${upper(id)}</text></a>`).join("")}
+  </svg><figcaption><strong>In words:</strong> your project sits in the center. Build leads to Collect, then Discover, then Act, and around again.</figcaption></figure>`;
+}
+
+function home() {
+  const t = state.kit.template;
+  return `<div class="hero"><header>
+      <h1 tabindex="-1">Ask the right people. Decide what to do. See if it worked.</h1>
+      <p class="lead">This is the Phase 1 prototype. The frame and the shared rules work now. The screens inside each step come next.</p>
+      ${topicNote(t)}
+      <p><a class="button main" href="${link("build")}">Start with Build</a></p>
+    </header>${hub()}</div>
+    <h2 class="big">Choose a sample project</h2>
+    <p class="lead">Each project is its own separate copy, with its own data. Switching between them here is only for this demo.</p>
+    <div class="grid">${kits.map(k => `<a class="card pick ${k === state.kit ? "chosen" : ""}" ${k === state.kit ? 'aria-current="true"' : ""} href="${link("home", k)}">
+      <strong class="title">${esc(k.template.identity.name)}</strong><span>${esc(k.template.identity.purpose)}</span>
+      <span class="status">${k === state.kit ? "✓ Open now" : "Open this project"}</span></a>`).join("")}</div>
+    <h2 class="big">The four steps</h2>
+    <div class="grid">${Object.entries(STEPS).map(([id, s]) => `<a class="card" href="${link(id)}"><span class="title">${s.n}. ${upper(id)}</span><span class="quiet">${s.line}</span></a>`).join("")}</div>
+    <div class="grid wide">
+      ${fact("Always true", list(["Every screen uses the same order for what to talk about first.", "Nobody sees the other person's answers until they are released.", "Small groups stay hidden, so nobody can be picked out.", "Everything works with AI turned off."]))}
+      ${fact("What is pretend here", list(["Signing in, saving, sending and publishing don't really happen.", "Changing who you view as is simulated. It is not real access control.", "Every person, number and note is made up."]))}
+    </div>`;
+}
+
+const KIND = { band: "Score levels", cap: "Limit on the best level", select: "Which answer counts", sort: "Order of the list", tier: "What leads", flag: "Things to flag", gap: "Differences", require: "What an answer needs", suppress: "Hidden groups" };
+
+const facts = {
+  build(t) {
+    const items = t.items || [], rules = [...(t.rules || []), ...(t.briefs || []).flatMap(b => b.rules || [])];
+    return fact("Questions", items.length
+      ? `<p class="number">${items.length}</p>${t.sections ? list(t.sections.map(s => `${esc(s.name)}: ${items.filter(i => i.section === s.id).length}`)) : list(items.map(i => esc(i.text)))}`
+      : nothing(`None yet. They get written in the setup interview.`) + (t.sections ? `<p>Sections ready for them:</p>${list(t.sections.map(s => esc(s.name)))}` : ""))
+      + fact("Rules, in plain words", rules.length ? `<p class="number">${rules.length}</p>${list(rules.map(r => `<strong>${KIND[r.kind] || esc(r.kind)}.</strong> ${esc(r.explain)}`), "spaced")}` : nothing("This project has no rules, on purpose. It doesn't score anyone."));
+  },
+  collect(t) {
+    const items = t.items || [], perspectives = t.organization?.perspectives || [], roles = t.organization?.roles || [];
+    const out = [];
+    if (perspectives.length) out.push(fact("Who answers", list(perspectives.map(p => `${esc(p.label)}, filled in by: ${esc(roles.find(r => r.id === p.role)?.label)}`)) + (t.collection?.blindUntilRelease ? "<p>Each side stays hidden from the other until release.</p>" : "")));
+    else if (roles.length) out.push(fact("Who answers", list(roles.map(r => `${esc(r.label)}: ${r.givesName ? "gives a name" : "role only, no name"}`))));
+    else if (t.privacy?.anonymous) out.push(fact("Who answers", "<p>Anyone invited, with no name and no role. Answers are never matched from one round to the next.</p>"));
+    if (t.stages && items.length) out.push(fact("Questions at each stage", list(t.stages.map(s => `${esc(s.label)}: <strong>${items.filter(i => !(i.hiddenAt || []).includes(s.id)).length}</strong>`))));
+    if (t.collection?.scopes && items.length) out.push(fact("Questions for each scope", list(t.collection.scopes.map(s => `${esc(s.label)}: <strong>${items.filter(i => !i.scopes || i.scopes.includes(s.id)).length}</strong>`))));
+    out.push(fact("Answer choices", t.scales ? t.scales.map(s => list(s.options.map(o => esc(o.label)))).join("") : nothing("Not chosen yet.")));
+    return out.join("");
+  },
+  discover(t, kit) {
+    const out = [];
+    if (t.comparison) {
+      const c = programCoverage(kit.collections.filter(x => x.details).map(x => compare(t, x)));
+      if (c.total) out.push(fact("Ready to compare", `<p class="number">${c.paired} of ${c.total}</p><p>${esc(t.terms?.subjects || "subjects")} have answers from both sides.</p>`));
+      out.push(fact("What leads, in this order", `<ol>${orderOf(t).tiers.map(x => `<li>${esc(upper(describe(x.when)))}</li>`).join("")}</ol><p class="quiet">Every screen uses this one order.</p>`));
+    }
+    for (const b of t.briefs || []) if (b.label) out.push(fact(esc(b.label), `${(b.rules || []).map(r => `<p>${esc(r.explain)}</p>`).join("")}<p><strong>Next step:</strong> ${esc(b.nextStep)}</p>`));
+    const bands = (t.rules || []).find(r => r.kind === "band");
+    out.push(fact("Scores", bands ? `<p>${esc(bands.explain)}</p>` : (t.measures || []).length ? nothing("Weights are not set yet, so nothing is scored.") : "<p>This project has no scores and no colors. It reports themes in people's own words.</p>"));
+    out.push(fact("Group privacy", `<p class="number">${groupMinimum(t)}</p><p>${t.privacy?.minGroup ? "people at least, before a group is shown." : "people at least, before a group is shown. The template doesn't set a number, so PACT's own minimum applies."}</p>`));
+    return out.join("");
+  },
+  act(t) {
+    const a = t.actions, out = [];
+    if (a?.owners) out.push(fact("Who can own a step", list(a.owners.map(esc))));
+    if (a?.example) {
+      out.push(fact("Where steps come from", list(a.example.sources.map(s => `${{ import: "Imported", library: "Ready-made", own: "Your own", agent: "AI draft" }[s.type] || esc(s.type)}: ${esc(s.what)}`))));
+      out.push(fact("When to check", list(a.example.milestones.map(m => `After ${m.after.amount} ${esc(m.after.unit)}: ${esc(m.task)}`), "spaced")));
+    }
+    const fixes = (t.items || []).filter(i => i.fix);
+    if (fixes.length) out.push(fact("Ready-made fixes", `<p class="number">${fixes.length}</p><p>For example: ${esc(fixes[0].fix)}</p>`));
+    return out.join("") || fact("Next steps", nothing("This project doesn't use an action plan."));
+  },
+};
+
+function step(id) {
+  const t = state.kit.template, role = rolesOf(state.kit).find(r => r.id === state.role);
+  const access = (t.privacy?.access || []).find(a => a.role === role.id);
+  return `<header><p class="quiet">${esc(t.identity.name)}</p><h1 tabindex="-1">${STEPS[id].n}. ${upper(id)}</h1><p class="lead">${STEPS[id].line}</p></header>
+    <section class="card chosen"><h2>Coming in the next wave</h2><p>This screen isn't built yet. It will show:</p>${list(NEXT[id], "spaced")}</section>
+    <p class="note"><strong>Viewing as: ${esc(role.label)} (simulated).</strong> ${access ? `This role sees: ${esc(access.sees)}` : role.id === OWNER.id ? "The owner sets the project up." : "The template doesn't say yet what this role can see."}</p>
+    <h2 class="big">What this project's template already says</h2>
+    <div class="grid wide">${facts[id](t, state.kit)}</div>`;
+}
+
+let tests; // run once, in this browser
+function selfTest() {
+  tests ||= kits.some(k => k.docs.priority) ? runTests(kits) : [];
+  if (!tests.length) return `<h1 tabindex="-1">Self-test</h1><p class="lead">The test cases aren't in this build.</p>`;
+  const failed = tests.filter(r => !r.pass), groups = [...new Set(tests.map(r => r.group))];
+  const mark = ok => `<strong class="${ok ? "pass" : "fail"}">${ok ? "✓ Pass" : "✕ Fail"}</strong>`;
+  return `<h1 tabindex="-1">Self-test</h1>
+    <section class="card chosen"><p class="number">${failed.length ? `✕ ${failed.length} of ${tests.length} checks fail` : `✓ All ${tests.length} checks pass`}</p>
+    <p>These ran just now, in this browser. The expected answers are read from the example's own documents. A line in the listed sections that no check covers counts as a fail.</p></section>
+    ${groups.map(g => { const rows = tests.filter(r => r.group === g), bad = rows.filter(r => !r.pass).length;
+      return `<details class="card" ${bad ? "open" : ""}><summary><span class="title">${esc(g)}</span> ${mark(!bad)} <span class="quiet">${rows.length - bad} of ${rows.length}</span></summary>
+        <ul class="results">${rows.map(r => `<li>${mark(r.pass)} ${esc(r.name)}${r.pass ? "" : `<br>Expected ${esc(r.want)}. Got ${esc(r.got)}.`}</li>`).join("")}</ul></details>`; }).join("")}`;
+}
+
+// ---------- The frame ----------
+
+app.innerHTML = `<a class="skip" href="#main">Skip to the content</a>
+  <nav aria-label="Main"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3"/></svg>PACT</span><span id="menu"></span></nav>
+  <div class="bar"><strong class="demo">! Demo: made-up data</strong>
+    <label>Project <select id="project">${kits.map(k => `<option value="${esc(k.id)}">${esc(k.template.identity.name)}</option>`).join("")}</select></label>
+    <label>View as (simulated) <select id="role"></select></label>
+    <button class="button" id="print" type="button">Print view</button><button class="button main" id="paper" type="button" hidden>Print or save as PDF</button></div>
+  <main id="main"></main>`;
+const $ = id => document.getElementById(id);
+
+function draw() {
+  $("menu").innerHTML = PAGES.map(([id, label]) => `<a href="${link(id)}" ${id === state.page ? 'aria-current="page"' : ""}>${label}</a>`).join("");
+  $("project").value = state.kit.id;
+  $("role").innerHTML = rolesOf(state.kit).map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join("");
+  $("role").value = state.role;
+  $("main").innerHTML = state.page === "home" ? home() : state.page === "self-test" ? selfTest() : step(state.page);
+  document.title = `${PAGES.find(([id]) => id === state.page)[1]}: ${state.kit.template.identity.name} | PACT prototype`;
+  document.body.classList.toggle("printing", state.printing);
+  $("print").textContent = state.printing ? "Back to the screen" : "Print view";
+  $("paper").hidden = !state.printing;
+  if (state.printing) document.querySelectorAll("details").forEach(d => (d.open = true));
+}
+
+addEventListener("hashchange", () => {
+  if (location.hash === "#main") return $("main").querySelector("h1").focus();
+  const before = state.page;
+  readAddress(); draw();
+  if (before !== state.page) { scrollTo(0, 0); $("main").querySelector("h1").focus({ preventScroll: true }); }
+});
+$("project").onchange = e => { location.hash = link(state.page, kits.find(k => k.id === e.target.value)); };
+$("role").onchange = e => { state.role = e.target.value; draw(); };
+$("print").onclick = () => { state.printing = !state.printing; draw(); };
+$("paper").onclick = () => print();
+readAddress(); draw();
+
+})();</script>
+</body>
+</html>
