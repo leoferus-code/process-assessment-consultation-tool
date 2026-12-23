@@ -8,7 +8,9 @@ Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
 **Known and accepted as still open:** the reviewer has not checked its last 4 fixes, the VMPI match has not run on the real Cloudflare, and an outside security review is needed before any real client. The other limits are listed below.
 
-**Next:** Ricardo's separate yes to merge into `main`. Before Phase 3 starts: the first-time owner test (D37).
+**Merged into `main`** on December 23, 2026, on Ricardo's separate yes: "Proceed."
+
+**Next:** the first-time owner test, before Phase 3 starts (D37).
 
 ## December 22, 2026: step 15, the private sandbox, by Claude Opus 5.6 in Claude Code
 

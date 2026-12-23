@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** December 22, 2026.
+**Last updated:** December 23, 2026.
 
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
@@ -14,7 +14,7 @@
 2. **Version 3 plan.** Brings together every earlier plan, the Training discovery and the v3 brief.
 3. **Saved examples.** Five examples are saved as starting points (see [Saved examples](Saved-examples)).
 4. **Modularity check.** A check that proves the templates don't force the tool to know about one subject. It reports **0 problems** today.
-5. **Everything through Phase 1 is on main,** the copy GitHub shows first.
+5. **Everything through Phase 2 is on main,** the copy GitHub shows first.
 6. **How PACT is shared is decided:** one master, many independent copies, hosted wherever each client wants (D25).
 7. **PACT is free for everyone** under the Apache 2.0 license. Client information is kept in a separate private repository (D26, D27), and that is now a standing rule with an automatic check (D28).
 
@@ -58,7 +58,6 @@
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Say yes or no to putting Phase 2 on main.
 - Choose someone for the first-time owner test. It comes before Phase 3.
 - Before the first temporary client site: decide on a separate Cloudflare account and a web address.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

@@ -2,6 +2,10 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 23, 2026: Phase 2 is on main
+- Ricardo said yes to putting Phase 2 on main, the copy GitHub shows first.
+- Nothing new went online.
+
 ## December 22, 2026: Phase 2 is approved
 - Ricardo approved Phase 2, the foundation.
 - One test failed when the computer was busy. It is fixed, and still catches the problem it was written for.
