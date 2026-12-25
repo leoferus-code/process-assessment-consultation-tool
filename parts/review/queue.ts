@@ -3,7 +3,7 @@ import { checkShape, Shapes } from "../../engine/src/index.ts";
 import type { Problem } from "../../engine/src/index.ts";
 
 // From the most to the least urgent. A project can put them in another order: modules > review > settings.
-export const REASONS = ["urgent", "asked-for-help", "late", "goal-missed", "check-due", "decide", "release", "no-source", "draft", "due-soon", "not-sent"] as const;
+export const REASONS = ["urgent", "asked-for-help", "late", "goal-missed", "check-due", "decide", "talk", "release", "no-source", "draft", "due-soon", "not-sent"] as const;
 export type Reason = (typeof REASONS)[number];
 export interface Waiting { about: string; title: string; reason: Reason; since?: string; opens: string } // about: what it is, so two reasons for one thing make one line. since: the day it began to wait. opens: the page to go to.
 export interface Line { about: string; title: string; reasons: Reason[]; since: string | null; opens: string }
