@@ -224,7 +224,7 @@ The same way as Phase 3 (`docs/v3/phase-3/PLAN.md`, "How it runs without Ricardo
 - **Coaching:** both people keep their own comments, share one plan and one list of possible causes. "I accept this plan, and still see it differently" is a real choice. Ratings never change.
 - **Reviewer's list:** what needs a person, in order, and why.
 - **Leaders:** totals first, and only what they may see. Finished work and proven improvement are shown apart.
-- **Requests that keep coming back** across places are pointed out. Small groups stay hidden.
+- **Requests that keep coming back** across places are pointed out, but only to people who may read those requests. Changed while building: for anybody else, the line could show who had asked.
 
 **Done means**
 - Neither person can change the other's comment.
