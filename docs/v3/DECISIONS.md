@@ -92,7 +92,18 @@ The original wording of each is kept below for the record.
 - **This changes D33.** Both doors of D29 are built in Phase 4. The subscription door no longer waits for the first pilot.
 - **Facts that D29 didn't have** (checked December 25, 2026): OpenAI now lets open-source apps use a person's ChatGPT Plus or Pro plan, as an early version. Claude offers "Linked billing", which needs more than a subscription. Neither is built in Phase 4. There is a place for both.
 - Risk, raised once: what an AI app has read stays in that person's AI account. PACT can't take it back.
-- The build itself has not started. It waits for Ricardo's yes.
+- Ricardo gave the one yes for the build on December 25, 2026: "Yes, build it all."
+
+**D48. Calendar buttons.** This changes point 1 of D47. Ricardo: "A button will generate an android calendar event automatic add action. Another button for iOS devices," and "a third button for adding the reminder to outlook." He asked what else to add. The agent recommends a calendar file for any other calendar, and a private link that keeps a calendar up to date. The person still presses Save or Add in their own calendar, because the calendars require it.
+
+**D49. Standing order: modular, down to the base.** Ricardo: "the underlying architecture is robust enough to support all necessary operations with only the base architecture installed and configured," and nothing may disrupt the whole "if one module or many modules malfunction." So the base works alone, every other ability is a separate part, and each part is broken on purpose in the tests.
+
+**D50. Standing order: easy to understand.** Ricardo: "Buttons, sections, content of any kind must be easily comprehensible and/or accompanied by a concise description/how-to/legend." It is checked by the robot and by newcomers.
+
+**D51. How Phase 4 is built and tested.**
+- The main agent orchestrates, with up to five helpers. The agent reads this as five at the same time.
+- After the gate, Ricardo and the agent do a final test: first a simulated API, then his own subscription. Ricardo asked for a better option than n8n if there is one. The agent recommends a free AI model on his own computer.
+- "Your goal is to make no mistakes and for AI to work on the first try of each defined pathway." It is the goal. An outside company's service can't be promised.
 
 ### Phase 3, December 25, 2026
 

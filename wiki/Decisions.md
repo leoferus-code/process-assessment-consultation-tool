@@ -25,9 +25,13 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 
 ## Decided for Phase 4
 - **D47. Three choices for Phase 4,** answered by Ricardo:
-  - Reminders stay simple. What is due shows on the screen.
+  - Reminders stay simple. What is due shows on the screen. D48 adds calendar buttons.
   - AI is tested with a pretend AI, so no real account is used.
   - Clients add their own AI, with an API key or a subscription. PACT has a wizard that connects it.
+- **D48. Calendar buttons:** Google, Apple, Outlook and any other calendar.
+- **D49. Standing order: modular.** The base works alone. When a part breaks, the rest keeps working.
+- **D50. Standing order: easy to understand.** Every button, page and symbol is clear, or has a short explanation.
+- **D51. How it is built:** one agent leads, with up to five helpers. Then Ricardo does a final test with a real AI.
 
 ## Decided for Phase 3
 - **D46. Phase 3 builds itself after one yes.** Automatic checks replace Ricardo's reviews on the way. The test with a real person moves to the pilot, which changes D37.

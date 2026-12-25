@@ -62,14 +62,16 @@
 
 ## Next step
 **Phase 4: advice, action plans and AI.** Results that explain themselves, a shared action plan, and checking whether it helped.
-- The plan is written: `docs/v3/phase-4/PLAN.md`. It has eight steps, and everything works without AI.
+- The plan is written: `docs/v3/phase-4/PLAN.md`. It has nine steps, and everything works without AI.
+- First, PACT gets a solid base with separate parts, so a broken part can't disturb the rest.
+- Tasks can go into a Google, Apple, Outlook or other calendar.
 - A client who wants AI adds their own, with a short wizard: an API key, an AI app they already pay for, or a model on their own server.
-- It starts when Ricardo says go.
+- Ricardo said yes on December 25, 2026. It is being built now.
 - Nothing goes online without Ricardo's yes.
 - The hand-over log for agents is `docs/v3/phase-3/PROGRESS.md`.
 
 ## What needs Ricardo
-- Say go for Phase 4.
+- Nothing right now. Phase 4 is being built. A final test together comes at the end.
 - If the test site should show the new screens: sign in to Cloudflare once.
 - Later, for the pilot: choose a real person for the first-time owner test. So far only agents have done it.
 - Before the first temporary client site: decide on a separate Cloudflare account and a web address.

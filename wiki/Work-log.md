@@ -4,7 +4,8 @@ Newest first. One entry for each work session that changed something.
 
 ## December 25, 2026: the Phase 4 plan is written
 - The plan covers findings that explain themselves, action plans, follow-up, coaching, and AI as an optional part.
-- Ricardo chose simple reminders on the screen, and testing with a pretend AI.
+- Ricardo chose simple reminders on the screen, and testing with a pretend AI. He then added calendar buttons.
+- He set two standing orders: PACT stays modular down to its base, and every screen is easy to understand.
 - Clients bring their own AI, with an API key or a subscription. A wizard connects it.
 - Nothing is built yet.
 

@@ -33,6 +33,8 @@ None of this was a design fault in the plan. It was normal drift from writing ex
 
 **Fixed the same day.** Ricardo approved D23, and all four templates moved to `pact-template/0.2-draft`. The check now reports **0 problems**. Question wording, points and weights did not change. Each kit's `CHANGELOG.md` lists what moved.
 
+**Standing order (D49, December 25, 2026):** the base works alone, and one or many broken parts never disrupt the rest. The five rules below keep topics out of the engine. This order also keeps the parts apart. Phase 4, step 1 builds it, with a test that breaks each part on purpose.
+
 ## The five rules
 
 ### Rule 1. One shape for every template
