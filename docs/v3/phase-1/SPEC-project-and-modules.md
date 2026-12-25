@@ -63,7 +63,7 @@ flowchart LR
 - **Settled:** with AI off, everything else in the plan still works.
 
 ## 8. Add-ons (modules)
-**Built in Phase 2.** The ready-made parts are in `engine/src/parts.ts`, and the add-on format is in `engine/src/modules.ts`. When a part is off, its pages refuse, nothing is deleted, and frozen reports still open.
+**Built in Phase 2.** The ready-made parts each have a folder in `parts/` since Phase 4 (`docs/v3/PARTS.md`), and the add-on format is in `engine/src/modules.ts`. When a part is off, its pages refuse, nothing is deleted, and frozen reports still open.
 
 Each one declares, before anyone installs it:
 - what it needs

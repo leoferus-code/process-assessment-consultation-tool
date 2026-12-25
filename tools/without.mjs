@@ -14,7 +14,7 @@ try {
   for (const f of readdirSync(root)) if (!LEAVE.has(f)) cpSync(join(root, f), join(folder, f), { recursive: true, filter: at => !LEAVE.has(at.split(/[\\/]/).at(-1)) });
   symlinkSync(join(root, "node_modules"), join(folder, "node_modules"), "junction");
   for (const p of parts) rmSync(join(folder, "parts", p), { recursive: true });
-  const run = file => spawnSync(process.execPath, [file], { cwd: folder, stdio: "inherit" }).status ?? 1;
-  console.log(`Without ${parts.join(", ")}:`); code = run("tools/list-parts.mjs") || run("tools/check-all.mjs");
+  const run = (...args) => spawnSync(process.execPath, args, { cwd: folder, stdio: "inherit", env: { ...process.env, PACT_THROWAWAY: "yes" } }).status ?? 1;
+  console.log(`Without ${parts.join(", ")}:`); code = run("tools/list-parts.mjs") || run("tools/check-all.mjs", "no-privacy");
 } finally { rmSync(join(folder, "node_modules"), { recursive: false, force: true }); rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 process.exit(code);

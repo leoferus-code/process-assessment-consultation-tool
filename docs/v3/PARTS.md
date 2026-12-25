@@ -31,7 +31,7 @@ parts/<id>/
 4. Write its tests in `parts/<id>/tests/`, and run `npm run check`.
 
 - **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working.
-- **Take a part out:** delete the folder and run `npm run parts`. What it saved stays in the database. Backups, erasing and moving a person still include it.
+- **Take a part out:** delete the folder and run `npm run parts`. To see first what that does, run `node tools/without.mjs <id>`: it runs every check on a copy without the part. What it saved stays in the database. Backups, erasing and moving a person still include it.
 - **Switch a part off in one project:** the owner does that under Build, on the page Parts.
 
 ## about.ts
@@ -133,6 +133,8 @@ The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests
 `server/tests/example/diary` is an example part that uses everything in this contract.
 
 A test gives its own list of parts: `files` for the server (`openDoor`, `startNode`), and `lists` for the screens (`buildApp`).
+
+Tests outside a part that use it are skipped when its folder is gone (`server/tests/needs.ts`).
 
 ## An honest limit
 - All parts run in one program. A part stuck in an endless calculation can hold up a client's own server.

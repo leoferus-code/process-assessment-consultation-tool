@@ -8,6 +8,7 @@ import { eraseProject } from "../src/backup.ts";
 import { openRecords } from "../src/records.ts";
 import { prepare, STEPS } from "../src/tables.ts";
 import { accountOf, crewSite, join, keeper, open, shifts } from "./door.ts";
+import { need } from "./needs.ts";
 
 const addOn = (more: object = {}) => ({ schema: "pact-add-on/0.1", id: "slow", name: "Slow spots", version: "1.0.0", does: "Marks weak areas.", worksWith: { from: "0.3.0", before: "1.0.0" }, needs: ["scores"], outputs: ["One finding"], tests: ["Made-up data"], undo: "One step.",
   adds: { briefs: [{ id: "weak", rules: [{ id: "w", kind: "flag", scope: "section", explain: "x", when: { all: [{ score: { lt: 50 } }, { validResponses: { gte: 5 } }] }, then: { finding: "weak" } }] }], content: [{ id: "tip", type: "section-tip", section: "a", text: "Slow down." }] }, ...more });
@@ -32,6 +33,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     await site.ok("project.erase", { project, typeTheName: "Crew (example, made up)" }, owner); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ?", [project])).length, 0);
   },
   "Parts: off means off for everyone, nothing is lost, and old reports still open": async (db, raw) => {
+    need("scores", "totals", "themes", "coaching", "two-sides");
     const { site, owner, project } = await shiftSite(db, raw), collection = await round(site, owner, project, 5), before = await site.ok("teams.read", { collection }, owner), { report } = await site.ok("report.freeze", { collection, kind: "team", title: "Kept" }, owner);
     const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(ABOUTS).sort()); const on = parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id); assert(["scores", "totals", "themes"].every(x => on.includes(x)) && !["two-sides", "coaching", "briefs", "requests"].some(x => on.includes(x)), on.join());
     await site.ok("parts.switch", { project, part: "scores", on: false }, owner);
@@ -50,6 +52,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     await site.ok("addon.remove", { project, id: "slow" }, owner); const last = await site.ok("template.read", { project }, owner); assert.deepEqual({ ...last, version: "1.0.0", briefs: undefined, content: undefined, modules: undefined }, { ...first, briefs: undefined, content: undefined, modules: undefined }); assert.deepEqual([last.briefs, last.content, last.modules], [[], [], []]);
   },
   "Add-ons: what they may never do is refused": async (db, raw) => {
+    need("scores", "coaching");
     const { site, owner, project } = await shiftSite(db, raw), tries: [object, RegExp][] = [
       [{ adds: { items: [{ id: "q", text: "Q" }] } }, /doesn't recognize the setting "items"/], [{ adds: { privacy: { minGroup: 2 } } }, /doesn't recognize/], [{ adds: { rules: [{ id: "o", kind: "select", from: { role: "head" }, explain: "x" }] } }, /whose form is official/], [{ code: "alert(1)" }, /doesn't recognize the setting "code"/],
       [{ worksWith: { from: "9.0.0", before: "10.0.0" } }, /This copy has/], [{ needs: ["coaching"] }, /needs "Coaching", which is off/], [{ id: "scores" }, /can't use the id/], [{ tests: [] }, /how it was tested/], [{ adds: {} }, /adds nothing/], [{ adds: { content: [{ id: "t", type: "section-tip", section: "nowhere", text: "x" }] } }, /doesn't exist/], [{ adds: { reports: [null] } }, /./]];

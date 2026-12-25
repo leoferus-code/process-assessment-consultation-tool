@@ -5,6 +5,7 @@ import type { Template } from "../../engine/src/index.ts";
 import { openPact } from "../src/actions.ts";
 import type { Database } from "../src/ports.ts";
 import { signIn } from "../src/sign-in.ts";
+import { ABOUTS } from "../../parts/list.about.ts";
 import { gone, PartGone } from "./needs.ts";
 import { prepare } from "../src/tables.ts";
 import { openDoor, webTools } from "../src/web.ts";
@@ -131,7 +132,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     // For each action: a request, and who may get past the check.
     const table: Record<string, [object, string[]]> = {
       "copy.about": [{}, all.slice(1)], "copy.template": [{ name: "Crew" }, ["owner"]], "backup.make": [p, ["owner"]], "backup.look": [{ file: "x" }, ["owner"]], "backup.restore": [{ file: "x" }, ["owner"]], "project.erase": [{ ...p, typeTheName: "no" }, ["owner"]], "results.bring": [{ ...p, format: {}, text: "x", roundFor: ["x"] }, ["owner"]],
-      "template.check": [{ file: "{}" }, all.slice(1)], "template.share": [p, ["owner", "clerk"]], "parts.list": [p, ["owner", "clerk"]], "parts.switch": [{ ...p, part: "scores", on: true }, ["owner"]], "addon.look": [{ ...p, addOn: {} }, ["owner"]], "addon.install": [{ ...p, addOn: {}, approved: true }, ["owner"]], "addon.remove": [{ ...p, id: "x" }, ["owner"]],
+      "template.check": [{ file: "{}" }, all.slice(1)], "template.share": [p, ["owner", "clerk"]], "parts.list": [p, ["owner", "clerk"]], "parts.switch": [{ ...p, part: Object.keys(ABOUTS)[0], on: true }, ["owner"]], "addon.look": [{ ...p, addOn: {} }, ["owner"]], "addon.install": [{ ...p, addOn: {}, approved: true }, ["owner"]], "addon.remove": [{ ...p, id: "x" }, ["owner"]],
       "copy.claim": [{ setupKey: SETUP, email: "z@example.com", name: "Z", password: PASSWORD }, []], "copy.state": [{}, all], "collection.kit": [c, ["climber", "lead", "chief", "owner"]], "overview.read": [p, ["lead", "farLead", "owner"]], "between.read": [p, ["lead", "farLead", "owner"]], "history.read": [{ ...p, person: w.who.climber }, ["lead", "farLead", "owner"]], "scores.list": [p, ["owner"]], "official.read": [c, ["owner"]], "answers.read": [c, ["owner"]], "report.list": [p, ["lead", "farLead", "owner"]], "draft.read": [p, ["owner", "clerk"]], "draft.save": [{ ...p, template: {}, revision: 0, base: "1.0.0" }, ["owner", "clerk"]], "draft.drop": [p, ["owner", "clerk"]], "draft.publish": [{ ...p, revision: 9, version: "9.0.0" }, ["owner", "clerk"]], "draft.rebase": [{ ...p, revision: 9 }, ["owner", "clerk"]], "version.list": [p, ["owner", "clerk"]], "version.read": [{ ...p, version: "1.0.0" }, ["owner", "clerk"]], "version.use": [{ ...p, version: "9.0.0" }, ["owner"]], "layout.save": [{ ...p, layouts: [], version: "9.0.0" }, ["owner", "clerk"]],
       "link.list": [c, ["owner", "clerk"]], "link.close": [{ ...c, link: "x" }, ["owner", "clerk"]], "pass.make": [{ ...c, perspective: "own", name: "P" }, ["owner", "clerk"]], "pass.renew": [{ ...c, perspective: "own", person: "x" }, ["owner", "clerk"]], "seat.list": [c, ["owner", "clerk"]], "people.list": [p, ["owner", "clerk"]], "form.mine": [p, all.filter(x => x !== "nobody" && x !== "stranger")],
       "collection.list": [p, ["owner", "clerk", "lead", "farLead", "chief"]], "request.list": [p, ["owner", "lead", "farLead"]], "request.status": [{ ...p, request: "x", status: "s" }, ["owner", "lead", "farLead"]], "link.look": [{ link: "nope" }, []], "pass.look": [{ key: "nope" }, []], "pass.start": [{ key: "nope" }, []], "pass.ask": [{ key: "nope" }, []], "form.move": [{ key: "nope" }, []], "form.arrive": [{ move: "nope" }, []], "project.read": [p, all.filter(x => x !== "nobody" && x !== "stranger")], "me": [{}, all.slice(1)], "project.example": [{ name: "Crew" }, ["owner"]], "project.create": [{ name: "N", template: crew() }, ["owner"]],
@@ -142,7 +143,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
       "report.freeze": [{ ...c, kind: "comparison", title: "T" }, ["lead", "owner"]], "report.read": [{ report }, ["lead", "owner"]], "report.kit": [{ report }, ["lead", "owner"]], "coaching.read": [c, ["climber", "lead", "owner"]], "coaching.finding": [{ ...c, observation: "o", sources: ["s"] }, ["lead", "owner"]], "coaching.action": [{ ...c, finding, text: "t" }, ["climber", "lead", "owner"]],
     };
     // Lines about a part that was taken out don't count.
-    for (const name of Object.keys(table)) if (gone(name) || (name === "parts.switch" && gone(name, table[name]![0])) || (name.startsWith("report.") && !report)) delete table[name];
+    for (const name of Object.keys(table)) if (gone(name) || (name.startsWith("report.") && !report)) delete table[name];
     const real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).sort();
     assert.deepEqual(Object.keys(table).sort(), real.filter(x => report || !x.startsWith("report.")), "Every action needs a line here that says who may use it");
     for (const [name, [input, allowed]] of Object.entries(table)) for (const [person, cookie] of Object.entries(people)) {

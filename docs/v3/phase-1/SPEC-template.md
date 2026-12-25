@@ -50,8 +50,8 @@ Every section is optional except the first group. A template never adds its own 
 - **`content`** (list, 2 of 4 samples): `id` text, `type` text, `forAnswer` text, `text` text, `steps` list. **Added on December 21, 2026 for VMPI:** `label`, `heading`, `points`, `items`, `section`, `ask`, `units`, `sources`, `rate`, `empty`, `forLevel`, `band`, `detailLabel`, `detail`.
   - Types the prototype shows: `welcome`, `process` (with `detail`), `section-tip`, `definitions`, `starting-number` (optional, never scored), `value-calculator`, `headline` (one for each level), `fix-prefix`, `intro`, `verbatim`. A type that is missing leaves no gap on the page.
 - **`sources`** (list, added in Phase 3): `id`, `title`, `kind`, `date`, `status`, `link`, `note`. What the project is based on.
-- **`layouts`** (list, added in Phase 3): `id`, `label`, `for` list of roles, `cards` list with `id`, `type`, `size`, `brief`, `by`, `text`. How a dashboard is arranged.
-- **`modules`** (list, 1 of 4 samples): `id` text, `enabled` yes or no, `settings` group, `type` text.
+- **`layouts`** (list, added in Phase 3): `id`, `label`, `for` list of roles, `cards` list with `id`, `type`, `size`, `brief`, `by`, `text`, `settings`. How a dashboard is arranged. Each part of PACT brings its own kinds of cards. A kind that isn't in this copy stays in the file, and the dashboard says so.
+- **`modules`** (list, 1 of 4 samples): `id` text, `enabled` yes or no, `settings` group, `type` text. An id that this copy has no part for stays in the file, and the owner is told. A part checks its own settings (`docs/v3/PARTS.md`).
 
 ## 3. Rule kinds
 Every rule has an `id`, a `kind` and one plain sentence in `explain`. It can be switched off with `enabled: false`.
