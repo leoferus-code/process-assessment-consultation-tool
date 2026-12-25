@@ -1,6 +1,6 @@
 // Everything a person can ask PACT to do. Each action says who may do it, and nothing runs before that is checked.
 // An action without a check can't be written: the check gives the action what it works with.
-import { answeredHow, answerFacts, betweenObservers, changeBetween, checkTemplate, compare, compareSeveral, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, seenIn, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy } from "../../engine/src/index.ts";
+import { answeredHow, answerFacts, betweenObservers, changeBetween, checkTemplate, compare, compareSeveral, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, seenIn, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy, urgentTier } from "../../engine/src/index.ts";
 import type { AddOn, Answers, CodeFormat, Given, Kept, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
 import { countsOf, eraseProject, makeBackup, openBackup, restore } from "./backup.ts";
 import { NotConnected } from "./ports.ts";
@@ -515,7 +515,7 @@ export function openPact(settings: Settings) {
         const r = await comparisonOf(c.id);
         // Before everyone who was asked has sent theirs, the answers stay closed. Only that something urgent waits is said, and not to someone who still has to give their own view.
         if (await everyoneIn(c.id) && r.status === "compared") return r;
-        return { status: "waiting", excluded: r.excluded.length ? r.excluded : [{ perspective: c.kit.comparison!.direction.minus, reason: "Not sent yet." }], urgent: !busy && (r.status === "compared" ? r.ranked : r.urgent).some(u => u.tier === 1) };
+        return { status: "waiting", excluded: r.excluded.length ? r.excluded : [{ perspective: c.kit.comparison!.direction.minus, reason: "Not sent yet." }], urgent: !busy && (r.status === "compared" ? r.ranked : r.urgent).some(u => u.reasons.some(x => x.tier === urgentTier(c.kit))) };
       },
     }),
     // Everyone this person is responsible for, one line each. Rounds that aren't complete say only what is missing.
@@ -526,9 +526,9 @@ export function openPact(settings: Settings) {
         for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid DESC", [i.project])) {
           const c = await records.collection(id), seats = await seatsOf(me, id); if (!c.kit.comparison || !reaches(m, c, seats)) continue;
           const all = c.released !== null || (releases(m, kit) && (await everyoneIn(id))), { collection } = await records.asCollection(id), who = await aboutWhom(c), base = { id, label: c.label, round: c.round ?? null, subject: await nameFor(c.project, who) ?? c.subject ?? c.label, who, groups: c.groups ?? [], released: c.released, version: c.version, release: releases(m, kit) };
-          if (!all) { const r = compare(c.kit, collection), busy = seats.some(s => !s.sent); out.push({ ...base, status: "waiting", missing: r.excluded.map(x => x.perspective), urgent: !busy && (releases(m, kit)) && r.urgent.some(u => u.tier === 1) }); continue; }
+          if (!all) { const r = compare(c.kit, collection), busy = seats.some(s => !s.sent); out.push({ ...base, status: "waiting", missing: r.excluded.map(x => x.perspective), urgent: !busy && (releases(m, kit)) && r.urgent.some(u => u.reasons.some(x => x.tier === urgentTier(c.kit))) }); continue; }
           const s = compareSeveral(c.kit, collection), lead = s.ranked[0] ?? null, first = compare(c.kit, collection); if (first.status !== "compared") { out.push({ ...base, status: "waiting", missing: first.excluded.map(x => x.perspective), urgent: false }); continue; }
-          out.push({ ...base, status: "compared", observers: s.observers.length, lead: lead && { id: lead.id, tier: lead.tier, gap: lead.gap, answers: lead.answers, critical: lead.item.critical === true, title: (lead.item.title as string | undefined) ?? lead.item.text }, coverage: first.coverage, requests: first.rows.reduce((n, r) => n + r.supportRequests.length, 0), points: Object.fromEntries(s.average.map(a => [a.id, [a.own, a.average]])) });
+          out.push({ ...base, status: "compared", observers: s.observers.length, review: s.ranked.some(x => x.reasons.some(y => y.tier === urgentTier(c.kit))), lead: lead && { id: lead.id, tier: lead.tier, urgent: lead.reasons.some(y => y.tier === urgentTier(c.kit)), gap: lead.gap, answers: lead.answers, critical: lead.item.critical === true, title: (lead.item.title as string | undefined) ?? lead.item.text }, coverage: first.coverage, requests: first.rows.reduce((n, r) => n + r.supportRequests.length, 0), points: Object.fromEntries(s.average.map(a => [a.id, [a.own, a.average]])) });
         }
         return out;
       },

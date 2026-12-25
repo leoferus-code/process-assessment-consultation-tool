@@ -25,7 +25,7 @@ They are examples, not modes. The engine never assumes any of them.
 
 > Start a new project from the `<folder>` example in `kits/`. Copy it to a new folder named for my project, then interview me to change it. Keep the original as it is.
 
-**Show a demo.** Once the engine exists (Phase 3 or later), load the example's `demo-data.json`. Until then, walk through its `expected-results.md`.
+**Show a demo.** Run `npm run demo`, sign in, and press "See it with made-up answers" on Home. `npm run simulate kits/<name>` tries it without a screen.
 
 **Bring one back later.** Every example has a version number and a `CHANGELOG.md`. To use an older version, check it out from git history by version.
 

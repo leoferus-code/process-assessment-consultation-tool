@@ -2,7 +2,7 @@
 
 This guide is for the person who wants their own copy of the Process Assessment and Consultation Tool. You do not need to write code. An AI coding agent does the building. Your job is to provide the accounts and approvals it can't provide itself.
 
-**Status, December 2026:** planning. The v3 plan, the rules, the starting snapshot and the saved examples exist. The reusable engine is not built yet. It comes in Phase 2 (see `PLAN.md` and `docs/v3/ROADMAP.md`). This guide describes the setup the project is building toward. Steps marked *(coming in Phase 5)* will get easier once the setup script exists.
+**Status, December 2026:** you can try PACT on your own computer today, with made-up answers. Install Node.js 22.18 or newer. In the project folder, run `npm ci` once, then `npm run demo`, and open the address it shows. The setup key is `demo`. Setting up a real copy for a client comes in Phase 5.
 
 ---
 

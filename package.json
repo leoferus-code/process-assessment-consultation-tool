@@ -8,6 +8,7 @@
   },
   "scripts": {
     "check": "node tools/check-all.mjs",
+    "validate": "node tools/validate.mjs",
     "simulate": "node tools/simulate.mjs",
     "doctor": "node tools/doctor.mjs",
     "prototype": "node prototype/build.mjs",

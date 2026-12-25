@@ -1,5 +1,5 @@
 // Changing a project, one plain step at a time. Every function gives back a new template and touches only what was asked.
-import { groupMinimum, scaleOf, whatChanged } from "../../engine/src/index.ts";
+import { groupMinimum, orderOf, scaleOf, whatChanged } from "../../engine/src/index.ts";
 import type { Item, Option, Rule, Scale, Section, Template } from "../../engine/src/index.ts";
 
 export const slug = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32).replace(/-$/, "");
@@ -119,6 +119,14 @@ export const holdsBack = (t: Template) => (t.rules || []).some(r => r.kind === "
 export const setHoldsBack = (t: Template, on: boolean): Template => ({ ...t, rules: [...keepRules(t, r => r.kind === "cap" && r.when.any.item?.mustHave === true), ...(on ? [{ id: freshId("must-haves", (t.rules || []).map(r => r.id)), kind: "cap" as const, explain: "While a must-have isn't fully in place, the result can't reach the best level.", when: { any: { item: { mustHave: true }, answer: { not: topAnswer(t) } } }, then: { bestBand: levelsOf(t)[1]?.band ?? levelsOf(t)[0]?.band ?? "" } }] : [])] });
 
 // ---------- Notes, order, observers ----------
+// The order of what to talk about first. PACT's own order counts until an owner moves something (decision D22).
+export const orderNow = (t: Template) => [...(orderOf(t)?.tiers ?? [])].sort((a, b) => a.tier - b.tier);
+export function moveTier(t: Template, from: number, to: number, labels: string[]): Template {
+  const order = orderOf(t), list = orderNow(t).map((x, i) => ({ ...x, label: x.label ?? labels[i] ?? "" })), [one] = list.splice(from, 1), old = (t.rules || []).find(r => r.kind === "tier");
+  if (!order || !one) return t;
+  list.splice(to, 0, one); const tiers = list.map((x, i) => ({ ...x, tier: i + 1 }));
+  return { ...t, rules: old ? (t.rules || []).map(r => (r === old ? { ...old, tiers } as Rule : r)) : [...(t.rules || []), { id: "what-comes-first", kind: "tier", scope: "item", explain: "The order of what to talk about first. Every page uses it.", tiers, ties: order.ties } as Rule] };
+}
 export const noteFrom = (t: Template): string[] => { const r = (t.rules || []).find(x => x.kind === "require" && x.id === "notes"); return r?.kind === "require" ? r.cases.flatMap(c => c.when.answer.in ?? (c.when.answer.eq !== undefined ? [c.when.answer.eq] : [])).map(String) : []; };
 export const setNoteFrom = (t: Template, values: (string | number)[]): Template => ({ ...t, rules: [...keepRules(t, r => r.kind === "require" && r.id === "notes"), ...(values.length ? [{ id: "notes", kind: "require" as const, explain: "These answers need a short note, so the other person understands them.", cases: [{ when: { answer: { in: values } }, then: { need: "a short reason" } }] }] : [])] });
 export const setCollection = (t: Template, more: object): Template => ({ ...t, collection: without({ ...t.collection, ...more }, ...Object.entries(more).filter(([, v]) => v === undefined).map(([k]) => k)) });

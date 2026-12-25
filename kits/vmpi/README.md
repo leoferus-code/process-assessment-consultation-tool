@@ -10,7 +10,8 @@
 
 ## Files
 - `template.json`: 6 sections, 33 questions, 7 roles in 4 teams, 3 stages, the speed meter, the page wording, 4 team reports and the plan owners. The bands, the two caps, the official result, the fix order and the team gaps are written as rules. Question wording is unchanged.
-- `prototype/content/vmpi.json` (outside this folder): the four made-up stores and the guided tour for the demo.
+- `demo-data.json`: the four made-up stores and their answers.
+- `prototype/content/vmpi.json` (outside this folder): the guided tour for the demo.
 - `expected-results.md`: the 14 scoring tests, the report privacy tests, and the demo stores.
 - `CHANGELOG.md`: version history.
 

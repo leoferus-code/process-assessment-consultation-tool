@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { betweenObservers, canBeReached, canSimulate, changeBetween, checkSample, checkTemplate, closeForm, compare, compareGroups, compareSeveral, questionsNow, reachLevels, scoreOne, seenIn, simulate, teamFacts, totalsBy, WHY_NOT } from "../src/index.ts";
+import { orderOf, urgentTier } from "../src/index.ts";
 import type { Answers, Collection, Item, Response, Seen, Template } from "../src/index.ts";
 
 const same = (a: unknown, b: unknown, why?: string) => assert.deepEqual(a, b, why), says = (t: unknown, re: RegExp) => assert(checkTemplate(t).some(p => re.test(p.message)), JSON.stringify(checkTemplate(t)));
@@ -134,4 +135,8 @@ test("One odd round marks nobody, a new condition needs no scale map, and a scal
   const kit = pairs(), people = ["a", "b", "c", "d", "e"], rounds = people.flatMap(p => Array.from({ length: 10 }, (_, r) => seen(kit, p, r + 1, ["x", { pitch: "4" }], ["y", { pitch: r ? "4" : "1" }]))); same(betweenObservers(kit, rounds).questions[0]!.often, false);
   const before = choir([{ id: "a" }, { id: "b" }]), after = choir([{ id: "a" }, { id: "b", askWhen: { question: "a", answer: { gte: 2 } } }], { version: "2.0.0" }); same(changeBetween({ kit: before, answers: { a: "2", b: "1" } }, { kit: after, answers: { a: "2", b: "4" } }).map(c => [c.how, c.change]), [["same", 0], ["same", 3]]);
   const empty = choir([{ id: "a" }, { id: "b", scale: "none", type: "choice" }], { scales: [four, { id: "none", options: [] }] }); same(simulate(empty, "good").responses!.length, 3);
+});
+test("An owner may change what comes first, and an urgent answer still counts as urgent", () => {
+  const kit = pairs(), order = orderOf(kit)!; assert.equal(urgentTier(kit), 1); const moved = pairs({ rules: [...kit.rules!, { id: "first", kind: "tier", scope: "item", explain: "x", ties: order.ties, tiers: [order.tiers[2]!, order.tiers[0]!, order.tiers[1]!, order.tiers[3]!, order.tiers[4]!].map((t, i) => ({ ...t, tier: i + 1 })) }] }); same(checkTemplate(moved), []); assert.equal(urgentTier(moved), 2);
+  const c = event({ pitch: "1", tempo: "4" }, { pitch: "2", tempo: "1" }); same([compare(kit, c).lead!.id, compare(moved, c).lead!.id], ["pitch", "tempo"]);
 });

@@ -6,7 +6,7 @@
 - PACT compares the two
 - they discuss the differences, agree a next step, and check it at the next observation
 
-**Status.** Example and starting point. The engine that runs it is not built yet. It is planned for Phases 2 to 4. The template follows the shared format `pact-template/0.3` (`docs/v3/MODULARITY.md`).
+**Status.** Example and starting point. It runs in PACT: on Home, press "See it with made-up answers". The coaching plan comes in Phase 4. The template follows the shared format `pact-template/0.3` (`docs/v3/MODULARITY.md`).
 
 **It is one example, not a mode.** Nothing here is built into the engine. Another client can copy this, rename the roles, and use it for any two-perspective review: a coach and a player, an auditor and a site lead, a mentor and a new hire.
 
@@ -27,7 +27,7 @@
 
 The agent copies the folder to a new name in `kits/`, then changes only the copy.
 
-**For a demo.** Load `demo-data.json` with the template. That needs Phase 3 or later. Until then, walk through `expected-results.md`.
+**For a demo.** Load `demo-data.json` with the template. On Home, press "See it with made-up answers". You can also walk through `expected-results.md`.
 
 **By hand (GitHub).** Copy the folder, rename `id` in `template.json`, set `version` to `0.1.0`, and edit.
 

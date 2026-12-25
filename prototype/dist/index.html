@@ -337,6 +337,10 @@ function ruleOf                        (kit          , kind   , test            
 }
 const orderOf = window.PACT.orderOf = (kit          )               => ruleOf(kit, "tier") || (kit.comparison ? defaultOrder(kit.comparison.direction.minus) : null);
 
+// The first level about a very important question. Whatever an owner puts on top of the list, this is what "needs a review right away" means.
+const aboutCritical = (w                           )          => w.item?.critical === true || [...(w.all || []), ...(w.any || [])].some(aboutCritical);
+const urgentTier = window.PACT.urgentTier = (kit          )                => { const t = orderOf(kit)?.tiers.filter(x => aboutCritical(x.when)).sort((a, b) => a.tier - b.tier)[0]; return t?.tier ?? null; };
+
 window.PACT.pointsOf = pointsOf;
 function pointsOf(kit          , item      , value        )                {
   const option = scaleOf(kit, item)?.options.find(o => o.value === value);

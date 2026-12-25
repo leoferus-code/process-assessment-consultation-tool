@@ -27,5 +27,13 @@ jobs:
         run: npm run check:types
       - name: Engine and example tests
         run: npm test
+      # The test robot uses the Chrome that is already on the machine.
+      - name: Keep the robot's pictures when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: app/pictures
+          if-no-files-found: ignore
       - name: Prototype self-test
         run: npm run prototype

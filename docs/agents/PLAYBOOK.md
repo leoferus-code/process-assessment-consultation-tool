@@ -2,7 +2,7 @@
 
 This is the agent-side match to `docs/human/SETUP-GUIDE.md`. Follow it with Claude Code, Codex, Antigravity, or any agent that reads `AGENTS.md`. Read `AGENTS.md` and `PLAN.md` first. Those rules come before anything in this playbook.
 
-**Status:** planning. The v3 plan is written, and the engine is not built yet. Phase numbers follow `docs/v3/ROADMAP.md`: the prototype is Phase 1, and the engine is Phase 2. Steps that need the engine say "(Phase 2+)." Until then, you can run the preflight check, explain the plan, and show the saved examples in `kits/` from their `expected-results.md`.
+**Status:** Phase 3 is built: the screens, the forms and the results. AI inside PACT and the action plan are Phase 4. Client sites are Phase 5. Phase numbers follow `docs/v3/ROADMAP.md`. To look around, run `npm run demo`. Use made-up answers only: an outside security review comes before any real ones.
 
 ---
 
@@ -92,25 +92,11 @@ If it works there, the site is fine. Clear only that local cache entry, and only
 
 ---
 
-## 5. Building a kit with the person (Phase 3+)
+## 5. Building a kit with the person
 
-**Start from a saved example when one fits.** See `kits/README.md`. Copy the example to a new folder, and change only the copy. Never edit a saved example to fit one client.
+Follow [KIT-BUILDER.md](KIT-BUILDER.md). It is the whole procedure: nine short rounds, a recommended answer to every question, and three stops for approval. In Claude Code it is also the skill `kit-builder`.
 
-Follow the Kit Builder interview in `PLAN.md`:
-1. Topic and purpose
-2. Organization
-3. Process map
-4. Sections and weights
-5. Questions
-6. Scoring and rules
-7. Wording check
-8. Preview with made-up organizations
-9. Publish
-
-- Read the person's documents before you ask anything.
-- Validate with the kit validator. Simulate Green, Yellow and Red sample organizations.
-- Get approval at the questions, scoring and publish steps.
-- Record every change in the kit's change log, and say whether old results stay valid.
+The person can also do it alone, in PACT itself: Home, then "Start from scratch". Both make the same file.
 
 ---
 

@@ -8,6 +8,10 @@ export function ruleOf<K extends Rule["kind"]>(kit: Template, kind: K, test: (ru
 }
 export const orderOf = (kit: Template): Order | null => ruleOf(kit, "tier") || (kit.comparison ? defaultOrder(kit.comparison.direction.minus) : null);
 
+// The first level about a very important question. Whatever an owner puts on top of the list, this is what "needs a review right away" means.
+const aboutCritical = (w: import("./types.ts").When): boolean => w.item?.critical === true || [...(w.all || []), ...(w.any || [])].some(aboutCritical);
+export const urgentTier = (kit: Template): number | null => { const t = orderOf(kit)?.tiers.filter(x => aboutCritical(x.when)).sort((a, b) => a.tier - b.tier)[0]; return t?.tier ?? null; };
+
 export function pointsOf(kit: Template, item: Item, value: Answer): number | null {
   const option = scaleOf(kit, item)?.options.find(o => o.value === value);
   return option && option.points !== undefined && !option.missing ? option.points : null;
