@@ -8,7 +8,7 @@ import { dice } from "../../engine/tests/anything.ts";
 import { Shapes } from "../../engine/src/index.ts";
 import { sqliteDatabase } from "../src/database-sqlite.ts";
 import { action } from "../src/part.ts";
-import type { Base } from "../src/part.ts";
+import type { Base, PartOpened, PartServer, Round } from "../src/part.ts";
 import { allParts } from "../src/parts.ts";
 import { baseWorks, broken, FAULTS, HURRY, judge, lookAround, PATIENCE, site, twice, whose, world } from "./breaking.ts";
 import type { Seen, World } from "./breaking.ts";
@@ -39,6 +39,16 @@ test("It catches a real one too: a part that lets everybody in and shows what pe
   const files = { about: allParts.about, server: { ...allParts.server, "two-sides": async () => ({ default: { open: ({ db }: Base) => ({ actions: { "comparison.read": action({ who: "x", input: Shapes.group({ "collection!": Shapes.words }), check: async (_, i) => ({ project: w.project, i }), run: () => db.all("SELECT * FROM answers") }) } }) } }) } };
   assert(judge(sound, await lookAround(await site(db, w, files), some("other", "chief")), ["two-sides"], from).filter(x => x.startsWith("A leak")).length >= 2);
 });
+test("It catches leaks that nobody told it to look for", whenHere("two-sides", "scores", "totals", "requests"), async () => {
+  const change = (id: string, f: (o: Required<PartOpened>, b: Base) => void) => ({ about: allParts.about, server: { ...allParts.server, [id]: async () => { const s = (await allParts.server[id]!()).default as PartServer; return { default: { ...s, open: async (b: Base) => { const was = await s.open(b), o = { ...was, actions: { ...was.actions }, gives: { ...was.gives }, doors: [] }; f(o, b); return o; } } }; } } });
+  const run = (name: string, f: (b: Base, c: Round) => unknown) => (o: Required<PartOpened>, b: Base) => { o.actions[name] = { ...o.actions[name]!, run: async ({ c }) => f(b, c) }; };
+  const leaks: [string, string, ReturnType<typeof change>][] = [
+    ["every single answer of an open round", "scores", change("scores", run("teams.read", async (b, c) => (await b.records.asResponses([c.id])).responses.map(r => r.answers)))],
+    ["the other side's rating, too early", "two-sides", change("two-sides", run("comparison.read", async (b, c) => (await b.records.asCollection(c.id)).collection.submissions!.map(s => s.answers)))],
+    ["a request for help, too early", "requests", change("requests", (o, b) => { o.actions["request.list"] = { ...o.actions["request.list"]!, run: async () => (await b.db.all<{ details: string }>("SELECT details FROM requests")).map(r => JSON.parse(r.details)) }; })],
+    ["more on somebody's form", "totals", change("totals", o => { o.gives["form.read"] = () => ({ peek: 1 }); })]];
+  for (const [what, id, files] of leaks) assert(judge(sound, await lookAround(await site(db, w, files), w), [id], from).some(x => x.startsWith("Something new shows")), what);
+});
 test("With only the base: from the first question to the answers, and nobody sees more", async () => {
   const ask = await site(db, w, { about: {}, server: {} }); none(await baseWorks(ask, w.people.owner!, "Base only"), "The base"); none(judge(sound, await lookAround(ask, w), ids, from), "Looking around");
   // With two sides, the base alone never shows one side's answers, not even to the owner.
@@ -57,17 +67,18 @@ describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) te
   }
 }); });
 test("A part that is here twice: the first one goes on, and the copy is left out", async () => {
-  for (const id of ids) for (const renamed of [false, true]) {
-    const ask = await site(db, w, twice(allParts, id, renamed)), now = await lookAround(ask, some("climber", "chief", "owner")), what = `${id}, ${renamed ? "with a new id and the old names" : "exactly the same"}`; none(judge(sound, now, [], from), what);
-    const list = (await ask("project.read", { project: w.project }, w.people.owner)).body.broken; if (!renamed || [...from.of.values()].includes(id)) assert.deepEqual(list.map((x: { id: string }) => x.id), [`${id}-2`], what);
+  for (const id of ids) for (const [as, renamed] of [[`${id}-2`, false], [`${id}-2`, true], [`a-${id}`, true]] as const) {
+    const ask = await site(db, w, twice(allParts, id, as, renamed)), now = await lookAround(ask, some("climber", "chief", "owner")), what = `${id} as ${as}, ${renamed ? "with a new id and the old names" : "exactly the same"}`; none(judge(sound, now, [], from), what);
+    const list = (await ask("project.read", { project: w.project }, w.people.owner)).body.broken; if (!renamed || [...from.of.values()].includes(id)) assert.deepEqual(list.map((x: { id: string }) => x.id), [as], what);
   }
 });
 // What each part keeps, damaged. On a copy of the database, because some of it can't be changed.
 const DAMAGE: Record<string, string[]> = {
   "themes": ["UPDATE themes SET said = '{not json', quote = 99"], "totals": ["INSERT OR REPLACE INTO snapshots (project, taken, body) SELECT id, 'x', '[[{' FROM projects"], "requests": ["UPDATE requests SET details = '['", "DELETE FROM history WHERE about IN (SELECT id FROM requests)"],
   "coaching": ["DROP TRIGGER notes_no_update", "UPDATE notes SET body = 'x'"], "reports": ["DROP TRIGGER reports_no_update", "UPDATE reports SET body = '{', versions = '9'"],
+  "ai": ["UPDATE ai_copy SET hosts = '[', most = 0"],
 };
-for (const [id, sql] of Object.entries(DAMAGE).filter(([id]) => ids.includes(id))) test(`"${id}", with damaged data`, async () => {
+for (const [id, sql] of Object.entries(DAMAGE).filter(([id]) => ids.includes(id) && (id !== "coaching" || has("two-sides")))) test(`"${id}", with damaged data`, async () => {
   const file = join(folder, `${id}.db`); db.raw.exec(`VACUUM INTO '${file.replaceAll("\\", "/")}'`); const other = sqliteDatabase(file);
   try { for (const s of sql) other.raw.exec(s); const ask = await site(other, w, allParts), now = await lookAround(ask, w); assert(judge(sound, now, [], from).length > 0, "Nothing was damaged, so nothing is tested"); // A comparison shows the requests as well. Without the damaged ones, it still works.
     const near = id === "requests" ? ["two-sides"] : []; none(judge(sound, now, [id, ...near], from), id); for (const [k, r] of sound) if (near.includes(from.of.get(k.split(" ")[1]!) ?? "")) assert.equal(now.get(k)!.status, r.status, k); none(await baseWorks(ask, w.people.owner!, `Damaged ${id}`), id);

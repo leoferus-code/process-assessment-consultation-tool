@@ -8,7 +8,7 @@ Status: contract for Phase 4 (decision D49). `MODULARITY.md` keeps topics out of
 Accounts, sign-in, projects, templates and versions, the project builder, rounds, links, forms, answers without scores, who may see what, privacy, backups, the log, and the loader for the parts. Also `engine/src`: pure calculations that any part may call.
 
 ## What a part is
-A folder. Only the first file is required. The folder's name is the part's id: small letters, numbers and single dashes.
+A folder. Only the first file is required. The folder's name is the part's id: it starts with a letter, and has only small letters, numbers and single dashes.
 
 ```
 parts/<id>/
@@ -30,7 +30,7 @@ parts/<id>/
 3. Run `npm run parts`. The part is there.
 4. Write its tests in `parts/<id>/tests/`, and run `npm run check`.
 
-- **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working.
+- **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working, whatever the copy is called. The lists keep the parts in the order they came, so a new one is always last. A name that starts with the id of a part belongs to that part.
 - **Take a part out:** delete the folder and run `npm run parts`. To see first what that does, run `node tools/without.mjs <id>`: it runs every check on a copy without the part. What it saved stays in the database. Backups, erasing and moving a person still include it.
 - **Switch a part off in one project:** the owner does that under Build, on the page Parts.
 
@@ -60,6 +60,13 @@ export default {
 - **Every table has a column `project TEXT NOT NULL`.** So the base can back it up, restore it, erase it, and move a person's lines, even while the part is broken or gone. For something about the whole copy, `project` is an empty text. Those lines are never in a backup.
 - `people`: columns that hold a person's id. When a person gets a new account, those are changed.
 - `leaveOut`: columns or whole tables (`["*"]`) that open something or are secret. They never go into a backup. Such a column must be allowed to stay empty.
+- **What a table may not have,** because it could stop a backup, an erase or a move for everybody:
+  - a column that isn't TEXT, INTEGER or REAL, such as a picture, or one the database works out by itself. No `WITHOUT ROWID`
+  - a pointer (`REFERENCES`) to another table of the base than `projects`, to itself, or to a table that comes later in `own`
+  - a trigger or an index on a table that isn't its own
+  - a trigger that stops deleting without letting an erase through
+- All new steps, the list and these rules are saved together. If one rule isn't kept, nothing is saved, what the base knew about the part before still counts, and the console says which rule it was.
+- PACT adds a rule of its own to every table: a line can't be saved for a project that is gone.
 - For a table that only grows, use `onlyGrows(table, columns)`. Leave the `people` columns out of it.
 - A backup that holds lines of a part this copy doesn't have says so. Nothing is brought back until the owner chooses to go on without them.
 
@@ -69,6 +76,7 @@ export default {
 - `copy: true`: about the whole copy instead of one project. Then `check` asks for `base.keeperOnly`, or something as strict.
 - `evenOff: true`: still answers after the owner switched the part off, for reading what was saved before.
 - `limit`: seconds it may take, up to 90. Without it, 20.
+- Work that is stopped for taking too long may still finish. The log then says so. It can't write into a project that was erased in the meantime.
 - The base sees to the shape of the input, the time limit, the log line and the errors.
 
 **Gives:** `{ "<name>": input => answer }`, what other parts may ask for through the base.
@@ -77,7 +85,10 @@ export default {
 - `method`: GET, POST, DELETE or OPTIONS. `path`: `/<id>`, `/<id>/...` or `/.well-known/...`. A `*` at the end stands for the rest.
 - **A door checks by itself who is asking,** with a key, or with `await base.whoIs(request)`. It must never change something only because a browser is signed in, because another site can send that browser there.
 - A door can't sign anybody in. Cookies in its answer are taken out. Without its own headers, the answer is never kept and can't run anything.
-- The whole answer is sent at once, so it can't stay open to send more later.
+- The whole answer is read first and sent at once, inside the time limit, up to 25 MB. So it can't stay open to send more later.
+- `set-cookie`, `clear-site-data` and `service-worker-allowed` are taken out.
+
+**What a part is handed is its own copy, and can't be changed:** the project file, the round, the person, the request, and what `base` gives. The same goes for the screens. To change something, make a copy first (`structuredClone`), and save it with `base.records`.
 
 **What `base` offers** is written out, with comments, in `server/src/part.ts`: the database and records, who may do what, plain refusals, names, the smallest group, time and keys, `seal` and `unseal` for secrets, and `ask`.
 
@@ -101,13 +112,13 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 
 ## How parts talk
 - **Never by importing each other.** Only from `engine/src`, `server/src/part.ts` and `app/src/part.tsx`.
-- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. Every answer becomes plain data on the way, and may take half as long as an action. With `project` or `collection` in the input, a part that is off there isn't asked.
+- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. Every answer becomes plain data on the way, and may take 3 seconds. Ask for more with `base.ask(name, input, { seconds })`. All parts are asked at the same moment. One that didn't answer in time isn't asked for that again for a minute. With `project` or `collection` in the input, a part that is off there isn't asked.
 - **Screens:** `<Slot name="<place>" about={...} />` shows what every working part put there, and nothing when there is none.
 
 - A page may also ask for another part's action by its name. It must still work when the answer is no.
 
 **What the parts give each other on the server today**
-- `form.read`: more for a person's own form page. Input: `{ round, form }`. Answer: `{ may?: { ... }, ... }`
+- `form.read`: more for a person's own form page. Input: `{ project, round, form }`. Answer: `{ may?: { <what>: true or false }, ... }`. It can't replace anything the base says there, and has 1.5 seconds
 - `report.<kind>`: what a saved report holds. Input: `{ project, round }`
 
 **Places on the screens**
@@ -129,12 +140,21 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 - **An action or door fails, or takes longer than its limit:** only that request fails (503), with "This part isn't working right now. Everything else is fine."
 - **A page, card or slot fails while drawing, or never finishes:** only that piece shows the same sentence.
 - **A part closes, never opens.** When a part is broken, unknown or switched off, `partOn` is false. Who may see what, the smallest group and release are always decided by the base.
+- **A mistake outside any request,** such as a forgotten `await` or a timer: on a client's own server, PACT writes it to the console, names the part on the page about this PACT, and goes on. A fault of the base itself still stops the program there, so it is seen. Cloudflare writes such a mistake to its log and goes on by itself.
 - **What went wrong** goes to the console for the person who runs the copy, and one line without details goes to the project's log, at most once an hour.
 
 ## The break test
 Every part is broken in seven ways: missing, failing at the start, failing on use, never answering, answering nonsense, with damaged data, and present twice. Then several at once. Each time the base's own tests still pass, the other parts still answer, and nobody sees more than before.
 
-The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. A new part is in it by itself. If a part saves something, add how to damage it under `DAMAGE`. If it has new actions for looking at something, add them to `reads`.
+The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer, for every person, with the answer of a sound PACT. Anything new in it is a leak, also when nobody thought of it.
+
+**What a new part needs in the tests**
+1. Nothing, to be broken: every part in the list takes part by itself.
+2. Its own tests, in `parts/<id>/tests/`. They say who may use each action, tried by every kind of person.
+3. Its actions in the test "Every action, tried by everyone" in `server/tests/door.ts`, unless its own tests do that for all of them.
+4. Under `reads` in `server/tests/breaking.ts`: its actions that show something. Without this, nobody checks if they leak when another part breaks.
+5. Under `DAMAGE` in `server/tests/break-parts.test.ts`: how to damage what it saves.
+6. If tests outside its folder use it: a line in `server/tests/needs.ts`, so they are skipped when the part is taken out.
 
 `server/tests/example/diary` is an example part that uses everything in this contract.
 
@@ -144,5 +164,5 @@ Tests outside a part that use it are skipped when its folder is gone (`server/te
 
 ## An honest limit
 - All parts run in one program. A part stuck in an endless calculation can hold up a client's own server.
-- A part that is stopped for taking too long may still finish its work later. So an action that changes something does it in one `db.batch`, at the end.
+- A part that is stopped for taking too long may still finish its work later. So an action that changes something does it in one `db.batch`, at the end. The person was told that it failed, so trying again must do no harm.
 - A part is trusted code: it can reach the whole database. The contract keeps mistakes apart. It doesn't keep out somebody who means harm.

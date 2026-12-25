@@ -13,6 +13,8 @@ test("The tool finds a new part, a copy and a missing one, and says when a list 
   try {
     assert((await run(folder)).ok); assert.match(read("list.server.ts"), /SERVERS = \{\n\};/); cpSync(here("example/diary"), join(folder, "diary"), { recursive: true }); assert.match((await run("check", folder)).said, /lists are old/); assert.equal((await run("check", folder)).ok, false);
     assert((await run(folder)).ok); assert((await run("check", folder)).ok); assert.match(read("list.about.ts"), /"diary": \(\) => import\("\.\/diary\/about\.ts"\)/); cpSync(join(folder, "diary"), join(folder, "diary-2"), { recursive: true }); rmSync(join(folder, "diary-2", "app.tsx")); await run(folder); assert(read("list.server.ts").includes("diary-2") && !read("list.app.ts").includes("diary-2"));
+    // A copy comes after the original in the list, also when its name comes first in the alphabet. So the original keeps its names.
+    cpSync(join(folder, "diary"), join(folder, "a-diary"), { recursive: true }); await run(folder); assert.deepEqual([...read("list.about.ts").matchAll(/^  "(.+?)"/gm)].map(m => m[1]), ["diary", "diary-2", "a-diary"]); rmSync(join(folder, "a-diary"), { recursive: true });
     rmSync(join(folder, "diary"), { recursive: true }); await run(folder); assert(!read("list.about.ts").includes('"diary"')); assert.deepEqual(readdirSync(folder).sort(), ["diary-2", "list.about.ts", "list.app.ts", "list.server.ts"]);
     cpSync(join(folder, "diary-2"), join(folder, "Bad Name"), { recursive: true }); assert.match((await run(folder)).said, /small letters/);
   } finally { rmSync(folder, { recursive: true, force: true }); }
