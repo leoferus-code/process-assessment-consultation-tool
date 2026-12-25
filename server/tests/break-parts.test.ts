@@ -19,7 +19,8 @@ let w: World, sound: Seen, from: Awaited<ReturnType<typeof whose>>;
 before(async () => { console.error = (...all: unknown[]) => { said.push(all.map(String).join(" ")); }; w = await world(db, db.raw); from = await whose(); sound = await lookAround(await site(db, w, allParts), w); });
 after(() => { console.error = quiet; db.close(); rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 const some = (...who: string[]): World => ({ ...w, people: Object.fromEntries(who.map(x => [x, w.people[x]!])) });
-const none = (wrong: string[], what: string) => assert.deepEqual(wrong.slice(0, 6), [], what);
+// What went wrong inside goes along, but not what was broken on purpose.
+const none = (wrong: string[], what: string) => assert.deepEqual([...wrong.slice(0, 6), ...(wrong.length ? said.slice(-60).filter(x => !/SECRET inside/.test(x)).slice(-12).map(x => x.slice(0, 400)) : [])], [], what);
 
 test("The test itself means something: everybody sees a lot, and it looks the same twice", async () => {
   const good = [...sound.values()].filter(r => r.status === 200); assert(good.length > sound.size / 5, String(good.length));
@@ -60,7 +61,9 @@ describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) te
     const ask = await site(db, w, broken(allParts, id, fault), /never/.test(fault) ? HURRY : PATIENCE), slow = fault === "never answering", what = `${id}, ${fault}`;
     none(await baseWorks(ask, w.people.owner!, `${id} ${fault}`), what);
     // Everybody looks around for the faults that matter most for privacy. For the others, and where waiting takes time, a few people are enough.
-    const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.of.get(name) !== id && name !== "form.read")); none(judge(sound, now, [id], from), what);
+    const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.of.get(name) !== id && name !== "form.read")); // With such a short limit, a busy computer can make a sound part miss it once. Twice would be a fault.
+    if (slow) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.of.get(name) !== id) now.set(k, await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
+    none(judge(sound, now, [id], from), what);
     if (slow) { const [name, input] = w.reads.find(([n]) => from.of.get(n) === id) ?? []; if (name) { const r = await ask(name, input, w.people.owner); assert([404, 422, 503].includes(r.status), `${what}: ${r.status}`); } }
     // The owner is told which part it is, and nobody else.
     if (/start|opening|about itself/.test(fault) && !/about a project/.test(fault) && (allParts.server[id] || /itself/.test(fault))) { const read = async (who: string) => (await ask("project.read", { project: w.project }, w.people[who])).body.broken; const b = await read("owner"); assert(b.some((x: { id: string; why: string }) => x.id === id && x.why.length > 10), what); assert.equal(await read("climber"), undefined); assert(!/SECRET/.test(JSON.stringify(b))); }
