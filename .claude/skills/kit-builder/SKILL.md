@@ -23,6 +23,12 @@ This is a procedure for any coding agent. Claude Code finds the same text as a s
 - Say which answers are facts from the owner, and which are your guesses. Mark guesses in `note` or in a source with the status `to-check`.
 - Leave out what the owner doesn't need. No scores, sides or roles unless they help the decision.
 
+## Small groups, before you promise anything
+- A role with one person names that person. Suggest joining small roles into one.
+- The person whose form is official leaves their group. Three managers then make a group of two.
+- With 2 or 3 people in a group, about half of the answers stay hidden, and often its total too. Say so before the owner chooses the roles.
+- In a small group, a follow-up question hides its section's score more often. Leave out its `section` if the score matters more.
+
 ## The nine rounds
 1. **Topic and purpose.** What do you want to find out? Which decision will it help you make? Who will read the results?
 2. **People.** Who answers? With names, by role, or with no names? Is it one group, several roles, or two sides who look at the same thing? Who may see what? How many people must answer before a group shows?
@@ -41,6 +47,7 @@ This is a procedure for any coding agent. Claude Code finds the same text as a s
 - A person's form is never official unless their role gives a name.
 - A small group is never shown. The smallest number is 2, and more is better for sensitive subjects.
 - Made-up answers are always marked as made up.
+- If the owner wants something changed that a rule or a decision fixes, say which one, and what could be done instead. Don't quietly do it.
 - Don't write anything into the engine for one subject. If the file can't say something, tell the owner, and stop.
 
 ## Handing it over

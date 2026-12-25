@@ -44,10 +44,10 @@ export function describe(when: When): string {
     switch (key) {
       case "all": return (value as When[]).map(describe).join(", ");
       case "any": return (value as When[]).map(describe).join(", or ");
-      case "item": return Object.keys(value as object).map(k => `${k} item`).join(", ");
+      case "item": return Object.keys(value as object).map(k => (k === "critical" ? "a very important question" : k === "mustHave" ? "a must-have" : `${k} question`)).join(", ");
       case "anyPerspective": return `at least one side answered ${answer((value as { answer: Test }).answer)}`;
       case "allPerspectives": return `every side answered ${answer((value as { answer: Test }).answer)}`;
-      case "gap": return `a gap of ${answer(value as Test)}`;
+      case "gap": return `the two ratings are ${answer(value as Test)} points apart`;
       default: return key;
     }
   }).join(", ");

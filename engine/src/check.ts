@@ -97,6 +97,7 @@ function checkMeaning(t: Template): Problem[] {
   // Questions that depend on an earlier answer
   const place = (id: string) => { const n = items.findIndex(i => i.id === id); return [items[n]?.order ?? n, n] as const; }, before = (a: string, b: string) => { const x = place(a), y = place(b); return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]); };
   let complex = 0;
+  const strange = (a: Ask): boolean => Object.keys(a.answer || {}).some(k => !["eq", "not", "in", "gte", "lte", "gt", "lt"].includes(k)) || [...(a.all || []), ...(a.any || [])].some(strange) || (items.some(x => x.askWhen && x.askWhen !== a && Object.keys(x.askWhen.answer || {}).some(k => !["eq", "not", "in", "gte", "lte", "gt", "lt"].includes(k))));
   for (const i of items) if (i.askWhen) {
     const at = `items > ${i.id} > askWhen`, who = `Question ${i.id}`, start = out.length;
     const look = (a: Ask): void => {
@@ -109,7 +110,8 @@ function checkMeaning(t: Template): Problem[] {
       for (const x of [...(a.all || []), ...(a.any || [])]) look(x);
     };
     look(i.askWhen);
-    if (out.length > start) continue;
+    // A misspelled test is named already. Trying it out would only stop the check.
+    if (out.length > start || strange(i.askWhen)) continue;
     if (waitsFor(t, i.id).includes(i.id)) say(at, `${who} waits for itself, through ${asksAbout(i.askWhen).join(" and ")}. So nobody could ever see it.`);
     else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (complex < 20 && canBeReached(t, i.id) !== true) { complex++; say(at, canBeReached(t, i.id) === false ? `Nobody could ever see question ${i.id}. No set of answers opens it.` : `Question ${i.id} waits for so many things at once that PACT can't check it. Make the condition simpler.`); } }
   }

@@ -2,8 +2,9 @@
 import { questionsNow } from "./asking.ts";
 import { groupMinimum } from "./privacy.ts";
 import { latestOf } from "./scores.ts";
-import { leadIsHidden } from "./teams.ts";
-import { scaleOf } from "./template.ts";
+import { canScore } from "./scores.ts";
+import { leadIsHidden, teamColumns } from "./teams.ts";
+import { levelRule, scaleOf } from "./template.ts";
 import type { Column } from "./teams.ts";
 import type { Answer, Item, Response, Template } from "./types.ts";
 
@@ -12,6 +13,8 @@ export interface AnswerFacts { count: number; hidden: number; columns: { names: 
 
 // Groups by role, where the project has them. A group that is too small joins another one, and if there is nobody to join, it is only counted.
 function groupsOf(kit: Template, responses: Response[]): { columns: Column[]; hidden: number } {
+  // A project with scores has team reports. The groups must be exactly the same there and here, or one could be subtracted from the other.
+  if (levelRule(kit)) { const { columns, hidden } = teamColumns(kit, responses); return { columns: columns.filter(c => !c.official), hidden }; }
   const floor = groupMinimum(kit), now = latestOf(responses), reports = (kit.reports || []).filter(r => r.type === "team-report");
   const roles = reports.length ? reports.map(r => ({ id: r.id, name: r.column, has: (x: Response) => r.roles.includes(x.role) })) : (kit.organization?.roles || []).map(r => ({ id: r.id, name: r.label, has: (x: Response) => x.role === r.id }));
   if (!roles.length) return now.length >= floor ? { columns: [{ ids: ["all"], names: [], people: now }], hidden: 0 } : { columns: [], hidden: now.length };
@@ -33,10 +36,13 @@ function counted(kit: Template, item: Item, said: unknown[]): Counted1 {
 export function answerFacts(kit: Template, responses: Response[]): AnswerFacts {
   const floor = groupMinimum(kit), { columns, hidden } = groupsOf(kit, responses);
   // Everyone in a group that isn't at least twice the smallest size gave the same answer. Showing it would give away each person's (decision D35).
-  const shows = (c: Column, item: Item, said: unknown[]) => said.length >= floor && !(said.length < 2 * floor && said.every(v => JSON.stringify(v) === JSON.stringify(said[0]))) && !leadIsHidden(kit, c, item);
+  // With several choices, one that everybody ticked says as much.
+  const alike = (said: unknown[]) => (said.some(Array.isArray) ? (said[0] as Answer[]).some(v => said.every(s => (s as Answer[]).includes(v))) : said.every(v => v === said[0]));
+  const shows = (c: Column, item: Item, said: unknown[]) => said.length >= floor && !(said.length < 2 * floor && alike(said)) && !leadIsHidden(kit, c, item);
   return {
     count: columns.reduce((n, c) => n + c.people.length, 0), hidden, columns: columns.map(c => ({ names: c.names, count: c.people.length })),
-    items: (kit.items || []).filter(i => i.type !== "text").map(item => {
+    // What has points is in the team reports already.
+    items: (kit.items || []).filter(i => i.type !== "text" && !(levelRule(kit) && canScore(kit, i))).map(item => {
       const each = columns.map(c => { const said = saidIn(kit, c, item); return shows(c, item, said) ? said : null; }), all = each.filter(s => s !== null).flat();
       return { id: item.id, columns: each.map(s => (s ? counted(kit, item, s) : null)), everyone: all.length ? counted(kit, item, all) : null };
     }),

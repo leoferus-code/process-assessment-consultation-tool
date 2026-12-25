@@ -1,5 +1,5 @@
 // Changing a project, one plain step at a time. Every function gives back a new template and touches only what was asked.
-import { groupMinimum, orderOf, scaleOf, whatChanged } from "../../engine/src/index.ts";
+import { describe, groupMinimum, orderOf, scaleOf, whatChanged } from "../../engine/src/index.ts";
 import type { Item, Option, Rule, Scale, Section, Template } from "../../engine/src/index.ts";
 
 export const slug = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32).replace(/-$/, "");
@@ -83,7 +83,8 @@ export const changeQuestion = (t: Template, id: string, change: (i: Item) => Ite
 export function setKind(t: Template, id: string, kind: Kind, scale?: string): Template {
   let next = t, use = scale ?? (t.items || []).find(i => i.id === id)?.scale;
   if (kind === "scale" || kind === "many") { if (!use || !(t.scales || []).some(s => s.id === use)) { const ready = kind === "many" ? null : (t.scales || [])[0]?.id ?? "one-to-four"; [next, use] = ready ? (ready in READY ? useScale(t, ready) : [t, ready]) : newScale(t); } }
-  return tidyConditions(changeQuestion(next, id, i => ({ ...without(i, "unit", "min", "max", "scale", "anchors"), type: kind === "scale" ? "rating" : kind, ...(kind === "scale" || kind === "many" ? { scale: use! } : {}) })));
+  const was = (t.items || []).find(i => i.id === id)?.scale, done = (x: Template): Template => (was && was !== use && was.startsWith("choices") && !(x.items || []).some(i => i.scale === was) ? { ...x, scales: (x.scales || []).filter(s => s.id !== was) } : x); // a list of choices nobody uses any more only gets in the way
+  return done(tidyConditions(changeQuestion(next, id, i => ({ ...without(i, "unit", "min", "max", "scale", "anchors"), type: kind === "scale" ? "rating" : kind, ...(kind === "scale" || kind === "many" ? { scale: use! } : {}) }))));
 }
 export function removeQuestion(t: Template, id: string): Template {
   return tidyConditions({ ...t, items: numbered(inOrder(t).filter(i => i.id !== id)), ...(t.measures ? { measures: t.measures.map(m => (m.items ? { ...m, items: m.items.filter(x => x !== id) } : m)) } : {}) });
@@ -122,10 +123,10 @@ export const setHoldsBack = (t: Template, on: boolean): Template => ({ ...t, rul
 // The order of what to talk about first. PACT's own order counts until an owner moves something (decision D22).
 export const orderNow = (t: Template) => [...(orderOf(t)?.tiers ?? [])].sort((a, b) => a.tier - b.tier);
 export function moveTier(t: Template, from: number, to: number, labels: string[]): Template {
-  const order = orderOf(t), list = orderNow(t).map((x, i) => ({ ...x, label: x.label ?? labels[i] ?? "" })), [one] = list.splice(from, 1), old = (t.rules || []).find(r => r.kind === "tier");
+  const order = orderOf(t), list = orderNow(t).map((x, i) => ({ ...x, label: x.label ?? (t.rules?.some(r => r.kind === "tier") ? describe(x.when) : labels[i] ?? describe(x.when)) })), [one] = list.splice(from, 1), old = (t.rules || []).find(r => r.kind === "tier");
   if (!order || !one) return t;
-  list.splice(to, 0, one); const tiers = list.map((x, i) => ({ ...x, tier: i + 1 }));
-  return { ...t, rules: old ? (t.rules || []).map(r => (r === old ? { ...old, tiers } as Rule : r)) : [...(t.rules || []), { id: "what-comes-first", kind: "tier", scope: "item", explain: "The order of what to talk about first. Every page uses it.", tiers, ties: order.ties } as Rule] };
+  list.splice(to, 0, one); const tiers = list.map((x, i) => ({ ...x, tier: i + 1 })), explain = `What to talk about first, in this order: ${tiers.map((x, i) => `${i + 1}. ${x.label || describe(x.when)}`).join("; ")}.`;
+  return { ...t, rules: old ? (t.rules || []).map(r => (r === old ? { ...old, explain, tiers } as Rule : r)) : [...(t.rules || []), { id: "what-comes-first", kind: "tier", scope: "item", explain, tiers, ties: order.ties } as Rule] };
 }
 export const noteFrom = (t: Template): string[] => { const r = (t.rules || []).find(x => x.kind === "require" && x.id === "notes"); return r?.kind === "require" ? r.cases.flatMap(c => c.when.answer.in ?? (c.when.answer.eq !== undefined ? [c.when.answer.eq] : [])).map(String) : []; };
 export const setNoteFrom = (t: Template, values: (string | number)[]): Template => ({ ...t, rules: [...keepRules(t, r => r.kind === "require" && r.id === "notes"), ...(values.length ? [{ id: "notes", kind: "require" as const, explain: "These answers need a short note, so the other person understands them.", cases: [{ when: { answer: { in: values } }, then: { need: "a short reason" } }] }] : [])] });
@@ -147,6 +148,20 @@ export function together(base: unknown, mine: unknown, theirs: unknown, at: stri
   if (at.at(-1) !== "order") clashes.push({ at: at.join(" > "), mine, theirs });
   return { value: theirs, clashes };
 }
+// Two people who each add something at the same moment can get the same id for different things. Mine then gets another one, with everything that points to it.
+export function apart(base: Template | null, mine: Template, theirs: Template): Template {
+  let out = mine;
+  for (const list of ["items", "scales", "sections"] as const) for (const one of (out[list] ?? []) as { id: string }[]) {
+    const other = ((theirs[list] ?? []) as { id: string }[]).find(x => x.id === one.id); if (!other || ((base?.[list] ?? []) as { id: string }[]).some(x => x.id === one.id) || text(other) === text(one)) continue;
+    const id = freshId(`${one.id}-b`, [...((out[list] ?? []) as { id: string }[]), ...((theirs[list] ?? []) as { id: string }[])].map(x => x.id)), to = (v: string | undefined) => (v === one.id ? id : v), waits = (a: any): any => a && { ...a, ...(a.question ? { question: to(a.question) } : {}), ...(a.all ? { all: a.all.map(waits) } : {}), ...(a.any ? { any: a.any.map(waits) } : {}) };
+    out = { ...out, [list]: ((out[list] ?? []) as { id: string }[]).map(x => (x.id === one.id ? { ...x, id } : x)) } as Template;
+    if (list === "items") out = { ...out, items: (out.items ?? []).map(i => (i.askWhen ? { ...i, askWhen: waits(i.askWhen) } : i)), ...(out.measures ? { measures: out.measures.map(m => (m.items ? { ...m, items: m.items.map(x => to(x)!) } : m)) } : {}) };
+    else out = { ...out, items: (out.items ?? []).map(i => (list === "scales" ? (i.scale === one.id ? { ...i, scale: id } : i) : i.section === one.id ? { ...i, section: id } : i)), ...(list === "sections" && out.content ? { content: out.content.map(x => (x.section === one.id ? { ...x, section: id } : x)) } : {}) };
+  }
+  return out;
+}
+// The version number moves on when somebody publishes. That is never something two people disagree about.
+export function mergeTemplates(base: Template | null, mine: Template, theirs: Template): { value: Template; clashes: Clash[] } { const own = apart(base, mine, theirs), { value, clashes } = together(base ?? {}, { ...own, version: theirs.version }, theirs), t = value as Template; return { value: t.items ? { ...t, items: inOrder(t).map((i, n) => (i.order === undefined ? i : { ...i, order: n + 1 })) } : t, clashes }; }
 export function put(t: Template, at: string, value: unknown): Template {
   const go = (v: unknown, [k, ...rest]: string[]): unknown => { if (k === undefined) return value; if (Array.isArray(v)) return v.some(x => x.id === k) ? v.map(x => (x.id === k ? go(x, rest) : x)).filter(x => x !== undefined) : rest.length ? v : [...v, value]; const o = { ...(v as object) } as Record<string, unknown>, next = go(o[k], rest); if (next === undefined) delete o[k]; else o[k] = next; return o; };
   return go(t, at.split(" > ")) as Template;

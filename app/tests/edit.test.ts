@@ -5,7 +5,7 @@ import { canSimulate, checkSample, checkTemplate, simulate, whatChanged } from "
 import type { Template } from "../../engine/src/index.ts";
 import * as E from "../src/edit.ts";
 import { apply, suggest } from "../src/survey.ts";
-import { fromRows, fromText, readTable } from "../src/upload.ts";
+import { fromRows, fromText, readQuestions, readTable } from "../src/upload.ts";
 import { suggested } from "../src/layouts.ts";
 
 const same = (a: unknown, b: unknown, m?: string) => assert.deepEqual(a, b, m), sound = (t: Template, why = "") => same(checkTemplate(t), [], why);
@@ -40,6 +40,18 @@ test("Two people's changes come together, and what they both changed is shown", 
   const { value, clashes } = E.together(base, mine, theirs), t = value as Template; same([clashes, t.items!.map(i => i.text), t.identity], [[], ["A, mine?", "B, theirs?", "C, mine?"], { name: "Theirs" }]);
   const both = E.together(base, mine, E.changeQuestion(base, "Q1", i => ({ ...i, text: "A, theirs?" }))); same(both.clashes, [{ at: "items > Q1 > text", mine: "A, mine?", theirs: "A, theirs?" }]); assert.equal(E.put(both.value as Template, "items > Q1 > text", "A, mine?").items![0]!.text, "A, mine?");
   same((E.together(base, E.removeQuestion(base, "Q1"), theirs).value as Template).items!.map(i => i.id), ["Q2"], "What one person removed stays removed");
+});
+test("Two people who add a question at the same moment both keep theirs, with what depends on it", () => {
+  const base = E.setKind(E.addQuestions(E.blankProject("X", ""), [{ text: "A?" }]), "Q1", "scale"), [withScale, id] = E.newScale(E.addQuestions(base, [{ text: "Mine?" }, { text: "Mine too?" }])), mine = E.changeQuestion(E.setKind(withScale, "Q2", "scale", id), "Q3", i => ({ ...i, askWhen: { question: "Q2", answer: { eq: "a" } } })), [their, id2] = E.newScale(E.addQuestions(base, [{ text: "Theirs?" }])), theirs = E.setScale(E.setKind(their, "Q2", "scale", id2), id2, [{ value: "z", label: "Z" }]);
+  const { value: t, clashes } = E.mergeTemplates(base, mine, { ...theirs, version: "0.3.0" }); same([clashes, t.version, t.items!.map(i => i.text).sort()], [[], "0.3.0", ["A?", "Mine too?", "Mine?", "Theirs?"]]); sound(t); const own = t.items!.find(i => i.text === "Mine?")!; assert.equal(t.items!.find(i => i.text === "Mine too?")!.askWhen!.question, own.id); assert.equal(t.scales!.find(s => s.id === own.scale)!.options[0]!.value, "a");
+});
+const zip = (files: Record<string, string>) => { // a plain, unpacked zip package
+  const e = new TextEncoder(), parts: Uint8Array[] = [], dir: Uint8Array[] = []; let at = 0; for (const [name, text] of Object.entries(files)) { const n = e.encode(name), d = e.encode(text), h = new DataView(new ArrayBuffer(30)), c = new DataView(new ArrayBuffer(46)); h.setUint32(0, 0x04034b50, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, n.length, true); c.setUint32(0, 0x02014b50, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, n.length, true); c.setUint32(42, at, true); parts.push(new Uint8Array(h.buffer), n, d); dir.push(new Uint8Array(c.buffer), n); at += 30 + n.length + d.length; }
+  const size = dir.reduce((n, x) => n + x.length, 0), end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(10, Object.keys(files).length, true); end.setUint32(12, size, true); end.setUint32(16, at, true); return new Uint8Array(Buffer.concat([...parts, ...dir, new Uint8Array(end.buffer)])); };
+test("Word and Excel files: read, also without cell addresses, and a broken one can't stop the page", async () => {
+  const word = await readQuestions("a.docx", zip({ "word/document.xml": "<w:body><w:p><w:pPr/><w:r><w:t>1. How was </w:t><w:t>it?</w:t></w:r></w:p><w:p/><w:p><w:t>Was it warm?</w:t></w:p></w:body>" })); assert(!("problem" in word)); same(word.list.map(l => l.text), ["How was it?", "Was it warm?"]);
+  for (const ref of [true, false]) { const x = await readQuestions("a.xlsx", zip({ "xl/sharedStrings.xml": "<sst><si><t>Question</t></si><si><t>Was it warm?</t></si></sst>", "xl/worksheets/sheet1.xml": `<sheetData><row><c${ref ? ' r="A1"' : ""} t="s"><v>0</v></c></row><row><c${ref ? ' r="A2"' : ""} t="s"><v>1</v></c></row></sheetData>` })); assert(!("problem" in x)); same(x.list.map(l => l.text), ["Was it warm?"]); }
+  const start = Date.now(); for (const bad of ["<w:p ".repeat(400000), "<w:p>".repeat(400000), "<w:p><w:t>".repeat(200000)]) await readQuestions("b.docx", zip({ "word/document.xml": bad })); assert(Date.now() - start < 1500, `${Date.now() - start} ms`); assert("problem" in (await readQuestions("c.docx", new Uint8Array([1, 2, 3]))));
 });
 test("Version numbers: new meaning moves the middle one, and nothing ever reuses a number", () => {
   const a = { ...E.addQuestions(E.blankProject("X", ""), [{ text: "A?" }]), version: "1.2.0" }, words = E.changeQuestion(a, "Q1", i => ({ ...i, text: "A, clearer?" })); same([E.nextVersion(a, words, ["1.2.0", "1.4.1"]), E.nextVersion(a, E.addQuestions(a, [{ text: "B?" }]), ["1.2.0"])], [{ version: "1.4.2", meaning: false }, { version: "1.3.0", meaning: true }]); assert(whatChanged(a, words).length);

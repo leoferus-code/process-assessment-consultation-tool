@@ -48,7 +48,7 @@ test("The project's own minimum also guards team facts", () => {
 });
 
 test("An unknown condition stops with an error", () => assert.throws(() => holds({ sometimes: true } as When, { item: garden.items![0]!, answers: {}, gap: null }), /Unknown condition/));
-test("A condition can be read aloud", () => assert.equal(describe({ all: [{ item: { critical: true } }, { anyPerspective: { answer: { eq: 1 } } }] }), "critical item, at least one side answered 1"));
+test("A condition can be read aloud", () => assert.equal(describe({ all: [{ item: { critical: true } }, { anyPerspective: { answer: { eq: 1 } } }] }), "a very important question, at least one side answered 1"));
 test("A template that does not compare is not compared", () => assert.throws(() => compare(garden, { id: "x" }), /does not compare/));
 test("A count that is not a count is refused", () => assert.throws(() => sampleChange("most", "8 of 10"), /not a count/));
 

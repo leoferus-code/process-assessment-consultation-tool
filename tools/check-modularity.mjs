@@ -11,7 +11,7 @@ const KITS = join(ROOT, "kits");
 const META = ["schema", "id", "version", "status", "note"];
 const SECTIONS = [
   "identity", "terms", "organization", "privacy", "stages", "scales", "sections", "items",
-  "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "actions",
+  "forms", "collection", "measures", "rules", "comparison", "briefs", "reports", "sources", "layouts", "scaleMaps", "actions",
   "content", "modules",
 ];
 const ALLOWED = new Set([...META, ...SECTIONS]);

@@ -2,6 +2,27 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 25, 2026: step 6, the Kit Builder, and the first half of step 7
+
+**Built, step 6**
+- The Kit Builder: `docs/agents/KIT-BUILDER.md`, and the same text as a skill in `.claude/skills/kit-builder/`. A test fails if they differ.
+- `npm run validate kits/<name>`: first what is wrong, then remarks about the wording.
+- The wholesale parts example has 30 questions, from a nine-round interview. An agent played the owner. No real person approved it. The record is in `kits/wholesale-parts/INTERVIEW.md`.
+- The owner can change what comes first on the list, in the wizard under Analysis.
+
+**The newcomer test, by agents.** Three agents who knew nothing about PACT got only the screens (`tools/newcomer.mjs`). Each had to explain why someone is first on the list, change that rule, and build and publish a project of their own.
+- **All three finished all three tasks alone.** A swimming school (38 actions), an animal shelter with two sides (30), and a bakery with scores and two roles (about 45).
+- What confused two or more of them is fixed: "What changed" showed the old order after a change, it used computer words, it didn't say when a change starts to count, "gap" and "points apart" meant the same, the choices of a ready-made list didn't show, and a new link pushed the last one off the screen.
+- **What this doesn't prove:** agents are not people. The test with a real person is in the Phase 5 pilot.
+
+**A separate reviewer attacked steps 4 and 5** and found 11 problems, 6 of them serious. All are fixed, each with a test in `server/tests/links.ts`, `app/tests/build.test.ts` or `app/tests/edit.test.ts`. The worst: the new page with counts grouped people differently from the team reports, so subtracting one from the other gave one person's answer.
+
+**Known limits**
+- In small groups many totals stay hidden. In the wholesale example, that made its owner join four small roles into one.
+- A brief counts "not sure" as an answer.
+
+**Next:** the final review, then the gate.
+
 ## December 25, 2026: steps 4 and 5, build and explore
 
 **Built, step 4**

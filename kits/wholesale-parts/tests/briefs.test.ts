@@ -1,4 +1,4 @@
-// The parts of expected-results.md that the engine calculates.
+// The first part of expected-results.md, as far as the engine calculates it. The made-up operations are in operations.test.ts.
 import assert from "node:assert/strict";
 import { changeCard, decideSuggestion, runBrief, sampleChange } from "../../../engine/src/index.ts";
 import type { Figures, Rule } from "../../../engine/src/index.ts";
@@ -14,7 +14,7 @@ const figures = (returns: number | null, checks: string[] = []): Figures => ({
 const areas = (returns: number | null) => { const [r] = runBrief(weakest!, figures(returns)); assert(r?.kind === "areas"); return r.areas.map(a => [a.id, a.status]); };
 const groups = (checks: string[]) => { const [r] = runBrief(disagreement!, figures(null, checks)); assert(r?.kind === "groups"); return [r.gap, r.status, r.unchecked.length]; };
 
-cover(bullets(read(at("expected-results.md"))), {
+cover(bullets(read(at("expected-results.md")).split("\n## ")[0]!), {
   "Brief A": () => assert.deepEqual([demo.areas.find((a: { id: string }) => a.id === "returns").validResponses, 6, 10].map(n => areas(n)), ["count-missing", "too-few", "flagged"].map(s => [["ordering", "clear"], ["delivery", "clear"], ["returns", s]])),
   "Brief B": () => assert.deepEqual([groups(["group-sizes", "question-overlap"]), groups(["group-sizes", "question-overlap", "scoring"])], [[25, "check-first", 1], [25, "flagged", 0]]),
   "Both briefs run side by side": () => { const f = figures(10), before = structuredClone(f); runBrief(weakest!, f); runBrief(disagreement!, f); assert.deepEqual(f, before); },

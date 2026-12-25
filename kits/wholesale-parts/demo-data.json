@@ -1,10 +1,216 @@
 {
   "schema": "pact-sample/0.1",
-  "note": "Fictional dashboard figures from the v2 plan, the v2 visuals and the dashboard reference image. They are aggregate figures, not individual submissions. Phase 1 builds submissions that reproduce them.",
+  "note": "Everything here is made up. No real operation, person or result. \"figures\" holds fictional dashboard totals from the v2 plan, the v2 visuals and the dashboard reference image. They are totals, not single forms. \"collections\" holds single forms from three made-up operations, and has nothing to do with those totals. 'person' marks one made-up person.",
   "template": {
     "id": "wholesale-parts",
-    "version": "0.3.0"
+    "version": "1.0.0"
   },
+  "collections": [
+    {
+      "id": "maple",
+      "label": "Maple operation (made up)",
+      "subject": "Maple operation (made up)",
+      "round": 1,
+      "responses": [
+        {
+          "role": "parts-director",
+          "date": "2026-09-10",
+          "person": "maple-parts-director-1",
+          "answers": { "G1": "2", "G2": "2", "G3": "3", "C1": "3", "C2": "3", "C3": "3", "O1": "3", "O2": "3", "O3": "2", "O4": "3", "S1": "2", "S2": "3", "S3": "2", "S4": "2", "D1": "3", "D2": "2", "D3": "1", "D4": "3", "R1": "1", "R2": "1", "R3": "1", "R4": "1", "R5": "1", "R5a": "check", "R6": "0", "R7": "0", "R8": "1" }
+        },
+        {
+          "role": "wholesale-manager",
+          "date": "2026-09-11",
+          "person": "maple-wholesale-manager-1",
+          "answers": { "G1": "2", "G2": "1", "G3": "3", "C1": "3", "C2": "3", "C3": "2", "O1": "2", "O2": "2", "O3": "x", "O4": "3", "S1": "2", "S2": "3", "S3": "3", "S4": "2", "D1": "2", "D2": "1", "D2a": "road", "D3": "3", "D4": "3", "R1": "1", "R2": "0", "R3": "1", "R4": "1", "R5": "0", "R5a": "entry", "R6": "1", "R7": "0", "R8": "1" }
+        },
+        {
+          "role": "general-manager",
+          "date": "2026-09-12",
+          "person": "maple-general-manager-1",
+          "answers": { "G1": "2", "G2": "2", "G3": "3", "C1": "3", "C2": "3", "C3": "2", "O1": "2", "O2": "2", "O3": "n", "O4": "3", "S1": "2", "S2": "2", "S3": "2", "S4": "2", "D1": "2", "D2": "1", "D2a": "part", "D3": "2", "D4": "2", "R1": "0", "R2": "0", "R3": "0", "R4": "1", "R5": "1", "R5a": "check", "R6": "2", "R7": "1", "R8": "1" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-13",
+          "person": "maple-wholesale-staff-1",
+          "answers": { "G1": "1", "G2": "2", "G3": "2", "C1": "2", "C2": "2", "C3": "2", "O1": "2", "O2": "3", "O3": "n", "O4": "2", "S1": "1", "S2": "2", "S3": "2", "S4": "n", "D1": "2", "D2": "2", "D3": "2", "D4": "n", "R1": "0", "R2": "1", "R3": "1", "R4": "0", "R5": "1", "R5a": "paper", "R6": "1", "R7": "n", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-14",
+          "person": "maple-wholesale-staff-2",
+          "answers": { "G1": "x", "G2": "2", "G3": "2", "C1": "2", "C2": "3", "C3": "n", "O1": "3", "O2": "2", "O3": "n", "O4": "2", "S1": "3", "S2": "2", "S3": "2", "S4": "n", "D1": "3", "D2": "2", "D3": "2", "D4": "2", "R1": "0", "R2": "0", "R3": "1", "R4": "0", "R5": "1", "R5a": "check", "R6": "0", "R7": "1", "R8": "1", "X1": "Give one person the job of checking returned parts." }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-15",
+          "person": "maple-wholesale-staff-3",
+          "answers": { "G1": "3", "G2": "1", "G3": "3", "C1": "n", "C2": "2", "C3": "n", "O1": "2", "O2": "2", "O3": "3", "O4": "n", "S1": "3", "S2": "3", "S3": "2", "S4": "3", "D1": "3", "D2": "2", "D3": "3", "D4": "x", "R1": "0", "R2": "1", "R3": "x", "R4": "2", "R5": "0", "R5a": "check", "R6": "1", "R7": "2", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-16",
+          "person": "maple-wholesale-staff-4",
+          "answers": { "G1": "1", "G2": "2", "G3": "2", "C1": "3", "C2": "3", "C3": "2", "O1": "2", "O2": "2", "O3": "n", "O4": "2", "S1": "3", "S2": "3", "S3": "3", "S4": "n", "D1": "2", "D2": "2", "D3": "3", "D4": "1", "R1": "1", "R2": "1", "R3": "1", "R4": "1", "R5": "0", "R5a": "check", "R6": "1", "R7": "0", "R8": "0" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-17",
+          "person": "maple-wholesale-staff-5",
+          "answers": { "G1": "1", "G2": "1", "G3": "3", "C1": "n", "C2": "2", "C3": "n", "O1": "2", "O2": "3", "O3": "2", "O4": "2", "S1": "2", "S2": "2", "S3": "2", "S4": "2", "D1": "3", "D2": "3", "D3": "2", "D4": "2", "R1": "1", "R2": "0", "R3": "1", "R4": "1", "R5": "1", "R5a": "check", "R6": "1", "R7": "n", "R8": "n", "X1": "A return slip, so nobody has to remember why the part came back." }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-10",
+          "person": "maple-wholesale-staff-6",
+          "answers": { "G1": "2", "G2": "x", "G3": "1", "C1": "n", "C2": "3", "C3": "2", "O1": "2", "O2": "3", "O3": "3", "O4": "3", "S1": "2", "S2": "2", "S3": "3", "S4": "2", "D1": "3", "D2": "2", "D3": "2", "D4": "x", "R1": "1", "R2": "1", "R3": "1", "R4": "0", "R5": "1", "R5a": "check", "R6": "1", "R7": "n", "R8": "n", "X2": "Shops call about credits more than about anything else." }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-09-11",
+          "person": "maple-wholesale-staff-7",
+          "answers": { "G1": "2", "G2": "1", "G3": "1", "C1": "2", "C2": "3", "C3": "3", "O1": "2", "O2": "2", "O3": "3", "O4": "3", "S1": "n", "S2": "2", "S3": "2", "S4": "2", "D1": "2", "D2": "3", "D3": "2", "D4": "n", "R1": "1", "R2": "1", "R3": "0", "R4": "1", "R5": "1", "R5a": "check", "R6": "1", "R7": "n", "R8": "n" }
+        }
+      ]
+    },
+    {
+      "id": "cedar",
+      "label": "Cedar operation (made up)",
+      "subject": "Cedar operation (made up)",
+      "round": 1,
+      "responses": [
+        {
+          "role": "parts-director",
+          "date": "2026-10-10",
+          "person": "cedar-parts-director-1",
+          "answers": { "G1": "3", "G2": "3", "G3": "2", "C1": "3", "C2": "2", "C3": "3", "O1": "2", "O2": "2", "O3": "3", "O4": "3", "S1": "3", "S2": "3", "S3": "3", "S4": "2", "D1": "2", "D2": "3", "D3": "3", "D4": "3", "R1": "2", "R2": "2", "R3": "2", "R4": "2", "R5": "3", "R6": "2", "R7": "3", "R8": "3" }
+        },
+        {
+          "role": "wholesale-manager",
+          "date": "2026-10-11",
+          "person": "cedar-wholesale-manager-1",
+          "answers": { "G1": "2", "G2": "3", "G3": "2", "C1": "2", "C2": "2", "C3": "3", "O1": "3", "O2": "3", "O3": "2", "O4": "2", "S1": "3", "S2": "2", "S3": "2", "S4": "2", "D1": "2", "D2": "3", "D3": "3", "D4": "x", "R1": "3", "R2": "2", "R3": "2", "R4": "2", "R5": "2", "R6": "2", "R7": "3", "R8": "2" }
+        },
+        {
+          "role": "general-manager",
+          "date": "2026-10-12",
+          "person": "cedar-general-manager-1",
+          "answers": { "G1": "3", "G2": "3", "G3": "2", "C1": "2", "C2": "3", "C3": "3", "O1": "3", "O2": "3", "O3": "2", "O4": "x", "S1": "3", "S2": "3", "S3": "2", "S4": "3", "D1": "2", "D2": "3", "D3": "2", "D4": "3", "R1": "2", "R2": "3", "R3": "3", "R4": "2", "R5": "3", "R6": "3", "R7": "3", "R8": "2" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-13",
+          "person": "cedar-wholesale-staff-1",
+          "answers": { "G1": "2", "G2": "1", "G3": "2", "C1": "n", "C2": "1", "C3": "2", "O1": "1", "O2": "2", "O3": "2", "O4": "2", "S1": "1", "S2": "2", "S3": "2", "S4": "x", "D1": "1", "D2": "2", "D3": "2", "D4": "2", "R1": "1", "R2": "2", "R3": "1", "R4": "1", "R5": "2", "R6": "1", "R7": "1", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-14",
+          "person": "cedar-wholesale-staff-2",
+          "answers": { "G1": "1", "G2": "1", "G3": "1", "C1": "x", "C2": "2", "C3": "x", "O1": "2", "O2": "2", "O3": "1", "O4": "2", "S1": "2", "S2": "1", "S3": "2", "S4": "2", "D1": "1", "D2": "x", "D3": "2", "D4": "n", "R1": "1", "R2": "2", "R3": "2", "R4": "2", "R5": "1", "R5a": "entry", "R6": "1", "R7": "1", "R8": "1" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-15",
+          "person": "cedar-wholesale-staff-3",
+          "answers": { "G1": "1", "G2": "2", "G3": "2", "C1": "2", "C2": "2", "C3": "2", "O1": "2", "O2": "1", "O3": "2", "O4": "n", "S1": "n", "S2": "1", "S3": "1", "S4": "2", "D1": "1", "D2": "2", "D3": "2", "D4": "2", "R1": "1", "R2": "1", "R3": "2", "R4": "2", "R5": "2", "R6": "1", "R7": "1", "R8": "2", "X2": "The rules sound clear in the meeting. During a busy day it is different." }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-16",
+          "person": "cedar-wholesale-staff-4",
+          "answers": { "G1": "1", "G2": "1", "G3": "1", "C1": "2", "C2": "2", "C3": "n", "O1": "n", "O2": "1", "O3": "1", "O4": "1", "S1": "x", "S2": "1", "S3": "2", "S4": "2", "D1": "1", "D2": "2", "D3": "1", "D4": "2", "R1": "1", "R2": "1", "R3": "1", "R4": "1", "R5": "1", "R5a": "paper", "R6": "x", "R7": "1", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-17",
+          "person": "cedar-wholesale-staff-5",
+          "answers": { "G1": "2", "G2": "1", "G3": "1", "C1": "n", "C2": "1", "C3": "n", "O1": "2", "O2": "1", "O3": "1", "O4": "1", "S1": "1", "S2": "1", "S3": "1", "S4": "2", "D1": "1", "D2": "1", "D2a": "part", "D3": "1", "D4": "1", "R1": "2", "R2": "2", "R3": "1", "R4": "2", "R5": "1", "R5a": "entry", "R6": "1", "R7": "2", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-10",
+          "person": "cedar-wholesale-staff-6",
+          "answers": { "G1": "1", "G2": "1", "G3": "1", "C1": "x", "C2": "x", "C3": "n", "O1": "x", "O2": "1", "O3": "n", "O4": "n", "S1": "2", "S2": "1", "S3": "2", "S4": "2", "D1": "2", "D2": "2", "D3": "1", "D4": "1", "R1": "1", "R2": "1", "R3": "1", "R4": "2", "R5": "2", "R6": "2", "R7": "2", "R8": "1" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-11",
+          "person": "cedar-wholesale-staff-7",
+          "answers": { "G1": "2", "G2": "2", "G3": "1", "C1": "1", "C2": "1", "C3": "2", "O1": "2", "O2": "2", "O3": "n", "O4": "2", "S1": "1", "S2": "1", "S3": "1", "S4": "n", "D1": "2", "D2": "2", "D3": "1", "D4": "n", "R1": "2", "R2": "2", "R3": "2", "R4": "1", "R5": "2", "R6": "2", "R7": "n", "R8": "n", "X1": "Tell us which parts can't come back before we pick them up." }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-12",
+          "person": "cedar-wholesale-staff-8",
+          "answers": { "G1": "1", "G2": "1", "G3": "2", "C1": "n", "C2": "1", "C3": "2", "O1": "2", "O2": "1", "O3": "n", "O4": "n", "S1": "1", "S2": "1", "S3": "1", "S4": "n", "D1": "x", "D2": "2", "D3": "1", "D4": "n", "R1": "1", "R2": "2", "R3": "1", "R4": "2", "R5": "1", "R5a": "entry", "R6": "2", "R7": "1", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-10-13",
+          "person": "cedar-wholesale-staff-9",
+          "answers": { "G1": "1", "G2": "2", "G3": "1", "C1": "2", "C2": "2", "C3": "n", "O1": "n", "O2": "2", "O3": "1", "O4": "n", "S1": "1", "S2": "2", "S3": "1", "S4": "1", "D1": "2", "D2": "2", "D3": "1", "D4": "1", "R1": "1", "R2": "1", "R3": "2", "R4": "1", "R5": "1", "R5a": "check", "R6": "2", "R7": "2", "R8": "n" }
+        }
+      ]
+    },
+    {
+      "id": "birch",
+      "label": "Birch operation (made up)",
+      "subject": "Birch operation (made up)",
+      "round": 1,
+      "responses": [
+        {
+          "role": "parts-director",
+          "date": "2026-11-10",
+          "person": "birch-parts-director-1",
+          "answers": { "G1": "3", "G2": "3", "G3": "2", "C1": "3", "C2": "3", "C3": "3", "O1": "3", "O2": "3", "O3": "2", "O4": "3", "S1": "3", "S2": "2", "S3": "x", "S4": "2", "D1": "3", "D2": "2", "D3": "3", "D4": "2", "R1": "3", "R2": "2", "R3": "3", "R4": "3", "R5": "2", "R6": "2", "R7": "2", "R8": "3" }
+        },
+        {
+          "role": "wholesale-manager",
+          "date": "2026-11-11",
+          "person": "birch-wholesale-manager-1",
+          "answers": { "G1": "3", "G2": "2", "G3": "3", "C1": "2", "C2": "2", "C3": "3", "O1": "2", "O2": "2", "O3": "3", "O4": "2", "S1": "3", "S2": "3", "S3": "2", "S4": "3", "D1": "3", "D2": "3", "D3": "3", "D4": "3", "R1": "2", "R2": "2", "R3": "3", "R4": "3", "R5": "3", "R6": "3", "R7": "3", "R8": "2" }
+        },
+        {
+          "role": "general-manager",
+          "date": "2026-11-12",
+          "person": "birch-general-manager-1",
+          "answers": { "G1": "3", "G2": "3", "G3": "2", "C1": "3", "C2": "3", "C3": "3", "O1": "2", "O2": "3", "O3": "n", "O4": "3", "S1": "x", "S2": "3", "S3": "3", "S4": "3", "D1": "3", "D2": "3", "D3": "3", "D4": "3", "R1": "3", "R2": "2", "R3": "2", "R4": "2", "R5": "2", "R6": "3", "R7": "3", "R8": "3" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-11-13",
+          "person": "birch-wholesale-staff-1",
+          "answers": { "G1": "3", "G2": "2", "G3": "3", "C1": "3", "C2": "2", "C3": "n", "O1": "3", "O2": "2", "O3": "n", "O4": "n", "S1": "3", "S2": "2", "S3": "3", "S4": "3", "D1": "3", "D2": "3", "D3": "3", "D4": "3", "R1": "2", "R2": "3", "R3": "3", "R4": "3", "R5": "3", "R6": "3", "R7": "2", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-11-14",
+          "person": "birch-wholesale-staff-2",
+          "answers": { "G1": "2", "G2": "3", "G3": "3", "C1": "n", "C2": "3", "C3": "3", "O1": "2", "O2": "3", "O3": "3", "O4": "n", "S1": "x", "S2": "2", "S3": "2", "S4": "3", "D1": "3", "D2": "3", "D3": "2", "D4": "n", "R1": "3", "R2": "3", "R3": "2", "R4": "2", "R5": "2", "R6": "3", "R7": "2", "R8": "n" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-11-15",
+          "person": "birch-wholesale-staff-3",
+          "answers": { "G1": "3", "G2": "3", "G3": "2", "C1": "3", "C2": "2", "C3": "x", "O1": "2", "O2": "3", "O3": "3", "O4": "3", "S1": "3", "S2": "3", "S3": "2", "S4": "n", "D1": "2", "D2": "3", "D3": "2", "D4": "3", "R1": "3", "R2": "3", "R3": "2", "R4": "2", "R5": "3", "R6": "3", "R7": "3", "R8": "2" }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-11-16",
+          "person": "birch-wholesale-staff-4",
+          "answers": { "G1": "2", "G2": "3", "G3": "3", "C1": "2", "C2": "x", "C3": "n", "O1": "2", "O2": "2", "O3": "n", "O4": "2", "S1": "3", "S2": "x", "S3": "2", "S4": "3", "D1": "2", "D2": "2", "D3": "2", "D4": "n", "R1": "3", "R2": "3", "R3": "2", "R4": "2", "R5": "2", "R6": "2", "R7": "3", "R8": "3", "X2": "It works well since we started the weekly credit list." }
+        },
+        {
+          "role": "wholesale-staff",
+          "date": "2026-11-17",
+          "person": "birch-wholesale-staff-5",
+          "answers": { "G1": "2", "G2": "2", "G3": "2", "C1": "n", "C2": "2", "C3": "n", "O1": "x", "O2": "2", "O3": "n", "O4": "2", "S1": "3", "S2": "2", "S3": "3", "S4": "3", "D1": "3", "D2": "3", "D3": "3", "D4": "3", "R1": "3", "R2": "x", "R3": "2", "R4": "2", "R5": "3", "R6": "3", "R7": "2", "R8": "n" }
+        }
+      ]
+    }
+  ],
   "figures": {
     "overall": 72,
     "participation": {

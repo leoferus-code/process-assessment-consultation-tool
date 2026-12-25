@@ -59,12 +59,24 @@ async function unpack(bytes: Uint8Array, wanted: RegExp): Promise<Record<string,
   }
   return out;
 }
+// Every <tag>…</tag> in a row, reading the text once from front to back. A broken file can't make it look twice.
+function blocks(xml: string, tag: string): { head: string; inside: string }[] {
+  const out: { head: string; inside: string }[] = []; let at = 0;
+  for (;;) {
+    const from = xml.indexOf(`<${tag}`, at); if (from < 0) return out;
+    if (!/[\s>/]/.test(xml[from + tag.length + 1] ?? "")) { at = from + tag.length + 1; continue; }
+    const end = xml.indexOf(">", from); if (end < 0) return out;
+    if (xml[end - 1] === "/") { out.push({ head: xml.slice(from, end), inside: "" }); at = end + 1; continue; }
+    const close = xml.indexOf(`</${tag}>`, end); if (close < 0) return out;
+    out.push({ head: xml.slice(from, end), inside: xml.slice(end + 1, close) }); at = close + tag.length + 3;
+  }
+}
 const words = (xml: string) => [...xml.matchAll(/<(?:w:)?t(?:\s[^>]*)?>([^<]*)<\/(?:w:)?t>|<w:(?:tab|br)\b[^>]*\/>/g)].map(m => (m[1] === undefined ? " " : plain(m[1]))).join("");
 async function excelRows(bytes: Uint8Array): Promise<string[][]> {
-  const all = await unpack(bytes, /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/), shared = [...(all["xl/sharedStrings.xml"] || "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => words(m[1]!)), number = (s: string) => Number(s.match(/\d+/)![0]), sheets = Object.keys(all).filter(n => /sheet\d/.test(n)).sort((a, b) => number(a) - number(b)), column = (ref: string) => [...ref.replace(/\d/g, "")].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  const all = await unpack(bytes, /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/), shared = blocks(all["xl/sharedStrings.xml"] || "", "si").map(b => words(b.inside)), number = (s: string) => Number(s.match(/\d+/)![0]), sheets = Object.keys(all).filter(n => /sheet\d/.test(n)).sort((a, b) => number(a) - number(b)), column = (ref: string) => [...ref.replace(/\d/g, "")].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
   if (!sheets.length) throw new Error("not an Excel file");
   for (const s of sheets) {
-    const rows = [...all[s]!.matchAll(/<row[ >][\s\S]*?<\/row>/g)].map(r => { const cells: string[] = []; for (const c of r[0].matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) { const value = (c[3] || "").match(/<v>([^<]*)<\/v>/)?.[1]; cells[Math.min(column(c[1]!), 200)] = (/t="s"/.test(c[2]!) ? shared[Number(value)] : /t="inlineStr"/.test(c[2]!) ? words(c[3] || "") : plain(value || ""))?.trim() || ""; } return Array.from(cells, x => x || ""); }).filter(r => r.some(Boolean));
+    const rows = blocks(all[s]!, "row").map(r => { const cells: string[] = []; blocks(r.inside, "c").forEach((c, n) => { const ref = c.head.match(/ r="([A-Z]+)\d+"/)?.[1], value = c.inside.match(/<v>([^<]*)<\/v>/)?.[1]; cells[Math.min(ref ? column(ref) : n, 200)] = (/ t="s"/.test(c.head) ? shared[Number(value)] : / t="inlineStr"/.test(c.head) ? words(c.inside) : plain(value || ""))?.trim() || ""; }); return Array.from(cells, x => x || ""); }).filter(r => r.some(Boolean));
     if (rows.length) return rows;
   }
   return [];
@@ -76,7 +88,7 @@ export async function readQuestions(name: string, bytes: Uint8Array, already: st
   if (!ACCEPTS.split(",").includes(`.${end}`)) return { problem: B.kind };
   try {
     let found: Lines = { list: [], more: 0 };
-    if (end === "docx") { const doc = (await unpack(bytes, /^word\/document\.xml$/))["word/document.xml"]; if (!doc) throw new Error("not a Word file"); found = fromText([...doc.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)].map(m => words(m[0]).trim()).join("\n"), already); }
+    if (end === "docx") { const doc = (await unpack(bytes, /^word\/document\.xml$/))["word/document.xml"]; if (!doc) throw new Error("not a Word file"); found = fromText(blocks(doc, "w:p").map(b => words(b.inside).trim()).join("\n"), already); }
     else if (end === "txt" || end === "md") found = fromText(decode(bytes), already);
     else { const rows = end === "xlsx" ? await excelRows(bytes) : readTable(decode(bytes)); if (rows.length) found = fromRows(rows, already); }
     return found.list.length ? found : { problem: B.empty };

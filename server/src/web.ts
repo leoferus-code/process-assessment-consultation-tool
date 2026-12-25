@@ -37,6 +37,7 @@ export function openDoor({ connectors, address, setupKey, tools = webTools, page
       const me = (await connectors.identity?.whoIs(request.headers)) ?? null;
       return answer(await pact.do(url.pathname.slice("/api/".length).replaceAll("/", "."), me, input));
     } catch (e) {
+      if (e instanceof RangeError) return answer({ error: "This has settings inside settings, too deep to read." }, 422);
       if (e instanceof Refused) return answer({ error: e.message, problems: e.problems }, 422);
       if (e instanceof NotSignedIn) return answer({ error: e.message }, 401);
       if (e instanceof NeedsTwoSteps) return answer({ error: e.message, twoStep: true }, 403);

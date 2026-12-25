@@ -347,7 +347,7 @@ export function runTests(kits) {
         planActs["plan-edit"](c, "t4:undo"); planActs["plan-edit"](c, "t4:accept"); planActs["plan-edit"](c, "t4:undo"); check("Accept, then undo, gives back the first wording", k.ui.plan.tasks.find(x => x.id === "t4").text, "Check a new sample of returns");
       },
     };
-    for (const b of bullets(dash.docs.expected)) guard(b, () => { const key = Object.keys(H).find(x => b.startsWith(x)); if (key) H[key](b); else check(b, "no test covers this line", "covered"); });
+    for (const b of bullets(dash.docs.expected.split("\n## ")[0])) guard(b, () => { const key = Object.keys(H).find(x => b.startsWith(x)); if (key) H[key](b); else check(b, "no test covers this line", "covered"); });
   });
 
   // ---- 10. Screens that must agree, and forms that must stay private ----

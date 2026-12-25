@@ -5,7 +5,7 @@ import { checkTemplate } from "../../../engine/src/index.ts";
 import type { Problem, Template } from "../../../engine/src/index.ts";
 import { ask, troubleOf } from "../api.ts";
 import type { Trouble } from "../api.ts";
-import { together } from "../edit.ts";
+import { mergeTemplates } from "../edit.ts";
 import type { Clash } from "../edit.ts";
 import { W } from "../words.ts";
 
@@ -14,18 +14,18 @@ interface Read { template: Template; base: string; revision: number; published: 
 
 export function useDraft(project: string): { draft: Draft | null; trouble: Trouble | null } {
   const [state, setState] = useState<{ t: Template; published: Template; base: string } | null>(null), [saving, setSaving] = useState<Draft["saving"]>(""), [clashes, setClashes] = useState<Clash[]>([]), [joined, setJoined] = useState(false), [trouble, setTrouble] = useState<Trouble | null>(null);
-  const live = useRef({ t: null as Template | null, seen: null as Template | null, revision: 0, dirty: false, timer: 0, busy: null as Promise<void> | null });
-  const load = useCallback(async () => { try { const d = await ask<Read>("draft.read", { project }); Object.assign(live.current, { t: d.template, seen: d.template, revision: d.revision, dirty: false }); setState({ t: d.template, published: d.published, base: d.base }); setTrouble(null); } catch (e) { setTrouble(troubleOf(e)); } }, [project]);
+  const live = useRef({ base: "", t: null as Template | null, seen: null as Template | null, revision: 0, dirty: false, timer: 0, busy: null as Promise<void> | null });
+  const load = useCallback(async () => { try { const d = await ask<Read>("draft.read", { project }); Object.assign(live.current, { base: d.base, t: d.template, seen: d.template, revision: d.revision, dirty: false }); setState({ t: d.template, published: d.published, base: d.base }); setTrouble(null); } catch (e) { setTrouble(troubleOf(e)); } }, [project]);
   const save = useCallback(async (): Promise<void> => {
     const l = live.current; clearTimeout(l.timer); while (l.busy) await l.busy;
     if (!l.dirty || !l.t) return;
     l.dirty = false; setSaving("saving"); const sent = l.t;
     l.busy = (async () => {
-      try { l.revision = (await ask("draft.save", { project, template: sent, revision: l.revision })).revision; l.seen = sent; setSaving("saved"); setTrouble(null); }
+      try { l.revision = (await ask("draft.save", { project, template: sent, revision: l.revision, base: l.base })).revision; l.seen = sent; setSaving("saved"); setTrouble(null); }
       catch (e) {
         const x = troubleOf(e); l.dirty = true;
         if (x.status === 409) { // Somebody else saved first. Take theirs, put mine on top, and save again.
-          try { const d = await ask<Read>("draft.read", { project }), both = together(l.seen, l.t, d.template); l.seen = d.template; l.revision = d.revision; l.t = both.value as Template; setState({ t: l.t, published: d.published, base: d.base }); setJoined(true); if (both.clashes.length) setClashes(c => [...c, ...both.clashes]); l.timer = window.setTimeout(() => void save(), 50); } catch { l.timer = window.setTimeout(() => void save(), 5000); }
+          try { const d = await ask<Read>("draft.read", { project }), both = mergeTemplates(l.seen, l.t!, d.template); l.seen = d.template; l.revision = d.revision; l.base = d.base; l.t = both.value; setState({ t: l.t, published: d.published, base: d.base }); setJoined(true); if (both.clashes.length) setClashes(c => [...c, ...both.clashes]); l.timer = window.setTimeout(() => void save(), 50); } catch { l.timer = window.setTimeout(() => void save(), 5000); }
         } else if (x.status === 0 || x.status >= 500 || x.status === 429) { setSaving("waiting"); l.timer = window.setTimeout(() => void save(), 5000); }
         else { l.dirty = false; setSaving(""); setTrouble(x); }
       } finally { l.busy = null; }

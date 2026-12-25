@@ -1,5 +1,15 @@
 # Changelog: Wholesale Parts example
 
+## 1.0.0, 2026-12-25
+- First version with questions: 26 scored, 2 follow-ups that open only after a low answer, and 2 comments.
+- Added the answer scale, weights, levels, four must-haves, a fix for every scored question, group reports, the access list, and the wording people see.
+- The two empty meters now have questions. Two new meters show returns and credits apart.
+- The four staff roles (counter, driver, outside sales, credit) became one role, "Wholesale staff". A role that only one person has would name that person.
+- The two briefs, the official role and the process steps are unchanged.
+- The sample data has three made-up operations. The dashboard figures are unchanged.
+- **Older results:** there are none to protect. Earlier versions had no questions.
+- The owner in the interview was played by an agent. See `INTERVIEW.md`.
+
 ## 0.3.0, 2026-12-21
 - Moved to the format `pact-template/0.3` (decision D36). Questions, points and rules are unchanged.
 - The sample figures use the shared shape. The numbers are unchanged.

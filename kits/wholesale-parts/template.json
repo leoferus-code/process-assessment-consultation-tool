@@ -1,108 +1,655 @@
 {
   "schema": "pact-template/0.3",
   "id": "wholesale-parts",
-  "version": "0.3.0",
-  "status": "example-skeleton (generic demo)",
-  "note": "Generic demo with no client and no source documents (D18). Roles, sections, meters and process come from plan v1 and v2. Questions are drafted in the Kit Builder interview from general practice and labeled generic and fictional.",
+  "version": "1.0.0",
+  "status": "example (generic, fictional)",
+  "note": "Generic and fictional. There is no client and there are no source documents (D18). The questions, weights, levels and fixes are general wholesale parts practice. They are not a standard, and nobody has validated them. The owner in the interview was played by an agent, so no real person approved them. Where a brief counts people, it counts everyone who was asked and sent the form, also those who said \"Not part of my work\" or \"Not sure\".",
   "identity": {
     "name": "Wholesale parts improvement",
-    "purpose": "Find where wholesale parts work gets stuck, decide what to try first, and check whether it helped."
+    "purpose": "Find where wholesale parts work gets stuck, decide what to try first, and check whether it helped.",
+    "disclaimer": "A generic, fictional example. The questions and score levels are general practice. They are not a standard, and nobody has validated them."
   },
   "terms": {
-    "unit": "wholesale parts operation"
+    "unit": "wholesale parts operation",
+    "units": "wholesale parts operations",
+    "official": "Parts Director or Manager"
   },
   "organization": {
+    "teams": [
+      {
+        "id": "management",
+        "label": "Management"
+      },
+      {
+        "id": "staff",
+        "label": "Staff"
+      }
+    ],
     "roles": [
       {
         "id": "parts-director",
         "label": "Parts Director or Manager",
+        "team": "management",
         "givesName": true
       },
       {
         "id": "wholesale-manager",
         "label": "Wholesale Manager",
+        "team": "management",
         "givesName": true
       },
       {
         "id": "general-manager",
         "label": "General Manager",
+        "team": "management",
         "givesName": true
       },
       {
-        "id": "counter",
-        "label": "Counter staff",
-        "givesName": false
-      },
-      {
-        "id": "driver",
-        "label": "Driver",
-        "givesName": false
-      },
-      {
-        "id": "outside-sales",
-        "label": "Outside sales representative",
-        "givesName": false
-      },
-      {
-        "id": "credit",
-        "label": "Credit and accounts receivable",
+        "id": "wholesale-staff",
+        "label": "Wholesale staff",
+        "team": "staff",
         "givesName": false
       }
     ]
   },
+  "privacy": {
+    "minGroup": 2,
+    "combineLoneStaff": true,
+    "hideLastLoneResponse": true,
+    "access": [
+      {
+        "role": "parts-director",
+        "sees": "The group reports. Staff answers show as one group, never by person.",
+        "may": [
+          "fill-form",
+          "own-result",
+          "team-reports",
+          "totals"
+        ]
+      },
+      {
+        "role": "wholesale-manager",
+        "sees": "The group reports. Staff answers show as one group, never by person.",
+        "may": [
+          "fill-form",
+          "own-result",
+          "team-reports",
+          "totals"
+        ]
+      },
+      {
+        "role": "general-manager",
+        "sees": "Their own result, and totals with no names.",
+        "may": [
+          "fill-form",
+          "own-result",
+          "totals"
+        ]
+      },
+      {
+        "role": "wholesale-staff",
+        "sees": "Their own form and their own result.",
+        "may": [
+          "fill-form",
+          "own-result"
+        ]
+      }
+    ]
+  },
+  "scales": [
+    {
+      "id": "how-often",
+      "default": true,
+      "options": [
+        {
+          "value": "3",
+          "label": "Every time",
+          "points": 3,
+          "meaning": "I could show you a recent example."
+        },
+        {
+          "value": "2",
+          "label": "Most of the time",
+          "points": 2,
+          "meaning": "It is normal here, with some misses."
+        },
+        {
+          "value": "1",
+          "label": "Sometimes",
+          "points": 1,
+          "meaning": "It depends on who is working, or how busy we are."
+        },
+        {
+          "value": "0",
+          "label": "Rarely or never",
+          "points": 0,
+          "meaning": "It isn't how we work now."
+        },
+        {
+          "value": "x",
+          "label": "Not sure",
+          "points": 0,
+          "meaning": "It touches my work, but I don't know the answer. If it isn't your work, pick the next choice.",
+          "missing": "not_sure",
+          "countsAs": "knowledge gap, never disagreement"
+        },
+        {
+          "value": "n",
+          "label": "Not part of my work",
+          "meaning": "I don't do this and don't see it. The question is left out of the score.",
+          "missing": "not_applicable"
+        }
+      ]
+    },
+    {
+      "id": "late",
+      "options": [
+        {
+          "value": "order",
+          "label": "The order came in late"
+        },
+        {
+          "value": "part",
+          "label": "The part wasn't ready"
+        },
+        {
+          "value": "stops",
+          "label": "Too many stops"
+        },
+        {
+          "value": "road",
+          "label": "Traffic or distance"
+        },
+        {
+          "value": "other",
+          "label": "Something else"
+        },
+        {
+          "value": "unsure",
+          "label": "Not sure",
+          "missing": "not_sure"
+        }
+      ]
+    },
+    {
+      "id": "wait",
+      "options": [
+        {
+          "value": "paper",
+          "label": "The paperwork is missing"
+        },
+        {
+          "value": "check",
+          "label": "The part waits to be checked"
+        },
+        {
+          "value": "entry",
+          "label": "It waits to be entered"
+        },
+        {
+          "value": "manager",
+          "label": "It waits for a manager"
+        },
+        {
+          "value": "other",
+          "label": "Something else"
+        },
+        {
+          "value": "unsure",
+          "label": "Not sure",
+          "missing": "not_sure"
+        }
+      ]
+    }
+  ],
   "sections": [
     {
       "id": "W1",
-      "name": "Leadership and goals"
+      "name": "Leadership and goals",
+      "order": 1,
+      "weight": 5
     },
     {
       "id": "W2",
-      "name": "Customer accounts and pricing"
+      "name": "Customer accounts and pricing",
+      "order": 2,
+      "weight": 10
     },
     {
       "id": "W3",
-      "name": "Order taking and accuracy"
+      "name": "Order taking and accuracy",
+      "order": 3,
+      "weight": 20
     },
     {
       "id": "W4",
-      "name": "Inventory and fill rate"
+      "name": "Inventory and fill rate",
+      "order": 4,
+      "weight": 15
     },
     {
       "id": "W5",
-      "name": "Delivery and logistics"
+      "name": "Delivery and logistics",
+      "order": 5,
+      "weight": 20
     },
     {
       "id": "W6",
-      "name": "Returns, credits and collections"
+      "name": "Returns, credits and collections",
+      "order": 6,
+      "weight": 30
     }
   ],
-  "items": [],
+  "items": [
+    {
+      "id": "G1",
+      "order": 1,
+      "section": "W1",
+      "team": "management",
+      "type": "rating",
+      "text": "When I ask who is responsible for a step, one person's name comes up.",
+      "fix": "Write one name beside each step of the process, and show the list to everyone.",
+      "mustHave": false
+    },
+    {
+      "id": "G2",
+      "order": 2,
+      "section": "W1",
+      "team": "management",
+      "type": "rating",
+      "text": "We go over wholesale sales, delivery and returns numbers at least once a month.",
+      "fix": "Put a short monthly review on the calendar, and start with three numbers.",
+      "mustHave": false
+    },
+    {
+      "id": "G3",
+      "order": 3,
+      "section": "W1",
+      "team": "management",
+      "type": "rating",
+      "text": "When a problem repeats, a manager fixes the cause, not only that one case.",
+      "fix": "Keep a short list of repeat problems, and pick one to fix each month.",
+      "mustHave": false
+    },
+    {
+      "id": "C1",
+      "order": 4,
+      "section": "W2",
+      "team": "management",
+      "type": "rating",
+      "text": "A shop's prices and terms are on file before its first order.",
+      "fix": "Make a short setup form, and finish it before the first order goes out.",
+      "mustHave": false
+    },
+    {
+      "id": "C2",
+      "order": 5,
+      "section": "W2",
+      "team": "staff",
+      "type": "rating",
+      "text": "The price on the invoice is the price we told the shop.",
+      "fix": "Compare a small sample of invoices with the prices quoted, and fix what causes the differences.",
+      "mustHave": false
+    },
+    {
+      "id": "C3",
+      "order": 6,
+      "section": "W2",
+      "team": "staff",
+      "type": "rating",
+      "text": "We contact a shop when it starts to order less.",
+      "fix": "Pull a list each month of shops that ordered less, and share out the calls.",
+      "mustHave": false
+    },
+    {
+      "id": "O1",
+      "order": 7,
+      "section": "W3",
+      "team": "staff",
+      "type": "rating",
+      "text": "We read a phone order back to the shop before we pull the part.",
+      "fix": "Read the order back on every call. Put a reminder by the phone.",
+      "mustHave": false
+    },
+    {
+      "id": "O2",
+      "order": 8,
+      "section": "W3",
+      "team": "staff",
+      "type": "rating",
+      "text": "We check the part against the vehicle identification number (VIN) before we order or pull it.",
+      "fix": "Ask for the VIN at the start of every order, and write it on the order.",
+      "mustHave": true
+    },
+    {
+      "id": "O3",
+      "order": 9,
+      "section": "W3",
+      "team": "staff",
+      "type": "rating",
+      "text": "A phone order goes into the system while the shop is still on the line.",
+      "fix": "Type the order during the call. If that isn't possible, agree when it must be entered.",
+      "mustHave": false
+    },
+    {
+      "id": "O4",
+      "order": 10,
+      "section": "W3",
+      "team": "staff",
+      "type": "rating",
+      "text": "Someone picks up an online order within the time we promised.",
+      "fix": "Name who watches online orders, and who covers breaks.",
+      "mustHave": false
+    },
+    {
+      "id": "S1",
+      "order": 11,
+      "section": "W4",
+      "team": "staff",
+      "type": "rating",
+      "text": "The count on the screen matches what is on the shelf.",
+      "fix": "Count a few shelves each week, starting with the parts that sell most.",
+      "mustHave": false
+    },
+    {
+      "id": "S2",
+      "order": 12,
+      "section": "W4",
+      "team": "management",
+      "type": "rating",
+      "text": "Parts that shops order often are on the shelf when they ask.",
+      "fix": "List the parts shops order most, and review the stock levels for them.",
+      "mustHave": false
+    },
+    {
+      "id": "S3",
+      "order": 13,
+      "section": "W4",
+      "team": "staff",
+      "type": "rating",
+      "text": "When a part isn't in stock, we tell the shop when it will come.",
+      "fix": "Give the arrival day before the call ends, and tell the shop if it changes.",
+      "mustHave": false
+    },
+    {
+      "id": "S4",
+      "order": 14,
+      "section": "W4",
+      "team": "staff",
+      "type": "rating",
+      "text": "We write down the parts that shops asked for and we didn't have.",
+      "fix": "Record each missed sale in one place, and review the list each month.",
+      "mustHave": false
+    },
+    {
+      "id": "D1",
+      "order": 15,
+      "section": "W5",
+      "team": "staff",
+      "type": "rating",
+      "text": "Someone checks the part against the invoice before it goes on the truck.",
+      "fix": "Add a check at the loading spot, and have the person who checks initial the invoice.",
+      "mustHave": true
+    },
+    {
+      "id": "D2",
+      "order": 16,
+      "section": "W5",
+      "team": "staff",
+      "type": "rating",
+      "text": "Deliveries arrive when we told the shop they would.",
+      "fix": "Compare promised and real delivery times for two weeks, then change the promise or the route.",
+      "mustHave": false
+    },
+    {
+      "id": "D2a",
+      "order": 17,
+      "type": "choice",
+      "scale": "late",
+      "scored": false,
+      "optional": true,
+      "askWhen": {
+        "question": "D2",
+        "answer": {
+          "in": [
+            "1",
+            "0"
+          ]
+        }
+      },
+      "text": "What makes deliveries late most often?"
+    },
+    {
+      "id": "D3",
+      "order": 18,
+      "section": "W5",
+      "team": "staff",
+      "type": "rating",
+      "text": "We tell the shop before a delivery is late.",
+      "fix": "Agree who calls the shop when a driver runs late, and how the driver tells that person.",
+      "mustHave": false
+    },
+    {
+      "id": "D4",
+      "order": 19,
+      "section": "W5",
+      "team": "staff",
+      "type": "rating",
+      "text": "We get a signature or a photo when we deliver a part.",
+      "fix": "Pick one kind of proof, and use it at every stop.",
+      "mustHave": false
+    },
+    {
+      "id": "R1",
+      "order": 20,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "We tell the shop what can and can't be returned before it buys the part.",
+      "fix": "Write a one-page return rule, and say it at the sale for parts that can't come back.",
+      "mustHave": false
+    },
+    {
+      "id": "R2",
+      "order": 21,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "A returned part comes back with paperwork that says who sent it and why.",
+      "fix": "Give drivers a short return slip, and fill it in before the part goes on the truck.",
+      "mustHave": true
+    },
+    {
+      "id": "R3",
+      "order": 22,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "A returned part is checked on the day it comes back.",
+      "fix": "Set a time each day to clear the returns shelf.",
+      "mustHave": false
+    },
+    {
+      "id": "R4",
+      "order": 23,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "When a returned part needs a check before the credit, one person knows it is their job.",
+      "fix": "Name one person for each day who checks returned parts, and a backup.",
+      "mustHave": true
+    },
+    {
+      "id": "R5",
+      "order": 24,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "The shop gets its credit within the time we promised.",
+      "fix": "Set a promised time for credits, and look each week at the ones that took longer.",
+      "mustHave": false
+    },
+    {
+      "id": "R5a",
+      "order": 25,
+      "type": "choice",
+      "scale": "wait",
+      "scored": false,
+      "optional": true,
+      "askWhen": {
+        "question": "R5",
+        "answer": {
+          "in": [
+            "1",
+            "0"
+          ]
+        }
+      },
+      "text": "Where does a credit wait the longest?"
+    },
+    {
+      "id": "R6",
+      "order": 26,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "The shop hears from us about a credit before it has to ask.",
+      "fix": "Tell the shop the day a credit is issued, or why it is held up.",
+      "mustHave": false
+    },
+    {
+      "id": "R7",
+      "order": 27,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "Someone goes through the list of open credits every week.",
+      "fix": "Pick a day and a person to go through the list, with the oldest credits first.",
+      "mustHave": false
+    },
+    {
+      "id": "R8",
+      "order": 28,
+      "section": "W6",
+      "team": "staff",
+      "type": "rating",
+      "text": "We call a shop when its account is overdue.",
+      "fix": "Agree after how many days the first call happens, and who makes it.",
+      "mustHave": false
+    },
+    {
+      "id": "X1",
+      "type": "text",
+      "optional": true,
+      "scored": false,
+      "text": "What one change would make returns and credits faster? Don't write names, or anything that tells who you are.",
+      "order": 29
+    },
+    {
+      "id": "X2",
+      "type": "text",
+      "optional": true,
+      "scored": false,
+      "text": "What else should we know about how wholesale works here? Don't write names, or anything that tells who you are.",
+      "order": 30
+    }
+  ],
   "measures": [
     {
       "id": "overall",
+      "label": "Overall",
       "kind": "weighted",
       "over": "sections",
       "weightsFrom": "sections.weight",
-      "status": "to be set in the interview; must add up to 100"
+      "max": 100
+    },
+    {
+      "id": "section",
+      "kind": "percent",
+      "per": "section"
+    },
+    {
+      "id": "team",
+      "kind": "percent",
+      "per": "team"
     },
     {
       "id": "order-fill",
-      "label": "Order fill readiness",
+      "label": "Order fill readiness (official answers only)",
       "kind": "percent",
       "over": "items",
-      "items": [],
-      "status": "items chosen in the interview"
+      "items": [
+        "O2",
+        "S1",
+        "S2",
+        "S3"
+      ]
     },
     {
       "id": "delivery",
-      "label": "Delivery reliability",
+      "label": "Delivery reliability (official answers only)",
       "kind": "percent",
       "over": "items",
-      "items": [],
-      "status": "items chosen in the interview"
+      "items": [
+        "D1",
+        "D2",
+        "D3",
+        "D4"
+      ]
+    },
+    {
+      "id": "returns-checked",
+      "label": "Returns coming back (official answers only)",
+      "kind": "percent",
+      "over": "items",
+      "items": [
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    {
+      "id": "credits-issued",
+      "label": "Credits going out (official answers only)",
+      "kind": "percent",
+      "over": "items",
+      "items": [
+        "R5",
+        "R6",
+        "R7"
+      ]
     }
   ],
   "rules": [
+    {
+      "id": "bands",
+      "kind": "band",
+      "appliesTo": [
+        "overall",
+        "section",
+        "team",
+        "order-fill",
+        "delivery",
+        "returns-checked",
+        "credits-issued"
+      ],
+      "bands": [
+        {
+          "band": "steady",
+          "from": 80
+        },
+        {
+          "band": "uneven",
+          "from": 55
+        },
+        {
+          "band": "stuck",
+          "below": 55
+        }
+      ],
+      "useUnrounded": true,
+      "explain": "Steady from 80, Uneven from 55, Stuck below 55. The unrounded score decides the level."
+    },
     {
       "id": "official-result",
       "kind": "select",
@@ -115,6 +662,90 @@
       },
       "status": "proposed",
       "explain": "The newest result from the Parts Director or Manager is the official score."
+    },
+    {
+      "id": "open-must-have",
+      "kind": "cap",
+      "enabled": true,
+      "measure": "overall",
+      "when": {
+        "any": {
+          "item": {
+            "mustHave": true
+          },
+          "answer": {
+            "in": [
+              "1",
+              "0",
+              "x"
+            ]
+          }
+        }
+      },
+      "then": {
+        "bestBand": "uneven"
+      },
+      "explain": "If any must-have happens only sometimes, rarely or never, or the answer is not sure, Steady becomes Uneven."
+    },
+    {
+      "id": "stuck-section",
+      "kind": "cap",
+      "enabled": true,
+      "measure": "overall",
+      "when": {
+        "any": {
+          "measure": "section",
+          "band": "stuck"
+        }
+      },
+      "then": {
+        "bestBand": "uneven"
+      },
+      "explain": "If any section is Stuck, Steady becomes Uneven."
+    },
+    {
+      "id": "fix-order",
+      "kind": "sort",
+      "target": "fixes",
+      "where": {
+        "answer": {
+          "not": "3"
+        }
+      },
+      "keys": [
+        {
+          "field": "mustHave",
+          "order": "true-first"
+        },
+        {
+          "field": "pointsLost",
+          "order": "desc"
+        },
+        {
+          "field": "order",
+          "order": "asc"
+        }
+      ],
+      "keepTop": 3,
+      "explain": "Must-haves first, then most points lost, then question order. Show the top 3."
+    },
+    {
+      "id": "group-differences",
+      "kind": "gap",
+      "between": "groups",
+      "size": "absolute",
+      "unit": "percentage-points",
+      "levels": [
+        {
+          "gap": 50,
+          "finding": "Big gap"
+        },
+        {
+          "gap": 25,
+          "finding": "Smaller gap"
+        }
+      ],
+      "explain": "Groups 25 points or more apart on a question see it differently. From 50 points it is a big gap. Not sure answers are left out."
     }
   ],
   "briefs": [
@@ -175,7 +806,40 @@
       ]
     }
   ],
+  "reports": [
+    {
+      "id": "management",
+      "type": "team-report",
+      "label": "Management",
+      "team": "management",
+      "roles": [
+        "parts-director",
+        "wholesale-manager",
+        "general-manager"
+      ],
+      "column": "Other managers",
+      "people": "Managers",
+      "work": "management"
+    },
+    {
+      "id": "staff",
+      "type": "team-report",
+      "label": "Staff",
+      "team": "staff",
+      "roles": [
+        "wholesale-staff"
+      ],
+      "column": "Staff",
+      "people": "Staff",
+      "work": "staff"
+    }
+  ],
   "content": [
+    {
+      "id": "hello",
+      "type": "intro",
+      "text": "This asks how wholesale parts work goes today, from the order to the credit. It takes about 8 minutes. Answer for what you see yourself. If something isn't your job and you don't see it, pick \"Not part of my work\", not \"Not sure\". Staff answers show as one group, never by person. The Parts Director and the Wholesale Manager read the comments word for word, and in a small team they may guess who wrote one."
+    },
     {
       "id": "process-map",
       "type": "process",
@@ -188,10 +852,59 @@
         "Invoice",
         "Return or credit",
         "Follow-up"
+      ],
+      "label": "From order to follow-up",
+      "detailLabel": "Where a return and a credit break",
+      "detail": [
+        {
+          "step": "Return: the part comes back",
+          "good": "It comes with paperwork, and someone checks it the same day.",
+          "breaks": "it sits on a shelf with no paperwork, and nobody knows whose job the check is."
+        },
+        {
+          "step": "Credit: the shop gets its money",
+          "good": "The credit goes out within the time promised, and the shop hears about it.",
+          "breaks": "the credit waits for the check, and the shop has to call."
+        }
       ]
+    },
+    {
+      "id": "unsure-prefix",
+      "type": "fix-prefix",
+      "forAnswer": "x",
+      "text": "Find out first how this works today. Then, if needed:"
+    },
+    {
+      "id": "headline-steady",
+      "type": "headline",
+      "forLevel": "steady",
+      "label": "Steady",
+      "text": "The work holds up. Keep checking it, and repeat this in a few months. Look at the gap between groups too. If no gap shows, it isn't known. That doesn't mean there is none."
+    },
+    {
+      "id": "headline-uneven",
+      "type": "headline",
+      "forLevel": "uneven",
+      "label": "Uneven",
+      "text": "Some parts work and some don't. Pick one thing to fix first. Look at the gap between groups too. If no gap shows, it isn't known. That doesn't mean there is none."
+    },
+    {
+      "id": "headline-stuck",
+      "type": "headline",
+      "forLevel": "stuck",
+      "label": "Stuck",
+      "text": "Work gets stuck often. Start with the first must-have on the list. Look at the gap between groups too. If no gap shows, it isn't known. That doesn't mean there is none."
     }
   ],
   "actions": {
+    "owners": [
+      "Parts Director or Manager",
+      "Wholesale Manager",
+      "Counter staff",
+      "Driver",
+      "Outside sales representative",
+      "Credit and accounts receivable"
+    ],
     "example": {
       "sources": [
         {
