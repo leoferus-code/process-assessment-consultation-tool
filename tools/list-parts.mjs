@@ -1,9 +1,9 @@
 // Reads the folders in parts/ and writes the three lists that start them: npm run parts
-// With "check" it writes nothing, and fails when a list is old.
+// Another folder can be named, for a test. With "check" it writes nothing, and fails when a list is old.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../parts", import.meta.url)), only = process.argv.includes("check");
+const args = process.argv.slice(2), only = args.includes("check"), root = args.find(a => a !== "check") ?? fileURLToPath(new URL("../parts", import.meta.url));
 const folders = existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory() && existsSync(`${root}/${d.name}/about.ts`)).map(d => d.name).sort() : [], wrong = folders.filter(f => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f));
 if (wrong.length) { console.error(`A part's folder may only use small letters, numbers and single dashes: ${wrong.join(", ")}`); process.exit(1); }
 // Each file is loaded by itself, at the start. So one that fails can be left out, and the rest goes on.

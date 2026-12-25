@@ -214,7 +214,7 @@ export function openRecords(db: Database, tools: Tools) {
       const c = await collectionOf(id), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ? ORDER BY rowid", [id]), submissions = [];
       for (const f of forms) if (f.perspective) {
         const sent = f.state !== "draft", saved = sent ? await answersOf(f.id) : {}, asked = sent ? await db.all<{ details: string }>("SELECT details FROM requests WHERE form = ? ORDER BY rowid", [f.id]) : [];
-        submissions.push({ who: f.person ?? f.id, perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.map(r => JSON.parse(r.details)) });
+        submissions.push({ who: f.person ?? f.id, perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.flatMap(r => { try { return [JSON.parse(r.details)]; } catch { return []; } }) }); // a damaged request never takes the comparison along
       }
       const scope = c.scope ?? forms.find(f => f.scope)?.scope;
       return { kit: c.kit, collection: { id, ...(scope ? { scope } : {}), released: c.released !== null, submissions } };

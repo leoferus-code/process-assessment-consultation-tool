@@ -9,8 +9,9 @@ import { cases as records } from "./contract.ts";
 import { cases as door } from "./door.ts";
 import { cases as later } from "./later.ts";
 import { cases as links } from "./links.ts";
+import { cases as parts } from "./parts.ts";
 
-const cases = { ...records, ...door, ...later, ...links };
+const cases = { ...records, ...door, ...later, ...links, ...parts };
 
 // Each test has its own database, so several can run at once.
 // They are split over several files, because each runtime works on one thing at a time.

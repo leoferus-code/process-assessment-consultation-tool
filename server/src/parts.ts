@@ -32,7 +32,7 @@ const NAME = /^[a-z][a-z0-9_]*$/;
 interface Kept { part: string; name: string; people: string[]; leaveOut: string[] }
 // The tables of every part this database ever had, also when the part is gone. So a backup, an erase or a move never forgets one.
 export async function partTables(db: Database): Promise<Kept[]> {
-  return (await db.all<{ part: string; name: string; people: string; leave_out: string }>("SELECT t.part, t.name, t.people, t.leave_out FROM part_tables t JOIN sqlite_master s ON s.type = 'table' AND s.name = t.name ORDER BY t.part, t.place")).filter(t => NAME.test(t.name)).map(t => ({ part: t.part, name: t.name, people: (JSON.parse(t.people) as string[]).filter(c => NAME.test(c)), leaveOut: JSON.parse(t.leave_out) }));
+  return (await db.all<{ part: string; name: string; people: string; leave_out: string }>("SELECT t.part, t.name, t.people, t.leave_out FROM part_tables t JOIN sqlite_master s ON s.type = 'table' AND s.name = t.name WHERE EXISTS (SELECT 1 FROM pragma_table_info(t.name) c WHERE c.name = 'project') ORDER BY t.part, t.place")).filter(t => NAME.test(t.name)).map(t => ({ part: t.part, name: t.name, people: (JSON.parse(t.people) as string[]).filter(c => NAME.test(c)), leaveOut: JSON.parse(t.leave_out) }));
 }
 const ABOUT_TABLE = /^\s*(?:CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX|TRIGGER)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX|TRIGGER)|INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?["`[]?([A-Za-z0-9_]+)/i;
 async function readyTables(db: Database, id: string, { steps, own }: Tables): Promise<void> {
@@ -95,14 +95,16 @@ export async function openParts(files: PartFiles, db: Database, baseFor: (id: st
 export function askParts(open: () => OpenPart[], parts: () => Parts, kitOf: (input: Record<string, any>) => Promise<Template | null>, own: Record<string, Give>, patience: Patience) {
   // What another part answers can be missing or wrong. A fault there is never the asker's problem.
   const all = async (name: string, input: Record<string, any> = {}, first: boolean): Promise<any[]> => {
-    const kit = input.project || input.collection ? await kitOf(input) : null, out: any[] = [];
-    if (Object.hasOwn(own, name)) out.push(await own[name]!(input));
-    for (const p of open()) {
-      if (first && out.some(x => x !== null && x !== undefined)) break;
-      if (!Object.hasOwn(p.gives, name) || ((input.project || input.collection) && !(kit && partOn(kit, p.id, parts())))) continue;
-      try { out.push(await guarded(p.id, `asked for ${name}`, patience.run, () => p.gives[name]!(input))); } catch { /* the answer is "nobody knows" */ }
-    }
-    return out.filter(x => x !== null && x !== undefined);
+    const about = input.project || input.collection, kit = about ? await kitOf(input) : null, there = (x: any) => x !== null && x !== undefined;
+    const givers = open().filter(p => Object.hasOwn(p.gives, name) && (!about || (kit && partOn(kit, p.id, parts()))));
+    // The answer becomes plain data first. So nothing odd in it can trouble whoever asked.
+    // Half the time a request may take, so whoever asks can still go on without the answer.
+    const one = async (p: OpenPart) => { try { return await guarded(p.id, `asked for ${name}`, patience.run / 2, async () => { const x = JSON.stringify(await p.gives[name]!(input)); return x === undefined ? null : JSON.parse(x); }); } catch { return null; } };
+    const mine = Object.hasOwn(own, name) ? [await own[name]!(input)].filter(there) : [];
+    if (!first) return [...mine, ...(await Promise.all(givers.map(one))).filter(there)];
+    if (mine.length) return mine;
+    for (const p of givers) { const x = await one(p); if (there(x)) return [x]; }
+    return [];
   };
   return { ask: async (name: string, input?: Record<string, any>) => (await all(name, input, true))[0] ?? null, askAll: (name: string, input?: Record<string, any>) => all(name, input, false) };
 }
