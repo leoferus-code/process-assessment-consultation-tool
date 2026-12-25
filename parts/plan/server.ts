@@ -1,0 +1,233 @@
+// Plans and tasks. Every change keeps the version before it, and two people who work at the same time lose nothing.
+import { addDays, isDay, isTime, isZone, momentOf, Shapes } from "../../engine/src/index.ts";
+import type { Problem, Template } from "../../engine/src/index.ts";
+import { action, Changed, NeedsTwoSteps, NotForYou, onlyGrows, Refused } from "../../server/src/part.ts";
+import type { Account, Base, PartServer, Statement } from "../../server/src/part.ts";
+import { libraryFor, presetsOf, settingsOf } from "./library.ts";
+import { answerDraft, checkTask, dueOf, forOwner, fromSaved, inPlan, lookAgain, mergeTask, MOST_TASKS, placeAfter, STATUSES, whatMoved } from "./plan.ts";
+import type { Clash, Plan, Task, TaskFields } from "./plan.ts";
+import { dueState, momentFor } from "./time.ts";
+import type { PlanEvent } from "./time.ts";
+
+const { words, text, whole, free, oneOf, list, group } = Shapes, EVENTS = list(group({ "id!": words, "label!": words, "day!": words, time: words }));
+interface PlanRow { id: string; project: string; collection: string | null; name: string; zone: string; events: string; revision: number }
+interface TaskRow { id: string; project: string; plan: string; owner_person: string | null; reviewer_person: string | null; due: string | null; due_time: string | null; finished: string | null; removed: number; revision: number; changed: string; body: string }
+const TASK = ["id", "project", "plan", "owner_person", "reviewer_person", "due", "due_time", "finished", "removed", "revision", "changed", "body"], VERSION = ["project", "task", "revision", "at", "by_person", "owner_person", "reviewer_person", "moved", "body"];
+const MOST_EVENTS = 20, MOST_PLANS = 200, LONGEST = 2000;
+
+export default {
+  tables: {
+    steps: [[
+      "CREATE TABLE plan_plans (id TEXT PRIMARY KEY, project TEXT NOT NULL, collection TEXT, name TEXT NOT NULL, zone TEXT NOT NULL, events TEXT NOT NULL, revision INTEGER NOT NULL, made TEXT NOT NULL, by_person TEXT) STRICT", "CREATE INDEX plan_plans_project ON plan_plans (project)",
+      "CREATE UNIQUE INDEX plan_plans_round ON plan_plans (collection)", // everyone in the talk about one round shares one plan
+      // The ids of people are only in their own columns, never inside "body". So moving somebody to a new account reaches them all.
+      "CREATE TABLE plan_tasks (id TEXT PRIMARY KEY, project TEXT NOT NULL, plan TEXT NOT NULL, owner_person TEXT, reviewer_person TEXT, due TEXT, due_time TEXT, finished TEXT, removed INTEGER NOT NULL, revision INTEGER NOT NULL, changed TEXT NOT NULL, body TEXT NOT NULL) STRICT",
+      "CREATE INDEX plan_tasks_plan ON plan_tasks (plan)", "CREATE INDEX plan_tasks_owner ON plan_tasks (owner_person)",
+      "CREATE TABLE plan_versions (project TEXT NOT NULL, task TEXT NOT NULL, revision INTEGER NOT NULL, at TEXT NOT NULL, by_person TEXT, owner_person TEXT, reviewer_person TEXT, moved TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (task, revision)) STRICT", ...onlyGrows("plan_versions", ["project", "task", "revision", "at", "moved", "body"]),
+    ]],
+    own: { plan_plans: { people: ["by_person"] }, plan_tasks: { people: ["owner_person", "reviewer_person"] }, plan_versions: { people: ["by_person", "owner_person", "reviewer_person"] } },
+  },
+  open(base: Base) {
+    const { db, records, refuse } = base;
+    const planOf = (r: PlanRow) => ({ id: r.id, project: r.project, collection: r.collection, name: r.name, zone: r.zone, events: JSON.parse(r.events) as PlanEvent[], revision: r.revision });
+    type P = ReturnType<typeof planOf>;
+    const taskOf = (r: TaskRow): Task => ({ ...(JSON.parse(r.body) as TaskFields), ...(r.owner_person ? { owner: { person: r.owner_person } } : {}), ...(r.reviewer_person ? { reviewer: r.reviewer_person } : {}), ...(r.removed ? { removed: true } : {}), id: r.id, revision: r.revision });
+    const fieldsOf = ({ id: _i, revision: _r, ...f }: Task): TaskFields => f, today = (zone: string) => momentOf(base.now(), zone).day;
+    const rowsOf = (plan: string) => db.all<TaskRow>("SELECT * FROM plan_tasks WHERE plan = ? ORDER BY rowid", [plan]);
+    const planRow = async (id: string) => { const [r] = await db.all<PlanRow>("SELECT * FROM plan_plans WHERE id = ?", [id]); return r ? planOf(r) : null; };
+    const row = async (project: string, id: string) => (await db.all<TaskRow>("SELECT * FROM plan_tasks WHERE id = ? AND project = ?", [id, project]))[0];
+    const shown = (r: TaskRow, zone: string) => { const t = taskOf(r), due = r.due ? { day: r.due, ...(r.due_time ? { time: r.due_time } : {}) } : null; return { ...t, due, state: t.status === "completed" || t.status === "stopped" ? ("none" as const) : dueState(due, base.now(), zone), finished: r.finished }; };
+
+    // ---------- Who ----------
+    interface Seen { me: Account; project: string; kit: Template; wide: boolean } // wide: may see everybody's name, to give out tasks
+    // A plan about one round opens with that round: for those who may coach these people, and for the people it is about. Any other plan opens for those who make plans.
+    async function entry(me: Account, project: string, collection: string | null): Promise<Seen> {
+      const m = await base.memberOf(me, project), kit = await base.hush(records.template(project)), manage = base.can(m, kit, "plan:manage");
+      if (!collection) { if (!manage) throw new NotForYou(); base.twoSteps(me); return { me, project, kit, wide: true }; }
+      const c = await base.hush(records.collection(collection)), seats = await base.seatsOf(me, c.id), two = Boolean(c.kit.comparison);
+      if (c.project !== project || !c.released || c.stopped) throw new NotForYou();
+      if (base.reaches(m, c, seats) && (two ? base.can(m, kit, "coaching") : manage)) { base.twoSteps(me); return { me, project, kit, wide: manage }; }
+      if (two && base.tookPart(seats) && base.can(m, kit, "own-coaching")) return { me, project, kit, wide: false };
+      throw new NotForYou();
+    }
+    type Open = Seen & { p: P };
+    const planner = async (who: Account | null, project: string, id: string): Promise<Open> => { const me = base.signedIn(who); await base.memberOf(me, project); const p = await planRow(id); if (!p || p.project !== project) throw new NotForYou(); return { ...(await entry(me, project, p.collection)), p }; };
+    const plannerOf = async (who: Account | null, project: string, id: string) => { const me = base.signedIn(who); await base.memberOf(me, project); const t = await row(project, id); if (!t) throw new NotForYou(); return { ...(await planner(me, project, t.plan)), t }; };
+    const quietly = async <T>(work: Promise<T>): Promise<T | null> => { try { return await work; } catch (e) { if (e instanceof NotForYou || e instanceof NeedsTwoSteps) return null; throw e; } };
+    // Somebody who left the project has no tasks here any more.
+    const mine = async (me: Account, project: string, id: string) => { const t = await row(project, id); return t && !t.removed && t.owner_person === me.id && (await quietly(base.memberOf(me, project))) ? t : null; };
+    const plansFor = async (me: Account, project: string): Promise<P[]> => { const out: P[] = []; for (const r of await db.all<PlanRow>("SELECT * FROM plan_plans WHERE project = ? ORDER BY rowid DESC", [project])) if (await quietly(entry(me, project, r.collection))) out.push(planOf(r)); return out; };
+    async function owned(person: string, project: string) { const out: { r: TaskRow; p: P }[] = []; for (const r of await db.all<TaskRow>("SELECT * FROM plan_tasks WHERE owner_person = ? AND project = ? AND removed = 0 ORDER BY rowid", [person, project])) { const p = await planRow(r.plan); if (p) out.push({ r, p }); } return out; }
+    const member = async (who: Account | null, i: { project: string }) => { const me = base.signedIn(who); await base.memberOf(me, i.project); return me; };
+
+    // ---------- Saving ----------
+    interface Change { id: string; before: TaskRow | null; next: TaskFields }
+    const insert = (table: string, columns: string[], rows: unknown[][], end = ""): Statement[] => { // many lines travel as one value, because a cloud database limits how many commands one request may hold
+      const out: Statement[] = []; let some: string[] = [], size = 0;
+      const flush = () => { if (some.length) out.push({ sql: `INSERT INTO ${table} (${columns.join(", ")}) SELECT ${columns.map((_, n) => `json_extract(value, '$[${n}]')`).join(", ")} FROM json_each(?) WHERE true ORDER BY key${end}`, values: [`[${some.join(",")}]`] }); some = []; size = 0; };
+      for (const r of rows) { const line = JSON.stringify(r); if (some.length && size + line.length > 400_000) flush(); some.push(line); size += line.length; }
+      flush(); return out;
+    };
+    // All of them, or none. Each task keeps its earlier version. If somebody saved one of them a moment ago, nothing happens, and the caller looks again.
+    async function put(p: P, changes: Change[], me: Account, more: Statement[] = []): Promise<void> {
+      const at = base.time(), tasks: unknown[][] = [], versions: unknown[][] = [];
+      for (const { id, before, next } of changes) {
+        const { owner, reviewer, removed, ...rest } = next, body = { ...rest, ...(owner?.name ? { owner } : {}) }, due = dueOf(next, p), revision = (before?.revision ?? 0) + 1, finished = next.status === "completed" ? before?.finished ?? today(p.zone) : null, people = [owner?.person ?? null, reviewer ?? null];
+        const moved = !before ? ["added"] : [...whatMoved(fieldsOf(taskOf(before)), next), ...(before.due !== (due?.day ?? null) || before.due_time !== (due?.time ?? null) ? ["date"] : [])];
+        tasks.push([id, p.project, p.id, ...people, due?.day ?? null, due?.time ?? null, finished, removed ? 1 : 0, revision, at, JSON.stringify(body)]);
+        versions.push([p.project, id, revision, at, me.id, ...people, JSON.stringify(moved), JSON.stringify({ ...body, ...(removed ? { removed } : {}) })]);
+      }
+      const known = changes.filter(c => c.before).map(c => [c.id, c.before!.revision]);
+      await records.onlyIf("SELECT 1 FROM plan_plans WHERE id = ? AND revision = ? AND (SELECT COUNT(*) FROM plan_tasks t JOIN json_each(?) j ON t.id = json_extract(j.value, '$[0]') AND t.revision = json_extract(j.value, '$[1]')) = ?", [p.id, p.revision, JSON.stringify(known), known.length],
+        [...more, ...insert("plan_tasks", TASK, tasks, ` ON CONFLICT (id) DO UPDATE SET ${TASK.slice(3).map(c => `${c} = excluded.${c}`).join(", ")}`), ...insert("plan_versions", VERSION, versions)]);
+    }
+    // Somebody else may save in the same second. Then PACT reads again and puts both together again.
+    async function again<T>(seen: { p: P }, work: (p: P) => Promise<T>): Promise<T> { for (let turn = 0; ; turn++) { const p = turn ? await planRow(seen.p.id) : seen.p; if (!p) throw new NotForYou(); try { return await work(p); } catch (e) { if (!(e instanceof Changed) || turn >= 5) throw e; } } }
+    const sound = (list: Problem[]) => { if (list.length) throw new Refused(list); };
+    const inside = async (project: string, t: TaskFields) => { for (const id of [t.owner?.person, t.reviewer]) if (id !== undefined && !(await base.nameFor(project, id)) && !(await db.all("SELECT 1 FROM members WHERE project = ? AND account = ?", [project, id])).length) refuse("This person isn't in the project."); };
+    // Advice from a finding needs a source. The part that knows findings answers. When nobody can, the link to the finding is left out.
+    async function linked(me: Account, project: string, t: TaskFields): Promise<TaskFields> {
+      const ids: string[] = [], plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), { findings = [], ...rest } = t;
+      for (const f of findings) { const got = await base.ask<{ id: string; next: string | null; usable: boolean }>("findings.keep", { me, project, finding: f }); if (!got) continue; if (got.next && !got.usable && plain(got.next) === plain(t.text)) refuse("This advice names no source yet. Add where it comes from first, or write the task in your own words."); if (!ids.includes(got.id)) ids.push(got.id); }
+      return ids.length ? { ...rest, findings: ids } : rest;
+    }
+    const asFields = (v: unknown): TaskFields => { if (!v || typeof v !== "object" || Array.isArray(v)) return refuse("A task must be a group of settings."); const o = { ...(v as Record<string, unknown>) }; for (const k of ["id", "revision", "due", "state", "finished"]) delete o[k]; return o as unknown as TaskFields; };
+    async function fresh(seen: Seen, p: P, given: unknown[]): Promise<Change[]> {
+      if (!given.length || given.length > MOST_TASKS) refuse(`Add from 1 to ${MOST_TASKS} tasks at a time.`);
+      const now = (await rowsOf(p.id)).map(taskOf); if (now.length + given.length > MOST_TASKS) refuse(`One plan can hold ${MOST_TASKS} tasks.`);
+      // Tasks that come together may wait for each other, by the ids they were sent with.
+      const last = Math.max(0, ...now.map(t => t.order)), ids = new Map<string, string>(), made = given.map((g, n) => { const id = base.newId(), was = (g as { id?: unknown } | null)?.id; if (typeof was === "string") ids.set(was, id); const { original: _o, history: _h, removed: _r, ...f } = asFields(g); return { id, f: { ...f, order: last + n + 1, status: f.status ?? "open" } }; });
+      const all = made.map(({ id, f }) => ({ id, f: Array.isArray(f.needs) ? { ...f, needs: f.needs.map(x => ids.get(x) ?? x) } : f })), tasks = [...now, ...all.map(({ id, f }) => ({ ...f, id, revision: 0 }))], out: Change[] = [];
+      for (const { id, f } of all) { sound(checkTask(f, { ...p, tasks }, id)); await inside(seen.project, f); out.push({ id, before: null, next: await linked(seen.me, seen.project, f) }); }
+      return out;
+    }
+    // My changes and what is saved now, put together and checked again.
+    async function change(seen: Seen, p: P, id: string, was: unknown, want: unknown): Promise<{ change: Change; clashes: Clash[]; same: boolean }> {
+      const all = await rowsOf(p.id), before = all.find(r => r.id === id); if (!before) throw new NotForYou();
+      // Where a task came from, and which drafts were offered, is PACT's own record. A page can't rewrite it.
+      const now = fieldsOf(taskOf(before)), own = (v: TaskFields): TaskFields => { const { origin: _a, original: _b, history: _c, ...rest } = v; return { ...rest, origin: now.origin, ...(now.original !== undefined ? { original: now.original } : {}), ...(now.history ? { history: now.history } : {}) }; };
+      const { value, clashes } = mergeTask(own(asFields(was)), own(asFields(want)), now); sound(checkTask(value, { ...p, tasks: all.filter(r => !r.removed || r.id === id || value.needs?.includes(r.id)).map(taskOf) }, id)); await inside(seen.project, value);
+      const next = JSON.stringify(value.findings) === JSON.stringify(now.findings) ? value : await linked(seen.me, seen.project, value);
+      return { change: { id, before, next }, clashes, same: !whatMoved(now, next).length };
+    }
+    const named = async (project: string, ids: (string | null)[]): Promise<Record<string, string>> => Object.fromEntries(await Promise.all([...new Set(ids.filter(x => x !== null))].map(async id => [id, (await base.nameFor(project, id)) ?? ""])));
+    const goodDates = (events: PlanEvent[], zone: string) => {
+      if (!isZone(zone)) refuse("PACT doesn't know this time zone."); if (!events.length || events.length > MOST_EVENTS) refuse(`A plan has from 1 to ${MOST_EVENTS} starts.`); if (new Set(events.map(e => e.id)).size !== events.length) refuse("Two starts have the same id.");
+      for (const e of events) { if (!isDay(e.day)) refuse(`"${e.label}" needs a real date, such as 2026-12-31.`); if (e.time !== undefined && !isTime(e.time)) refuse(`"${e.label}" needs a real time, such as 14:30.`); }
+    };
+    const dated = async (r: TaskRow) => ({ id: r.id, project: r.project, text: taskOf(r).text, day: r.due, time: r.due_time, zone: (await planRow(r.plan))!.zone, revision: r.revision, changed: r.changed, status: taskOf(r).status });
+    const taskIn = { "project!": words, "task!": words }, planIn = { "project!": words, "plan!": words };
+
+    return {
+      actions: {
+        "plan.list": action({
+          who: "Anyone in the project. It lists only the plans they may open", input: group({ "project!": words }), check: member,
+          async run(me, i) { const plans = []; for (const p of await plansFor(me, i.project)) { const tasks = (await rowsOf(p.id)).filter(r => !r.removed).map(r => shown(r, p.zone)); plans.push({ id: p.id, name: p.name, collection: p.collection, tasks: tasks.length, finished: tasks.filter(t => t.status === "completed").length, late: tasks.filter(t => t.state === "late").length }); } return { start: Boolean(await quietly(entry(me, i.project, null))), plans }; },
+        }),
+        "plan.start": action({
+          who: "Those who may make plans. For one round: those who may coach these people, and the people it is about, once the results are out", note: "Started a plan", input: group({ "project!": words, "name!": words, "zone!": words, "day!": words, time: words, label: words, collection: words }), check: (who, i) => entry(base.signedIn(who), i.project, i.collection ?? null),
+          async run(seen, i) {
+            const events: PlanEvent[] = [{ id: "start", label: i.label ?? "The start", day: i.day, ...(i.time ? { time: i.time } : {}) }], id = base.newId(), collection: string | null = i.collection ?? null; goodDates(events, i.zone); if (i.name.length > 200) refuse("Keep the name under 200 letters.");
+            const there = async () => (collection ? (await db.all<{ id: string }>("SELECT id FROM plan_plans WHERE collection = ?", [collection]))[0]?.id : undefined), one = await there(); if (one) return { plan: one };
+            if ((await db.all("SELECT 1 FROM plan_plans WHERE project = ?", [i.project])).length >= MOST_PLANS) refuse(`One project can hold ${MOST_PLANS} plans.`);
+            // Two people in one talk may start the shared plan at the same moment. There is only ever one.
+            try { await db.batch([{ sql: "INSERT INTO plan_plans (id, project, collection, name, zone, events, revision, made, by_person) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)", values: [id, i.project, collection, i.name.trim(), i.zone, JSON.stringify(events), base.time(), seen.me.id] }]); } catch (e) { const other = await there(); if (other) return { plan: other }; throw e; }
+            // What was agreed before plans existed comes along.
+            if (collection) { const findings = new Set((await records.notes(i.project, "finding")).filter(f => f.collection === collection).map(f => f.id)), old = (await records.notes(i.project, "action")).filter(a => findings.has(a.finding)); if (old.length) await put((await planRow(id))!, await Promise.all(old.map(async (a, n) => ({ id: base.newId(), before: null, next: fieldsOf(fromSaved(a as never, await records.history(a.id), n + 1)) }))), seen.me); }
+            return { plan: id };
+          },
+        }),
+        "plan.read": action({
+          who: "Those who may change this plan", input: group(planIn), check: (who, i) => planner(who, i.project, i.plan),
+          async run({ p, kit, wide }, i) {
+            const rows = await rowsOf(p.id), s = settingsOf(kit), round = p.collection ? await records.collection(p.collection) : null;
+            const people = wide ? await db.all<{ id: string; name: string; account: number }>("SELECT p.id, p.name, m.account IS NOT NULL AS account FROM people p LEFT JOIN members m ON m.project = p.project AND m.account = p.id WHERE p.project = ? UNION SELECT m.account, m.email, 1 FROM members m WHERE m.project = ? AND NOT EXISTS (SELECT 1 FROM people p WHERE p.project = m.project AND p.id = m.account) ORDER BY 2", [i.project, i.project])
+              : await db.all<{ id: string; name: string; account: number }>("SELECT DISTINCT p.id, p.name, m.account IS NOT NULL AS account FROM forms f JOIN people p ON p.project = ? AND p.id = f.person LEFT JOIN members m ON m.project = p.project AND m.account = p.id WHERE f.collection = ? AND f.perspective IS NOT NULL ORDER BY 2", [i.project, p.collection!]);
+            return { plan: { ...p, round: round?.label ?? null }, tasks: inPlan(rows.map(r => shown(r, p.zone))), removed: rows.filter(r => r.removed).map(r => shown(r, p.zone)), names: await named(i.project, rows.flatMap(r => [r.owner_person, r.reviewer_person])), people: people.map(x => ({ id: x.id, name: x.name, account: x.account === 1 })), library: libraryFor(kit), presets: presetsOf(kit), fields: s.fields ?? [], owners: (kit.actions as { owners?: string[] } | undefined)?.owners ?? [], starts: s.events ?? [], today: today(p.zone) };
+          },
+        }),
+        "plan.events": action({
+          who: "Those who may change this plan", note: "Changed the dates of a plan", input: group({ ...planIn, "name!": words, "zone!": words, "events!": EVENTS, "revision!": whole }), check: (who, i) => planner(who, i.project, i.plan),
+          async run({ p, me }, i) {
+            if (p.revision !== i.revision) throw new Changed(); goodDates(i.events, i.zone); if (i.name.length > 200) refuse("Keep the name under 200 letters.");
+            const next: P = { ...p, zone: i.zone, events: i.events }, rows = await rowsOf(p.id), used = rows.map(taskOf).find(t => !t.removed && t.when && "after" in t.when && !next.events.some(e => e.id === (t.when as { after: { event: string } }).after.event)); if (used) refuse(`"${used.text}" still counts from a start you took out. Change that task first.`);
+            // Every task that counts from a start gets its new date, and counts as changed. So a calendar notices.
+            const moved = rows.filter(r => { const t = taskOf(r), a = dueOf(t, p), b = dueOf(t, next); return JSON.stringify(a) !== JSON.stringify(b) || (p.zone !== next.zone && b?.time !== undefined); });
+            for (const r of moved) { const t = taskOf(r), m = t.when && !t.removed ? momentFor(t.when, next.events, next.zone) : null; if (m && "problem" in m) refuse(`"${t.text}": ${m.problem}`); }
+            await put(next, moved.map(r => ({ id: r.id, before: r, next: fieldsOf(taskOf(r)) })), me, [{ sql: "UPDATE plan_plans SET name = ?, zone = ?, events = ?, revision = revision + 1 WHERE id = ?", values: [i.name.trim(), i.zone, JSON.stringify(i.events), p.id] }]);
+            return { moved: moved.length };
+          },
+        }),
+        "plan.add": action({ who: "Those who may change this plan", note: "Added tasks to a plan", input: group({ ...planIn, "tasks!": list(free) }), check: (who, i) => planner(who, i.project, i.plan), run: (seen, i) => again(seen, async p => { const made = await fresh(seen, p, i.tasks); await put(p, made, seen.me); return { tasks: made.map(f => f.id) }; }) }),
+        // The rows of a file: new tasks and changes together, in one step.
+        "plan.bring": action({
+          who: "Those who may change this plan", note: "Brought tasks in from a file", input: group({ ...planIn, "add!": list(free), "change!": list(group({ "id!": words, "base!": free, "mine!": free })) }), check: (who, i) => planner(who, i.project, i.plan),
+          run: (seen, i) => again(seen, async p => {
+            const wanted = i.change as { id: string; base: unknown; mine: unknown }[]; if (!i.add.length && !wanted.length) refuse("Tick at least one row first."); if (wanted.length > MOST_TASKS || new Set(wanted.map(c => c.id)).size !== wanted.length) refuse("Two rows change the same task. Keep one of them.");
+            const made = i.add.length ? await fresh(seen, p, i.add) : [], clashes: { text: string; clashes: Clash[] }[] = [], changes: Change[] = [];
+            for (const c of wanted) { const got = await change(seen, p, c.id, c.base, c.mine); if (!got.same) changes.push(got.change); if (got.clashes.length) clashes.push({ text: got.change.next.text, clashes: got.clashes }); }
+            await put(p, [...made, ...changes], seen.me); return { added: made.length, changed: changes.length, clashes };
+          }),
+        }),
+        "plan.save": action({ who: "Those who may change this plan", note: "Changed a task", input: group({ ...taskIn, "base!": free, "mine!": free }), check: (who, i) => plannerOf(who, i.project, i.task), run: (seen, i) => again(seen, async p => { const got = await change(seen, p, i.task, i.base, i.mine); if (!got.same) await put(p, [got.change], seen.me); return { task: shown((await row(i.project, i.task))!, p.zone), clashes: got.clashes }; }) }),
+        "plan.move": action({ who: "Those who may change this plan", input: group({ ...taskIn, after: text }), check: (who, i) => plannerOf(who, i.project, i.task), run: (seen, i) => again(seen, async p => { const rows = (await rowsOf(p.id)).filter(r => !r.removed || r.id === i.task), to = placeAfter(rows.map(taskOf), i.task, i.after || null); await put(p, rows.filter(r => r.id === i.task || (to.fresh && to.fresh[r.id] !== taskOf(r).order)).map(r => ({ id: r.id, before: r, next: { ...fieldsOf(taskOf(r)), order: to.fresh?.[r.id] ?? to.order } })), seen.me); }) }),
+        "plan.status": action({
+          who: "Those who may change this plan, and the owner of the task", note: "Changed how far a task is", input: group({ ...taskIn, "status!": oneOf(...STATUSES), note: text }),
+          async check(who, i) { const me = base.signedIn(who), t = await mine(me, i.project, i.task), full = await quietly(plannerOf(me, i.project, i.task)); if (!t && !full) { await plannerOf(me, i.project, i.task); throw new NotForYou(); } return { me, project: i.project, p: (full?.p ?? (await planRow(t!.plan)))!, full: Boolean(full) }; },
+          run: (seen, i) => again(seen, async p => {
+            if (!seen.full && i.status === "stopped") refuse("Only those who change the plan can stop a task. Write a note that says why it can't be done."); if (i.note && i.note.length > LONGEST) refuse(`Keep the note under ${LONGEST} letters.`);
+            const t = (await row(i.project, i.task))!, now = fieldsOf(taskOf(t)), next = { ...now, status: i.status, ...(i.note?.trim() ? { note: i.note.trim() } : {}) }; if (whatMoved(now, next).length) await put(p, [{ id: t.id, before: t, next }], seen.me);
+          }),
+        }),
+        "plan.history": action({
+          who: "Those who may change this plan", input: group(taskIn), check: (who, i) => plannerOf(who, i.project, i.task),
+          async run(_, i) { const rows = await db.all<{ revision: number; at: string; by_person: string | null; moved: string; body: string }>("SELECT revision, at, by_person, moved, body FROM plan_versions WHERE task = ? ORDER BY revision DESC LIMIT 100", [i.task]), names = await named(i.project, rows.map(r => r.by_person)); return rows.map(r => { const b = JSON.parse(r.body) as TaskFields; return { revision: r.revision, at: r.at, by: names[r.by_person ?? ""] || null, moved: JSON.parse(r.moved) as string[], text: b.text, status: b.status }; }); },
+        }),
+        // A draft for a task, from wherever it came. Saying no changes nothing, and is kept in the history.
+        "plan.draft": action({
+          who: "Those who may change this plan", note: "Answered a draft for a task", input: group({ ...taskIn, "text!": words, basedOn: text, "decision!": oneOf("accept", "reject") }), check: (who, i) => plannerOf(who, i.project, i.task),
+          run: (seen, i) => again(seen, async p => { const rows = await rowsOf(p.id), t = rows.find(r => r.id === i.task)!, got = answerDraft(fieldsOf(taskOf(t)), { text: i.text, ...(i.basedOn !== undefined ? { basedOn: i.basedOn } : {}) }, i.decision); if ("problem" in got) return refuse(got.problem); sound(checkTask(got, { ...p, tasks: rows.map(taskOf) }, t.id)); await put(p, [{ id: t.id, before: t, next: got }], seen.me); }),
+        }),
+        "plan.mine": action({
+          who: "Anyone in the project. It lists only their own tasks", input: group({ "project!": words }), check: member,
+          async run(me, i) { const fields = settingsOf(await records.template(i.project)).fields, out = []; for (const { r, p } of await owned(me.id, i.project)) out.push({ ...forOwner(taskOf(r), { ...p, tasks: (await rowsOf(p.id)).map(taskOf) } as Plan, fields), state: shown(r, p.zone).state }); return out.sort((a, b) => ((a.due?.day ?? "9999") < (b.due?.day ?? "9999") ? -1 : 1)); },
+        }),
+        // For the first page of a project: my own tasks that are close, and for those who run plans, how many of the others are late.
+        "plan.due": action({
+          who: "Anyone in the project. Only their own tasks, and counts of the plans they may open", input: group({ "project!": words }), check: member,
+          async run(me, i) { const own = (await owned(me.id, i.project)).map(({ r, p }) => shown(r, p.zone)).filter(t => ["late", "today", "soon"].includes(t.state)).map(t => ({ id: t.id, text: t.text, due: t.due, state: t.state })), late = []; for (const p of await plansFor(me, i.project)) { const n = (await rowsOf(p.id)).filter(r => !r.removed && r.owner_person !== me.id && shown(r, p.zone).state === "late").length; if (n) late.push({ plan: p.id, name: p.name, late: n }); } return { own, late }; },
+        }),
+      },
+      gives: {
+        // One task, for a part that puts it somewhere else. Only for its owner and for those who may change the plan.
+        "plan.task": async ({ me, project, task }: { me: Account; project: string; task: string }) => { const t = (await mine(me, project, task)) ?? (await quietly(plannerOf(me, project, task)))?.t; return t && !t.removed ? dated(t) : null; },
+        // Everything one person still has to do, in the projects they are still in.
+        "plan.owned": async ({ person }: { person: string }) => { const out = []; for (const { project } of await db.all<{ project: string }>("SELECT DISTINCT t.project FROM plan_tasks t JOIN members m ON m.project = t.project AND m.account = t.owner_person WHERE t.owner_person = ? AND t.removed = 0", [person])) if (await base.on(project)) for (const { r } of await owned(person, project)) if (r.due && !["completed", "stopped"].includes(taskOf(r).status)) out.push(await dated(r)); return out; },
+        // What following up needs to know. Only for those who may read the plan, and the one who was asked to look at the task.
+        "plan.followed": async ({ me, project, task }: { me: Account; project: string; task?: string }) => {
+          if (!(await quietly(base.memberOf(me, project)))) return [];
+          const plans = new Map((await plansFor(me, project)).map(p => [p.id, p])), out = [];
+          for (const r of await db.all<TaskRow>(`SELECT * FROM plan_tasks WHERE project = ? AND removed = 0${task ? " AND id = ?" : ""} ORDER BY rowid`, [project, ...(task ? [task] : [])])) { const p = plans.get(r.plan) ?? (r.reviewer_person === me.id ? await planRow(r.plan) : null); if (!p) continue; const t = taskOf(r); out.push({ id: t.id, text: t.text, plan: p.id, planName: p.name, collection: p.collection, status: t.status, goal: t.goal ?? null, baseline: t.baseline ?? null, measure: t.measure ?? null, finished: r.finished, lookOn: r.finished ? lookAgain(t, { day: r.finished }, p.zone)?.day ?? null : null, findings: t.findings ?? [], today: today(p.zone) }); }
+          return out;
+        },
+        "plan.waiting": async ({ me, project }: { me: Account; project: string }) => {
+          if (!(await quietly(base.memberOf(me, project)))) return [];
+          const out: object[] = [], seen = new Set<string>(), say = (r: TaskRow, zone: string, opens: string) => { const s = shown(r, zone).state; if (seen.has(r.id) || !["late", "today", "soon"].includes(s)) return; seen.add(r.id); out.push({ about: `task ${r.id}`, title: taskOf(r).text, reason: s === "late" ? "late" : "due-soon", since: s === "late" ? r.due! : addDays(r.due!, -7), opens }); };
+          for (const { r, p } of await owned(me.id, project)) say(r, p.zone, "act/my-tasks");
+          for (const p of await plansFor(me, project)) for (const r of await rowsOf(p.id)) if (!r.removed) say(r, p.zone, `act/plan/${p.id}`);
+          return out;
+        },
+        // Who has which tasks, by group. For totals that are protected before anybody sees them. It never goes to a page.
+        "plan.work": async ({ project }: { project: string }) => {
+          const out: { task: string; who: string; finished: boolean; groups: Record<string, string> }[] = [], groups = new Map<string, Record<string, string>>();
+          for (const r of await db.all<TaskRow>("SELECT * FROM plan_tasks WHERE project = ? AND removed = 0", [project])) {
+            const t = taskOf(r), who = r.owner_person ?? (t.owner?.name ? `name ${t.owner.name.trim().toLowerCase()}` : null); if (!who || t.status === "stopped") continue;
+            if (!groups.has(r.plan)) { const p = await planRow(r.plan), c = p?.collection ? await records.collection(p.collection) : null; groups.set(r.plan, Object.fromEntries((c?.groups ?? []).map(g => [g.by, g.name]))); }
+            out.push({ task: r.id, who, finished: t.status === "completed", groups: groups.get(r.plan)! });
+          }
+          return out;
+        },
+      },
+    };
+  },
+} satisfies PartServer;

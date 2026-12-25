@@ -85,11 +85,11 @@ async function excelRows(bytes: Uint8Array): Promise<string[][]> {
 }
 // The rows of a table, for a part that wants something else from it than questions. "excel" matters for dates, because Excel keeps them as numbers.
 export const TABLES = ".xlsx,.csv,.tsv";
-export async function readRows(name: string, bytes: Uint8Array): Promise<{ rows: string[][]; excel: boolean } | { problem: string }> {
+export async function readRows(name: string, bytes: Uint8Array): Promise<{ rows: string[][]; excel: boolean } | { wrong: "big" | "kind" | "empty" | "broken" }> {
   const end = name.toLowerCase().split(".").pop() ?? "", excel = end === "xlsx";
-  if (bytes.length > BIGGEST) return { problem: B.big };
-  if (!TABLES.split(",").includes(`.${end}`)) return { problem: B.kind };
-  try { const rows = excel ? await excelRows(bytes) : readTable(decode(bytes)); return rows.length ? { rows, excel } : { problem: B.empty }; } catch { return { problem: B.broken }; }
+  if (bytes.length > BIGGEST) return { wrong: "big" };
+  if (!TABLES.split(",").includes(`.${end}`)) return { wrong: "kind" };
+  try { const rows = excel ? await excelRows(bytes) : readTable(decode(bytes)); return rows.length ? { rows, excel } : { wrong: "empty" }; } catch { return { wrong: "broken" }; }
 }
 export const ACCEPTS = ".docx,.xlsx,.csv,.tsv,.txt,.md";
 export async function readQuestions(name: string, bytes: Uint8Array, already: string[] = []): Promise<Lines | { problem: string }> {
