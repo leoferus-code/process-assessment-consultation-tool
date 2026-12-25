@@ -1,5 +1,5 @@
-// A model on the client's own server, in the format most of them share: OpenAI's chat completions. Ollama, LM Studio, vLLM and many others.
-// Only settings that all three describe are sent. Read on December 25, 2026: docs.ollama.com/api/openai-compatibility, /api/errors, /context-length,
+// A model on the client's own server, in the format most of them share: OpenAI's chat completions. LM Studio, vLLM and many others. Ollama too, but it has its own file.
+// Only settings that all of them describe are sent. Read on December 25, 2026: docs.ollama.com/api/openai-compatibility, /api/errors, /context-length,
 // github.com/ollama/ollama openai/openai.go, lmstudio.ai/docs/developer/openai-compat (chat-completions, structured-output), docs.vllm.ai online_serving/openai_compatible_server.
 import { AiTrouble, byStatus, inWords, said, send, withExtras } from "./shape.ts";
 import type { Heard, Provider, Reason } from "./shape.ts";
@@ -13,19 +13,19 @@ const good = (h: Heard, key: string | null, asking: boolean): Heard => {
 };
 
 export default {
-  id: "own", way: "own", name: "A model on your own server", about: "For example with Ollama, LM Studio or vLLM. Nothing leaves your own machines.", cost: "Free. It uses your own computer.",
+  id: "own", way: "own", name: "Another program on your own server", about: "For example LM Studio or vLLM. It must use the format most AI programs share, called OpenAI compatible. Nothing leaves your own machines.", cost: "Free. It uses your own computer.",
   needs: [
-    { id: "address", label: "The address of the AI service", hint: "Such as http://localhost:11434 for Ollama, or http://localhost:1234 for LM Studio", needed: true },
+    { id: "address", label: "The address of the AI service", hint: "For LM Studio on the same computer as PACT it is http://localhost:1234", needed: true },
     { id: "key", label: "Its key, if it has one", hint: "Most don't. Leave it empty then.", needed: false },
   ],
   steps: [
-    { say: "Install a program that runs AI models, such as Ollama, on the computer or server.", link: "https://ollama.com/download" },
-    { say: "Download a model in that program, and start it." },
-    { say: "Give the model room to read at least 8,000 tokens. In Ollama this is a slider called Context length.", link: "https://docs.ollama.com/context-length" },
-    { say: "If the AI runs on another machine than PACT, allow that program to be reached over your own network." },
-    { say: "Copy the address into the next box." },
+    { say: "Install a program that runs AI models on the computer or server.", link: "https://lmstudio.ai/docs/developer/core/server" },
+    { say: "Download a model in that program." },
+    { say: "Give the model room to read at least 8,000 tokens before you load it. This setting is often called context length. With less room, PACT stops and says so." },
+    { say: "Start its server. In LM Studio this is under Developer." },
+    { say: "Does the AI run on another computer than PACT? Then allow the program to be reached over your own network." },
   ],
-  home: null, room: 9_000, // Ollama gives a model room for about 4,000 tokens on most home computers, and leaves out the start without a word when it is full
+  home: null, room: 9_000, // this format has no way to ask how much a model can read
   async models({ key, address }, net) {
     const { body } = good(await send(net, `${address}/models`, { key }), key, false);
     if (!Array.isArray(body!.data)) throw new AiTrouble("unreachable", "Something answers at this address, but it isn't an AI service.");
@@ -39,6 +39,8 @@ export default {
     if (body!.error) throw new AiTrouble("not-working", said({ status: 200, body, text: "" }, key)); // some send an error with a good status
     if (one?.finish_reason === "content_filter" || (one?.message?.refusal && !one.message.content)) throw new AiTrouble("refused");
     if (one?.finish_reason === "length") throw new AiTrouble("cut-off");
+    // Some programs leave out what doesn't fit, without a word. Far fewer pieces read than were sent gives that away: a piece is seldom longer than 9 letters.
+    const read = body!.usage?.prompt_tokens; if (typeof read === "number" && read > 0 && (q.instruction.length + q.data.length) / read > 9) throw new AiTrouble("too-long");
     if (typeof one?.message?.content !== "string") throw new AiTrouble("nonsense");
     return one.message.content.replace(/^\s*<think>[\s\S]*?<\/think>/, ""); // some models put their thinking in front
   },

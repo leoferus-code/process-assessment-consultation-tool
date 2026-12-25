@@ -17,12 +17,12 @@ export default {
   id: "claude", way: "key", name: "Claude", about: "Made by Anthropic.", cost: "You pay Anthropic for what PACT uses. A Claude subscription by itself is not a key.",
   needs: [{ id: "key", label: "Your Claude API key", hint: "It starts with sk-ant-", needed: true }],
   steps: [
-    { say: "Open the Claude Console and sign in, or make an account.", link: "https://platform.claude.com/" },
-    { say: "Open the page API keys.", link: "https://platform.claude.com/keys/api-keys" },
-    { say: "Press Create key. If it first offers other ways to connect, press Somewhere else." },
-    { say: "Give the key a name, such as PACT. At Scope, choose one workspace, not Organization." },
-    { say: "Copy the key right away. The page shows it only once." },
-    { say: "Set a monthly spending limit there too.", link: "https://platform.claude.com/spending/spend-limits" },
+    { say: "Open the Claude Console and sign in, or make an account. This is another page than the Claude app.", link: "https://platform.claude.com/" },
+    { say: "Go to the page for API keys.", link: "https://platform.claude.com/keys/api-keys" },
+    { say: "Make a new key and name it PACT. If it asks where you will use it, choose Somewhere else. If it asks what the key may reach, choose one workspace, not the whole organization." },
+    { say: "Copy the key right away. It is shown only once." },
+    { say: "Set a monthly spending limit on the page about spending.", link: "https://platform.claude.com/spending/spend-limits" },
+    { say: "Does a page look different? The company's own help has the newest steps.", link: "https://platform.claude.com/docs/en/get-api-key" },
   ],
   home: HOME, room: 200_000,
   async models({ key }, net) {

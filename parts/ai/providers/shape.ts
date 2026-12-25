@@ -82,7 +82,7 @@ export function byStatus(status: number): Reason {
   return status === 401 ? "wrong-key" : status === 402 ? "no-money" : status === 404 ? "unreachable" : status === 413 ? "too-long" : status === 429 ? "too-many" : status === 408 || status === 504 ? "too-slow" : status >= 500 ? "not-working" : "refused";
 }
 // Some companies tell "no money" and "too long" only in words. This is a hint to choose the clearer sentence, nothing depends on it.
-export const inWords = (words: string | null): Reason | null => !words ? null : /credit balance|usage limits|spend(ing)? limit|exceeded your current quota/i.test(words) ? "no-money" : /prompt is too long|context (length|window|size)|maximum context/i.test(words) ? "too-long" : null;
+export const inWords = (words: string | null): Reason | null => !words ? null : /credit balance|usage limits|spend(ing)? limit|exceeded your current quota/i.test(words) ? "no-money" : /prompt is too long|context (length|window|size)|maximum context|exceed_context/i.test(words) ? "too-long" : null;
 
 // Older and smaller models don't know every setting. If a service refuses the request as wrong, it gets it once more without the extras.
 // The instruction itself also asks for the shape, so the answer can still be read.

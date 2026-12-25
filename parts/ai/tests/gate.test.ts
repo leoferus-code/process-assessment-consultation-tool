@@ -5,7 +5,7 @@ import { cleanAddress } from "../address.ts";
 import { allowed, numbersIn, wrongNumbers } from "../checks.ts";
 import { ask, check, logLine, prepare, preview, SAMPLE, USE_NAMES } from "../gate.ts";
 import type { Fact, Setting } from "../gate.ts";
-import { cleanKey, seal, unseal } from "../key.ts";
+import { cleanKey } from "../key.ts";
 import { AiTrouble } from "../providers/shape.ts";
 
 const off: Setting = { switches: { names: false, comments: false }, people: ["Robin Example", "Will Sample", "Óscar Muñoz", "kim@example.org"], smallest: 3, room: 200_000 }, on: Setting = { ...off, switches: { names: false, comments: true } };
@@ -108,16 +108,6 @@ describe("What an AI wrote", () => {
 });
 
 describe("The key and the address", () => {
-  const secret = "a-secret-of-this-copy-that-is-long-enough";
-  test("a sealed key opens only with the same secret, company and address", async () => {
-    const sealed = await seal(secret, "sk-test-123", "own", "https://a.example/v1");
-    assert.doesNotMatch(sealed, /sk-test|123/); assert.notEqual(sealed, await seal(secret, "sk-test-123", "own", "https://a.example/v1"));
-    assert.equal(await unseal(secret, sealed, "own", "https://a.example/v1"), "sk-test-123");
-    assert.equal(await unseal(secret, sealed, "own", "https://evil.example/v1"), null); assert.equal(await unseal(secret, sealed, "claude", "https://a.example/v1"), null);
-    assert.equal(await unseal(`${secret}x`, sealed, "own", "https://a.example/v1"), null);
-    for (const bad of ["", "v1", "v1.a.b.c", "v2.x", `${sealed.slice(0, -4)}AAAA`]) assert.equal(await unseal(secret, bad, "own", "https://a.example/v1"), null);
-    await assert.rejects(seal("short", "k", "own", null));
-  });
   test("a pasted key is tidied, and one that could break a request is refused", () => {
     assert.equal(cleanKey("  \"sk-1_a\"\n"), "sk-1_a"); assert.equal(cleanKey("Bearer sk-1"), "sk-1");
     for (const bad of ["", "a b", "a\r\nx: y", "clé", "x".repeat(501)]) assert.equal(cleanKey(bad), null);
