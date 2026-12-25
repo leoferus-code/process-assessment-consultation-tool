@@ -27,7 +27,7 @@ export interface AppsHow {
   describedAt: string[]; // hosts that may describe an app at an address of their own, instead of registering it
   fetch?: typeof fetch; // for tests
 }
-export interface AppIn { app: string; name: string; returnsTo: string[]; proven: boolean } // returnsTo: the hosts it sends a person back to. proven: the host itself says this is its app. A name by itself proves nothing.
+export interface AppIn { app: string; name: string; addresses: string[]; returnsTo: string[]; proven: boolean } // addresses: where it may send a person back to, whole. returnsTo: the same, short, for a person to read. proven: the host itself says this is its app. A name by itself proves nothing.
 export interface Apps {
   handle(step: "about" | "address" | "register" | "authorize" | "token" | "revoke", request: Request): Promise<Response>;
   look(app: string): Promise<AppIn | null>;

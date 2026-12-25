@@ -15,18 +15,20 @@ const own = (about: Fact["about"], ref: string, what: string): Fact => ({ about,
 
 // "personal": the round is about one person, so everything in it is about that person. "released": the round it came from is finished and released.
 export function factsOf(f: FindingLike, kit: Template, { personal, released }: { personal: boolean; released: boolean }): Fact[] {
-  const e = typeof f.evidence === "object" && f.evidence ? f.evidence : null, kind = personal || e?.sides?.length ? "person" as const : "group" as const, hidden = (f.missing ?? []).includes("too-few-to-show"), about = { kind, released, hidden };
+  const e = typeof f.evidence === "object" && f.evidence ? f.evidence : null, rule1 = kit.rules?.find(r => r.id === f.rule?.id)?.kind, kind = personal || e?.sides?.length ? "person" as const : rule1 === "sort" || rule1 === "band" ? "official" as const : "group" as const, hidden = (f.missing ?? []).includes("too-few-to-show"), about = { kind, released, hidden },
+    // How many people it rests on. With a result and no count, nobody knows, and then the gate keeps it here.
+    answered = !e ? undefined : typeof e.answered === "number" ? e.answered : [e.value, e.met, e.gap].some(x => typeof x === "number") || e.groups?.length ? null : undefined, rests = answered === undefined ? {} : { answered };
   const question = e?.question ?? kit.items?.find(i => i.id === (e?.item ?? f.item))?.text, numbers: Value[] = [], add = (name: string, value: unknown, unit?: string) => { if (typeof value === "number" && Number.isFinite(value)) numbers.push({ name, value: short(value), ...(unit ? { unit } : {}) }); else if (typeof value === "string" && value) numbers.push({ name, value }); };
   if (e) {
-    add("the result", e.value, units[e.unit ?? ""]); add("people behind that share", e.met); add("people who answered", e.answered); add("answers that are needed", e.needs); add("the difference", e.gap, e.unit === "percent" ? "points" : undefined);
+    add("the result", e.value, units[e.unit ?? ""]); add("who gave that answer", e.met, "people"); add("who answered", e.answered, "people"); add("answers that are needed", e.needs, "people"); add("the difference", e.gap, e.unit === "percent" ? "points" : undefined);
     for (const g of e.groups ?? []) add(g.name, g.value, units[e.unit === "points" ? "percent" : e.unit ?? ""]);
     for (const s of e.sides ?? []) add(`answer from: ${s.side}`, s.answer);
   }
   const say = [f.title, f.says].filter(Boolean).map(x => (/[.!?"]$/.test(x!) ? x : `${x}.`)).join(" ") || f.observation || f.finding || "", state = f.state === "too-little" ? " There is not enough evidence yet." : f.state === "check-first" ? " Check this first, before anyone relies on it." : "";
-  const out: Fact[] = [{ about: "finding", ref: f.id, ...about, facts: { what: `${say}${state}`, numbers } }];
-  if (question && question !== f.title) out.push({ about: "result", ref: e?.item ?? f.item ?? f.id, ...about, facts: { what: `The question was: ${question}${e?.section ? ` It belongs to: ${e.section}.` : ""}` } });
-  else if (e?.section) out.push({ about: "result", ref: `${f.id} section`, ...about, facts: { what: `It is about: ${e.section}.` } });
-  for (const [n, x] of [typeof f.evidence === "string" ? f.evidence : null, f.interpretation, f.limits, ...(f.guesses ?? []).map(g => `Only a guess: ${g}`)].entries()) if (x) out.push({ about: "result", ref: `${f.id} ${n}`, ...about, facts: { what: x } });
+  const out: Fact[] = [{ about: "finding", ref: f.id, ...about, facts: { what: `${say}${state}`, numbers, ...rests } }];
+  if (question && question !== f.title) out.push({ about: "result", ref: e?.item ?? f.item ?? f.id, ...about, facts: { what: `The question was: ${question}${e?.section ? ` It belongs to: ${e.section}.` : ""}`, ...rests } });
+  else if (e?.section) out.push({ about: "result", ref: `${f.id} section`, ...about, facts: { what: `It is about: ${e.section}.`, ...rests } });
+  for (const [n, x] of [typeof f.evidence === "string" ? f.evidence : null, f.interpretation, f.limits, ...(f.guesses ?? []).map(g => `Only a guess: ${g}`)].entries()) if (x) out.push({ about: "result", ref: `${f.id} ${n}`, ...about, facts: { what: x, ...rests } });
   const rule = f.rule?.short || f.rule?.explain; if (rule) out.push(own("source", `rule ${f.rule!.id}`, `The rule that found it: ${rule}`));
   const sources = (kit.sources ?? []) as { id: string; title?: string; name?: string; version?: string; date?: string }[];
   for (const c of f.cites ?? []) { const s = sources.find(x => x.id === c.source); if (s) out.push(own("source", s.id, [s.title ?? s.name ?? s.id, c.where, s.version, s.date].filter(Boolean).join(", "))); }
@@ -41,4 +43,5 @@ export function fromList(x: any): FindingLike | null {
 }
 export const taskFacts = (list: { id: string; text: string }[]): Fact[] => list.map(t => own("task", t.id, t.text));
 export const mapFacts = (columns: string[], kit: Template): Fact[] => [...columns.map(c => own("column", c, c)), ...(kit.items ?? []).map(i => own("question", i.id, i.text ?? i.id))];
-export const commentFacts = (list: { id: string; text: string }[], released: boolean): Fact[] => list.map(c => ({ about: "comment", ref: c.id, who: c.id, kind: "comment", released, hidden: false, facts: { what: "", wrote: c.text } }));
+// "writer" says which person wrote it. A comment whose writer isn't known has none, and then it stays here.
+export const commentFacts = (list: { id: string; text: string }[], writer: Map<string, string>, released: boolean): Fact[] => list.map(c => ({ about: "comment", ref: c.id, ...(writer.has(c.id) ? { who: writer.get(c.id)! } : {}), kind: "comment", released, hidden: false, facts: { what: "", wrote: c.text } }));

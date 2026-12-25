@@ -15,16 +15,16 @@ function kind(host: string): "never" | "private" | "public" {
     const six = name.slice(1, -1), inside = /^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(six);
     if (inside && six !== "::1") { const [a, b] = [parseInt(inside[1]!, 16), parseInt(inside[2]!, 16)]; return kind(`${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`); }
     if (six === "::1") return "private";
-    if (six === "::" || /^fe[89ab]/.test(six) || /^ff/.test(six) || six.startsWith("fd00:ec2:") || /^(64:ff9b|2002):/.test(six)) return "never";
+    if (six === "::" || (!/^[23]/.test(six) && !/^f[cd]/.test(six)) || /^fe[89ab]/.test(six) || /^ff/.test(six) || six.startsWith("fd00:ec2:") || /^(64:ff9b|2002):/.test(six)) return "never";
     return /^f[cd]/.test(six) ? "private" : "public";
   }
   const ip = four(name);
   if (ip) {
     const [a, b] = ip as [number, number];
-    if (a === 0 || a >= 224 || (a === 169 && b === 254) || name === "100.100.100.200" || name === "168.63.129.16") return "never";
+    if (a === 0 || a >= 224 || (a === 169 && b === 254) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || name === "100.100.100.200" || name === "168.63.129.16") return "never";
     return a === 10 || a === 127 || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b < 128) ? "private" : "public";
   }
-  return !name.includes(".") || /\.(local|localhost|lan|home|internal|intranet|corp|private|test|home\.arpa)$/.test(name) ? "private" : "public";
+  return !name.includes(".") || /\.(svc|local|localhost|lan|home|internal|intranet|corp|private|test|home\.arpa)$/.test(name) ? "private" : "public";
 }
 
 // Gives the clean address, or a plain problem. "own": this copy runs on the client's own server.

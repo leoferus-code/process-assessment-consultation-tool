@@ -9,10 +9,14 @@ import { jwt } from "better-auth/plugins";
 import type { AppIn, Apps, AppsHow } from "./ports.ts";
 
 const INSIDE = "/api/auth", STEPS = { register: "/oauth2/register", authorize: "/oauth2/authorize", token: "/oauth2/token", revoke: "/oauth2/revoke" };
-const MOST_WAITING = 100, DAY = 864e5, NAME = 60;
+const ALL = 100_000, MOST_WAITING = 100, DAY = 864e5, NAME = 60;
 interface Client { clientId: string; name?: string | null; redirectUris: string[] | string; clientDiscoveryId?: string | null; createdAt: Date }
 const listOf = (v: string[] | string): string[] => (Array.isArray(v) ? v : (JSON.parse(v) as string[]));
 const plainName = (v: unknown) => (typeof v === "string" ? v.normalize("NFKC").replace(/[^\p{L}\p{N}\p{P} ]/gu, "").trim().slice(0, NAME) : "") || "An app without a name";
+// Only a secure site, or a program on the person's own computer. Every other kind of address could be opened by any app that claims it.
+export function soundReturn(said: unknown): URL | null { let u: URL; try { u = new URL(String(said)); } catch { return null; } if (typeof said !== "string" || said !== said.trim() || /[\\\s]/.test(said) || u.username || u.password || u.hash) return null; return u.protocol === "https:" || (u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)) ? u : null; }
+// The name of a site only when it is https at its usual door. Anything else is shown whole.
+const shortOf = (said: string): string => { const u = soundReturn(said); return !u ? said : u.protocol === "https:" && !u.port ? u.hostname : u.protocol === "http:" ? u.hostname : u.origin; };
 const no = (error: string, status = 400) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
 
 export async function openApps(base: BetterAuthOptions, address: string, how: AppsHow, inTurn: <T>(work: () => Promise<T>) => Promise<T>): Promise<Apps> {
@@ -31,7 +35,7 @@ export async function openApps(base: BetterAuthOptions, address: string, how: Ap
   });
   await (await getMigrations(auth.options)).runMigrations();
   const context = await auth.$context, { adapter, internalAdapter } = context, where = (field: string, value: string) => ({ field, value });
-  const asIn = (c: Client): AppIn => ({ app: c.clientId, name: plainName(c.name), returnsTo: [...new Set(listOf(c.redirectUris).map(u => { try { return new URL(u).hostname || u; } catch { return u; } }))], proven: !!c.clientDiscoveryId });
+  const asIn = (c: Client): AppIn => ({ app: c.clientId, name: plainName(c.name), addresses: listOf(c.redirectUris), returnsTo: [...new Set(listOf(c.redirectUris).map(shortOf))], proven: !!c.clientDiscoveryId });
   const client = (id: string) => adapter.findOne<Client>({ model: "oauthClient", where: [where("clientId", id)] });
   const inside = (request: Request, path: string, more: { method?: string; body?: string; query?: string; type?: string; cookies?: boolean } = {}) => {
     const headers = new Headers(request.headers); if (!more.cookies) headers.delete("cookie"); headers.delete("content-length"); if (more.type) headers.set("content-type", more.type);
@@ -39,9 +43,10 @@ export async function openApps(base: BetterAuthOptions, address: string, how: Ap
   };
   // Apps that registered and that nobody ever said yes to are cleaned up. The newest may still be waiting for a person.
   async function roomForOne(): Promise<boolean> {
-    const said = new Set((await adapter.findMany<{ clientId: string }>({ model: "oauthConsent" })).map(c => c.clientId)), waiting = (await adapter.findMany<Client>({ model: "oauthClient", limit: 1000 })).filter(c => !said.has(c.clientId)).sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
+    // Everyone counts, so no small default limit. And right before one goes, PACT looks once more if somebody said yes to it.
+    const said = new Set((await adapter.findMany<{ clientId: string }>({ model: "oauthConsent", limit: ALL })).map(c => c.clientId)), waiting = (await adapter.findMany<Client>({ model: "oauthClient", limit: ALL })).filter(c => !said.has(c.clientId)).sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
     const age = (c: Client) => Date.now() - +new Date(c.createdAt), old = waiting.filter((c, n) => age(c) > 7 * DAY || (n < waiting.length - MOST_WAITING + 1 && age(c) > DAY / 24));
-    for (const c of old) await adapter.deleteMany({ model: "oauthClient", where: [where("clientId", c.clientId)] });
+    for (const c of old) if (!(await adapter.findOne({ model: "oauthConsent", where: [where("clientId", c.clientId)] }))) await adapter.deleteMany({ model: "oauthClient", where: [where("clientId", c.clientId)] });
     return waiting.length - old.length < MOST_WAITING;
   }
   const guard = requireMcpAuth(auth as never, async (request: Request, claims) => { found.set(request, { sub: String(claims.sub), app: String(claims.azp) }); return new Response(null); }, { resource, issuer: address, requiredScopes: [how.scope] }), found = new WeakMap<Request, { sub: string; app: string }>();
@@ -56,14 +61,14 @@ export async function openApps(base: BetterAuthOptions, address: string, how: Ap
       if (step === "address") { const r = await auth.handler(new Request(`${address}/.well-known/oauth-protected-resource`)), out = new Response(r.body, r); out.headers.set("access-control-allow-origin", "*"); return out; }
       if (step === "authorize") {
         // Every time a person is asked. A yes from before never opens the door by itself, because any site can send a browser here.
-        const query = new URL(request.url).searchParams; query.set("prompt", "consent");
+        const query = new URL(request.url).searchParams; if ([...query.keys()].some(k => query.getAll(k).length > 1 || /[[\]]/.test(k))) return no("invalid_request"); query.set("prompt", "consent");
         const r = await inside(request, STEPS.authorize, { method: "GET", query: `?${query}`, cookies: true }), to = r.headers.get("location") ?? "";
         return to.startsWith("/?") ? new Response(null, { status: 302, headers: { location: `${how.page}${encodeURIComponent(to.slice(2))}` } }) : r;
       }
       const body = await request.text();
       if (step === "register") {
         let said: Record<string, unknown>; try { said = JSON.parse(body) ?? {}; } catch { return no("invalid_client_metadata"); }
-        if (!Array.isArray(said.redirect_uris) || said.redirect_uris.length > 10 || JSON.stringify(said.redirect_uris).length > 4000) return no("invalid_redirect_uri");
+        if (!Array.isArray(said.redirect_uris) || said.redirect_uris.length > 10 || JSON.stringify(said.redirect_uris).length > 4000 || !said.redirect_uris.length || !said.redirect_uris.every(soundReturn)) return no("invalid_redirect_uri");
         if (!(await roomForOne())) return no("temporarily_unavailable", 429);
         // Only what is needed. A picture or a link of its own would help an app to look like another one.
         const clean = { client_name: plainName(said.client_name), redirect_uris: said.redirect_uris, response_types: ["code"], grant_types: ["authorization_code", "refresh_token"], ...(typeof said.token_endpoint_auth_method === "string" ? { token_endpoint_auth_method: said.token_endpoint_auth_method } : {}), ...(typeof said.application_type === "string" ? { application_type: said.application_type } : {}) };
@@ -74,6 +79,7 @@ export async function openApps(base: BetterAuthOptions, address: string, how: Ap
     }),
     look: async app => { const c = await client(app); return c ? asIn(c) : null; },
     answer: (request, { question, yes, code }) => inTurn(async () => {
+      if (["client_id", "redirect_uri", "scope", "resource"].some(k => new URLSearchParams(question).getAll(k).length > 1)) return { problem: "old" as const };
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session || (session.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled !== true) return { problem: "old" as const };
       const send = (path: string, body: unknown) => inside(request, path, { body: JSON.stringify(body), type: "application/json", cookies: true });
@@ -93,7 +99,7 @@ export async function openApps(base: BetterAuthOptions, address: string, how: Ap
       return who instanceof Response ? who : work(who);
     },
     async list(account) {
-      const all = await adapter.findMany<{ clientId: string; userId: string; createdAt: Date }>({ model: "oauthConsent", ...(account ? { where: [where("userId", account)] } : {}), limit: 1000 }), out = [];
+      const all = await adapter.findMany<{ clientId: string; userId: string; createdAt: Date }>({ model: "oauthConsent", ...(account ? { where: [where("userId", account)] } : {}), limit: ALL }), out = [];
       for (const c of all) { const app = await client(c.clientId), user = await internalAdapter.findUserById(c.userId); if (app && user) out.push({ ...asIn(app), account: user.id, person: user.name, since: new Date(c.createdAt).toISOString() }); }
       return out;
     },

@@ -36,7 +36,7 @@ export default {
     const write = Math.min(q.most, 6000), room = Math.min(HOLDS, Math.ceil((q.instruction.length + q.data.length) / 2.5 / 4096) * 4096 + Math.ceil(write / 4096) * 4096);
     const plain = { model, messages: [{ role: "system", content: q.instruction }, { role: "user", content: q.data }], stream: false, truncate: false, shift: false, options: { num_ctx: room, num_predict: write } };
     const ask = (body: unknown) => send(net, `${home(address)}/api/chat`, { key, body });
-    const { body } = good(await withExtras(() => ask({ ...plain, format: q.shape, think: false }), () => ask(plain)), key, true), read = body!.prompt_eval_count;
+    const { body } = good(await withExtras(net, () => ask({ ...plain, format: q.shape, think: false }), () => ask(plain)), key, true), read = body!.prompt_eval_count;
     if (body!.error) throw new AiTrouble("not-working", said({ status: 200, body, text: "" }, key));
     // An older Ollama doesn't know "truncate". When the question filled the whole room, part of it was left out.
     if (typeof read === "number" && read >= room - 8) throw new AiTrouble("too-long");

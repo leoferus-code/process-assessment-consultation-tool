@@ -13,7 +13,8 @@ const HERE = "https://pact.example.com";
 type Site = Awaited<ReturnType<typeof open>>;
 const go = (site: Site, extra: Record<string, string> = {}) => (async (to: string | URL | Request, init?: RequestInit) => { const r = new Request(to, init), headers = new Headers(r.headers); for (const [k, v] of Object.entries(extra)) headers.set(k, v); headers.set("x-caller", `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`); return site.door(new Request(r.url, { method: r.method, headers, redirect: "manual", ...(r.method === "GET" ? {} : { body: await r.text() }) })); }) as typeof fetch;
 // A person with two-step sign-in, and the phone that makes the codes.
-export const person = (cookie: string) => ({ cookie, code: () => phoneCode(phones.get(cookie)!) });
+// Each code is good for one yes, so this gives one that wasn't used before. The one before and the next one are also accepted.
+export const person = (cookie: string) => { const used = new Set<string>(); return { cookie, async code() { for (const n of [0, 1, -1]) { const c = await phoneCode(phones.get(cookie)!, n); if (!used.has(c)) { used.add(c); return c; } } throw new Error("This test needs more codes than a phone makes in this time"); } }; };
 
 export function appClient(site: Site, { redirect = "http://localhost:3118/callback", name = "Test app", log = [] as string[], fetch: way = go(site), newest = false } = {}) {
   // Claude Code speaks the newest form of the protocol first, and other apps the one before. PACT answers both.
@@ -227,8 +228,9 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
       // Claude Code: no scope of its own, a port that changes, and "localhost" as its address.
       const enter = (id: string, back: string, more: Record<string, string> = {}) => `${HERE}/ai/authorize?${new URLSearchParams({ response_type: "code", client_id: id, code_challenge: challenge, code_challenge_method: "S256", redirect_uri: back, state: "s", resource: `${HERE}/ai/mcp`, ...more })}`;
       for (const [id, back, name, here] of [["https://claude.ai/oauth/claude-code-client-metadata", "http://localhost:51234/callback", null, true], ["https://claude.ai/oauth/claude-code-client-metadata", "http://127.0.0.1:3118/callback", null, true], ["https://claude.ai/oauth/mcp-oauth-client-metadata", "https://claude.ai/api/mcp/auth_callback", "Claude", false], ["https://chatgpt.com/oauth/client.json", "https://chatgpt.com/connector_platform_oauth_redirect", "ChatGPT", false]] as const) {
+        await db.batch([{ sql: "DELETE FROM ai_codes" }]); // four yeses in one test, and a phone makes fewer codes than that in this time
         const { kind, question } = await atTheDoor(site, enter(id, back, name ? { scope: "pact:read offline_access" } : {}), owner.cookie); same(kind, "ask"); const a = await site.ok("ai.appAsks", { question }, owner.cookie); same([a.name, a.here, a.proven, a.ok], [name, here, true, true]);
-        const r = await say(site, owner.cookie, { question, yes: true, code: await owner.code() }); same(r.status, 200); const to = new URL(r.body.go); same(to.origin + to.pathname, back); same(to.searchParams.get("iss"), HERE);
+        const r = await say(site, owner.cookie, { question, yes: true, code: await person(owner.cookie).code() }); same(r.status, 200); const to = new URL(r.body.go); same(to.origin + to.pathname, back); same(to.searchParams.get("iss"), HERE);
         const token = (fields: Record<string, string>) => go(site)(`${HERE}/ai/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: id, ...fields }).toString() });
         const t = await token({ grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: back, code_verifier: verifier, resource: `${HERE}/ai/mcp` }), got = await t.json() as any;
         if (name === "ChatGPT") { same([t.status, got.error], [400, "invalid_client"]); continue; } // it signs with its own secret key, which only ChatGPT has
@@ -245,4 +247,79 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     for (let i = 0; i < 100; i++) same((await register()).status, 201); same((await register()).status, 429); same(await n(), 101);
     await db.batch([{ sql: `UPDATE "oauthClient" SET createdAt = '2020-01-01T00:00:00.000Z'` }]); same((await register()).status, 201); same(await n(), 2); assert.ok(await kept.tool("list_projects"), "the one somebody said yes to stays");
   },
+
+  // ---------- What a reviewer found, each kept as a test ----------
+  "Nothing of a round leaves before it is released, whatever tool an app uses, also the official form": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, use: true, apps: true, names: true, comments: true }, owner.cookie);
+    const { collection } = await site.ok("collection.open", { project, label: "Open" }, owner.cookie);
+    for (const role of ["head", "hand", "hand", "hand", "hand", "hand"]) { const { key: link } = await site.ok("link.make", { collection, role }, owner.cookie), { key } = await site.ok("form.begin", { link }); await site.ok("form.send", { key, revision: (await site.ok("form.save", { key, revision: 1, answers: { x: "1", y: "2", say: "SECRET" } })).revision }); }
+    const app = appClient(site); await letIn(site, app, owner); const tools = (await app.use(async c => (await c.listTools()).tools)).filter(t => (t.inputSchema.required as string[] | undefined)?.includes("round")); assert.ok(tools.length >= 5);
+    for (const t of tools) { const r = await app.tool(t.name, { project, round: collection }); same(Object.keys(r.body ?? {}), ["nothing"]); assert.match(r.text, /isn't finished and released yet/, t.name); }
+    await site.ok("collection.release", { collection }, owner.cookie); assert.match((await app.tool("read_official_result", { project, round: collection })).text, /"overall"/);
+  },
+  "One person who writes five comments is one person, and their words stay": async (db, raw, ai) => {
+    await ai.set("good"); const site = await open(db, raw, undefined, { ownServer: true }), owner = await keeper(site), t: any = shifts(), one = t.items.find((i: any) => i.id === "say"), says = [1, 2, 3, 4, 5].map(n => ({ ...one, id: `say${n}` }));
+    const { project } = await site.ok("project.create", { name: "Two", template: { ...t, items: [...t.items.filter((i: any) => i.id !== "say"), ...says], privacy: { ...t.privacy, minGroup: 5 } } }, owner); await site.ok("ai.allow", { project, ...OPEN, comments: true }, owner); await site.ok("ai.connect", { provider: "ollama", address: ai.url, model: "pretend:8b", most: 50 }, owner);
+    const round = async (writers: number) => { const { collection } = await site.ok("collection.open", { project, label: "R" }, owner), { key: link } = await site.ok("link.make", { collection, role: "hand" }, owner); for (let n = 0; n < 5; n++) { const { key } = await site.ok("form.begin", { link }); await site.ok("form.send", { key, revision: (await site.ok("form.save", { key, revision: 1, answers: { x: "1", y: "2", ...(n < writers ? Object.fromEntries(says.map(i => [i.id, `Queue ${n}`])) : {}) } })).revision }); } await site.ok("collection.release", { collection }, owner); return collection; };
+    const before = (await ai.seen()).length, few = { project, use: "themes", collection: await round(4) }; same((await site.ok("ai.look", few, owner)).empty, true); same((await site.send("ai.ask", few, owner)).status, 422); same((await ai.seen()).length, before);
+    const enough = { project, use: "themes", collection: await round(5) }, look = await site.ok("ai.look", enough, owner); same(look.empty, false); assert.doesNotMatch(look.data, /writer/); await site.ok("ai.ask", enough, owner); same((await ai.seen()).length, before + 1);
+  },
+  "Only the exact address of a company counts, and only secure ones can sign up": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)); await site.ok("ai.appsOn", { understood: true }, owner.cookie);
+    for (const back of ["evil://claude.ai/cb", "com.evil.app://claude.ai/api/mcp/auth_callback", "http://claude.ai/api/mcp/auth_callback", "https://claude.ai@example.com/cb", "https://claude.ai\\@example.com/cb", "javascript://claude.ai/%0aalert(1)", "http://localhost.evil.example/cb", "http://127.0.0.2/cb", "https://claude.ai/cb#x", " https://claude.ai/cb"]) for (const application_type of ["native", undefined]) same((await register(site, { redirect_uris: [back], ...(application_type ? { application_type } : {}) })).status, 400);
+    for (const back of ["https://claude.ai:444/api/mcp/auth_callback", "https://claude.ai./api/mcp/auth_callback", "https://claude.ai/api/mcp/auth_callback/x", "https://claude.ai/share/x", "https://sub.claude.ai/api/mcp/auth_callback", "https://oauth-redirect.googleusercontent.com/", "https://oauth-redirect.googleusercontent.com/r/", "https://chatgpt.com/g/evil", "https://chatgpt.com/connector/oauth/../../g/evil"]) {
+      const r = await register(site, { client_name: "Claude", redirect_uris: [back] }); if (r.status === 400) continue; same(r.status, 201); const { question } = await atTheDoor(site, authorize(r.body.client_id, back), owner.cookie), a = await site.ok("ai.appAsks", { question }, owner.cookie); same([back, a.name, a.ok], [back, null, false]); same((await say(site, owner.cookie, { question, yes: true, code: "123456" })).status, 422);
+    }
+    for (const back of ["http://localhost:1/callback", "http://127.0.0.1:55/callback", "http://[::1]:55/callback"]) { const r = await register(site, { redirect_uris: [back], application_type: "native" }); same(r.status, 201); const { question } = await atTheDoor(site, authorize(r.body.client_id, back), owner.cookie), a = await site.ok("ai.appAsks", { question }, owner.cookie); same([a.here, a.ok], [true, true]); }
+  },
+  "Disconnecting at the same moment as any other save: the key and the apps stay gone": async (db, raw) => {
+    // The other save has read the settings, and is held right before it writes. Then somebody disconnects.
+    let hold: { on: RegExp; held(): void; go: Promise<void> } | null = null;
+    const slow: Database = { ...db, all: db.all.bind(db), batch: async s => { const h = hold; if (h && s.some(x => h.on.test(x.sql))) { hold = null; h.held(); await h.go; } return db.batch(s); } } as Database;
+    const site = await open(slow, raw, undefined, { ownServer: true }), owner = person(await keeper(site)), key = "sk-ant-0123456789", held = async (on: RegExp, work: () => Promise<any>) => { let free!: () => void; const there = new Promise<void>(held => { hold = { on, held, go: new Promise(go => { free = go; }) }; }), other = work(); assert.equal(await Promise.race([there.then(() => "held"), other.then(r => JSON.stringify(r.body))]), "held"); await site.ok("ai.disconnect", { what: "all" }, owner.cookie); free(); return other; };
+    const state = async () => (await db.all<any>("SELECT provider, key, apps, hosts FROM ai_copy"))[0];
+    const saves: Record<string, object> = { "ai.connect": { provider: "claude", key, model: "m", most: 5 }, "ai.limits": { most: 9, each: 9 }, "ai.appsHost": { host: "new.example.com", on: true }, "ai.appsOn": { understood: true } };
+    for (const [name, input] of Object.entries(saves)) {
+      await site.ok("ai.connect", { provider: "claude", key, model: "m", most: 5 }, owner.cookie); if (name !== "ai.appsOn") await site.ok("ai.appsOn", { understood: true }, owner.cookie);
+      const r = await held(/UPDATE ai_copy|INTO ai_copy/, () => site.send(name, input, owner.cookie)), now = await state(); same([name, now.provider, now.key, now.apps ?? 0, now.hosts], [name, null, null, 0, "[]"]); same([name, r.status], [name, name === "ai.limits" ? 200 : 409]);
+    }
+    // The question of an unknown app, and a yes that is on its way.
+    await site.ok("ai.connect", { provider: "claude", key, model: "m", most: 5 }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie);
+    const strange = await register(site, { redirect_uris: ["https://new.example.com/cb"] }), one = await atTheDoor(site, authorize(strange.body.client_id, "https://new.example.com/cb"), owner.cookie); await held(/ai_waiting/, () => site.send("ai.appAsks", { question: one.question }, owner.cookie)); same((await state()).key, null);
+    await site.ok("ai.appsOn", { understood: true }, owner.cookie); const app = appClient(site), two = await atTheDoor(site, await app.knock(), owner.cookie), code = await owner.code(), r = await held(/ai_codes/, () => say(site, owner.cookie, { question: two.question, yes: true, code })); same(r.status, 422); same((await db.all('SELECT 1 FROM "oauthConsent"')).length, 0);
+    await site.ok("ai.appsOn", { understood: true }, owner.cookie); same((await site.ok("ai.copy", {}, owner.cookie)).apps.in, []);
+  },
+  "One code from the phone lets in one app": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)); await site.ok("ai.appsOn", { understood: true }, owner.cookie); const code = await owner.code(), ask1 = async () => (await atTheDoor(site, await appClient(site).knock(), owner.cookie)).question, [a, b, c] = [await ask1(), await ask1(), await ask1()];
+    same((await say(site, owner.cookie, { question: a, yes: true, code: "000000" })).status, 422); const both = await Promise.all([a, b].map(question => say(site, owner.cookie, { question, yes: true, code }))); same(both.map(r => r.status).sort(), [200, 422]); assert.match(both.find(r => r.status === 422)!.body.error, /used this code already/);
+    same((await say(site, owner.cookie, { question: c, yes: true, code: ` ${code} ` })).status, 422); same((await say(site, owner.cookie, { question: c, yes: true, code: await owner.code() })).status, 200);
+  },
+  "Nobody can fill the list of unknown apps for the others": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie), p = await join(site, owner.cookie, project, "hand", { role: "hand" }, false); await site.ok("ai.appsOn", { understood: true }, owner.cookie);
+    const show = async (host: string, cookie: string) => { const r = await register(site, { redirect_uris: [`https://${host}/cb`] }), { question } = await atTheDoor(site, authorize(r.body.client_id, `https://${host}/cb`), cookie); await site.ok("ai.appAsks", { question }, cookie); }, waiting = async () => (await site.ok("ai.copy", {}, owner.cookie)).apps.waiting as string[];
+    await show("good.example.com", owner.cookie); for (let n = 0; n < 12; n++) await show(`junk${n}.example.com`, p); const all = await waiting(); assert.ok(all.slice(0, 2).includes("good.example.com"), all.join()); same(all.length, 4); assert.ok(all.includes("junk11.example.com") && !all.includes("junk0.example.com"));
+  },
+  "A wrong request at the door sends nobody to a site that isn't allowed": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)); await site.ok("ai.appsOn", { understood: true }, owner.cookie);
+    const back = "https://claude.ai/api/mcp/auth_callback", evil = "https://evil.example/cb", g = (await register(site, { redirect_uris: [back] })).body.client_id as string, e = (await register(site, { redirect_uris: [evil] })).body.client_id as string, bad = authorize(e, evil);
+    for (const to of [bad.replace("pact%3Aread", "admin"), bad.replace("S256", "plain"), bad.replace("response_type=code", "response_type=token"), bad.replace(encodeURIComponent(`${HERE}/ai/mcp`), "https%3A%2F%2Fevil.example"), `${bad}&client_id=${g}`, authorize(g, evil), `${authorize(g, evil)}&client_id=${e}`, `${authorize(g, back)}&redirect_uri=${encodeURIComponent(evil)}`, `${bad}&client_id[]=${g}`, `${HERE}/ai/authorize`]) { const r = await go(site)(to, { headers: { cookie: owner.cookie } }); same([to, r.status, r.headers.get("location")], [to, 302, `${HERE}/#/copy/ai-app/wrong`]); }
+    // An app that may connect hears what is wrong. A stranger's app doesn't even hear the no.
+    assert.ok((await go(site)(authorize(g, back).replace("S256", "plain"), { headers: { cookie: owner.cookie } })).headers.get("location")!.startsWith(`${back}?error=`));
+    const { question } = await atTheDoor(site, bad, owner.cookie); same((await say(site, owner.cookie, { question, yes: false })).body, { go: null });
+    for (const q of [`client_id=${g}&${question}`, `${question}&client_id=${g}`]) { same((await site.send("ai.appAsks", { question: q }, owner.cookie)).status, 422); same((await say(site, owner.cookie, { question: q, yes: true, code: "123456" })).status, 422); }
+  },
+  "A question that goes out twice counts twice, and never past the limit": async (db, raw, ai) => {
+    await ai.set("old-model"); const { site, owner, project } = await shiftSite(db, raw, ai.url), q = { project, use: "map", columns: ["Say"] }, used = async () => (await site.ok("ai.copy", {}, owner)).now.used; await site.ok("ai.allow", { project, ...OPEN }, owner);
+    await site.ok("ai.ask", q, owner); same([(await ai.seen()).length, await used()], [2, 2]); await site.ok("ai.limits", { most: 3 }, owner);
+    const r = await site.send("ai.ask", q, owner); same(r.status, 422); assert.match(r.body.error, /used up/); same([(await ai.seen()).length, await used()], [3, 3]);
+  },
+  "Cleaning up never takes an app somebody said yes to, also when hundreds of people did": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)); await site.ok("ai.appsOn", { understood: true }, owner.cookie); const first = appClient(site); await letIn(site, first, owner);
+    const [user] = await db.all<any>('SELECT * FROM "user"'), [yes] = await db.all<any>('SELECT * FROM "oauthConsent"'), put = (table: string, row: any) => ({ sql: `INSERT INTO "${table}" (${Object.keys(row).map(c => `"${c}"`).join(", ")}) VALUES (${Object.keys(row).map(() => "?").join(", ")})`, values: Object.values(row) as any[] });
+    for (let n = 0; n < 250; n += 25) await db.batch(Array.from({ length: 25 }, (_, i) => n + i).flatMap(i => [put("user", { ...user, id: `u${i}`, email: `u${i}@example.com` }), put("oauthConsent", { ...yes, id: `c${i}`, userId: `u${i}` })]));
+    const kept = appClient(site); await letIn(site, kept, owner); await db.batch([{ sql: `UPDATE "oauthClient" SET createdAt = '2020-01-01T00:00:00.000Z'` }]); same((await register(site, { redirect_uris: ["https://claude.ai/api/mcp/auth_callback"] })).status, 201); assert.ok(await kept.tool("list_projects")); assert.ok(await first.tool("list_projects"));
+  },
 };
+// An app that signs itself up, and the address it sends the browser to.
+async function register(site: Site, body: object) { const r = await go(site)(`${HERE}/ai/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "x", token_endpoint_auth_method: "none", ...body }) }); return { status: r.status, body: await r.json() as any }; }
+const authorize = (id: string, back: string) => `${HERE}/ai/authorize?${new URLSearchParams({ response_type: "code", client_id: id, code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", redirect_uri: back, state: "s", scope: "pact:read offline_access", resource: `${HERE}/ai/mcp` })}`;

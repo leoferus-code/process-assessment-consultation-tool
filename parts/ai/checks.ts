@@ -1,72 +1,76 @@
-// Checks on what an AI wrote: are its numbers PACT's numbers, and does it repeat a name it shouldn't?
-export interface Value { name: string; value: number | string | null; unit?: string }
+// Checks on what an AI wrote. It should refer to PACT's numbers by a mark, and PACT puts the number in itself.
+// Whatever else looks like a number, an amount, a link or an outside source is marked. Finding every wrong number in free text isn't possible, so what isn't proven is said to be unchecked.
+export interface Value { name: string; value: number | string | null; unit?: string } // unit: "%", "people", or any other word that belongs behind the number
+export type Flag = { is: "number" | "word" | "outside"; said: string } | { is: "source" | "no-source" | "name" | "link" | "language" };
 
-const NEAR = 1e-9;
+// Letters nobody sees can hide orders, or break up a name or a number.
+export const visible = (text: string) => text.replace(/[\p{Cf}\p{Co}\p{Cs}]|[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/gu, "");
 // Digits from any script become 0 to 9.
 const plain = (text: string) => text.normalize("NFKC").replace(/\p{Nd}/gu, d => { if (/[0-9]/.test(d)) return d; const c = d.codePointAt(0)!; let n = 0; while (n < 9 && /\p{Nd}/u.test(String.fromCodePoint(c - n - 1))) n++; return String(n); });
 
-const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
-const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+export const shown = ({ value, unit }: Value): string => (typeof value !== "number" ? String(value ?? "") : unit === "%" ? `${value}%` : unit === "people" ? `${value} ${value === 1 ? "person" : "people"}` : unit ? `${value} ${unit}` : String(value));
+const MARK = /[{[(]\s*n\s?(\d+)\s*[}\])]|(?<![\p{L}\p{N}])n(\d+)(?![\p{L}\p{N}])/gu;
+// Puts PACT's own numbers in. "bare" is the same text with a blank at those places, for the search after it.
+export function fillIn(text: string, marks: Map<number, Value>): { text: string; bare: string; used: number[]; unknown: string[] } {
+  const used: number[] = [], unknown: string[] = []; let out = "", bare = "", i = 0;
+  for (const m of text.matchAll(MARK)) {
+    if (m.index < i) continue;
+    const n = Number(m[1] ?? m[2]), v = marks.get(n), before = text.slice(i, m.index); out += before; bare += before; i = m.index + m[0].length;
+    if (!v) { unknown.push(m[0]); out += "[?]"; continue; }
+    used.push(n); out += shown(v); bare += " ¤ ";
+    // The number already brings its unit. A second one behind it is left out.
+    const again = v.unit === "%" ? /^\s*(%|percent\b|per cent\b)/i : v.unit === "people" ? /^\s*(people|persons?)\b/i : v.unit ? new RegExp(`^\\s*${v.unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i") : null, twice = again?.exec(text.slice(i));
+    if (twice) i += twice[0].length;
+  }
+  return { text: out + text.slice(i), bare: bare + text.slice(i), used, unknown };
+}
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"], TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
 const WORDS = new RegExp(`\\b(?:(${TENS.slice(2).join("|")})(?:[- ](${ONES.slice(1, 10).join("|")}))?|(${ONES.join("|")}))(?: (hundred|thousand|million))?\\b`, "gi");
-// Words that say a share or a comparison. NaN: a comparison is always a new calculation, so it never matches.
-const SHARES: [RegExp, number[]][] = [[/\bhalf\b|\bhalves\b/i, [50, 0.5]], [/\bthree[- ]quarters\b/i, [75, 0.75]], [/\btwo[- ]thirds\b/i, [66.7, 67, 66, 0.67]], [/\b(?:a|one)[- ]third\b/i, [33.3, 33, 0.33]], [/\b(?:a|one)[- ]quarter\b/i, [25, 0.25]], [/\b(?:twice as|two times|three times|doubled|tripled|(?:double|triple) the)\b/i, [NaN]], [/\b(?:dozen|dozens)\b/i, [12]], [/\b(?:hundreds|thousands|millions)\b/i, [NaN]]];
+// "one" is mostly not a number, as in "one of the reasons" or "this one". It counts in front of people and parts.
+const ONE = /^one$/i, COUNTS = /^\s*(?:(?:in|out of)\s|(?:person|people|third|quarter|half|tenth|answer|colleague|participant)\b)/i;
+const AMOUNTS = /\b(?:every(?:one|body)|nobody|no[- ]one|none|(?<!\b(?:at|after|above) )all|(?<!\bthe )most|mostly|both|a couple|majority|minority|almost every\w*|half|halves|halved|thirds?|quarters?|fifths?|tenths?|twice|thrice|double[ds]?|doubling|triple[ds]?|tripling|quadruple[ds]?|\w+fold|dozens?|hundreds|thousands|millions)\b/gi, ROMAN = /(?<!\p{L})[IVXL]{2,}(?!\p{L})/gu;
+const PEOPLE = /^\s*(?:people|persons?|respondents?|participants?|colleagues?|employees?|members?|of them)\b/i;
 
-export interface Found { said: string; value: number[]; percent: boolean; loose: boolean } // loose: a small word like "one", which is seldom a count
-
-export function numbersIn(text: string): Found[] {
-  const out: Found[] = []; let rest = plain(text);
-  // 1,234.5 and 1 234 and 1.234,5 and 12-3 (two numbers) and 62.5%
-  rest = rest.replace(/(\d{1,3}(?:[,.\u00a0\u202f' ]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(\s?(?:%|percent\b|per cent\b|procent\b|prozent\b|por ciento\b))?/gi, (all, n: string, pc?: string) => {
-    const one = /[^\d.]\d{3}(?!\d)/.test(n) ? NaN : Number(n.replace(",", ".")), big = Number(n.replace(/[,.\u00a0\u202f' ](?=\d{3}(?!\d))/g, "").replace(",", "."));
-    out.push({ said: all.trim(), value: [one, big].filter(x => !Number.isNaN(x)), percent: !!pc, loose: false });
-    return " ".repeat(all.length);
+export interface Found { said: string; value: number[]; at: number; end: number; percent: boolean; minus: boolean }
+export function numbersIn(given: string): Found[] {
+  const text = plain(given), out: Found[] = [];
+  const rest = text.replace(/(\d{1,3}(?:[,.\u00a0\u202f' ]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?)(\s?(?:%|percent\b|per cent\b))?/gi, (all, n: string, pc: string | undefined, at: number) => {
+    const small = /[^\d.]\d{3}(?!\d)/.test(n) ? NaN : Number(n.replace(",", ".")), big = Number(n.replace(/[,.\u00a0\u202f' ](?=\d{3}(?!\d))/g, "").replace(",", "."));
+    out.push({ said: all.trim(), value: [small, big].filter(x => !Number.isNaN(x)), at, end: at + all.length, percent: !!pc, minus: /(?:[-\u2212]|minus )$/i.test(text.slice(0, at)) && !/[\p{L}\p{N}]-$/u.test(text.slice(0, at)) }); return " ".repeat(all.length);
   });
-  for (const [what, value] of SHARES) rest = rest.replace(new RegExp(what.source, "gi"), all => { out.push({ said: all, value, percent: false, loose: false }); return " ".repeat(all.length); });
   for (const m of rest.matchAll(WORDS)) {
+    const after = rest.slice(m.index + m[0].length); if (ONE.test(m[0]) && !COUNTS.test(after)) continue;
     const n = (m[1] ? TENS.indexOf(m[1].toLowerCase()) * 10 + (m[2] ? ONES.indexOf(m[2].toLowerCase()) : 0) : ONES.indexOf(m[3]!.toLowerCase())) * (m[4] ? { hundred: 100, thousand: 1000, million: 1e6 }[m[4].toLowerCase()]! : 1);
-    out.push({ said: m[0], value: [n], percent: /^\s*(percent|per cent)\b/i.test(rest.slice(m.index + m[0].length)), loose: n === 1 });
+    out.push({ said: m[0], value: [n], at: m.index, end: m.index + m[0].length, percent: /^\s*(?:percent|per cent)\b/i.test(after), minus: /minus $/i.test(rest.slice(0, m.index)) });
   }
-  return out;
+  return out.sort((a, b) => a.at - b.at);
 }
+const same = (said: number, mine: number) => [0, 1, 2].some(places => { const p = 10 ** places; return Math.abs(said - Math.round(mine * p) / p) < 1e-9; });
+// For an AI that writes digits instead of marks. The number must be there, and it must be of the same kind: a percentage, people, or something else.
+export function unproven(text: string, values: Value[]): string[] {
+  const all = numbersIn(text), flat = plain(text), of = (k: "%" | "people" | "other") => values.filter((v): v is Value & { value: number } => typeof v.value === "number" && (v.unit === "%" || v.unit === "people" ? v.unit : "other") === k);
+  return all.filter((f, n) => {
+    const after = flat.slice(f.end), next = all[n + 1], before = all[n - 1], pair = next && /^\s*(?:of|out of|in|from)(?: the)?\s*$/i.test(flat.slice(f.end, next.at)) && PEOPLE.test(flat.slice(next.end)), second = before && /^\s*(?:of|out of|in|from)(?: the)?\s*$/i.test(flat.slice(before.end, f.at)) && PEOPLE.test(after);
+    const kind = f.percent ? "%" : pair || second || PEOPLE.test(after) ? "people" : "other";
+    return f.minus || !f.value.some(v => of(kind).some(x => same(v, x.value))) && !(kind === "other" && values.some(x => typeof x.value === "string" && f.value.some(v => String(v) === x.value)));
+  }).map(f => f.said);
+}
+export const amounts = (text: string): string[] => [AMOUNTS, ROMAN].flatMap(r => [...plain(text).matchAll(r)].map(m => m[0]));
 
-// The numbers that PACT itself sent. A number inside a comment is not one of them: a person wrote it, PACT didn't count it.
-export function allowed(values: Value[], words: string[]): { value: number; percent: boolean }[] {
-  const out = values.flatMap(v => (typeof v.value === "number" ? [{ value: v.value, percent: /%|percent/i.test(v.unit ?? "") }] : typeof v.value === "string" ? numbersIn(v.value).flatMap(f => f.value.map(value => ({ value, percent: f.percent }))) : []));
-  return [...out, ...words.flatMap(w => numbersIn(w).flatMap(f => f.value.map(value => ({ value, percent: f.percent }))))];
+// Four or more words in a row that stand the same way in a fact are PACT's own words, or the project's. They need no other proof.
+const tokens = (t: string) => [...t.matchAll(/[\p{L}\p{N}]+(?:[.,'’][\p{L}\p{N}]+)*|%/gu)].map(m => ({ w: m[0].toLowerCase(), at: m.index, end: m.index + m[0].length }));
+export function withoutQuotes(text: string, facts: string[]): string {
+  const mine = tokens(text), theirs = facts.map(f => tokens(f.normalize("NFKC")).map(t => t.w)), blank: [number, number][] = [];
+  for (let i = 0; i < mine.length; ) { let best = 0; for (const f of theirs) for (let k = 0; k < f.length; k++) { let n = 0; while (i + n < mine.length && f[k + n] === mine[i + n]!.w) n++; if (n > best && (n >= 4 || (n === f.length && n > 1))) best = n; } if (best) { blank.push([mine[i]!.at, mine[i + best - 1]!.end]); i += best; } else i++; }
+  let out = text; for (const [a, b] of blank) out = out.slice(0, a) + " ".repeat(b - a) + out.slice(b); return out;
 }
-// The same number, or the same number rounded. A percentage must come from a percentage.
-const same = (said: number, mine: number) => [0, 1, 2].some(places => { const p = 10 ** places; return Math.abs(said - Math.round(Math.abs(mine) * p) / p) < NEAR; }) || Math.abs(said - Math.abs(mine)) < NEAR;
-export const wrongNumbers = (text: string, from: { value: number; percent: boolean }[]): string[] =>
-  numbersIn(text).filter(f => !f.loose && !from.some(a => (!f.percent || a.percent) && f.value.some(v => same(v, a.value)))).map(f => f.said);
+// Words that other languages also have, such as "in", "was" and "a", aren't on this list. PACT knows English number words only. In another language it says that it can't check the words.
+const ENGLISH = new Set("the of and to are that it this not what with who they be or by from could may but if more about how there which their them has have do does did said say people answered because should would were had been than your you we ask when why know help doesn don isn low high".split(" "));
+export const isEnglish = (text: string): boolean => { const w = text.toLowerCase().match(/\p{L}+/gu) ?? []; return w.length > 0 && w.filter(x => ENGLISH.has(x)).length / w.length >= 0.1; };
 
-// Names. Whole words only. A few names are also ordinary words, so those count only with a capital letter.
-const ALSO_WORDS = new Set("will mark grace may rose hope faith joy art bill jack rich frank drew pat sue gene dawn summer april june august ray dean chase grant max miles norm rob rusty sandy skip stone wade young long short brown white black green gray day king page price reed wood hill lane park field ford cook baker carter mason hunter parker taylor turner walker ward bishop major".split(" "));
-const safe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), edge = (s: string) => `(?<![\\p{L}\\p{N}])${s}(?![\\p{L}\\p{N}])`;
-export interface Name { find: RegExp; whole: boolean; capital: boolean } // capital: only counts with a capital letter
-// "own": the project's own words. If a word stands there in small letters, such as "person" or "lead", it is an ordinary word here too.
-export function nameFinder(people: string[], own = ""): Name[] {
-  const ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []);
-  const whole = new Set<string>(), parts = new Set<string>(), words = new Set<string>();
-  for (const p of people) {
-    const name = p.normalize("NFKC").trim(); if (name.length < 2) continue;
-    whole.add(safe(name));
-    if (name.includes("@")) continue;
-    for (const part of name.split(/[\s,]+/).filter(x => x.replace(/\P{L}/gu, "").length >= 3)) (ALSO_WORDS.has(part.toLowerCase()) || ordinary.has(part.toLowerCase()) ? words : parts).add(safe(part));
-  }
-  const make = (set: Set<string>, whole: boolean, capital: boolean): Name[] => (set.size ? [{ find: new RegExp(edge(`(?:${[...set].sort((a, b) => b.length - a.length).join("|")})`), "giu"), whole, capital }] : []);
-  return [...make(whole, true, false), ...make(parts, false, false), ...make(words, false, true)];
-}
-const big = (n: string) => /^\p{Lu}/u.test(n);
-const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu, PHONE = /(?<![\p{L}\d])[+(]?\d[\d\s()./-]{5,}\d(?![\p{L}\d])/gu;
-const isPhone = (s: string) => { const n = s.replace(/\D/g, "").length; return !/^\d{4}-\d{2}-\d{2}$/.test(s) && (/^[+0(]/.test(s) ? n >= 7 : n >= 9); };
-// What goes out: when in doubt, it is a name.
-export function withoutNames(text: string, names: Name[]): string {
-  let out = text.normalize("NFKC").replace(EMAIL, "[email]").replace(PHONE, m => (isPhone(m) ? "[phone number]" : m));
-  for (const { find, capital } of names) out = out.replace(find, n => (capital && !big(n) ? n : "[name]"));
-  return out;
-}
-// What comes back: part of a name needs its capital letter, because many family names are also ordinary words. "sent": names that were in the facts may stay.
-export const hideNames = (text: string, names: Name[], sent: string): string => names.reduce((t, { find, whole }) => t.replace(find, n => (sent.includes(n) || (!whole && !big(n)) ? n : "[name]")), text.normalize("NFKC"));
-export const LINK = /\b(?:https?:|www\.)\S+|\]\(/i;
-// Letters nobody sees can hide orders or break up a name.
-export const visible = (text: string) => text.replace(/[\p{Cf}\p{Co}\p{Cs}]|[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/gu, "");
+const site = /(?<![\p{L}\p{N}])[\p{L}\p{N}-]{2,}(?:\.[\p{L}\p{N}-]+)*\.[a-z]{2,}(?![\p{L}\p{N}])/u;
+export const hasLink = (text: string): boolean => /(?:https?|hxxps?|ftp|mailto|javascript|data):|\/\/|www\.|@[\p{L}\p{N}-]+\.\p{L}+|<\/?[a-z!]|\]\(/iu.test(text) || site.test(text);
+// Words that lean on something from outside. They are fine when the facts themselves use them.
+const LEANS = /\b(?:according to|guides?|guidelines?|handbooks?|manuals?|stud(?:y|ies)|research(?:ers)?|surveys?|standards?|laws?|regulations?|experts?|literature|statistics|best practices?|benchmarks?|industry|national|international)\b/gi;
+export const outside = (text: string, facts: string[]): string[] => { const known = facts.join(" ").toLowerCase(); return [...new Set([...text.matchAll(LEANS)].map(m => m[0]).filter(w => !known.includes(w.toLowerCase())))]; };

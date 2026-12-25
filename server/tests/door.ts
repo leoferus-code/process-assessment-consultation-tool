@@ -51,9 +51,9 @@ export async function open(db: Database, raw: unknown, backupKey = "only-for-the
   // "again" is the same place and the same people, with other parts.
   return { ...through(await doorFor(more)), again: async (more: Partial<Parameters<typeof openDoor>[0]>) => through(await doorFor(more)) };
 }
-export async function phoneCode(uri: string): Promise<string> {
+export async function phoneCode(uri: string, later = 0): Promise<string> {
   const secret = new URL(uri).searchParams.get("secret")!, bits = [...secret.replace(/=+$/, "")].map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join(""), key = Uint8Array.from(bits.match(/.{8}/g)!.map(b => parseInt(b, 2)));
-  const step = new DataView(new ArrayBuffer(8)); step.setBigUint64(0, BigInt(Math.floor(Date.now() / 30000)));
+  const step = new DataView(new ArrayBuffer(8)); step.setBigUint64(0, BigInt(Math.floor(Date.now() / 30000) + later));
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]), step.buffer)), at = mac[19]! & 15;
   return String((((mac[at]! & 127) << 24) | (mac[at + 1]! << 16) | (mac[at + 2]! << 8) | mac[at + 3]!) % 1e6).padStart(6, "0");
 }

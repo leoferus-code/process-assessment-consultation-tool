@@ -1,9 +1,9 @@
 // A pretend AI inside PACT, for the demo and for tests. Nothing leaves PACT. It reads the same question a real one gets, and writes simple sentences from the facts.
 import type { Provider } from "./shape.ts";
 
-interface Sent { id: string; what?: string; wrote?: string; numbers?: { name: string; value: number | string | null; unit?: string }[] }
+interface Sent { id: string; what?: string; wrote?: string; numbers?: { mark: string; name: string; value: number | string | null; unit?: string }[] }
 const cut = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, "")}...` : s), stop = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
-const numbers = (f: Sent) => (f.numbers ?? []).filter(n => n.value !== null).map(n => `${n.name}: ${n.value}${n.unit === "%" ? "%" : n.unit ? ` ${n.unit}` : ""}`).join(", ");
+const numbers = (f: Sent) => (f.numbers ?? []).filter(n => n.value !== null).map(n => `${n.name}: ${n.mark}`).join(", ");
 const words = (s: string) => new Set(s.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
 
 export function pretendAnswer(data: string): string {
@@ -13,7 +13,7 @@ export function pretendAnswer(data: string): string {
     const said = of("comment"), count = new Map<string, string[]>();
     for (const c of said) for (const w of words(c.wrote!)) count.set(w, [...(count.get(w) ?? []), c.id]);
     const done = new Set<string>(), themes = [];
-    for (const [w, ids] of [...count].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) { const left = ids.filter(i => !done.has(i)); if (left.length < 2) continue; left.forEach(i => done.add(i)); themes.push({ name: `About ${w}`, about: `These comments all mention "${w}".`, from: left }); }
+    for (const [w, ids] of [...count].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1))) { const left = ids.filter(i => !done.has(i)); if (left.length < 2) continue; left.forEach(i => done.add(i)); themes.push({ name: `About ${w}`, about: `These comments mention "${w}".`, from: left }); }
     return JSON.stringify({ themes });
   }
   if (job === "map") {
@@ -27,7 +27,7 @@ export function pretendAnswer(data: string): string {
   return JSON.stringify({ sentences: [
     { text: stop(cut(finding!.what!)), from: [about] },
     ...[finding!, ...(result ? [result] : [])].filter(numbers).map(f => ({ text: `The numbers behind it are ${numbers(f)}.`, from: [f.id] })),
-    ...(source ? [{ text: `It rests on this source: ${stop(cut(source.what!))}`, from: [source.id] }] : []),
+    ...(source ? [{ text: `It rests on this: ${stop(cut(source.what!))}`, from: [source.id] }] : []),
     { text: "This shows what was answered. It doesn't show the cause, so that is worth asking about.", from: [about] },
   ] });
 }

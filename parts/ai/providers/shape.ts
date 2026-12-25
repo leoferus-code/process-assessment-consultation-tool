@@ -25,13 +25,14 @@ export interface Provider {
 }
 
 // The way out. Tests give their own "fetch". "limit" is the time for the whole question, in milliseconds.
-export interface Net { fetch: typeof fetch; limit: number }
+export interface Net { fetch: typeof fetch; limit: number; again?: () => Promise<boolean> } // again: may the same question go out once more?
 
 // Every company's errors become one of these. "say" is what went wrong, "fix" is what to do.
 export const REASONS = {
   "wrong-key": { say: "The AI company doesn't accept this key.", fix: "Copy the key again, all of it, and paste it here. If that doesn't help, make a new key." },
   "no-money": { say: "There is no money left on the AI account, or its spending limit is reached.", fix: "Add money or raise the limit on the AI company's own page. PACT can't do that." },
   "too-many": { say: "The AI got too many requests in a short time.", fix: "Wait a few minutes, then try again." },
+  "used-up": { say: "The number of AI requests for this month is used up.", fix: "Everything else keeps working. The person who runs this PACT can raise it." },
   "no-model": { say: "The AI service doesn't have this model, or this key may not use it.", fix: "Choose another model." },
   "unreachable": { say: "PACT can't reach an AI service at this address.", fix: "Check the address, and check that the AI service is running." },
   "refused": { say: "The AI service said no to this request.", fix: "Try again, or choose another model. Check that the key is allowed to use models." },
@@ -87,7 +88,9 @@ export const inWords = (words: string | null): Reason | null => !words ? null : 
 
 // Older and smaller models don't know every setting. If a service refuses the request as wrong, it gets it once more without the extras.
 // The instruction itself also asks for the shape, so the answer can still be read.
-export async function withExtras(first: () => Promise<Heard>, plain: () => Promise<Heard>): Promise<Heard> {
+export async function withExtras(net: Net, first: () => Promise<Heard>, plain: () => Promise<Heard>): Promise<Heard> {
   const h = await first();
-  return h.status === 400 || h.status === 422 || h.status === 501 ? plain() : h;
+  if (h.status !== 400 && h.status !== 422 && h.status !== 501) return h;
+  if (net.again && !(await net.again())) throw new AiTrouble("used-up");
+  return plain();
 }

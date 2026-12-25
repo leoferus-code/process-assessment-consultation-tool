@@ -40,7 +40,7 @@ export default {
     // By default the company keeps an answer for 30 days so it can be looked up again. PACT never does that.
     const plain = { model, instructions: q.instruction, input: q.data, max_output_tokens: q.most, [KEEP]: false };
     const ask = (body: unknown) => send(net, `${HOME}/v1/responses`, { key, body });
-    const { body } = good(await withExtras(() => ask({ ...plain, reasoning: { effort: "low" }, text: { format: { type: "json_schema", name: "answer", strict: true, schema: q.shape } } }), () => ask(plain)), key);
+    const { body } = good(await withExtras(net, () => ask({ ...plain, reasoning: { effort: "low" }, text: { format: { type: "json_schema", name: "answer", strict: true, schema: q.shape } } }), () => ask(plain)), key);
     if (body!.status === "failed" || body!.error) throw new AiTrouble(CODES[body!.error?.code] ?? "refused", said({ status: 200, body, text: "" }, key));
     if (!Array.isArray(body!.output)) throw new AiTrouble("nonsense");
     const parts = body!.output.filter((o: any) => o?.type === "message").flatMap((o: any) => (Array.isArray(o.content) ? o.content : []));

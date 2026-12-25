@@ -4,10 +4,10 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { groupMinimum, Shapes } from "../../engine/src/index.ts";
 import type { Template } from "../../engine/src/index.ts";
-import { action, NotForYou } from "../../server/src/part.ts";
+import { action, Changed, NotForYou } from "../../server/src/part.ts";
 import type { Account, AppIn, Apps, Base, Door, Input, PartServer } from "../../server/src/part.ts";
 import { cleanAddress } from "./address.ts";
-import { APPS, appOf, DESCRIBES, KNOWN, LOCAL } from "./apps.ts";
+import { APPS, appOf, DESCRIBES, isLocal, mayConnect, samePlace, siteOf } from "./apps.ts";
 import { commentFacts, factsOf, fromList, mapFacts, taskFacts } from "./facts.ts";
 import type { FindingLike } from "./facts.ts";
 import { ask, logLine, models, prepare, preview, SAMPLE, USE_NAMES } from "./gate.ts";
@@ -15,14 +15,15 @@ import type { Chosen, Fact, Prepared, Use } from "./gate.ts";
 import { cleanKey, purposeOf } from "./key.ts";
 import { AiTrouble, REASONS } from "./providers/shape.ts";
 import { provider, PROVIDERS } from "./providers/list.ts";
-import { clean, INSTRUCTIONS, maybe, TOOLS } from "./read.ts";
+import { ownTexts } from "./names.ts";
+import { clean, INSTRUCTIONS, maybe, runTool, TOOLS } from "./read.ts";
 import type { Rules } from "./read.ts";
 
 const { words, text, yes, whole, list, group, oneOf } = Shapes;
 const AT = "/ai/mcp", DOORS = { authorize: "/ai/authorize", token: "/ai/token", register: "/ai/register", revoke: "/ai/revoke" };
 const MOST = 200, EACH = 300, LONG = 85;
-interface Copy { provider: string | null; address: string | null; model: string | null; key: string | null; most: number; apps: number; each: number; hosts: string; waiting: string }
-const NOTHING: Copy = { provider: null, address: null, model: null, key: null, most: MOST, apps: 0, each: EACH, hosts: "[]", waiting: "[]" };
+interface Copy { provider: string | null; address: string | null; model: string | null; key: string | null; most: number; apps: number; each: number; hosts: string; revision: number }
+const NOTHING: Copy = { provider: null, address: null, model: null, key: null, most: MOST, apps: 0, each: EACH, hosts: "[]", revision: 0 };
 interface Allowed { use: boolean; apps: boolean; names: boolean; comments: boolean }
 
 export default {
@@ -32,15 +33,25 @@ export default {
       "CREATE TABLE ai_copy (project TEXT NOT NULL PRIMARY KEY, provider TEXT, address TEXT, model TEXT, key TEXT, most INTEGER, apps INTEGER, each INTEGER, hosts TEXT, waiting TEXT)",
       "CREATE TABLE ai_allowed (project TEXT NOT NULL PRIMARY KEY, use INTEGER, apps INTEGER, names INTEGER, comments INTEGER)",
       "CREATE TABLE ai_count (project TEXT NOT NULL, month TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (month, who))",
+    ], [
+      "ALTER TABLE ai_copy ADD COLUMN revision INTEGER",
+      "CREATE TABLE ai_waiting (project TEXT NOT NULL, host TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (host, who))",
+      "CREATE TABLE ai_codes (project TEXT NOT NULL, code TEXT NOT NULL PRIMARY KEY, at TEXT NOT NULL)",
     ]],
     // A project that is brought back somewhere else starts with everything off. Another copy may use another AI.
-    own: { ai_copy: { leaveOut: ["*"] }, ai_allowed: { leaveOut: ["*"] }, ai_count: { leaveOut: ["*"] } },
+    own: { ai_copy: { leaveOut: ["*"] }, ai_allowed: { leaveOut: ["*"] }, ai_count: { leaveOut: ["*"] }, ai_waiting: { leaveOut: ["*"] }, ai_codes: { leaveOut: ["*"] } },
   },
   open(base: Base) {
     const { db, records, keeperOnly, signedIn, may, refuse, notForYou, hush, address: here } = base;
     const local = base.ownServer, online = () => "address" in cleanAddress(here, false) && !new URL(here).port;
     const copy = async (): Promise<Copy> => ({ ...NOTHING, ...Object.fromEntries(Object.entries((await db.all<Copy>("SELECT * FROM ai_copy WHERE project = ''"))[0] ?? {}).filter(([, v]) => v !== null)) });
-    const save = async (what: Partial<Copy>) => { const c = { ...(await copy()), ...what }; await db.batch([{ sql: "INSERT INTO ai_copy (project, provider, address, model, key, most, apps, each, hosts, waiting) VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (project) DO UPDATE SET provider = excluded.provider, address = excluded.address, model = excluded.model, key = excluded.key, most = excluded.most, apps = excluded.apps, each = excluded.each, hosts = excluded.hosts, waiting = excluded.waiting", values: [c.provider, c.address, c.model, c.key, c.most, c.apps, c.each, c.hosts, c.waiting] }]); };
+    // Changes only what is named. What somebody else changed at the same moment stays as they left it.
+    // "seen": the line as it was read. When it changed since then, nothing is saved. So a key that was just deleted never comes back.
+    async function save(what: Partial<Omit<Copy, "revision">>, seen?: Copy): Promise<void> {
+      const fields = Object.entries(what), first = { sql: "INSERT INTO ai_copy (project, revision) VALUES ('', 0) ON CONFLICT (project) DO NOTHING" };
+      const done = await db.batch([first, { sql: `UPDATE ai_copy SET ${fields.map(([f]) => `${f} = ?`).join(", ")}, revision = COALESCE(revision, 0) + 1 WHERE project = ''${seen ? " AND COALESCE(revision, 0) = ?" : ""}`, values: [...fields.map(([, v]) => v), ...(seen ? [seen.revision] : [])] }]);
+      if (!done[1]) throw new Changed();
+    }
     const allowed = async (project: string): Promise<Allowed> => { const [a] = await db.all<Record<keyof Allowed, number | null>>("SELECT use, apps, names, comments FROM ai_allowed WHERE project = ?", [project]); return { use: a?.use === 1, apps: a?.apps === 1, names: a?.names === 1, comments: a?.comments === 1 }; };
     const month = () => base.time().slice(0, 7), used = async (who: string) => (await db.all<{ n: number }>("SELECT n FROM ai_count WHERE month = ? AND who = ?", [month(), who]))[0]?.n ?? 0;
     // Counted before anything is sent, and in one step. So many at once can't go past the limit together.
@@ -65,13 +76,20 @@ export default {
     };
 
     // ---------- Facts for a question ----------
+    // Who wrote which comment. The list that people read doesn't say so, on purpose. This uses the same fingerprint, and gives each person a mark that means nothing.
+    // When the fingerprint is ever made in another way, nobody is found, and then no comment leaves.
+    async function writersOf(collection: string, kit: Template): Promise<Map<string, string>> {
+      const forms = await db.all<{ id: string; person: string | null }>("SELECT id, person FROM forms WHERE collection = ? AND state <> 'draft'", [collection]), marks = new Map<string, string>(), out = new Map<string, string>();
+      for (const f of forms) { const who = f.person ?? f.id, mark = marks.get(who) ?? `writer ${marks.size + 1}`; marks.set(who, mark); for (const q of kit.items ?? []) if (q.type === "text") out.set(await base.fingerprint(`${f.id} ${q.id}`), mark); }
+      return out;
+    }
     interface Asked { use: Use; project: string; collection?: string; finding?: string; columns?: string[] }
     async function gather(me: Account, i: Asked): Promise<{ facts: Fact[]; kit: Template; smallest: number }> {
       const project = i.project, kit = await records.template(project), round = i.collection ? await hush(records.collection(i.collection)) : null;
       if (round && round.project !== project) notForYou();
       const of = async (k: Template) => groupMinimum(round ? await base.strictest(round, k) : k);
       if (i.use === "map") { await may(me, project, "setup"); const columns = [...new Set((i.columns ?? []).map(c => c.trim().slice(0, 300)).filter(Boolean))].slice(0, 200); if (!columns.length) refuse("Paste the questions of the other survey first, one on each line."); return { facts: mapFacts(columns, kit), kit, smallest: await of(kit) }; }
-      if (i.use === "themes") { if (!round) return refuse("Choose a round first."); return { facts: commentFacts(await base.act(me, "comments.read", { collection: round.id }), round.released !== null), kit, smallest: await of(round.kit) }; }
+      if (i.use === "themes") { if (!round) return refuse("Choose a round first."); return { facts: commentFacts(await base.act(me, "comments.read", { collection: round.id }), await writersOf(round.id, round.kit), round.released !== null && !round.stopped), kit, smallest: await of(round.kit) }; }
       // A finding: from the part for findings, or one that somebody wrote down in a round. Both ask first if this person may see it.
       if (!i.finding) return refuse("Choose a finding first.");
       const short = await base.ask<FindingLike>("findings.one", { me, project, finding: i.finding }), at = short?.collection ?? round?.id;
@@ -81,11 +99,11 @@ export default {
       if (!f && round) f = ((await base.act<{ findings: FindingLike[] }>(me, "coaching.read", { collection: round.id })).findings ?? []).find(x => x.id === i.finding) ?? null;
       if (!f || typeof f !== "object") return notForYou();
       const from = at ? await hush(records.collection(at)) : null, ready = i.use === "step" ? (((kit.modules ?? []).find(m => m.id === "plan")?.settings as { library?: { id: string; text: string }[] } | undefined)?.library ?? []).slice(0, 40) : [];
-      return { facts: [...factsOf(f, from?.kit ?? kit, { personal: !!from?.kit.comparison, released: from ? from.released !== null : true }), ...taskFacts(ready)], kit, smallest: await of(kit) };
+      return { facts: [...factsOf(f, from?.kit ?? kit, { personal: !!from?.kit.comparison, released: !!from?.released && !from.stopped }), ...taskFacts(ready)], kit, smallest: await of(kit) };
     }
     async function prepared(me: Account, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
       const a = await allowed(i.project), { facts, kit, smallest } = await gather(me, i);
-      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: await peopleOf(i.project), smallest, room, words: ownWords(kit) }), a };
+      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: await peopleOf(i.project), smallest, room, words: ownWords(kit), own: ownTexts(kit) }), a };
     }
     // Why there is nothing to send, said the same way for everybody.
     const nothing = (use: Use, a: Allowed): never => refuse(use === "themes" && !a.comments ? "The owner of this project hasn't allowed AI to read comments." : a.names ? "There is nothing here that may go to an AI. It isn't released yet, or too few people answered." : "There is nothing here that may go to an AI. It isn't released yet, too few people answered, or it is about one person and names are off.");
@@ -95,9 +113,17 @@ export default {
     // ---------- AI apps ----------
     let started: Promise<Apps> | null = null;
     const apps = () => (started ??= base.apps({ at: AT, scope: "pact:read", doors: DOORS, page: `${here}/#/copy/ai-app/ask/`, describedAt: DESCRIBES }).catch(e => { started = null; throw e; }));
-    const extra = (c: Copy): string[] => JSON.parse(c.hosts), trusted = (c: Copy, app: AppIn) => app.returnsTo.length > 0 && app.returnsTo.every(h => KNOWN.includes(h) || extra(c).includes(h));
-    // Who it really is: the host it sends people back to. The name it gives itself is shown as what it says, never as a fact.
-    const describe = (app: AppIn) => { const known = appOf(app.returnsTo); return { app: app.app, name: known && !app.returnsTo.some(h => LOCAL.includes(h)) ? known.name : null, says: app.name, hosts: app.returnsTo, here: app.returnsTo.every(h => LOCAL.includes(h)), proven: app.proven }; };
+    const extra = (c: Copy): string[] => JSON.parse(c.hosts), trusted = (c: Copy, app: AppIn) => mayConnect(app.addresses, extra(c));
+    // Who it really is: the whole address it sends people back to. The name it gives itself is shown as what it says, never as a fact.
+    const describe = (app: AppIn) => ({ app: app.app, name: appOf(app.addresses)?.name ?? null, says: app.name, hosts: app.returnsTo, here: app.addresses.length > 0 && app.addresses.every(isLocal), proven: app.proven });
+    const clientOf = (question: string): string => { const ids = new URLSearchParams(question).getAll("client_id"); return ids.length === 1 ? ids[0]! : ""; };
+    // The sites that wait for the owner. Each person can put a few there, and the newest of every person comes first. So nobody can fill the list for the others.
+    const PER_PERSON = 3, SHOWN = 10;
+    async function askOwner(who: string, sites: string[]): Promise<void> { for (const host of sites.slice(0, PER_PERSON)) await db.batch([{ sql: "INSERT INTO ai_waiting (project, host, who, at) VALUES ('', ?, ?, ?) ON CONFLICT (host, who) DO UPDATE SET at = excluded.at", values: [host, who, base.time()] }, { sql: "DELETE FROM ai_waiting WHERE who = ? AND host NOT IN (SELECT host FROM ai_waiting WHERE who = ? ORDER BY at DESC, rowid DESC LIMIT ?)", values: [who, who, PER_PERSON] }]); }
+    async function waitingSites(c: Copy): Promise<string[]> {
+      const rows = await db.all<{ host: string; who: string }>("SELECT host, who FROM ai_waiting ORDER BY at DESC, rowid DESC LIMIT 1000"), turn = new Map<string, number>();
+      return [...new Set(rows.map(r => { const n = turn.get(r.who) ?? 0; turn.set(r.who, n + 1); return { host: r.host, n }; }).sort((a, b) => a.n - b.n).map(r => r.host))].filter(h => !extra(c).includes(h)).slice(0, SHOWN);
+    }
     const closed = () => Response.json({ error: "PACT doesn't have this page." }, { status: 404 });
     const door = (method: Door["method"], path: string, open: (r: Request, c: Copy) => Promise<Response>): Door => ({ method, path, async open(r) { const c = await copy(); return c.apps === 1 ? open(r, c) : closed(); } });
     const RATE = "You have reached the number of requests this PACT allows for one person this month. The person who runs this PACT can raise it.";
@@ -105,6 +131,7 @@ export default {
     function toolsFor(me: Account, app: string, c: Copy) {
       const server = new McpServer({ name: "pact", title: "PACT", version: "1.0.0" }, { instructions: INSTRUCTIONS });
       const said = (what: unknown, wrong = false) => ({ content: [{ type: "text" as const, text: typeof what === "string" ? what : JSON.stringify(what) }], ...(wrong ? { isError: true } : {}) });
+      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.names, comments: a.comments, people: await peopleOf(project), words: ownWords(kit), own: ownTexts(kit) }; };
       const open = async (project: string) => (await base.on(project)) && (await allowed(project)).apps;
       for (const t of TOOLS) {
         const inputSchema = z.object({ ...(t.needs === "nothing" ? {} : { project: z.string().describe("The id of the project, from list_projects") }), ...(t.needs === "round" ? { round: z.string().describe("The id of the round, from look_at_project") } : {}) } as Record<string, z.ZodString>);
@@ -112,21 +139,22 @@ export default {
           try {
             if (!(await count(me.id, c.each))) return said(RATE, true);
             if (t.needs === "nothing") {
-              const out = []; for (const p of (await base.act<{ projects: { id: string; name: string; example: number }[] }>(me, "me", {})).projects) if (await maybe(open(p.id))) out.push({ project: p.id, name: p.name, madeUp: p.example === 1 });
+              const out = []; for (const p of (await base.act<{ projects: { id: string; name: string; example: number }[] }>(me, "me", {})).projects) if (await maybe(open(p.id))) out.push({ project: p.id, name: clean(p.name, await rulesOf(p.id)), madeUp: p.example === 1 });
               await base.note(me, null, "An AI app read: project names", app); return said(out.length ? { projects: out } : "No project here is open to AI apps. The owner of a project can allow it in PACT, under Setup, on the page AI helper.");
             }
             // One answer for "it isn't there", "it isn't yours" and "it isn't open to AI apps".
             const project = String(i.project), shut = "PACT can't find this, or you may not open it with an AI app. Use list_projects to see what is open.";
             if (!(await maybe(base.memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
-            const a = await allowed(project), rules: Rules = { names: a.names, comments: a.comments, people: await peopleOf(project), words: ownWords(await records.template(project)) }, read = await base.act<{ kit: Template }>(me, "project.read", { project });
+            const rules = await rulesOf(project), read = await base.act<{ kit: Template }>(me, "project.read", { project });
             const r = t.needs === "round" ? await maybe(records.collection(String(i.round))) : null; if (t.needs === "round" && r?.project !== project) return said(shut, true);
-            const result = await t.run({ act: (name, more = {}) => base.act(me, name, { ...(t.needs === "round" ? { collection: r!.id } : { project }), ...more }), rules, kit: r ? r.kit : read.kit, round: r ? { id: r.id, label: r.label, released: r.released, personal: !!r.kit.comparison } : null });
+            const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), project, rules, kit: r ? r.kit : read.kit, round: r ? { id: r.id, label: r.label, released: r.stopped ? null : r.released, personal: !!r.kit.comparison } : null });
             await base.note(me, project, `An AI app read: ${t.kinds}`, app);
-            return said(clean(result, rules));
+            return said(result);
           } catch (e) {
             if (e instanceof NotForYou) return said("PACT can't find this, or this person may not see it.", true);
             if (e instanceof Error && ["Refused", "NeedsTwoSteps", "Changed", "NotConnected"].includes(e.name)) return said(e.message, true);
-            throw e;
+            // What went wrong inside is for the person who runs PACT. The app only hears that it did.
+            console.error('Part "ai", an AI app:', e instanceof Error ? e.stack : e); return said("This isn't working right now. Everything else in PACT is fine.", true);
           }
         });
       }
@@ -140,7 +168,14 @@ export default {
       door("POST", DOORS.token, async r => (await apps()).handle("token", r)),
       door("POST", DOORS.revoke, async r => (await apps()).handle("revoke", r)),
       // Nobody gets anything here. A signed-in person goes on to the page with the question, and anybody else signs in first.
-      door("GET", DOORS.authorize, async r => ((await base.whoIs(r)) ? (await apps()).handle("authorize", r) : new Response(null, { status: 302, headers: { location: `${here}/#/copy/ai-app/start/${encodeURIComponent(new URL(r.url).search.slice(1))}` } }))),
+      door("GET", DOORS.authorize, async (r, c) => {
+        const back = (where: string) => new Response(null, { status: 302, headers: { location: `${here}/#/copy/ai-app/${where}` } }), query = new URL(r.url).search.slice(1);
+        if (!(await base.whoIs(r))) return back(`start/${encodeURIComponent(query)}`);
+        const a = await apps(), reply = await a.handle("authorize", r), to = reply.headers.get("location") ?? "";
+        if (to.startsWith(`${here}/#/copy/ai-app/ask/`)) return reply;
+        // Something is wrong with the request. Only an app that may connect hears that itself. A stranger's request never sends anybody anywhere.
+        const app = await a.look(clientOf(query)); return app && trusted(c, app) && app.addresses.some(x => samePlace(x, to)) ? reply : back("wrong");
+      }),
       door("POST", "/ai/answer", async (r, c) => {
         // Only PACT's own page may give the answer, and a yes needs a fresh code from the person's phone.
         if (r.headers.get("origin") !== here || !r.headers.get("content-type")?.startsWith("application/json")) return Response.json({ error: "PACT only takes this from its own page." }, { status: 403 });
@@ -148,11 +183,17 @@ export default {
         if (!me) return no("Please sign in first.", 401);
         if (!me.twoStep) return Response.json({ error: "Turn on two-step sign-in for your account first.", twoStep: true }, { status: 403 });
         if (typeof i?.question !== "string") return no("PACT couldn't read this request.", 400);
-        const a = await apps(), app = await a.look(new URLSearchParams(i.question).get("client_id") ?? ""), sure = i.yes === true;
+        const a = await apps(), app = await a.look(clientOf(i.question)), sure = i.yes === true, code = String(i.code ?? "").replace(/\D/g, "");
         if (!app || (sure && !trusted(c, app))) return no("PACT doesn't know this app. The person who runs this PACT can allow it first.");
-        const done = await a.answer(r, { question: i.question, yes: sure, code: String(i.code ?? "") });
+        // One code from the phone is good for one yes. It is written down first, so two at the same moment can't both use it.
+        if (sure) { const [first] = await db.batch([{ sql: "INSERT INTO ai_codes (project, code, at) VALUES ('', ?, ?) ON CONFLICT (code) DO NOTHING", values: [await base.fingerprint(`${me.id} ${code}`), base.time()] }, { sql: "DELETE FROM ai_codes WHERE at < ?", values: [new Date(base.now().getTime() - 36e5).toISOString()] }]); if (!first) return no("You used this code already. Wait for the next one on your phone."); }
+        const done = await a.answer(r, { question: i.question, yes: sure, code });
+        if (sure && "problem" in done && done.problem !== "old") await db.batch([{ sql: "DELETE FROM ai_codes WHERE code = ?", values: [await base.fingerprint(`${me.id} ${code}`)] }]); // it let nobody in
         if ("problem" in done) return no(done.problem === "code" ? "This code isn't right. Use the newest one from your phone." : done.problem === "too many" ? "Too many tries. Wait a minute, then try again." : "This question is too old. Go back to the AI app and connect again.");
-        if (sure) await base.note(me, null, "Let an AI app in", app.returnsTo.join(" "));
+        if (!sure) return Response.json(trusted(c, app) ? done : { go: null }); // a stranger's app hears nothing, and nobody is sent to it
+        // Were all apps stopped at this very moment? Then this yes doesn't stay behind for later.
+        const now = await copy(); if (now.apps !== 1 || !trusted(now, app)) { await a.cutOff(app.app, me.id); return no("AI apps can't connect now."); }
+        await base.note(me, null, "Let an AI app in", app.returnsTo.join(" "));
         return Response.json(done);
       }),
       door("POST", AT, async (r, c) => (await apps()).enter(r, async ({ account, app }) => {
@@ -170,8 +211,8 @@ export default {
         "ai.copy": action({
           who: "The person this copy belongs to", copy: true, input: group({}), check: who => keeperOnly(who),
           async run() {
-            const c = await copy(), waiting = (JSON.parse(c.waiting) as string[]).filter(h => !extra(c).includes(h));
-            return { ownServer: local, providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps, example }) => ({ id, way, name, about, cost, needs, steps, example: example ?? null })), guides: APPS.map(({ hosts: _h, describes: _d, ...a }) => a),
+            const c = await copy(), waiting = await waitingSites(c);
+            return { ownServer: local, providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps, example }) => ({ id, way, name, about, cost, needs, steps, example: example ?? null })), guides: APPS.map(({ back: _b, describes: _d, ...a }) => a),
               now: c.provider ? { provider: c.provider, name: provider(c.provider)?.name ?? c.provider, model: c.model, address: c.address, most: c.most, used: await used("ask") } : null, most: c.most,
               apps: { on: c.apps === 1, each: c.each, address: `${here}${AT}`, online: online(), allowed: extra(c), waiting, in: c.apps === 1 ? (await (await apps()).list()).map(x => ({ ...describe(x), account: x.account, person: x.person, since: x.since })) : [] } };
           },
@@ -180,8 +221,8 @@ export default {
         "ai.connect": action({
           who: "The person this copy belongs to", copy: true, note: "Connected an AI", limit: LONG, input: group({ "provider!": words, key: text, address: text, "model!": words, "most!": whole }), check: who => keeperOnly(who),
           async run(_, i) {
-            const { key, ...g } = given(i), model = i.model.trim().slice(0, 200); if (!model) refuse("Choose a model first."); if (i.most < 1 || i.most > 100_000) refuse("Choose a number from 1 to 100,000.");
-            await save({ ...g, model, most: i.most, key: key ? await base.seal(purposeOf(g.provider, g.address), key) : null });
+            const seen = await copy(), { key, ...g } = given(i), model = i.model.trim().slice(0, 200); if (!model) refuse("Choose a model first."); if (i.most < 1 || i.most > 100_000) refuse("Choose a number from 1 to 100,000.");
+            await save({ ...g, model, most: i.most, key: key ? await base.seal(purposeOf(g.provider, g.address), key) : null }, seen);
           },
         }),
         "ai.limits": action({ who: "The person this copy belongs to", copy: true, note: "Changed how much AI may be used", input: group({ most: whole, each: whole }), check: who => keeperOnly(who), async run(_, i) { for (const n of [i.most, i.each]) if (n !== undefined && (n < 1 || n > 100_000)) refuse("Choose a number from 1 to 100,000."); await save({ ...(i.most ? { most: i.most } : {}), ...(i.each ? { each: i.each } : {}) }); } }),
@@ -191,7 +232,7 @@ export default {
           async run() {
             const c = await copy(), to = await chosen(c), p = prepare("explain", SAMPLE, { switches: { names: false, comments: false }, people: [], smallest: 2, room: provider(c.provider!)?.room ?? 9000 });
             if (!(await count("ask", c.most))) refuse("The number of requests for this month is used up. Raise it first.");
-            try { return { works: true, answer: await ask(p, to, way) }; } catch (e) { if (e instanceof AiTrouble) return { works: false, reason: e.reason, ...REASONS[e.reason], said: e.said }; throw e; }
+            try { return { works: true, answer: await ask(p, to, { ...way, again: () => count("ask", c.most) }) }; } catch (e) { if (e instanceof AiTrouble) return { works: false, reason: e.reason, ...REASONS[e.reason], said: e.said }; throw e; }
           },
         }),
         "ai.example": action({ who: "The person this copy belongs to", copy: true, input: group({}), check: who => keeperOnly(who), run: async () => preview(prepare("explain", SAMPLE, { switches: { names: false, comments: false }, people: [], smallest: 2, room: 9000 })) }),
@@ -199,14 +240,15 @@ export default {
           who: "The person this copy belongs to", copy: true, note: "Disconnected the AI", input: group({ "what!": oneOf("ask", "apps", "all") }), check: who => keeperOnly(who),
           async run(_, { what }) {
             const c = await copy(); // the doors close first, then every app is cut off one by one
-            await save({ ...(what === "apps" ? {} : forgetAsk), ...(what === "ask" ? {} : { apps: 0, hosts: "[]", waiting: "[]" }) });
+            await save({ ...(what === "apps" ? {} : forgetAsk), ...(what === "ask" ? {} : { apps: 0, hosts: "[]" }) });
+            if (what !== "ask") await db.batch([{ sql: "DELETE FROM ai_waiting" }]);
             if (what !== "ask" && c.apps === 1) { const a = await apps(); for (const x of new Set((await a.list()).map(x => x.app))) await a.cutOff(x); }
           },
         }),
-        "ai.appsOn": action({ who: "The person this copy belongs to", copy: true, note: "Let AI apps connect", input: group({ "understood!": yes }), check: who => keeperOnly(who), async run(_, i) { if (!i.understood) refuse("Say first that you have read what this means."); await apps(); await save({ apps: 1 }); } }),
+        "ai.appsOn": action({ who: "The person this copy belongs to", copy: true, note: "Let AI apps connect", input: group({ "understood!": yes }), check: who => keeperOnly(who), async run(_, i) { if (!i.understood) refuse("Say first that you have read what this means."); const seen = await copy(), a = await apps(); if (seen.apps !== 1) for (const x of new Set((await a.list()).map(x => x.app))) await a.cutOff(x); /* nothing from before comes back */ await save({ apps: 1 }, seen); } }),
         "ai.appsHost": action({
           who: "The person this copy belongs to", copy: true, note: "Changed which AI apps may connect", input: group({ "host!": words, "on!": yes }), check: who => keeperOnly(who),
-          async run(_, i) { const c = await copy(), host = i.host.trim().toLowerCase(); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) refuse("This isn't the name of a site, such as app.example.com."); await save({ hosts: JSON.stringify(i.on ? [...new Set([...extra(c), host])].slice(0, 20) : extra(c).filter(h => h !== host)), waiting: JSON.stringify((JSON.parse(c.waiting) as string[]).filter(h => h !== host)) }); },
+          async run(_, i) { const c = await copy(), host = i.host.trim().toLowerCase(); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) refuse("This isn't the name of a site, such as app.example.com."); await save({ hosts: JSON.stringify(i.on ? [...new Set([...extra(c), host])].slice(0, 20) : extra(c).filter(h => h !== host)) }, c); await db.batch([{ sql: "DELETE FROM ai_waiting WHERE host = ?", values: [host] }]); },
         }),
         "ai.appsCut": action({ who: "The person this copy belongs to", copy: true, note: "Cut off an AI app", input: group({ "app!": words, account: text }), check: who => keeperOnly(who), async run(_, i) { await (await apps()).cutOff(i.app, i.account); } }),
 
@@ -216,8 +258,8 @@ export default {
           who: "Anyone signed in", copy: true, input: group({ "question!": words }), check: async who => signedIn(who),
           async run(me, i) {
             const c = await copy(); if (c.apps !== 1) notForYou();
-            const app = await (await apps()).look(new URLSearchParams(i.question).get("client_id") ?? ""); if (!app) return refuse("PACT can't find this app. Go back to it and connect again.");
-            const ok = trusted(c, app); if (!ok) { const known = JSON.parse(c.waiting) as string[], more = app.returnsTo.filter(h => !KNOWN.includes(h) && !extra(c).includes(h) && !known.includes(h) && /^[a-z0-9.-]+$/.test(h)); if (more.length && known.length < 10) await save({ waiting: JSON.stringify([...known, ...more].slice(0, 10)) }); }
+            const app = await (await apps()).look(clientOf(i.question)); if (!app) return refuse("PACT can't find this app. Go back to it and connect again.");
+            const ok = trusted(c, app); if (!ok) await askOwner(me.id, [...new Set(app.addresses.map(siteOf))].filter((h): h is string => !!h && !extra(c).includes(h)));
             return { ...describe(app), ok, twoStep: me.twoStep };
           },
         }),
@@ -243,7 +285,7 @@ export default {
             const to = await chosen(c); if (p.empty) nothing(p.use, a);
             if (!(await count("ask", c.most))) refuse("The number of AI requests for this month is used up. Everything else keeps working. The person who runs this PACT can raise it.");
             const line = logLine(p, to); await base.note(me, project, `Asked AI (${line.provider}, ${line.model}): ${line.use}`, line.kinds.join(" "));
-            return { ...(await plainly(ask(p, to, way))), leftOut: p.leftOut, by: { name: provider(c.provider!)!.name, model: c.model, pretend: provider(c.provider!)!.way === "pretend" } };
+            return { ...(await plainly(ask(p, to, { ...way, again: () => count("ask", c.most) }))), leftOut: p.leftOut, by: { name: provider(c.provider!)!.name, model: c.model, pretend: provider(c.provider!)!.way === "pretend" } };
           },
         }),
       },

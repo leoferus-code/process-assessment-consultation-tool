@@ -47,6 +47,7 @@ test("One project: everything starts off, and the owner decides", async () => {
   await owner.goto(`/#/p/${project}/setup/ai/match`); await owner.getByLabel("The other survey's questions").fill(`${entry.template.items![0]!.text}\nSomething else entirely`); await tap(owner, "Find the matches"); await owner.getByText("Theirs:").first().waitFor(); await see("match");
 });
 test("Themes: the person ticks, and only then is something saved", async () => {
+  ai.set("wrong-numbers"); await owner.goto(`/#/p/${project}/setup/ai/themes`); await tap(owner, "Ask for themes"); await owner.getByText(/Not checked: the number/).first().waitFor(); assert.equal(await owner.getByRole("checkbox", { name: "I checked the marked words myself. Keep this theme" }).count(), 1); await see("themes-marked"); ai.set("good"); await owner.reload();
   await owner.goto(`/#/p/${project}/setup/ai/themes`); await tap(owner, "Ask for themes"); await owner.getByText(/Written by AI: Ollama/).waitFor(); const keep = owner.getByRole("checkbox", { name: "Keep this theme" }); await keep.first().waitFor(); assert.ok(await owner.getByRole("button", { name: "Save the ticked themes" }).isDisabled()); await see("themes"); await keep.first().check(); await tap(owner, "Save the ticked themes"); await owner.getByText("The themes are saved.").waitFor();
 });
 
@@ -65,6 +66,9 @@ test("An AI app on this computer: the wizard opens the door, the app asks, the p
   const c = new Client({ name: "r", version: "1" }); await c.connect(way()); const r = await c.callTool({ name: "list_projects", arguments: {} }); assert.ok(JSON.stringify(r.content).includes(project));
   await owner.getByText(/^✓ Connected: Robot app/).waitFor({ timeout: 15000 }); await see("app-connected"); await owner.getByRole("link", { name: "Done" }).click(); await title("AI apps that read from PACT"); await see("app-overview");
   await owner.getByText("Stop this app", { exact: true }).click(); await tap(owner, "Yes, stop it"); await owner.getByText("No app is connected yet.").waitFor(); await assert.rejects(c.callTool({ name: "list_projects", arguments: {} })); await c.close().catch(() => {});
+});
+test("A request that isn't right ends on a page of PACT that says what to do", async () => {
+  await owner.goto("/ai/authorize?client_id=made-up&redirect_uri=https%3A%2F%2Fevil.example"); await title("This request isn't right"); await see("app-wrong");
 });
 test("Disconnecting: the key goes, and PACT is as it was before", async () => {
   await owner.goto("/#/copy/ai"); await owner.getByText("Disconnect", { exact: true }).click(); await tap(owner, "Yes, disconnect"); await owner.getByText("No AI is connected.").waitFor(); await owner.getByText("Stop all AI apps", { exact: true }).click(); await tap(owner, "Yes, stop all of them"); await title("What do you have?");

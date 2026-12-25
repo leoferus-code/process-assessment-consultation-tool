@@ -34,7 +34,7 @@ export default {
   async ask({ key, address, model }, q, net) {
     const plain = { model, messages: [{ role: "system", content: q.instruction }, { role: "user", content: q.data }], max_tokens: q.most, stream: false };
     const ask = (body: unknown) => send(net, `${address}/chat/completions`, { key, body });
-    const { body } = good(await withExtras(() => ask({ ...plain, response_format: { type: "json_schema", json_schema: { name: "answer", schema: q.shape } } }), () => ask(plain)), key, true);
+    const { body } = good(await withExtras(net, () => ask({ ...plain, response_format: { type: "json_schema", json_schema: { name: "answer", schema: q.shape } } }), () => ask(plain)), key, true);
     const one = body!.choices?.[0];
     if (body!.error) throw new AiTrouble("not-working", said({ status: 200, body, text: "" }, key)); // some send an error with a good status
     if (one?.finish_reason === "content_filter" || (one?.message?.refusal && !one.message.content)) throw new AiTrouble("refused");

@@ -33,7 +33,7 @@ export default {
   async ask({ key, model }, q, net) {
     const plain = { model, max_tokens: q.most, system: q.instruction, messages: [{ role: "user", content: q.data }] };
     const ask = (body: unknown) => send(net, `${HOME}/v1/messages`, { key, headers, body });
-    const { body } = good(await withExtras(() => ask({ ...plain, output_config: { effort: "low", format: { type: "json_schema", schema: q.shape } } }), () => ask(plain)), key);
+    const { body } = good(await withExtras(net, () => ask({ ...plain, output_config: { effort: "low", format: { type: "json_schema", schema: q.shape } } }), () => ask(plain)), key);
     const stop = body!.stop_reason;
     if (stop === "refusal") throw new AiTrouble("refused");
     if (stop === "max_tokens" || stop === "model_context_window_exceeded" || stop === "server_timeout") throw new AiTrouble("cut-off");
