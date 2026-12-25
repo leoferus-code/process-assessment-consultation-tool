@@ -65,6 +65,9 @@ test("two sides: performance and agreement are separate, and a missing side is n
   assert(list.filter(f => f.evidence!.item === oneSide.id && f.about === "coverage").every(f => f.state === "too-little" && f.missing.includes("other-side") && f.evidence!.gap === null));
   assert(list.some(f => f.evidence!.item === oneSide.id && f.about === "coverage"));
   assert.equal(new Set(list.map(f => f.id)).size, list.length);
+  // The most urgent comes first, and nobody has to read that something is fine.
+  assert.equal(list[0]!.evidence!.item, r.lead!.id);
+  const fine = r.rows.filter(x => x.gap === 0 && !r.ranked.some(k => k.id === x.id) && !x.findings.some(f => two.kit.rules!.some(k => k.kind === "flag" && k.then?.finding === f.finding))); assert(fine.length > 3); assert(fine.every(x => !of(x.id).length));
   assert.deepEqual(fromComparison(two.kit, compare(two.kit, { ...c, submissions: c.submissions!.slice(0, 1) })), [], "nothing before both sides are in");
 });
 test("every reader gets the same numbers, and a saved finding says if it still holds", () => {

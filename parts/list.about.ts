@@ -2,6 +2,7 @@
 export const ABOUTS = {
   "briefs": () => import("./briefs/about.ts"),
   "coaching": () => import("./coaching/about.ts"),
+  "findings": () => import("./findings/about.ts"),
   "requests": () => import("./requests/about.ts"),
   "scores": () => import("./scores/about.ts"),
   "themes": () => import("./themes/about.ts"),

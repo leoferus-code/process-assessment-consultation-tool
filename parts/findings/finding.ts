@@ -47,7 +47,9 @@ export function fromBrief(kit: Template, brief: { id: string; label?: unknown; n
 export function fromComparison(kit: Template, c: Comparison, where: Where = {}): Finding[] {
   if (c.status !== "compared" || !kit.comparison) return [];
   const { value: high, minus: low } = kit.comparison.direction, gapRule = ruleOf(kit, "gap", r => r.between === "perspectives") as GapRule | undefined, flags = (kit.rules ?? []).filter((r): r is FlagRule => r.kind === "flag" && r.scope === "item" && r.enabled !== false), name = (id: string) => kit.organization?.perspectives?.find(p => p.id === id)?.label ?? id;
-  return c.rows.flatMap((row): Finding[] => {
+  // The most urgent first, in the project's one order (decision D22). What is in no level, such as a shared strength, comes after.
+  const place = new Map(c.ranked.map((r, n) => [r.id, n])), rows = [...c.rows].sort((a, b) => (place.get(a.id) ?? c.rows.length) - (place.get(b.id) ?? c.rows.length));
+  return rows.flatMap((row): Finding[] => {
     const evidence = (): Evidence => ({ item: row.id, question: wordsOf(kit, row.id) ?? row.id, sides: [high, low].map(s => ({ side: name(s), answer: row.raw[s] ?? null })), gap: row.gap, unit: "rating", answered: [high, low].filter(s => row.raw[s] !== null && row.raw[s] !== undefined).length });
     const make = (rule: Rule, about: About, state: State, finding: string, missing: Missing[] = []): Finding => ({ id: key(where.collection, rule.id, row.id, finding), about, state, finding, evidence: evidence(), rule: explain(rule), version: kit.version, ...where, cites: [{ rule: rule.id }], guesses: [], missing, by: "pact" });
     const out: Finding[] = [], level = gapRule && row.gap !== null ? [...gapRule.levels].sort((a, b) => b.gap - a.gap).find(l => Math.abs(row.gap!) >= l.gap) : undefined;
@@ -55,7 +57,9 @@ export function fromComparison(kit: Template, c: Comparison, where: Where = {}):
     if (gapRule && !row.paired) for (const f of new Set(row.findings.map(f => f.finding).filter(f => gapRule.missing?.some(m => m.finding === f)))) out.push(make(gapRule, "coverage", "too-little", f, ["other-side"]));
     for (const rule of flags) {
       if (rule.then && row.findings.some(f => f.finding === rule.then!.finding)) { const f = make(rule, "performance", "found", rule.then.finding); out.push(row.item.fix ? { ...f, next: { text: row.item.fix, by: "pact", cites: [{ rule: rule.id }] } } : f); }
-      for (const response of new Set(row.responses.filter(r => rule.cases?.some(k => k.then.response === r.response)).map(r => r.response))) out.push(make(rule, "performance", "found", response));
+      // Every rating may have a response. It stands out only where something is wrong or missing, and then for the lowest rating.
+      const low = Math.min(...Object.values(row.points).filter(p => p !== null)), matter = row.responses.filter(r => row.points[r.perspective] === null || (place.has(row.id) && row.points[r.perspective] === low));
+      for (const response of new Set(matter.filter(r => rule.cases?.some(k => k.then.response === r.response)).map(r => r.response))) out.push(make(rule, "performance", "found", response));
     }
     return out;
   });
