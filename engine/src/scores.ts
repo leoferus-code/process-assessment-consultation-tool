@@ -1,6 +1,7 @@
 // Scores, for projects that have weights and score levels.
 import { matches, holds } from "./conditions.ts";
-import { levelOf, levelRule, questionsFor, ruleOf, scaleOf } from "./template.ts";
+import { questionsNow } from "./asking.ts";
+import { levelOf, levelRule, ruleOf, scaleOf } from "./template.ts";
 import type { Answers, CapRule, Item, Option, Response, Scale, Template } from "./types.ts";
 
 export interface Measured { id: string; name: string; score: number | null; level: string | null; weight?: number }
@@ -24,7 +25,7 @@ export function scaleFor(kit: Template, item: Item): Scale {
 export const canScore = (kit: Template, item: Item): boolean => item.scored !== false && item.type !== "many" && Boolean(scaleOf(kit, item)?.options.some(o => o.points !== undefined));
 
 export function scoreOne(kit: Template, answers: Answers, stage?: string): Score {
-  const rule = levelRule(kit), items = questionsFor(kit, { stage });
+  const rule = levelRule(kit), items = questionsNow(kit, stage ? { stage } : {}, answers);
   // Only questions with points are scored. A comment, a number or a date never blocks a score.
   const chosen = (i: Item): Option | undefined => scaleOf(kit, i)?.options.find(o => o.value === answers[i.id]);
   const empty = (i: Item) => answers[i.id] === undefined || answers[i.id] === null;

@@ -123,9 +123,9 @@ Any one of these failing means the engine has started to depend on a topic.
 **Six ways to answer:** words, a rating, one choice, several choices, a number, and a date.
 
 **Limits that remain.** None is about the subject. Each one needs a neutral part (rule 5) before a project can use it:
-- One comparison looks at two sides at a time. A project may have more sides. Comparing many at once is Phase 3.
+- One comparison looks at two sides at a time. A project may have more sides. One side may have several observers.
 - The overall score is a weighted average of sections. Another way to add up needs a new kind of rule.
-- A question can't yet depend on an earlier answer. That is Phase 3.
+- A question can wait for an earlier choice, rating or number. Words and dates can't open another question.
 - There is no ranking, table or file upload as an answer.
 - PACT's own sentences, such as error messages, are in English only. Spanish comes no earlier than the pilot (D42).
 

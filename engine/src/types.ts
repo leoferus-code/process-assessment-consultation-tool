@@ -12,6 +12,7 @@ export interface When {
 }
 
 export interface Item {
+  askWhen?: import("./asking.ts").Ask; // asked only after certain earlier answers
   id: string; text?: string; type?: string; order?: number; section?: string; team?: string; scale?: string; optional?: boolean; scored?: boolean; unit?: string; min?: number; max?: number;
   mustHave?: boolean; critical?: boolean; shared?: boolean; scopes?: string[]; perspectives?: string[]; hiddenAt?: string[];
   textAt?: Record<string, string>; fix?: string; fixAt?: Record<string, string>; [field: string]: unknown;
@@ -54,6 +55,7 @@ export interface Template {
   stages?: { id: string; label?: string; [field: string]: unknown }[];
   scales?: Scale[]; sections?: Section[]; items?: Item[]; rules?: Rule[]; reports?: Report[];
   measures?: { id: string; label?: string; items?: string[]; [field: string]: unknown }[];
+  scaleMaps?: import("./rounds.ts").ScaleMap[];
   comparison?: { direction: { value: string; minus: string }; alwaysVisible?: string[]; [field: string]: unknown };
   collection?: {
     release?: { by: string; [field: string]: unknown }; scopes?: { id: string; label: string }[]; scopeSetBy?: string; scopeShownTo?: string[]; sequence?: string[];

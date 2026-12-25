@@ -1,5 +1,5 @@
 // PACT on Cloudflare Workers. Everything special to Cloudflare is in this file and database-d1.ts.
-import type { Template } from "../../engine/src/index.ts";
+import type { LibraryEntry } from "./actions.ts";
 import { d1Database } from "./database-d1.ts";
 import type { D1 } from "./database-d1.ts";
 import { signIn } from "./sign-in.ts";
@@ -8,7 +8,7 @@ import { openDoor } from "./web.ts";
 
 interface Env { DB: D1; PACT_ADDRESS: string; PACT_SECRET: string; PACT_SETUP_KEY?: string; PACT_BACKUP_KEY?: string }
 // The step that makes a copy puts its templates here (tools/make-copy.mjs).
-declare const PACT_LIBRARY: { name: string; template: Template }[] | undefined;
+declare const PACT_LIBRARY: LibraryEntry[] | undefined;
 let door: Promise<(request: Request) => Promise<Response>> | null = null;
 
 async function open(env: Env) {

@@ -1,7 +1,7 @@
 // Everything a person can ask PACT to do. Each action says who may do it, and nothing runs before that is checked.
 // An action without a check can't be written: the check gives the action what it works with.
-import { compare, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, Shapes, checkShape, showThemes, teamFacts, totalsBy } from "../../engine/src/index.ts";
-import type { AddOn, CodeFormat, Given, Kept, Shape, Template } from "../../engine/src/index.ts";
+import { compare, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy } from "../../engine/src/index.ts";
+import type { AddOn, CodeFormat, Given, Kept, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
 import { countsOf, eraseProject, makeBackup, openBackup, restore } from "./backup.ts";
 import { NotConnected } from "./ports.ts";
 import type { Account, Connectors, Statement } from "./ports.ts";
@@ -13,7 +13,9 @@ export class NotSignedIn extends Error { constructor() { super("Please sign in f
 export class NotForYou extends Error { constructor() { super("PACT can't find this, or you may not open it."); this.name = "NotForYou"; } }
 export class NeedsTwoSteps extends Error { constructor() { super("This needs two-step sign-in. Turn it on for your account first."); this.name = "NeedsTwoSteps"; } }
 
-export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: { name: string; template: Template }[]; modified?: boolean }
+// The templates this copy came with, and their made-up answers.
+export interface LibraryEntry { name: string; template: Template; demo?: Sample }
+export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean }
 interface Member { owner: boolean; role: string | null; allowed: string[]; reach: "all" | { by: string; name: string }[] }
 interface MemberRow { owner: number; role: string | null; allowed: string; reach: string }
 type Input = Record<string, any>;
@@ -112,11 +114,21 @@ export function openPact(settings: Settings) {
       async check(_, i) { if (!settings.setupKey || (await fingerprint(i.setupKey)) !== (await fingerprint(settings.setupKey)) || (await db.all("SELECT 1 FROM keeper")).length) throw new NotForYou(); },
       async run(_, i) { const account = await newAccount(i); await db.batch([{ sql: "INSERT INTO keeper (one, account) VALUES (1, ?)", values: [account] }]); return { account }; },
     }),
-    "me": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async me => ({ name: me.name, email: me.email, twoStep: me.twoStep, projects: await db.all("SELECT p.id, p.name, m.owner, m.role FROM members m JOIN projects p ON p.id = m.project WHERE m.account = ? ORDER BY p.created", [me.id]) }) }),
+    "me": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async me => ({ name: me.name, email: me.email, twoStep: me.twoStep, projects: await db.all("SELECT p.id, p.name, p.example, m.owner, m.role FROM members m JOIN projects p ON p.id = m.project WHERE m.account = ? ORDER BY p.created", [me.id]) }) }),
     "project.create": action({
       who: "The person this copy belongs to", note: "Started a project", input: group({ "name!": words, "template!": free }),
       check: async who => keeperOnly(who),
       async run(me, i) { const project = await records.createProject(i.name, i.template); await db.batch([{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"')", values: [project, me.id, me.email] }]); return { project }; },
+    }),
+    "project.example": action({
+      who: "The person this copy belongs to", note: "Opened an example", input: group({ "name!": words, situation: oneOf(...Object.keys(SITUATIONS)) }), check: async who => keeperOnly(who),
+      async run(me, i) {
+        const entry = (settings.library || []).find(l => l.name === i.name) ?? refuse("This copy has no template with that name."), { template } = entry;
+        if (!template.items?.length) refuse("This template has no questions yet, so there is nothing to show.");
+        const sample = !i.situation && entry.demo ? entry.demo : simulate(template, (i.situation ?? "good") as Situation), project = newId();
+        await records.createExample(`${entry.name} (example, made up)`, template, sample, [{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"')", values: [project, me.id, me.email] }], project);
+        return { project };
+      },
     }),
     "member.invite": action({
       who: "A project owner", note: "Invited someone", input: group({ "project!": words, "email!": words, owner: yes, role: text, reach }),
@@ -169,7 +181,7 @@ export function openPact(settings: Settings) {
     "member.remove": action({ who: "A project owner", note: "Removed someone", input: group({ "project!": words, "account!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ me, m }, i) { if (!m.owner) throw new NotForYou(); await anotherOwner(i.project, i.account); await records.onlyIf(ownersStay, [i.project, me.id, i.account, 0], [dropInvitations(i.project, i.account), { sql: "DELETE FROM members WHERE project = ? AND account = ?", values: [i.project, i.account] }]); } }),
     "log.read": action({ who: "A project owner", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => db.all("SELECT at, account, what, about FROM log WHERE project = ? ORDER BY rowid DESC LIMIT 200", [i.project]) }),
 
-    "copy.about": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async () => ({ engine: ENGINE_VERSION, modified: settings.modified === true, templates: (settings.library || []).map(l => ({ name: l.name, id: l.template.id, version: l.template.version })) }) }),
+    "copy.about": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async () => ({ engine: ENGINE_VERSION, modified: settings.modified === true, templates: (settings.library || []).map(l => ({ name: l.name, id: l.template.id, version: l.template.version, questions: l.template.items?.length ?? 0 })) }) }),
     "copy.template": action({ who: "The person this copy belongs to", input: group({ "name!": words }), check: async who => keeperOnly(who), async run(_, i) { return (settings.library || []).find(l => l.name === i.name)?.template ?? refuse("This copy has no template with that name."); } }),
 
     // ---------- Backup, move and erase ----------

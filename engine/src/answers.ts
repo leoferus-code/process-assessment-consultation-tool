@@ -1,4 +1,5 @@
 // The ways a question can be answered, and what happens when a form is sent.
+import { questionsNow } from "./asking.ts";
 import { needsFor, questionsFor, scaleOf } from "./template.ts";
 import type { Answer, Item, Template } from "./types.ts";
 
@@ -42,11 +43,11 @@ export function acceptAnswer(kit: Template, item: Item, given: Given[string]): A
 export interface FormSetting { stage?: string; scope?: string; perspective?: string }
 // Works out what a form holds once it is sent. Every question gets a line, so nothing disappears quietly.
 export function closeForm(kit: Template, form: FormSetting, given: Given, notes: Record<string, string> = {}): { answers: Record<string, Answered>; unanswered: string[]; problems: string[] } {
-  const asked = new Set(questionsFor(kit, form).map(i => i.id)), answers: Record<string, Answered> = {}, unanswered: string[] = [], problems: string[] = [];
+  const part = new Set(questionsFor(kit, form).map(i => i.id)), asked = new Set(questionsNow(kit, form, given).map(i => i.id)), answers: Record<string, Answered> = {}, unanswered: string[] = [], problems: string[] = [];
   const ids = new Set((kit.items || []).map(i => i.id));
   for (const id of new Set([...Object.keys(given), ...Object.keys(notes)])) if (!ids.has(id)) problems.push(`There is no question ${id}.`);
   for (const item of kit.items || []) {
-    if (!asked.has(item.id)) { answers[item.id] = { value: null, missing: "hidden" }; if (given[item.id] !== undefined && given[item.id] !== null) problems.push(`Question ${item.id} isn't part of this form.`); continue; }
+    if (!asked.has(item.id)) { answers[item.id] = { value: null, missing: "hidden" }; if (!part.has(item.id) && given[item.id] !== undefined && given[item.id] !== null) problems.push(`Question ${item.id} isn't part of this form.`); continue; }
     const answer = acceptAnswer(kit, item, given[item.id]);
     if ("problem" in answer) { problems.push(answer.problem); continue; }
     answers[item.id] = answer;

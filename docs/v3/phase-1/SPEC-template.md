@@ -36,11 +36,14 @@ Every section is optional except the first group. A template never adds its own 
 - **`scales`** (list, 3 of 4 samples): `id` text, `options` list, `default` yes or no.
 - **`sections`** (list, 3 of 4 samples): `id` text, `name` text, `order` number, `weight` number.
 - **`items`** (list, 4 of 4 samples): `id` text, `type` text, `text` text, `optional` yes or no, `scale` text, `scored` yes or no, `order` number, `section` text, `title` text, `critical` yes or no, `shared` yes or no, `scopes` list, `anchors` group, `fix` text, `mustHave` yes or no, `team` text, `textAt` group, `fixAt` group, `hiddenAt` list, `meters` list.
+  - **Added in Phase 3:** `askWhen`, the earlier answer that opens this question: `question` and `answer`, or a list in `all` or `any`.
 - **`forms`** (list, 1 of 4 samples): `id` text, `perspective` text, `title` text, `summaryFields` list.
 - **`collection`** (group, 2 of 4 samples): `rounds` group, `sequence` list, `lockOnSubmit` yes or no, `blindUntilRelease` yes or no, `scopeSetBy` text, `scopeShownTo` list, `hideOutOfScopeItems` yes or no, `keepRecordOfExcluded` yes or no, `invitation` group, `release` group, `drafts` group, `severalObservers` group, `supportRequests` group, `scopes` list, `scopeMapStatus` text, `cadence` group, `unitFields` list (what describes one place).
 - **`measures`** (list, 4 of 4 samples): `id` text, `label` text, `kind` text, `status` text, `over` text, `weightsFrom` text, `max` number, `per` text, `items` list.
 - **`rules`** (list, 4 of 4 samples): `id` text, `kind` text, `appliesTo` list, `bands` list, `explain` text, `between` text, `size` text, `levels` list, `status` text, `missing` list, `scope` text, `when` group, `then` group, `where` group, `by` text, `cases` list, `replaces` text, `tiers` list, `ties` list, `unranked` group, `keepAllReasons` yes or no, `useUnrounded` yes or no, `from` group, `pick` text, `enabled` yes or no, `measure` text, `target` text, `keys` list, `keepTop` number.
 - **`comparison`** (group, 1 of 4 samples): `method` text, `pairBy` list, `items` text, `numericOnly` yes or no, `direction` group, `consensusRating` text, `reviewerSelectsItems` yes or no, `alwaysVisible` list.
+  - **Added in Phase 3:** `observers` group, with `minPeople` number.
+- **`scaleMaps`** (list, added in Phase 3): `id`, `fromVersion`, `fromScale`, `toScale`, `values` group, `explain`. What each choice on an older scale means on the new one.
 - **`briefs`** (list, 2 of 4 samples): `id` text, `passFail` yes or no, `outputs` list, `label` text, `nextStep` text, `rules` list.
 - **`reports`** (list, 2 of 4 samples): `id` text, `type` text, `cards` list. For the type `team-report`: `label`, `team`, `roles` list, `column`, `people` and `work`, all text except `roles`.
 - **`actions`** (group, 3 of 4 samples): `owners` list, `example` group, `note` text.

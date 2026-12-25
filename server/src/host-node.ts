@@ -1,13 +1,13 @@
 // PACT on a client's own server, with Node.js. Everything special to it is in this file and database-sqlite.ts.
 import { createServer } from "node:http";
 import type { IncomingMessage, Server } from "node:http";
-import type { Template } from "../../engine/src/index.ts";
+import type { LibraryEntry } from "./actions.ts";
 import { sqliteDatabase } from "./database-sqlite.ts";
 import { signIn } from "./sign-in.ts";
 import { prepare } from "./tables.ts";
 import { openDoor } from "./web.ts";
 
-export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: { name: string; template: Template }[]; modified?: boolean } // proxyHeader: only when a proxy in front always writes the caller's address there
+export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean } // proxyHeader: only when a proxy in front always writes the caller's address there
 const LARGEST = 25_000_000, CALLER = "x-pact-caller";
 
 async function bodyOf(request: IncomingMessage): Promise<Buffer | null> {

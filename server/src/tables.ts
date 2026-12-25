@@ -64,6 +64,11 @@ export const STEPS: string[][] = [[
   "DROP TRIGGER answers_no_delete", never("answers", "DELETE", `WHEN ${SENT} AND NOT EXISTS (SELECT 1 FROM erasing)`),
   "DROP TRIGGER earlier_no_delete", never("earlier", "DELETE", "WHEN NOT EXISTS (SELECT 1 FROM erasing)"),
   "DROP TRIGGER log_no_delete", never("log", "DELETE", "WHEN NOT EXISTS (SELECT 1 FROM erasing e WHERE e.project = OLD.project)"),
+], [
+  // What to call the people in a project. Someone with an account has the same id here. Someone without one gets an id of their own.
+  "CREATE TABLE people (project TEXT NOT NULL REFERENCES projects (id), id TEXT NOT NULL, name TEXT NOT NULL, email TEXT, role TEXT, PRIMARY KEY (project, id)) STRICT",
+  // An example holds made-up answers, and every screen says so.
+  "ALTER TABLE projects ADD COLUMN example INTEGER NOT NULL DEFAULT 0",
 ]];
 
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.

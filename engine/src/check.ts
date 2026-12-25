@@ -1,4 +1,6 @@
 // Is this template sound? Every problem comes back in plain words, with the place to look.
+import { asksAbout, CAN_LEAD, canBeReached, waitsFor } from "./asking.ts";
+import type { Ask } from "./asking.ts";
 import { bringUpToDate } from "./files.ts";
 import { PARTS } from "./parts.ts";
 import { checkShape } from "./shapes.ts";
@@ -41,7 +43,7 @@ function checkMeaning(t: Template): Problem[] {
   // No two things with one id
   const once = (list: Entry[] | undefined, at: string, what: string) => { const all = (list || []).map(x => x.id); for (const id of new Set(all.filter((x, i) => all.indexOf(x) !== i))) say(`${at} > ${id}`, `Two ${what} share the id "${id}". Each needs its own.`); };
   once(items, "items", "questions"); once(rules, "rules", "rules"); once(scales, "scales", "answer scales"); once(t.sections, "sections", "sections"); once(t.stages, "stages", "stages"); once(t.forms, "forms", "forms");
-  once(org.roles, "organization > roles", "roles"); once(org.teams, "organization > teams", "teams"); once(org.perspectives, "organization > perspectives", "sides"); once(t.measures, "measures", "measures"); once(t.reports, "reports", "reports"); once(t.content, "content", "text blocks"); once(t.modules, "modules", "add-ons"); once(t.briefs, "briefs", "briefs"); once(collection.scopes, "collection > scopes", "scopes");
+  once(org.roles, "organization > roles", "roles"); once(org.teams, "organization > teams", "teams"); once(org.perspectives, "organization > perspectives", "sides"); once(t.measures, "measures", "measures"); once(t.reports, "reports", "reports"); once(t.content, "content", "text blocks"); once(t.modules, "modules", "add-ons"); once(t.briefs, "briefs", "briefs"); once(t.scaleMaps, "scaleMaps", "scale maps"); once(collection.scopes, "collection > scopes", "scopes");
 
   // Who
   for (const r of org.roles || []) known(teams, r.team, `organization > roles > ${r.id} > team`, `The role ${r.id}`, "the team");
@@ -88,6 +90,34 @@ function checkMeaning(t: Template): Problem[] {
     if (["text", "number", "date"].includes(i.type ?? "") && i.scale !== undefined) say(`items > ${i.id} > scale`, `Question ${i.id} is answered with a ${i.type}, so it can't use an answer scale.`);
     if (["rating", "choice", "many"].includes(i.type ?? "") && i.scale === undefined && !scales.some(s => s.default)) say(`items > ${i.id} > scale`, `Question ${i.id} needs an answer scale, and the project has no default one.`);
   }
+  // Questions that depend on an earlier answer
+  const place = (id: string) => { const n = items.findIndex(i => i.id === id); return [items[n]?.order ?? n, n] as const; }, before = (a: string, b: string) => { const x = place(a), y = place(b); return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]); };
+  for (const i of items) if (i.askWhen) {
+    const at = `items > ${i.id} > askWhen`, who = `Question ${i.id}`, start = out.length;
+    const look = (a: Ask): void => {
+      if (!a.question && !a.all?.length && !a.any?.length) return say(at, `${who} waits for an earlier answer, but doesn't say which one.`);
+      if (Boolean(a.question) !== Boolean(a.answer && Object.keys(a.answer).length)) return say(at, `${who} must name both an earlier question and the answer that opens it.`);
+      const lead = items.find(x => x.id === a.question), kind = lead?.type ?? "rating";
+      if (a.question && !lead) say(at, `${who} waits for the question "${a.question}", which doesn't exist.`);
+      else if (lead && !CAN_LEAD.includes(kind)) say(at, `${who} waits for question ${lead.id}, which is answered with ${kind === "date" ? "a date" : "words"}. Only a choice, a rating or a number can open another question.`);
+      else if (lead && kind !== "number") { const scale = lead.scale === undefined ? scales.find(s => s.default) : scales.find(s => s.id === lead.scale), values = new Set(scale?.options.map(o => String(o.value))); for (const v of [a.answer!.eq, a.answer!.not, ...(a.answer!.in || [])]) if (v !== undefined && !values.has(String(v))) say(at, `${who} waits for the answer "${v}" to question ${lead.id}, which isn't one of its choices.`); }
+      for (const x of [...(a.all || []), ...(a.any || [])]) look(x);
+    };
+    look(i.askWhen);
+    if (out.length > start) continue;
+    if (waitsFor(t, i.id).includes(i.id)) say(at, `${who} waits for itself, through ${asksAbout(i.askWhen).join(" and ")}. So nobody could ever see it.`);
+    else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (canBeReached(t, i.id) === false) say(at, `Nobody could ever see question ${i.id}. No set of answers opens it.`); }
+  }
+  const pairs = new Set<string>();
+  for (const m of t.scaleMaps || []) {
+    const at = `scaleMaps > ${m.id}`, who = `The scale map ${m.id}`, key = `${m.fromVersion} ${m.fromScale} ${m.toScale}`, to = scales.find(s => s.id === m.toScale);
+    if (!/^\d+\.\d+\.\d+$/.test(m.fromVersion)) say(at, `${who} must say which version it comes from, such as 1.0.0.`);
+    if (pairs.has(key)) say(at, `Two scale maps translate the same scale from version ${m.fromVersion}. Keep one.`);
+    pairs.add(key); known(scaleIds, m.toScale, at, who, "the answer scale");
+    if (!Object.keys(m.values).length) say(at, `${who} doesn't say what any old choice means.`);
+    if (to) for (const v of Object.values(m.values)) if (!to.options.some(o => o.value === v)) say(at, `${who} points to the choice "${v}", which isn't on the scale ${m.toScale}.`);
+  }
+  if (((t.comparison?.observers as { minPeople?: number } | undefined)?.minPeople ?? 2) < 2) say("comparison > observers > minPeople", "A pattern between observers needs at least 2 people.");
   for (const f of (t.forms || []) as { id: string; perspective?: string }[]) known(sides, f.perspective, `forms > ${f.id}`, `The form ${f.id}`, "the side");
   known(roles, collection.release?.by, "collection > release > by", "The release setting", "the role");
   known(sides, collection.scopeSetBy, "collection > scopeSetBy", "The scope setting", "the side");

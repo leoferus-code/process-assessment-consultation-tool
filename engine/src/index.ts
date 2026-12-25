@@ -26,3 +26,7 @@ export * from "./modules.ts";
 export * from "./files.ts";
 export * from "./check.ts";
 export * from "./samples.ts";
+export * from "./asking.ts";
+export * from "./observers.ts";
+export * from "./rounds.ts";
+export * from "./simulate.ts";

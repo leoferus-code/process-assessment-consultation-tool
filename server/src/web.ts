@@ -1,7 +1,7 @@
 // The door. The same on every host: a request comes in, an answer goes out. It works with web standards only.
 import { NeedsTwoSteps, NotForYou, NotSignedIn, openPact } from "./actions.ts";
+import type { LibraryEntry } from "./actions.ts";
 import { NotConnected } from "./ports.ts";
-import type { Template } from "../../engine/src/index.ts";
 import type { Connectors } from "./ports.ts";
 import { Changed, Refused } from "./records.ts";
 
@@ -15,7 +15,7 @@ export const webTools = {
   fingerprint: async (key: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, "0")).join(""),
 };
 
-export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: { name: string; template: Template }[]; modified?: boolean; tools?: typeof webTools }
+export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; tools?: typeof webTools }
 export function openDoor({ connectors, address, setupKey, tools = webTools, ...more }: DoorSettings) {
   const pact = openPact({ ...tools, ...more, connectors, setupKey });
   return async (request: Request): Promise<Response> => {

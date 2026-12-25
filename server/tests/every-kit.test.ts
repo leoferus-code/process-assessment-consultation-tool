@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { compare, questionsFor, scoreOne, teamFacts } from "../../engine/src/index.ts";
-import type { Answers, Response, Template } from "../../engine/src/index.ts";
+import { compare, questionsFor, scoreOne, simulate, teamFacts } from "../../engine/src/index.ts";
+import type { Answers, Response, Sample, Template } from "../../engine/src/index.ts";
 import { dice, fillIn } from "../../engine/tests/anything.ts";
 import { sqliteDatabase } from "../src/database-sqlite.ts";
 import { start } from "./contract.ts";
@@ -29,6 +29,20 @@ for (const folder of existsSync(kits) ? readdirSync(kits).filter(d => existsSync
       assert.deepEqual(facts.items, teamFacts(kit, direct).items);
       if (kit.comparison) assert(compare(kit, (await r.asCollection(c)).collection).ranked.length, "A comparison of nothing proves nothing");
       if (kit.comparison) assert.deepEqual(compare(kit, (await r.asCollection(c)).collection).ranked, compare(kit, { id: c, submissions: sides.map((s, n) => ({ perspective: s.id, state: "submitted", answers: direct[n]!.answers })) }).ranked);
+    }
+  } finally { db.close(); }
+});
+// The saved examples open as demos: what the made-up answers give through the database is what they give without it.
+for (const folder of existsSync(kits) ? readdirSync(kits).filter(d => existsSync(new URL(`${d}/template.json`, kits))) : []) test(`${folder}: its example loads`, async t => {
+  const read = (f: string) => JSON.parse(readFileSync(new URL(`${folder}/${f}`, kits), "utf8")), kit: Template = read("template.json"), saved: Sample | null = existsSync(new URL(`${folder}/demo-data.json`, kits)) ? read("demo-data.json") : null;
+  if (!kit.items?.length) return t.skip("This template has no questions yet");
+  const sample = saved?.collections || saved?.responses ? saved : simulate(kit, "good"), db = sqliteDatabase(":memory:");
+  try {
+    const r = await start(db), project = await r.createExample("Example", kit, sample), rounds = await db.all<{ id: string; label: string }>("SELECT id, json_extract(details, '$.label') AS label FROM collections WHERE project = ? ORDER BY rowid", [project]);
+    assert.equal(rounds.length, (sample.collections?.length ?? 0) + (sample.responses ? 1 : 0));
+    for (const [n, c] of (sample.collections || []).entries()) {
+      if (c.responses) { const { responses } = await r.asResponses([rounds[n]!.id]); assert.deepEqual(teamFacts(kit, responses), teamFacts(kit, c.responses)); }
+      else if (c.submissions?.every(s => s.state !== "not started")) { const a = compare(kit, (await r.asCollection(rounds[n]!.id)).collection), b = compare(kit, c); assert.deepEqual([a.ranked, a.coverage, a.rows.map(x => [x.id, x.raw, x.gap])], [b.ranked, b.coverage, b.rows.map(x => [x.id, x.raw, x.gap])]); }
     }
   } finally { db.close(); }
 });

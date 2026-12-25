@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { readTemplate } from "../engine/src/index.ts";
+import { checkSample, readTemplate } from "../engine/src/index.ts";
 import { ENGINE_VERSION } from "../server/src/records.ts";
 
 const stop = text => { console.error(`\n${text}\n`); process.exit(1); };
@@ -21,7 +21,9 @@ const library = kits.map(k => {
   const r = readTemplate(readFileSync(file, "utf8"));
   if (!r.template) stop(`The template in ${k} has problems:\n${r.problems.map(p => `  - ${p.message}`).join("\n")}`);
   for (const c of r.changes) console.log(`Note, ${basename(k)}: ${c}`);
-  return { name: r.template.identity?.name ?? r.template.id, template: r.template };
+  const made = join(resolve(k), "demo-data.json"), demo = existsSync(made) ? JSON.parse(readFileSync(made, "utf8")) : null;
+  if (demo) { const wrong = checkSample(r.template, demo); if (wrong.length) stop(`The made-up answers in ${k} have problems:\n${wrong.map(p => `  - ${p.message}`).join("\n")}`); }
+  return { name: r.template.identity?.name ?? r.template.id, template: r.template, ...(demo?.collections || demo?.responses ? { demo } : {}) };
 });
 
 const { outputFiles } = await build({

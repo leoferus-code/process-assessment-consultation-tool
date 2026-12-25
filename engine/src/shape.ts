@@ -11,11 +11,14 @@ const { text, words, number, whole, yes, free, oneOf, list, map, either, group }
 
 export const FORMATS = ["pact-template/0.3", "pact-template/0.2-draft"];
 
+const value = either(text, number), test = group({ eq: value, not: value, in: list(value), gte: number, lte: number, gt: number, lt: number });
+// Which earlier answers open a question.
+const ask: { is: "group"; fields: Record<string, Shape>; needs: string[] } = { is: "group", needs: [], fields: { question: words, answer: test } };
+ask.fields.all = ask.fields.any = list(ask);
 const item: Record<string, Shape> = {
   "id!": words, "text!": words, order: number, title: text, section: text, team: text, type: oneOf(...ANSWER_TYPES), unit: text, min: number, max: number, scale: text, optional: yes, scored: yes, shared: yes, critical: yes, mustHave: yes,
-  fix: text, fixAt: map(text), textAt: map(text), hiddenAt: list(text), meters: list(text), scopes: list(text), perspectives: list(text), anchors: map(text),
+  fix: text, fixAt: map(text), textAt: map(text), hiddenAt: list(text), meters: list(text), scopes: list(text), perspectives: list(text), anchors: map(text), askWhen: ask,
 };
-const value = either(text, number), test = group({ eq: value, not: value, in: list(value), gte: number, lte: number, gt: number, lt: number });
 const flags = group({ critical: yes, mustHave: yes, shared: yes, optional: yes, scored: yes, section: text, team: text, type: text });
 const when: { is: "group"; fields: Record<string, Shape>; needs: string[] } = { is: "group", needs: [], fields: { item: flags, anyPerspective: group({ "answer!": test }), allPerspectives: group({ "answer!": test }), gap: test, score: test, validResponses: test } };
 when.fields.all = when.fields.any = list(when);
@@ -62,7 +65,8 @@ export const TEMPLATE: Shape = group({
   }),
   measures: list(MEASURE),
   rules: list({ is: "by-kind", kinds: RULES }),
-  comparison: group({ method: oneOf("one-to-one", "one-to-many", "group"), pairBy: list(text), items: text, numericOnly: yes, "direction!": group({ "value!": text, "minus!": text }), consensusRating: oneOf("none"), reviewerSelectsItems: yes, alwaysVisible: list(oneOf("critical", "mustHave", "supportRequests")) }),
+  comparison: group({ method: oneOf("one-to-one", "one-to-many", "group"), pairBy: list(text), items: text, numericOnly: yes, "direction!": group({ "value!": text, "minus!": text }), consensusRating: oneOf("none"), observers: group({ minPeople: whole }), reviewerSelectsItems: yes, alwaysVisible: list(oneOf("critical", "mustHave", "supportRequests")) }),
+  scaleMaps: list(group({ "id!": words, "fromVersion!": words, "fromScale!": words, "toScale!": words, "values!": map(value), "explain!": words })),
   briefs: list(group({ "id!": words, label: text, nextStep: text, passFail: yes, outputs: list(group({ "type!": text, onlyWhen: text, source: text })), rules: list({ is: "by-kind", kinds: RULES }) })),
   reports: list(group({
     "id!": words, "type!": oneOf("team-report", "work-queue"), label: text, team: text, roles: list(text), column: text, people: text, work: text,

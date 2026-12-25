@@ -1,4 +1,5 @@
 // Teams side by side, with nobody standing alone. Every number in a team report comes from these columns.
+import { questionsNow, waitsFor } from "./asking.ts";
 import { groupMinimum } from "./privacy.ts";
 import { questionsFor } from "./template.ts";
 import { canScore, latestOf, officialOf, percent, scaleFor, scoreOne, topPoints } from "./scores.ts";
@@ -31,7 +32,7 @@ export function teamColumns(kit: Template, responses: Response[]): { columns: Co
 // How many people gave each answer to one question, or null when too few were asked it.
 export function tallyOf(kit: Template, column: Column, item: Item): number[] | null {
   if (!canScore(kit, item)) return null;
-  const said = column.people.filter(r => !(r.stage && item.hiddenAt?.includes(r.stage))).map(r => r.answers[item.id]).filter(v => v !== undefined && v !== null && v !== "");
+  const said = column.people.filter(r => !(r.stage && item.hiddenAt?.includes(r.stage)) && (!item.askWhen || questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(i => i.id === item.id))).map(r => r.answers[item.id]).filter(v => v !== undefined && v !== null && v !== "");
   return !said.length || (!column.official && said.length < groupMinimum(kit)) ? null : scaleFor(kit, item).options.map(o => said.filter(v => v === o.value).length);
 }
 
@@ -64,6 +65,10 @@ export function columnScores(kit: Template, columns: Column[]) {
 // Everyone gave the same answer, in a group that isn't at least twice the smallest size. Showing it would give away each person's answer (decision D35).
 const sameAnswer = (kit: Template, column: Column, sum: Sum): boolean => !column.official && sum.total < 2 * groupMinimum(kit) && Math.max(...sum.counts) === sum.total;
 
+// How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
+const isHidden = (kit: Template, column: Column, item: Item, sum: Sum | null): boolean => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
+const leadIsHidden = (kit: Template, column: Column, item: Item): boolean => Boolean(item.askWhen) && waitsFor(kit, item.id).some(id => { const lead = kit.items!.find(i => i.id === id); if (!lead) return false; const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); });
+
 // A hidden answer must not come back through an average. The average is shown only if every hidden answer could still be at least two different things.
 function averageIsSafe(kit: Template, hidden: { item: Item; percent: number }[]): boolean {
   const KEY = 1e6, key = (n: number) => Math.round(n * KEY), total = hidden.reduce((n, h) => n + h.percent, 0);
@@ -76,16 +81,17 @@ function averageIsSafe(kit: Template, hidden: { item: Item; percent: number }[])
   });
 }
 function shownScores(kit: Template, column: Column) {
-  const all = columnScores(kit, [column]), sums = (kit.items || []).map(item => ({ item, sum: sumOf(kit, [column], item) })).filter(x => x.sum), hiddenIn = (part: (i: Item) => boolean) => sums.filter(x => part(x.item) && sameAnswer(kit, column, x.sum!));
+  const all = columnScores(kit, [column]), sums = (kit.items || []).map(item => ({ item, sum: sumOf(kit, [column], item) })).filter(x => x.sum), hiddenIn = (part: (i: Item) => boolean) => sums.filter(x => part(x.item) && isHidden(kit, column, x.item, x.sum));
+  const follows = (part: (i: Item) => boolean) => !column.official && (kit.items || []).some(i => part(i) && i.askWhen && leadIsHidden(kit, column, i)); // even that nobody saw it would tell something
   const sections = all.sections.map(s => {
     const hidden = hiddenIn(i => i.section === s.id), counted = hidden.filter(x => x.sum!.percent !== null).map(x => ({ item: x.item, percent: x.sum!.percent! }));
-    return !hidden.length || (counted.length === hidden.length && averageIsSafe(kit, counted)) ? s : { ...s, score: null };
+    return !follows(i => i.section === s.id) && (!hidden.length || (!hidden.some(h => h.item.askWhen) && counted.length === hidden.length && averageIsSafe(kit, counted))) ? s : { ...s, score: null };
   });
   return {
     sections, overall: sections.every(s => s.score !== null) ? all.overall : null,
     // These cut across the sections, so together they could be combined. They are shown only when nothing inside them is hidden.
-    teams: all.teams.map(t => (hiddenIn(i => i.team === t.id).length ? { ...t, score: null } : t)),
-    meters: all.meters.map(m => (hiddenIn(i => (kit.measures || []).find(x => x.id === m.id)!.items!.includes(i.id)).length ? { ...m, score: null } : m)),
+    teams: all.teams.map(t => (follows(i => i.team === t.id) || hiddenIn(i => i.team === t.id).length ? { ...t, score: null } : t)),
+    meters: all.meters.map(m => (follows(i => (kit.measures || []).find(x => x.id === m.id)!.items!.includes(i.id)) || hiddenIn(i => (kit.measures || []).find(x => x.id === m.id)!.items!.includes(i.id)).length ? { ...m, score: null } : m)),
   };
 }
 
@@ -97,7 +103,7 @@ export function teamFacts(kit: Template, responses: Response[]) {
   const asked = new Set(people.map(p => JSON.stringify(questionsFor(kit, { stage: p.stage }).map(i => [i.id, i.text]))));
   const { overall, level, reasons } = official ? scoreOne(kit, official.answers, official.stage) : { overall: null, level: null, reasons: [] };
   const items = (kit.items || []).map(item => {
-    const each = columns.map(c => { const sum = sumOf(kit, [c], item); return sum && !sameAnswer(kit, c, sum) ? sum : null; });
+    const each = columns.map(c => { const sum = sumOf(kit, [c], item); return isHidden(kit, c, item, sum) ? null : sum; });
     // "Everyone" adds up only what is shown, so nothing hidden can be found by subtracting.
     return { id: item.id, columns: each, everyone: sumOf(kit, columns.filter((_, n) => each[n]), item) };
   }).filter(i => i.everyone);

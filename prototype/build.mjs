@@ -60,15 +60,16 @@ const kits = folders.map(d => {
   const at = f => join(KITS, d, f), template = json(at("template.json")), demo = json(at("demo-data.json"));
   const regression = existsSync(at("regression")) ? readdirSync(at("regression")).filter(f => f.endsWith(".json")).map(f => json(at("regression/" + f))) : [];
   const demoText = materialFor(d, demo);
-  const collections = [demo, ...regression].flatMap(collectionsFrom);
+  const collections = [demo, ...regression].flatMap(collectionsFrom).filter(c => c.submissions);
+  // Places that each hold several forms. The screens call them units.
+  const units = (demo?.collections || []).filter(c => c.responses).map(c => ({ id: c.id, name: c.label, ...c.details, responses: c.responses }));
+  if (units.length) { demoText.responses = units[0].responses; demoText.units = units.map((u, i) => (i ? u : { ...u, responses: undefined })); }
   addPeople(collections, demoText, template);
-  if (demoText.responses) demoText.responses = demoText.responses.map(r => spread(template, r));
-  for (const u of demoText.units || []) if (u.responses) u.responses = u.responses.map(r => spread(template, r));
   if (demoText.sharedOnly) demoText.sharedOnly.earlier = spread(template, demoText.sharedOnly.earlier);
   return {
     id: template.id, template, demo: demoText, collections,
     followUps: followUpsFrom(demo),
-    hasDemoData: Boolean(demo),
+    hasDemoData: Boolean(demo) && !units.length,
     docs: { expected: read(at("expected-results.md")), priority: read(at("regression/priority-cases.md")) },
   };
 });
@@ -114,7 +115,7 @@ function reviewFrom(md) {
 // ---------- 4. One self-contained page ----------
 
 // The calculations live in engine/src, in TypeScript. The page gets the same files with the type notes taken out. Order matters: a file comes after the ones it uses.
-const ENGINE = ["conditions", "privacy", "priority", "template", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "answers", "shapes", "shape", "parts", "files", "check", "samples", "versions", "records", "totals", "themes", "gate", "modules"], engineDir = join(HERE, "../engine/src");
+const ENGINE = ["conditions", "privacy", "priority", "template", "asking", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "answers", "shapes", "shape", "parts", "files", "check", "samples", "versions", "records", "totals", "themes", "gate", "modules", "observers", "rounds", "simulate"], engineDir = join(HERE, "../engine/src");
 const unlisted = readdirSync(engineDir).map(f => f.replace(/\.ts$/, "")).filter(f => !["types", "index", ...ENGINE].includes(f));
 if (unlisted.length) { console.error(`\nengine/src has files the page doesn't load yet: ${unlisted.join(", ")}. Add them to ENGINE in prototype/build.mjs.\n`); process.exit(1); }
 const asPlain = (dir, f) => (f.endsWith(".ts") ? stripTypeScriptTypes(text(join(engineDir, f))) : text(join(HERE, dir, f)));

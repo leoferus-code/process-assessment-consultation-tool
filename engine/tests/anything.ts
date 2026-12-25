@@ -38,6 +38,13 @@ export function makeProject(seed: number): Template {
   if (named.length && chance(0.8)) rules.push({ id: "official", kind: "select", from: { role: pick(named).id }, explain: phrase() });
   if (compares) rules.push({ id: "gaps", kind: "gap", between: "perspectives", explain: phrase(), levels: [0, 1, 2].map(gap => ({ gap, finding: phrase() })) });
   const free = roles.map(r => r.id), reports = many(roles.length ? upTo(3) : 0, i => ({ id: `p${i}`, type: "team-report", team: teams.length ? pick(teams).id : "", roles: free.splice(0, 1 + upTo(1)), column: word() })).filter(r => r.team && r.roles.length);
+  // Some questions open only after a certain earlier answer.
+  items.forEach((item, i) => {
+    const leads = items.slice(0, i).filter(x => ["rating", "choice", "many", "number"].includes(x.type!));
+    if (i < sections.length || !leads.length || !chance(0.25)) return;
+    const lead = pick(leads), values = scales.find(s => s.id === lead.scale)?.options.map(o => o.value) || [], one = { question: lead.id, answer: lead.type === "number" ? { gte: 1 + upTo(8) } : chance(0.7) ? { eq: pick(values) } : { not: pick(values) } }, second = leads.find(x => x !== lead && x.type !== "number");
+    item.askWhen = second && chance(0.3) ? { any: [one, { question: second.id, answer: { eq: scales.find(s => s.id === second.scale)!.options[0]!.value } }] } : one;
+  });
   return {
     schema: "pact-template/0.3", id: `any-${seed}`, version: "1.0.0", identity: { name: phrase(), purpose: phrase() }, terms: { [word()]: word() },
     ...(roles.length || teams.length ? { organization: { teams, roles, perspectives: sides } } : {}),

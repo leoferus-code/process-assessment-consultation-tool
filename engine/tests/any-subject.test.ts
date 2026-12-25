@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { COUNTABLE, PARTS, TEMPLATE, canScore, checkTemplate, closeForm, compare, groupMinimum, mayDo, questionsFor, scoreOne, teamFacts } from "../src/index.ts";
+import { COUNTABLE, PARTS, TEMPLATE, betweenObservers, canScore, checkTemplate, closeForm, compare, compareSeveral, groupMinimum, mayDo, questionsFor, questionsNow, scoreOne, seenIn, teamFacts } from "../src/index.ts";
 import type { Answers, Collection, Response, Shape, Template } from "../src/index.ts";
 import { dice, fillIn, makeProject } from "./anything.ts";
 
@@ -15,8 +15,12 @@ const responsesFor = (kit: Template, seed: number): Response[] => {
 };
 const pairFor = (kit: Template, seed: number): Collection => ({ id: "c", submissions: (kit.organization?.perspectives || []).map((p, n) => ({ perspective: p.id, state: "submitted", answers: fillIn(kit, seed * 17 + n, kit.items || []) as Answers })) });
 
+// Three observers of each person, for five people in two rounds.
+const severalFor = (kit: Template, seed: number): Collection[] => Array.from({ length: 10 }, (_, n) => ({ id: `c${n}`, submissions: [...["w1", "w2", "w3"].map((who, k) => ({ who, perspective: kit.comparison!.direction.minus, state: "submitted", answers: fillIn(kit, seed * 13 + n * 7 + k, kit.items || []) as Answers })), { who: "own", perspective: kit.comparison!.direction.value, state: "submitted", answers: fillIn(kit, seed * 13 + n, kit.items || []) as Answers }] }));
+const betweenFor = (kit: Template, list: Collection[]) => betweenObservers(kit, list.map((c, n) => seenIn(kit, c, { subject: `p${n % 5}`, round: n < 5 ? 1 : 2 })));
+
 test(`${PROJECTS} made-up projects, each a different subject, run from start to finish`, () => {
-  const seen = { scored: 0, compared: 0, anonymous: 0, shown: 0, types: new Set<string>() };
+  const seen = { scored: 0, compared: 0, anonymous: 0, shown: 0, types: new Set<string>(), waiting: 0, opened: 0, several: 0 };
   for (let seed = 1; seed <= PROJECTS; seed++) {
     const kit = makeProject(seed), why = `project ${seed}`;
     assert.deepEqual(checkTemplate(kit), [], why);
@@ -27,6 +31,8 @@ test(`${PROJECTS} made-up projects, each a different subject, run from start to 
       const form = closeForm(kit, { stage: r.stage }, r.answers), x = scoreOne(kit, r.answers, r.stage);
       assert.deepEqual(form.problems, [], why);
       assert.equal(Object.keys(form.answers).length, kit.items!.length, why);
+      const now = new Set(questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).map(i => i.id));
+      for (const i of kit.items!) { assert.equal(form.answers[i.id]!.missing === "hidden", !now.has(i.id), why); if (i.askWhen) { seen.waiting++; if (now.has(i.id)) seen.opened++; } }
       if (x.overall !== null) { seen.scored++; assert(x.overall >= 0 && x.overall <= 100 && x.level !== null, why); }
       if (x.complete && kit.rules!.some(q => q.kind === "band") && questionsFor(kit, { stage: r.stage }).every(i => !canScore(kit, i))) assert.equal(x.overall, null, why);
     }
@@ -40,18 +46,25 @@ test(`${PROJECTS} made-up projects, each a different subject, run from start to 
       assert.equal(r.status, "compared", why);
       for (const row of r.rows) assert(row.gap === null ? !row.paired : row.gap === row.points[kit.comparison.direction.value]! - row.points[kit.comparison.direction.minus]!, why);
       assert.deepEqual(compare(kit, c), r, why);
+      if (seed % 5 === 0) {
+        const list = severalFor(kit, seed), s = compareSeveral(kit, list[0]!), b = betweenFor(kit, list); seen.several++;
+        assert.deepEqual(s.included, ["w1", "w2", "w3"], why);
+        for (const a of s.average) if (a.average !== null) assert(a.lowest! <= a.average + 1e-9 && a.average <= a.highest! + 1e-9 && a.observers >= 1 && a.apart === a.highest! - a.lowest!, why);
+        for (const o of s.observers) for (const u of o.result.ranked) assert(s.ranked.some(x => x.id === u.id && x.tier <= u.tier), `${why}: an urgent answer from one observer was lost`);
+        const sum = b.observers.every(o => o.difference !== null) ? 0 : null; assert(sum === null || !/NaN|Infinity/.test(JSON.stringify(b)), why);
+      }
     }
     for (const role of kit.organization?.roles || []) assert.equal(mayDo(kit, role.id, "setup"), false, why);
   }
   // The test would mean little if the dice never made these.
-  assert(seen.scored > 1000 && seen.compared > 300 && seen.anonymous > 200 && seen.shown > 200, JSON.stringify(seen));
+  assert(seen.scored > 1000 && seen.compared > 300 && seen.anonymous > 200 && seen.shown > 200 && seen.waiting > 1000 && seen.opened > 500 && seen.waiting - seen.opened > 500 && seen.several > 60, JSON.stringify(seen));
   assert.deepEqual([...seen.types].sort(), ["choice", "date", "many", "number", "rating", "text"]);
 });
 
 // ---- New words ----
 // PACT's own words: the choices listed in the shared shape, and the few written out here. Everything else belongs to the project.
 // The list is written out on purpose. If someone put a subject word in the engine, it would not be here, and this test would fail.
-const PACTS_OWN = new Set(["pact-template/0.3", "overall", "team", "section", "numeric", "gap", "order", "compared", "waiting", "official"]), visited = new Set<Shape>();
+const PACTS_OWN = new Set(["pact-template/0.3", "overall", "team", "section", "numeric", "gap", "order", "compared", "waiting", "official", "higher", "lower", "neither", "growing", "shrinking", "steady"]), visited = new Set<Shape>();
 (function choices(s: Shape): void {
   if (visited.has(s)) return;
   visited.add(s);
@@ -83,6 +96,7 @@ function sameAfterRenaming(kit: Template, responses: Response[], pairs: Collecti
   for (const x of responses) assert.deepEqual(bare(scoreOne(other, r.all(x).answers, r.all(x).stage)), r.all(bare(scoreOne(kit, x.answers, x.stage))), why);
   assert.deepEqual(bare(teamFacts(other, r.all(responses))), r.all(bare(teamFacts(kit, responses))), why);
   if (kit.comparison) for (const c of pairs) assert.deepEqual(bare(compare(other, r.all(c))), r.all(bare(compare(kit, c))), why);
+  if (kit.comparison) { const list = severalFor(kit, 3), renamed = list.map(c => r.all(c)); assert.deepEqual(bare(compareSeveral(other, renamed[0]!)), r.all(bare(compareSeveral(kit, list[0]!))), why); assert.deepEqual(betweenFor(other, renamed), r.all(betweenFor(kit, list)), why); }
   return r.size();
 }
 test("New words, same results: 400 made-up projects", () => { for (let seed = 1; seed <= 400; seed++) { const kit = makeProject(seed); sameAfterRenaming(kit, responsesFor(kit, seed), [pairFor(kit, seed)], `project ${seed}`); } });
