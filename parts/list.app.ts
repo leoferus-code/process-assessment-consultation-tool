@@ -3,6 +3,7 @@ export const APPS = {
   "briefs": () => import("./briefs/app.tsx"),
   "dashboard": () => import("./dashboard/app.tsx"),
   "findings": () => import("./findings/app.tsx"),
+  "plan": () => import("./plan/app.tsx"),
   "reports": () => import("./reports/app.tsx"),
   "requests": () => import("./requests/app.tsx"),
   "scores": () => import("./scores/app.tsx"),

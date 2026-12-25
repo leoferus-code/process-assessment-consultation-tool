@@ -158,6 +158,8 @@ export default {
             return { moved: moved.length };
           },
         }),
+        // What stood out, for the page that makes a task from it. Whoever may not see the finding gets nothing.
+        "plan.finding": action({ who: "Anyone in the project. It shows only a finding they may see", input: group({ "project!": words, "finding!": words }), check: member, run: async (me, i) => ({ finding: await base.ask("findings.one", { me, project: i.project, finding: i.finding }) }) }),
         "plan.add": action({ who: "Those who may change this plan", note: "Added tasks to a plan", input: group({ ...planIn, "tasks!": list(free) }), check: (who, i) => planner(who, i.project, i.plan), run: (seen, i) => again(seen, async p => { const made = await fresh(seen, p, i.tasks); await put(p, made, seen.me); return { tasks: made.map(f => f.id) }; }) }),
         // The rows of a file: new tasks and changes together, in one step.
         "plan.bring": action({
