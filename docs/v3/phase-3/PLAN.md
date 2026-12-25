@@ -1,6 +1,6 @@
 # Phase 3 plan: the real screens
 
-**Status:** plan written December 25, 2026. Built the same day. Changed the same day to build itself (D46). Ricardo gave the one yes on December 25, 2026. Progress: `PROGRESS.md`.
+**Status:** plan written December 25, 2026. Built the same day. Changed the same day to build itself (D46). Ricardo gave the one yes on December 25, 2026. The gate passed that day: `REPORT.md`. Progress: `PROGRESS.md`.
 **Source:** `docs/v3/ROADMAP.md`, Phase 3; `PLAN.md`, sections 5 to 8; and decisions D30 to D46.
 
 ## What Phase 3 makes

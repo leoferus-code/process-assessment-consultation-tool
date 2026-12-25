@@ -100,6 +100,8 @@ flowchart LR
 
 **Build order, automatic checks and estimate:** `docs/v3/phase-3/PLAN.md`.
 
+**Gate: passed on December 25, 2026.** All five automatic lines pass. What works, what was left out, and the proof: `docs/v3/phase-3/REPORT.md`.
+
 **Goal.** An owner can build, publish and collect without code. Comparisons work.
 
 **Work packages:**

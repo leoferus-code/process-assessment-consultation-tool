@@ -12,9 +12,12 @@
 - **Main:** the official copy on GitHub. It is what people see first.
 - **Merge:** copying approved work from a branch into main.
 - **Modular:** built from parts, so one part can change without breaking the others.
+- **Private link:** a link that opens one person's form. It locks to the first phone or computer that starts it.
 - **Pull request:** a request to merge a branch into main. It shows the changes so they can be reviewed first.
 - **Push:** sending saved changes up to GitHub.
+- **Rater:** someone who rates another person.
 - **Repository (repo):** the project's folder on GitHub.
+- **Round:** one time that people are asked.
 - **Rule type:** one item on PACT's short, shared list of rule kinds, such as color bands or flags.
 - **Template:** the settings for one subject: its roles, questions, scoring and reports.
 - **Wiki:** these pages. They explain the project in plain words.

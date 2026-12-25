@@ -2,6 +2,30 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 25, 2026: the final review, and the gate
+
+**All five lines of the gate pass.** The proof for each is in `REPORT.md`. Phase 3 goes into `main`, as Ricardo's one yes allows.
+
+**The final review** found 14 problems, 7 of them serious. All are fixed, each with a test. The same reviewer then checked every round of fixes, until nothing serious was left. The later findings were nearly all about totals.
+
+**How totals protect people now** (`engine/src/totals.ts`)
+- `mayFollow` decides if new totals may replace the ones people have already seen. `totalsBy` decides what one look may show.
+- Beyond counting people, they ask: can a reader work out what somebody got? A sum can be as low or as high as it can get (`givenAway`), or fit only one way because results move in steps (`everyoneCouldDiffer`).
+- The server tells the engine what each result could have been: `oneNumber` in `server/src/actions.ts`, with `engine/src/possible.ts`.
+- When it can't prove that nobody shows, the earlier totals stay.
+- D35 lets a group of at least twice the smallest size show that it agrees. That counts for each end of the scale by itself.
+- Averages leave the server with only the digits the screen shows.
+
+**A mistake in our own tests.** Two test files used random numbers that repeated after about 10,000, so they tried the same cases again and again. Use `engine/tests/dice.ts` or the `dice` in `engine/tests/anything.ts`. When you write a random test, first check that it finds the mistake in the old version.
+
+**Not verified**
+- A real person, a real phone, and an outside security review.
+- The online test site still runs Phase 2. Updating it needs Ricardo's Cloudflare sign-in: `docs/agents/PLAYBOOK.md`.
+- The newcomer agents have not tried the wording that was improved after their test.
+- Snapshots of totals keep every look. A project with hundreds of people and dozens of looks could come near Cloudflare's limit for one row. Check this before the pilot.
+
+**Next:** Phase 4, when Ricardo says go.
+
 ## December 25, 2026: step 6, the Kit Builder, and the first half of step 7
 
 **Built, step 6**

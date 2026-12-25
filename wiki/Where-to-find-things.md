@@ -7,7 +7,7 @@
 - When work is approved, it is **merged**: copied into main. Then main shows it.
 
 ## Where the latest work is
-**main has everything.** On December 19, 2026, all the approved work was merged into main. You can ignore branches: open the project on GitHub, and you are looking at the latest version.
+**main has everything,** through Phase 3. You can ignore branches: open the project on GitHub, and you are looking at the latest version.
 
 Agents still use branches while they work. When you approve their work, they merge it into main, and the "Work log" page says so.
 
