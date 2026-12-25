@@ -1,12 +1,13 @@
 // The calendars, as data. When a company changes its address, change it here and nowhere else. Read on December 25, 2026.
 export interface Service {
   id: string; name: string; way: "address" | "file" | "subscribe";
-  address?: string; fixed?: Record<string, string>; fields?: { title: string; details: string; dates?: string; start?: string; end?: string; zones?: string[]; allDay?: string }; form?: "basic" | "extended"; // how a time is written
+  address?: string; other?: string; // other: a second address that takes the same fields. To switch, change the two around.
+  fixed?: Record<string, string>; fields?: { title: string; details: string; dates?: string; start?: string; end?: string; zones?: string[]; allDay?: string }; form?: "basic" | "extended"; // how a time is written
   official: boolean; from: string; known: string; // does the company itself describe this? Where was it read, and what is uncertain?
 }
 export const SERVICES: Service[] = [
-  { id: "google", name: "Google Calendar", way: "address", address: "https://calendar.google.com/calendar/render", fixed: { action: "TEMPLATE" }, fields: { title: "text", details: "details", dates: "dates", zones: ["stz", "etz"] }, form: "basic",
-    official: true, from: "https://developers.google.com/workspace/calendar/api/concepts/inviting-attendees-to-events", known: "Google describes these fields for the address /calendar/r/eventedit. It doesn't describe /calendar/render, or an event for a whole day. Others report that on Android only /render opens the event filled in, so that one is used." },
+  { id: "google", name: "Google Calendar", way: "address", address: "https://calendar.google.com/calendar/render", other: "https://calendar.google.com/calendar/r/eventedit", fixed: { action: "TEMPLATE" }, fields: { title: "text", details: "details", dates: "dates", zones: ["stz", "etz"] }, form: "basic",
+    official: true, from: "https://developers.google.com/workspace/calendar/api/concepts/inviting-attendees-to-events", known: "Google describes these fields for the address /calendar/r/eventedit. It doesn't describe /calendar/render, or an event for a whole day. Others report that on Android only /render opens the event filled in, so that one is used. Both are tried on a real phone in the final test." },
   { id: "apple", name: "Apple Calendar", way: "file", official: false, from: "https://support.apple.com/en-us/102301", known: "Apple describes adding a calendar by its address. No page was found that describes opening a single event file from Safari. The file itself follows the open standard." },
   { id: "outlook", name: "Outlook, personal", way: "address", address: "https://outlook.live.com/calendar/deeplink/compose", fixed: { path: "/calendar/action/compose", rru: "addevent" }, fields: { title: "subject", details: "body", start: "startdt", end: "enddt", allDay: "allday" }, form: "extended",
     official: false, from: "https://github.com/InteractionDesignFoundation/add-event-to-calendar-docs/blob/main/services/outlook-web.md", known: "Microsoft doesn't describe this address. Others tried it out in August 2026." },

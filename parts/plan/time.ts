@@ -1,37 +1,17 @@
 // Days, times and "so long after an event". A plan has one time zone, and every date in it is a date on the wall there.
-import { isDay } from "../../engine/src/index.ts";
+import { addDays, addMonths, instantOf, isDay, isTime, isZone, momentOf } from "../../engine/src/index.ts";
+import type { Moment } from "../../engine/src/index.ts";
+
+export { addDays, addMonths, instantOf, isTime, isZone, momentOf };
+export type { Moment };
 
 export const UNITS = ["hours", "days", "weeks", "months", "years"] as const;
 export type Unit = (typeof UNITS)[number];
-export interface Moment { day: string; time?: string } // time is "14:30". Without one, it is the whole day.
 export interface PlanEvent extends Moment { id: string; label: string }
 export type When = Moment | { after: { event: string; amount: number; unit: Unit } };
 export type Found = Moment | { problem: string };
 
 const MOST: Record<Unit, number> = { hours: 24 * 366, days: 36600, weeks: 5200, months: 1200, years: 100 }, FIRST = "1970-01-01", LAST = "2199-12-31";
-const two = (n: number) => String(n).padStart(2, "0"), DAY = 864e5;
-export const isTime = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-export function isZone(zone: unknown): zone is string { if (typeof zone !== "string" || !zone) return false; try { new Intl.DateTimeFormat("en-US", { timeZone: zone }); return true; } catch { return false; } }
-
-const clocks = new Map<string, Intl.DateTimeFormat>();
-function clock(zone: string): Intl.DateTimeFormat { let c = clocks.get(zone); if (!c) clocks.set(zone, (c = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }))); return c; }
-// What the clock on the wall says at one moment, as if it were a time in UTC. Subtracting the two gives the distance to UTC.
-function onWall(at: number, zone: string): number { const p = Object.fromEntries(clock(zone).formatToParts(at).map(x => [x.type, Number(x.value)])) as Record<string, number>; return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!); }
-export function momentOf(at: Date, zone: string): Required<Moment> { const s = new Date(onWall(Math.floor(at.getTime() / 1000) * 1000, zone)).toISOString(); return { day: s.slice(0, 10), time: s.slice(11, 16) }; }
-
-// When summer time begins, an hour doesn't exist: that time moves on by the hour that was skipped. When it ends, an hour comes twice: the first one counts.
-export function instantOf({ day, time = "00:00" }: Moment, zone: string): Date {
-  const wall = Date.parse(`${day}T${time}:00Z`), off = (at: number) => onWall(at, zone) - at, before = wall - off(wall - DAY), after = wall - off(wall + DAY);
-  const fits = [before, after].filter(at => onWall(at, zone) === wall);
-  return new Date(fits.length ? Math.min(...fits) : before);
-}
-
-export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
-// The 31st plus one month is the last day of the next month. February 29 plus one year is February 28.
-export function addMonths(day: string, n: number): string {
-  const [y, m, d] = day.split("-").map(Number) as [number, number, number], months = y * 12 + (m - 1) + n, year = Math.floor(months / 12), month = months - year * 12 + 1;
-  return `${String(year).padStart(4, "0")}-${two(month)}-${two(Math.min(d, new Date(Date.UTC(year, month, 0)).getUTCDate()))}`;
-}
 
 // Works out the date of one step. Always counted from the event itself, so 3 months is never "1 month, three times", which can lose days.
 export function momentFor(when: When, events: PlanEvent[], zone: string): Found {

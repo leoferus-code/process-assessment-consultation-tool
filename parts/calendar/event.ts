@@ -1,16 +1,12 @@
 // One task as a calendar event: a standard file (RFC 5545), an address for a web calendar, or a line in a private calendar link.
 // An event holds the task's words, its date and a link back. It has no place for anything else, so nothing else can slip in.
+import { instantOf } from "../../engine/src/index.ts";
 import type { Service } from "./services.ts";
 
 export interface Dated { id: string; text: string; day: string; time?: string; zone: string; revision: number; changed: string; link: string; stopped?: boolean } // revision goes up whenever the words or the date change. changed: when that was, as an ISO time.
 
 const MINUTES = 30, LONGEST = 200, DAY = 864e5;
-const wall = (at: number, zone: string) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(at).map(x => [x.type, Number(x.value)])) as Record<string, number>; return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!); };
-// The same rule as the plan uses: a skipped hour moves on, and of an hour that comes twice the first one counts.
-export function startOf(e: Pick<Dated, "day" | "time" | "zone">): Date {
-  const want = Date.parse(`${e.day}T${e.time ?? "00:00"}:00Z`), off = (at: number) => wall(at, e.zone) - at, before = want - off(want - DAY), after = want - off(want + DAY), fits = [before, after].filter(at => wall(at, e.zone) === want);
-  return new Date(fits.length ? Math.min(...fits) : before);
-}
+export const startOf = (e: Pick<Dated, "day" | "time" | "zone">): Date => instantOf(e, e.zone);
 const basic = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, ""), nextDay = (day: string) => new Date(Date.parse(day) + DAY).toISOString().slice(0, 10), oneLine = (s: string) => s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
 // Cut by whole letters, so half a letter or half an emoji never remains.
 export function title(text: string): string { const s = [...oneLine(text)]; return s.length > LONGEST ? `${s.slice(0, LONGEST - 1).join("")}…` : s.join(""); }
