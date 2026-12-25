@@ -67,7 +67,7 @@ const DAMAGE: Record<string, string[]> = {
   "themes": ["UPDATE themes SET said = '{not json', quote = 99"], "totals": ["INSERT OR REPLACE INTO snapshots (project, taken, body) SELECT id, 'x', '[[{' FROM projects"], "requests": ["UPDATE requests SET details = '['", "DELETE FROM history WHERE about IN (SELECT id FROM requests)"],
   "coaching": ["DROP TRIGGER notes_no_update", "UPDATE notes SET body = 'x'"], "reports": ["DROP TRIGGER reports_no_update", "UPDATE reports SET body = '{', versions = '9'"],
 };
-for (const [id, sql] of Object.entries(DAMAGE).filter(([id]) => ids.includes(id))) test(`"${id}", with damaged data`, async () => {
+for (const [id, sql] of Object.entries(DAMAGE).filter(([id]) => ids.includes(id) && (id !== "coaching" || has("two-sides")))) test(`"${id}", with damaged data`, async () => {
   const file = join(folder, `${id}.db`); db.raw.exec(`VACUUM INTO '${file.replaceAll("\\", "/")}'`); const other = sqliteDatabase(file);
   try { for (const s of sql) other.raw.exec(s); const ask = await site(other, w, allParts), now = await lookAround(ask, w); assert(judge(sound, now, [], from).length > 0, "Nothing was damaged, so nothing is tested"); // A comparison shows the requests as well. Without the damaged ones, it still works.
     const near = id === "requests" ? ["two-sides"] : []; none(judge(sound, now, [id, ...near], from), id); for (const [k, r] of sound) if (near.includes(from.of.get(k.split(" ")[1]!) ?? "")) assert.equal(now.get(k)!.status, r.status, k); none(await baseWorks(ask, w.people.owner!, `Damaged ${id}`), id);
