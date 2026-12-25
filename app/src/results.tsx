@@ -17,5 +17,6 @@ export const Export = ({ name, rows }: { name: string; rows: () => unknown[][] }
 export function useKit(p: PageProps["p"], round: { id: string; version: string } | null | undefined): Template | null { const old = round && round.version !== p.kit.version ? round.id : null, got = useAsk<Template>("collection.kit", old ? { collection: old } : null); return !round ? null : old ? got.data : p.kit; }
 // A page about one round picks the newest finished one first.
 export function useRound(p: PageProps["p"], arg: string[], fits: (r: Round) => boolean) { const rounds = useAsk<Round[]>("collection.list", { project: p.id }), list = (rounds.data ?? []).filter(fits), at = list.find(r => r.id === arg[0]) ?? list[0]; return { rounds, list, at }; }
-export const nameOf = (r: { label: string | null; round: number | null; created?: string }) => r.label ?? `${D.between.round(r.round ?? 1)}, ${niceDate(r.created)}`;
+export const nameOf = (r: { label: string | null; round: number | null; created?: string }) => r.label ?? `${D.numbered(r.round ?? 1)}, ${niceDate(r.created)}`;
 export const PickRound = ({ list, at, to }: { list: Round[]; at: Round; to: (id: string) => string }) => (list.length > 1 ? <Pick label={D.pickRound} value={at.id} set={v => go(to(v))} options={list.map(r => [r.id, nameOf(r)] as const)} /> : <p className="quiet">{nameOf(at)}</p>);
+export const isTwoSided = (p: PageProps["p"]) => Boolean(p.kit.organization?.perspectives?.length);

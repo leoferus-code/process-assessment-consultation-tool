@@ -2,7 +2,7 @@
 // Everything a part draws stands behind its own safety net, so a fault there never takes the page along.
 import { Component, createContext, Suspense, useContext } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { partOn } from "../../engine/src/index.ts";
+import { partOn, PERMISSIONS } from "../../engine/src/index.ts";
 import type { LayoutCard, Parts, Template } from "../../engine/src/index.ts";
 import { startAbouts, startParts, Unfit, WHY } from "../../engine/src/load.ts";
 import type { BrokenPart } from "../../engine/src/load.ts";
@@ -32,6 +32,8 @@ export interface PartCard {
   type: string; order: number; size?: "half" | "full";
   open(kit: Template, on: (part: string) => boolean): boolean; // can this project fill it? "on" says whether another part is on.
   show(props: CardProps): ReactNode;
+  use?: "earlier" | "groups" | "decide"; // what a reader can choose above the dashboard: compare with the round before, compare groups, or one question to decide
+  onlyAsked?: boolean; // left out of the arrangement PACT suggests
   kinds?(kit: Template): { label: string; set: Partial<LayoutCard> }[]; // when one type stands for several cards, such as one for each question to decide
 }
 // A piece shown inside another page. "open" says whether it has something to say here. Without it, it always has.
@@ -65,6 +67,9 @@ export async function openParts(files = { about: ABOUTS as import("../../engine/
 // ---------- Is a part on? ----------
 // The server decides for a project as it is now. For a draft that isn't published, the draft itself is asked too. A part that is broken on the server is off everywhere.
 export const partIsOn = (p: Project, id: string, draft?: Template): boolean => (draft ? Object.hasOwn(p.parts, id) && partOn(draft, id, PARTS.abouts) : p.parts[id] === true && Object.hasOwn(PARTS.abouts, id));
+// What a permission means, also one that a part brought.
+export const permissionSays = (id: string): string => PERMISSIONS[id] ?? PARTS.abouts[id.split(":")[0]!]?.permissions?.[id]?.says ?? id;
+export const partPermissions = (): [string, string][] => Object.values(PARTS.abouts).flatMap(a => Object.entries(a.permissions ?? {}).map(([id, x]): [string, string] => [id, x.says]));
 const sure = (ask: () => boolean) => { try { return ask() === true; } catch (e) { console.error(e); return false; } };
 export const partPages = (p: Project) => PARTS.open.filter(o => partIsOn(p, o.id)).flatMap(o => o.pages.filter(x => sure(() => x.open(p))).map(x => ({ ...x, part: o.id, show: (props: PageProps) => <Net part={o.id} at={props.arg.join("/")}><Run show={() => x.show(props)} /></Net> })));
 export const partCopyPages = (me: Me) => PARTS.open.flatMap(o => o.copyPages.filter(x => sure(() => x.open(me))).map(x => ({ ...x, part: o.id }))).sort((a, b) => a.order - b.order);
@@ -84,11 +89,14 @@ export const Net = ({ part, at = "", children }: { part: string; at?: string; ch
 
 // ---------- Pieces inside another page ----------
 export const Here = createContext<Project | null>(null);
+export const useProject = () => useContext(Here); // the open project, for a piece that needs it
 // Places the base fills by itself. The parts come after.
 export const OWN: { place: string; show: ComponentType<any>; open?(about: any): boolean }[] = [];
 // Shows what every working part put at a place. "children" show when there is nothing.
+const piecesAt = (name: string, about: object, p: Project | null, draft?: Template) => PARTS.open.flatMap(o => { const s = Object.hasOwn(o.slots, name) ? o.slots[name] : undefined; return s && (!p || partIsOn(p, o.id, draft)) && (!s.open || sure(() => s.open!(about))) ? [{ id: o.id, Show: s.show, order: s.order ?? o.order }] : []; }).sort((a, b) => a.order - b.order);
+export const filled = (name: string, about: object, p: Project | null, draft?: Template) => piecesAt(name, about, p, draft).length > 0;
 export function Slot<About extends object>({ name, about, draft, children }: { name: string; about: About; draft?: Template; children?: ReactNode }) {
-  const p = useContext(Here), own = OWN.filter(o => o.place === name && (!o.open || sure(() => o.open!(about)))), found = PARTS.open.flatMap(o => { const s = Object.hasOwn(o.slots, name) ? o.slots[name] : undefined; return s && (!p || partIsOn(p, o.id, draft)) && (!s.open || sure(() => s.open!(about))) ? [{ id: o.id, Show: s.show, order: s.order ?? o.order }] : []; }).sort((a, b) => a.order - b.order);
+  const p = useContext(Here), own = OWN.filter(o => o.place === name && (!o.open || sure(() => o.open!(about)))), found = piecesAt(name, about, p, draft);
   if (!own.length && !found.length) return <>{children}</>;
   return <>{own.map(({ show: Show }, n) => <Show key={n} {...about} />)}{found.map(({ id, Show }) => <Net key={id} part={id}><Show {...about} /></Net>)}</>;
 }
@@ -96,9 +104,9 @@ export function Slot<About extends object>({ name, about, draft, children }: { n
 // ---------- Cards ----------
 const allCards = () => PARTS.open.flatMap(o => o.cards.map(c => ({ ...c, part: o.id }))).sort((a, b) => a.order - b.order);
 // The cards this project can fill, one line for each kind.
-export function openCards(p: Project, t: Template, draft = false): { type: string; label: string; size: "half" | "full"; set: Partial<LayoutCard> }[] {
+export function openCards(p: Project, t: Template, draft = false): { type: string; label: string; size: "half" | "full"; set: Partial<LayoutCard>; use?: PartCard["use"]; onlyAsked: boolean }[] {
   const on = (id: string) => partIsOn(p, id, draft ? t : undefined);
-  return allCards().filter(c => on(c.part) && sure(() => c.open(t, on))).flatMap(c => { const one = { type: c.type, label: W.cards[c.type]!, size: c.size ?? ("half" as const), set: {} }; try { return c.kinds ? c.kinds(t).map(k => ({ ...one, ...k })) : [one]; } catch (e) { console.error(e); return []; } });
+  return allCards().filter(c => on(c.part) && sure(() => c.open(t, on))).flatMap(c => { const one = { type: c.type, label: W.cards[c.type]!, size: c.size ?? ("half" as const), set: {}, ...(c.use ? { use: c.use } : {}), onlyAsked: c.onlyAsked === true }; try { return c.kinds ? c.kinds(t).map(k => ({ ...one, ...k })) : [one]; } catch (e) { console.error(e); return []; } });
 }
 export const cardTitle = (t: Template, c: LayoutCard): string => { const def = allCards().find(x => x.type === c.type); try { const k = def?.kinds?.(t).find(k => Object.entries(k.set).every(([f, v]) => (c as unknown as Record<string, unknown>)[f] === v)); if (k) return k.label; } catch { /* its own name will do */ } return W.cards[c.type] ?? W.part.unknownCard; };
 export function ShowCard(props: CardProps): ReactNode {
