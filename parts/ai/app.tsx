@@ -150,10 +150,11 @@ function Match({ p, link }: PageProps) {
 // No AI here, or not allowed: the page is as if this part didn't exist.
 const useReady = (project: string) => { const now = useAsk<Allow>("ai.project", { project }); return now.data?.use === true && now.data.connected !== null; };
 function AtFinding({ project, finding }: { project: string; finding: { id: string; collection?: string | null } }) {
-  const ready = useReady(project), work = useDo(), [r, setR] = useState<Written | null>(null), [open, setOpen] = useState(false), about = { project, finding: finding.id, ...(finding.collection ? { collection: finding.collection } : {}) }, look = useAsk<Look>("ai.look", ready && open ? { ...about, use: "explain" } : null);
+  const ready = useReady(project), work = useDo(), [help, setHelp] = useState(false), [r, setR] = useState<Written | null>(null), [open, setOpen] = useState(false), about = { project, finding: finding.id, ...(finding.collection ? { collection: finding.collection } : {}) }, look = useAsk<Look>("ai.look", ready && open ? { ...about, use: "explain" } : null);
   if (!ready) return null;
   const write = (use: string) => void work.run(async () => { setR(null); setR(await ask("ai.ask", { ...about, use }, LONG)); }), first = r?.parts[0];
-  return <div className="ai-at"><Moves><Button busy={work.busy} onClick={() => write("explain")}>{T.explain}</Button><Button busy={work.busy} onClick={() => write("ask")}>{T.ask}</Button><Button busy={work.busy} onClick={() => write("step")}>{T.draft}</Button><Button on={open} onClick={() => setOpen(!open)}>{T.sent}</Button></Moves><Asking on={work.busy} /><After work={work} />
+  if (!help) return <div className="ai-at"><Moves><Button onClick={() => setHelp(true)}>{T.help}</Button></Moves></div>;
+  return <div className="ai-at"><p className="quiet">{T.helpMore}</p><Moves><Button busy={work.busy} onClick={() => write("explain")}>{T.explain}</Button><Button busy={work.busy} onClick={() => write("ask")}>{T.ask}</Button><Button busy={work.busy} onClick={() => write("step")}>{T.draft}</Button><Button on={open} onClick={() => setOpen(!open)}>{T.sent}</Button><Button onClick={() => { setHelp(false); setR(null); setOpen(false); }}>{W.common.close}</Button></Moves><Asking on={work.busy} /><After work={work} />
     {open ? <Shown from={look}>{d => <Sent d={d} />}</Shown> : null}
     {r ? <Text a={r}><Moves>{r.usable ? <Copy text={r.parts.map(x => x.text).join("\n")}>{T.copyText}</Copy> : null}{r.usable && r.use === "step" && first ? <Slot name="draft.actions" about={{ project, finding, draft: { text: first.text, why: first.more } }} /> : null}<Button onClick={() => setR(null)}>{T.hide}</Button></Moves></Text> : null}</div>;
 }
@@ -162,7 +163,7 @@ function InPlan({ project, finding, add }: { project: string; plan: string; find
   const ready = useReady(project), work = useDo(), [r, setR] = useState<Written | null>(null), [text, setText] = useState("");
   if (!ready) return null;
   if (!finding) return <Card title={T.planTitle}><p className="quiet">{T.planNone}</p></Card>;
-  return <Card title={T.planTitle}><p>{T.planMore}</p><Asking on={work.busy && !r} />{r ? <Text a={r} /> : null}{r?.usable ? <Field label={T.planField} value={text} set={setText} long /> : null}<After work={work} />
+  return <Card title={T.planTitle}><p>{T.planMore}</p><Asking on={work.busy && !r} />{r ? <Text a={r} /> : null}{r?.usable ? <Field label={T.planField} value={text} set={setText} long rows={4} /> : null}<After work={work} />
     <Moves>{r?.usable ? <Button main busy={work.busy} disabled={!text.trim()} onClick={() => void work.run(async () => { await add([{ text: text.trim(), status: "open", order: 0, origin: { from: "ai" }, findings: [finding] }]); })}>{T.planAdd}</Button> : null}<Button busy={work.busy} onClick={() => void work.run(async () => { setR(null); const w = await ask<Written>("ai.ask", { project, finding, use: "step" }, LONG); setR(w); setText(w.parts[0]?.text ?? ""); })}>{r ? T.tryAgain : T.draft}</Button></Moves></Card>;
 }
 const OwnerCard = () => { const { me } = useMe(); return me?.keeper ? <Card title={T.card}><p>{T.cardMore}</p><Moves><Go to="#/copy/ai">{T.cardGo}</Go></Moves></Card> : null; };
