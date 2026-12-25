@@ -1,0 +1,34 @@
+// Requests for help: asked in a form, and answered by whoever handles them.
+import { compare, Shapes } from "../../engine/src/index.ts";
+import { action, formInput, NotForYou } from "../../server/src/part.ts";
+import type { Base, PartServer, Account, Member, Round } from "../../server/src/part.ts";
+
+const { words, text, group } = Shapes;
+export default { open(base: Base) {
+  const { db, records, may, myForm, seatsOf, reaches, everyoneIn, refuse, partOn } = base;
+  const DEFAULT_STATUSES = ["received", "in progress", "completed", "declined"];
+  // Help goes with a form. The people who handle it see it once every side is in, so it never shows one side's view to the other early.
+  async function requestsFor(me: Account, m: Member, project: string) {
+    const rows = await db.all<{ id: string; collection: string; details: string; created: string; name: string | null }>("SELECT r.id, f.collection, r.details, r.created, p.name FROM requests r JOIN forms f ON f.id = r.form JOIN collections c ON c.id = f.collection LEFT JOIN people p ON p.project = c.project AND p.id = f.person WHERE c.project = ? AND f.state <> 'draft' ORDER BY r.rowid DESC", [project]), rounds = new Map<string, { c: Awaited<ReturnType<typeof records.collection>>; ready: boolean }>(), out = [];
+    for (const r of rows) {
+      if (!rounds.has(r.collection)) { const c = await records.collection(r.collection), ready = c.released !== null || (c.kit.comparison ? (await everyoneIn(c.id)) && compare(c.kit, (await records.asCollection(c.id)).collection).status === "compared" : true); rounds.set(r.collection, { c, ready: ready && reaches(m, c, await seatsOf(me, c.id)) }); }
+      const { c, ready } = rounds.get(r.collection)!, d = JSON.parse(r.details);
+      if (ready) out.push({ id: r.id, round: c.label, from: r.name, made: r.created, question: c.kit.items?.find(q => q.id === d.item)?.text ?? d.item, ...d, history: await records.history(r.id) });
+    }
+    return out;
+  }
+  return { gives: {
+    // What the form page needs: may this person ask for help, and what happened with what they asked before?
+    "form.read": async ({ round, form }: { round: Round; form: { id: string; state: string; perspective: string | null } }) => {
+      const ask = round.kit.collection?.supportRequests, asked = form.state === "draft" ? [] : await db.all<{ id: string; details: string }>("SELECT id, details FROM requests WHERE form = ? ORDER BY rowid", [form.id]);
+      return { may: { ask: partOn(round.kit) && (!ask?.from || ask.from.includes(form.perspective ?? "")) }, requests: await Promise.all(asked.map(async r => ({ id: r.id, ...JSON.parse(r.details), history: await records.history(r.id) }))) };
+    },
+  }, actions: {
+    "request.list": action({ who: "Those who may coach these people, once every side is sent", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "coaching"), run: async ({ me, m }, i) => requestsFor(me, m, i.project) }),
+    "request.status": action({
+      who: "Those who may coach these people, once every side is sent", note: "Changed the status of a request", input: group({ "project!": words, "request!": words, "status!": words, note: text }), check: (me, i) => may(me, i.project, "coaching"),
+      async run({ me, m, kit }, i) { if (!(await requestsFor(me, m, i.project)).some(r => r.id === i.request)) throw new NotForYou(); const allowed = (kit.collection?.supportRequests as { statuses?: string[] } | undefined)?.statuses ?? DEFAULT_STATUSES; if (!allowed.includes(i.status)) refuse(`Choose one of: ${allowed.join(", ")}.`); await records.setStatus(i.request, i.status, i.note); },
+    }),
+    "form.help": action({ who: "The person whose form it is", input: group({ ...formInput, "item!": words, "type!": words, "request!": words, issue: text, impact: text, priority: text }), check: myForm, async run({ form }, { form: _f, key: _k, ...request }) { await records.askForHelp(form, request as never); } }),
+  } };
+} } satisfies PartServer;

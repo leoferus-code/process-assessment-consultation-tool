@@ -1,10 +1,10 @@
 // Who has an account in this project, and what each person may do.
 import { useState } from "react";
-import { PERMISSIONS } from "../../../engine/src/index.ts";
 import { ask, useAsk, useDo } from "../api.ts";
 import { After, Button, Card, Choices, Field, List, Moves, niceDate, Pick, Shown, Status, Sure, Tick, useMe } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
+import { permissionSays } from "../part.tsx";
 import { W } from "../words.ts";
 import { linkTo, Message } from "./collect.tsx";
 import type { Round } from "../results.tsx";
@@ -32,8 +32,8 @@ function PeoplePage({ p }: PageProps) {
 }
 function OneMember({ m, p, self, label, groups, access, reload }: { m: Member; p: PageProps["p"]; self: boolean; label(id: string | null): string; groups: { by: string; name: string }[]; access: Access[]; reload(): Promise<void> }) {
   const work = useDo(), [role, setRole] = useState(m.owner ? "owner" : m.role ?? ""), [reach, setReach] = useState<Reach>(m.reach), [allowed, setAllowed] = useState(m.allowed), roles = p.kit.organization?.roles ?? [], entry = access.find(a => a.role === (role === "owner" ? m.role : role)), rules = access.find(a => a.role === m.role);
-  return <Card title={m.name}><p className="quiet">{m.email}</p><p>{m.owner ? <Status kind="good">{P.owner}</Status> : label(m.role)}{self ? `. ${P.you}` : ""}</p>{!m.owner && rules ? <details><summary>{P.may(label(m.role))}</summary><List items={[...rules.may, ...m.allowed].map(x => PERMISSIONS[x] ?? x)} /></details> : null}<After work={work} />
-    {self ? null : <><details><summary>{P.change}</summary><Pick label={P.role} value={role} set={v => { setRole(v); setAllowed([]); }} options={[...(role ? [] : [["", P.noRole] as const]), ...roles.map(r => [r.id, r.label] as const), ["owner", P.owner]]} />{role !== "owner" ? <ReachPick name={m.account} value={reach} set={setReach} groups={groups} /> : null}{role !== "owner" && entry?.whenAllowed?.length ? <fieldset className="gap"><legend>{P.extra}</legend>{entry.whenAllowed.map(x => <Tick key={x} on={allowed.includes(x)} set={on => setAllowed(on ? [...allowed, x] : allowed.filter(y => y !== x))}>{PERMISSIONS[x]}</Tick>)}</fieldset> : null}
+  return <Card title={m.name}><p className="quiet">{m.email}</p><p>{m.owner ? <Status kind="good">{P.owner}</Status> : label(m.role)}{self ? `. ${P.you}` : ""}</p>{!m.owner && rules ? <details><summary>{P.may(label(m.role))}</summary><List items={[...rules.may, ...m.allowed].map(x => permissionSays(x))} /></details> : null}<After work={work} />
+    {self ? null : <><details><summary>{P.change}</summary><Pick label={P.role} value={role} set={v => { setRole(v); setAllowed([]); }} options={[...(role ? [] : [["", P.noRole] as const]), ...roles.map(r => [r.id, r.label] as const), ["owner", P.owner]]} />{role !== "owner" ? <ReachPick name={m.account} value={reach} set={setReach} groups={groups} /> : null}{role !== "owner" && entry?.whenAllowed?.length ? <fieldset className="gap"><legend>{P.extra}</legend>{entry.whenAllowed.map(x => <Tick key={x} on={allowed.includes(x)} set={on => setAllowed(on ? [...allowed, x] : allowed.filter(y => y !== x))}>{permissionSays(x)}</Tick>)}</fieldset> : null}
       <Moves><Button main busy={work.busy} onClick={() => void work.run(async () => { await ask("member.change", { project: p.id, account: m.account, ...(role === "owner" ? { owner: true } : { owner: false, ...(role ? { role } : {}), reach, allowed }) }); await reload(); return P.saved; })}>{W.common.save}</Button></Moves></details>
       <Moves><Sure danger ask={P.removeSure} yes={P.removeYes} busy={work.busy} onYes={() => void work.run(async () => { await ask("member.remove", { project: p.id, account: m.account }); await reload(); })}>{P.remove}</Sure></Moves></>}</Card>;
 }

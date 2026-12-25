@@ -19,9 +19,9 @@ export function kitsLibrary(): LibraryEntry[] {
   return readdirSync(kits).filter(d => existsSync(join(kits, d, "template.json"))).map(d => { const template = json(join(kits, d, "template.json")), made = join(kits, d, "demo-data.json"), demo = existsSync(made) ? json(made) : null; return { name: template.identity?.name ?? d, template, ...(demo?.collections || demo?.responses ? { demo } : {}) }; });
 }
 let pages: ReturnType<typeof buildApp> | null = null;
-export async function startSite() {
+export async function startSite(more: Partial<Parameters<typeof startNode>[0]> = {}) {
   const port = await freePort(), address = `http://localhost:${port}`, folder = mkdtempSync(join(tmpdir(), "pact-robot-"));
-  const { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret: "robot-secret-0123456789-0123456789-abc", setupKey: SETUP, backupKey: "robot-backup-key-0123456789-0123456789", library: kitsLibrary(), pages: await (pages ??= buildApp()), proxyHeader: "x-robot" });
+  const { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret: "robot-secret-0123456789-0123456789-abc", setupKey: SETUP, backupKey: "robot-backup-key-0123456789-0123456789", library: kitsLibrary(), pages: await (pages ??= buildApp()), proxyHeader: "x-robot", ...more });
   await new Promise<void>(done => server.listen(port, "localhost", done));
   return { address, close: async () => { server.closeAllConnections(); await close(); rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
 }

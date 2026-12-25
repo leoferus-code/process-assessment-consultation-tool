@@ -81,6 +81,11 @@ export default {
 
 **What `base` offers** is written out, with comments, in `server/src/part.ts`: the database and records, who may do what, plain refusals, names, the smallest group, time and keys, `seal` and `unseal` for secrets, and `ask`.
 
+**Three that need care**
+- `act(me, name, input)`: does an existing action as this person, with the same checks. Only for a person who asked for it themself just now: they pressed something, or an app they said yes to did, and that yes was looked up for this very request. Never for work in the background.
+- `apps(how)`: lets in programs outside PACT that a person says yes to. The sign-in library does the work, and it starts only when a part asks. `enter` looks up the yes on every request, so cutting an app off works at once.
+- `ownServer`: may this copy reach the network it runs on? No, until the person who runs the program says so.
+
 ## app.tsx
 ```ts
 export default { pages, copyPages, cards, slots, words } satisfies PartApp;   // everything from app/src/part.tsx
@@ -102,6 +107,8 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 - `task.actions`: under a task. `about`: `{ project, task: { id, text, due, dueTime } }`
 - `finding.actions`: under a finding. `about`: `{ project, finding: { id, observation, item, collection } }`
 - `setup.copy`: on the page about the whole copy (`#/copy`), for its owner
+- `account.more`: on the page about your own account, for everybody
+- `draft.actions`: under a draft that AI wrote. `about`: `{ project, finding, draft: { text, why } }`
 
 ## When a part breaks
 - **It fails to load, to open or to update its tables, or takes more than 5 seconds to start:** it is left out. Its pages, cards and actions are gone. The owner sees which part it is, on the page Parts and on the page about this copy (`broken` in `project.read` and `copy.about`: id, name when known, and a plain reason).
