@@ -38,7 +38,7 @@ export default {
   },
   open(base: Base) {
     const { db, records, keeperOnly, signedIn, may, refuse, notForYou, hush, address: here } = base;
-    const local = base.ownServer, online = "address" in cleanAddress(here, false) && !new URL(here).port;
+    const local = base.ownServer, online = () => "address" in cleanAddress(here, false) && !new URL(here).port;
     const copy = async (): Promise<Copy> => ({ ...NOTHING, ...Object.fromEntries(Object.entries((await db.all<Copy>("SELECT * FROM ai_copy WHERE project = ''"))[0] ?? {}).filter(([, v]) => v !== null)) });
     const save = async (what: Partial<Copy>) => { const c = { ...(await copy()), ...what }; await db.batch([{ sql: "INSERT INTO ai_copy (project, provider, address, model, key, most, apps, each, hosts, waiting) VALUES ('', ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (project) DO UPDATE SET provider = excluded.provider, address = excluded.address, model = excluded.model, key = excluded.key, most = excluded.most, apps = excluded.apps, each = excluded.each, hosts = excluded.hosts, waiting = excluded.waiting", values: [c.provider, c.address, c.model, c.key, c.most, c.apps, c.each, c.hosts, c.waiting] }]); };
     const allowed = async (project: string): Promise<Allowed> => { const [a] = await db.all<Record<keyof Allowed, number | null>>("SELECT use, apps, names, comments FROM ai_allowed WHERE project = ?", [project]); return { use: a?.use === 1, apps: a?.apps === 1, names: a?.names === 1, comments: a?.comments === 1 }; };
@@ -173,7 +173,7 @@ export default {
             const c = await copy(), waiting = (JSON.parse(c.waiting) as string[]).filter(h => !extra(c).includes(h));
             return { ownServer: local, providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps }) => ({ id, way, name, about, cost, needs, steps })), guides: APPS.map(({ hosts: _h, describes: _d, ...a }) => a),
               now: c.provider ? { provider: c.provider, name: provider(c.provider)?.name ?? c.provider, model: c.model, address: c.address, most: c.most, used: await used("ask") } : null, most: c.most,
-              apps: { on: c.apps === 1, each: c.each, address: `${here}${AT}`, online, allowed: extra(c), waiting, in: c.apps === 1 ? (await (await apps()).list()).map(x => ({ ...describe(x), account: x.account, person: x.person, since: x.since })) : [] } };
+              apps: { on: c.apps === 1, each: c.each, address: `${here}${AT}`, online: online(), allowed: extra(c), waiting, in: c.apps === 1 ? (await (await apps()).list()).map(x => ({ ...describe(x), account: x.account, person: x.person, since: x.since })) : [] } };
           },
         }),
         "ai.models": action({ who: "The person this copy belongs to", copy: true, limit: LONG, input: group({ "provider!": words, key: text, address: text }), check: who => keeperOnly(who), run: async (_, i) => ({ models: await plainly(models({ ...given(i), own: local }, way)) }) }),
