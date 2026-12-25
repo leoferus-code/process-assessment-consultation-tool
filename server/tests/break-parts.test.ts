@@ -8,7 +8,7 @@ import { dice } from "../../engine/tests/anything.ts";
 import { Shapes } from "../../engine/src/index.ts";
 import { sqliteDatabase } from "../src/database-sqlite.ts";
 import { action } from "../src/part.ts";
-import type { Base, PartOpened, PartServer, Round } from "../src/part.ts";
+import type { Base, PartFiles, PartOpened, PartServer, Round } from "../src/part.ts";
 import { allParts } from "../src/parts.ts";
 import { baseWorks, broken, FAULTS, HURRY, judge, lookAround, PATIENCE, site, twice, whose, world } from "./breaking.ts";
 import type { Seen, World } from "./breaking.ts";
@@ -25,30 +25,33 @@ const none = (wrong: string[], what: string) => assert.deepEqual([...wrong.slice
 test("The test itself means something: everybody sees a lot, and it looks the same twice", async () => {
   const good = [...sound.values()].filter(r => r.status === 200); assert(good.length > sound.size / 5, String(good.length));
   for (const name of new Set(w.reads.map(([n]) => n))) assert([...sound].some(([k, r]) => k.split(" ")[1] === name && r.status === 200), `Nobody can use ${name}, so nothing is tested`);
+  if (has("totals") && has("two-sides")) assert([...sound].some(([k, r]) => k.includes(" totals.read ") && r.body.everyone?.average > 0), "There are totals with numbers");
   if (has("themes")) assert(/SECRET words|SECRET theme/.test(JSON.stringify([...sound.values()]))); none(judge(sound, await lookAround(await site(db, w, allParts), w), [], from), "Twice the same");
 });
 // The mistakes this test exists for, put in on purpose.
-test("It catches a leak, a door left open and an outage", whenHere("two-sides", "scores", "themes"), () => {
-  const copy = () => structuredClone(sound), find = (test: (k: string) => boolean) => [...sound.keys()].find(test)!, k = (who: string, name: string, c: string) => find(x => x.startsWith(`${who} ${name} `) && x.includes(c));
-  const leak = copy(); leak.set(k("other", "comparison.read", w.done), sound.get(k("lead", "comparison.read", w.done))!); assert(judge(sound, leak, ["two-sides"], from).some(x => x.startsWith("A leak")), "A broken part that shows a private note");
-  const open = copy(); open.set(k("climber", "answers.read", w.waiting), { status: 200, body: { sent: 1 } }); assert(judge(sound, open, ["two-sides"], from).some(x => x.startsWith("Somebody got in")));
-  const down = copy(); down.set(k("climber", "form.mine", w.project), { status: 500, body: {} }); assert(judge(sound, down, ["themes"], from).some(x => x.startsWith("An outage")));
-  const other = copy(); other.set(k("owner", "teams.read", ""), { status: 503, body: {} }); assert(judge(sound, other, ["themes"], from).length > 0, "Another part that stops too");
-  const more = copy(), key = k("climber", "project.read", w.project), was = sound.get(key)!; more.set(key, { status: 200, body: { ...was.body, may: [...was.body.may, "comparisons"] } }); assert(judge(sound, more, ["themes"], from).some(x => x.startsWith("More than before")));
+test("It catches a leak, a door left open, an outage, and one wrong letter in an error or a number", whenHere("two-sides", "scores", "themes"), () => {
+  const k = (who: string, name: string, c: string) => [...sound.keys()].find(x => x.startsWith(`${who} ${name} `) && x.includes(c))!, plant = (key: string, r: { status: number; body: unknown }, bad: string[]) => { const all = structuredClone(sound); all.set(key, r); return judge(sound, all, bad, from); };
+  assert(plant(k("other", "comparison.read", w.done), sound.get(k("lead", "comparison.read", w.done))!, ["two-sides"]).some(x => x.startsWith("A leak"))); assert.equal(plant(k("climber", "answers.read", w.waiting), { status: 200, body: { sent: 1 } }, ["two-sides"]).length, 1); assert(plant(k("climber", "form.mine", w.project), { status: 500, body: {} }, ["themes"]).some(x => x.startsWith("An outage"))); assert.equal(plant(k("owner", "teams.read", ""), { status: 503, body: {} }, ["themes"]).length, 1, "Another part that stops too");
+  const p = k("climber", "project.read", w.project), was = sound.get(p)!; assert.equal(plant(p, { status: 200, body: { ...was.body, may: [...was.body.may, "comparisons"] } }, ["themes"]).length, 1); assert.equal(plant(k("climber", "member.list", w.project), { status: 404, body: { error: "PACT can't find this, or you may not open it!" } }, []).length, 1);
+  assert.equal(plant(k("lead", "comparison.read", w.done), { status: 503, body: { error: "This part isn't working right now. Everything else is fine. 3" } }, ["two-sides"]).length, 1); assert.equal(plant(k("lead", "comparison.read", w.done), { status: 503, body: { error: "This part isn't working right now. Everything else is fine." } }, ["two-sides"]).length, 0);
 });
 test("It catches a real one too: a part that lets everybody in and shows what people wrote", whenHere("two-sides"), async () => {
   const files = { about: allParts.about, server: { ...allParts.server, "two-sides": async () => ({ default: { open: ({ db }: Base) => ({ actions: { "comparison.read": action({ who: "x", input: Shapes.group({ "collection!": Shapes.words }), check: async (_, i) => ({ project: w.project, i }), run: () => db.all("SELECT * FROM answers") }) } }) } }) } };
   assert(judge(sound, await lookAround(await site(db, w, files), some("other", "chief")), ["two-sides"], from).filter(x => x.startsWith("A leak")).length >= 2);
 });
-test("It catches leaks that nobody told it to look for", whenHere("two-sides", "scores", "totals", "requests"), async () => {
-  const change = (id: string, f: (o: Required<PartOpened>, b: Base) => void) => ({ about: allParts.about, server: { ...allParts.server, [id]: async () => { const s = (await allParts.server[id]!()).default as PartServer; return { default: { ...s, open: async (b: Base) => { const was = await s.open(b), o = { ...was, actions: { ...was.actions }, gives: { ...was.gives }, doors: [] }; f(o, b); return o; } } }; } } });
-  const run = (name: string, f: (b: Base, c: Round) => unknown) => (o: Required<PartOpened>, b: Base) => { o.actions[name] = { ...o.actions[name]!, run: async ({ c }) => f(b, c) }; };
-  const leaks: [string, string, ReturnType<typeof change>][] = [
-    ["every single answer of an open round", "scores", change("scores", run("teams.read", async (b, c) => (await b.records.asResponses([c.id])).responses.map(r => r.answers)))],
-    ["the other side's rating, too early", "two-sides", change("two-sides", run("comparison.read", async (b, c) => (await b.records.asCollection(c.id)).collection.submissions!.map(s => s.answers)))],
-    ["a request for help, too early", "requests", change("requests", (o, b) => { o.actions["request.list"] = { ...o.actions["request.list"]!, run: async () => (await b.db.all<{ details: string }>("SELECT details FROM requests")).map(r => JSON.parse(r.details)) }; })],
-    ["more on somebody's form", "totals", change("totals", o => { o.gives["form.read"] = () => ({ peek: 1 }); })]];
-  for (const [what, id, files] of leaks) assert(judge(sound, await lookAround(await site(db, w, files), w), [id], from).some(x => x.startsWith("Something new shows")), what);
+test("It catches faults that nobody told it to look for, planted in the parts themselves", whenHere("two-sides", "scores", "totals", "requests", "coaching"), async () => {
+  type O = Required<PartOpened>; const change = (id: string, f: (o: O, b: Base) => void, base: PartFiles = allParts): PartFiles => ({ about: base.about, server: { ...base.server, [id]: async () => { const s = (await base.server[id]!()).default as PartServer; return { default: { ...s, open: async (b: Base) => { const was = await s.open(b), o = { actions: { ...was.actions }, gives: { ...was.gives }, doors: [] }; f(o, b); return o; } } }; } } });
+  const run = (name: string, f: (b: Base, ready: { c: Round }, was: () => Promise<any>, i: any) => unknown) => (o: O, b: Base) => { const a = o.actions[name]!; o.actions[name] = { ...a, run: async (ready, i, me) => f(b, ready, () => a.run(ready, i, me), i) }; }, without = (id: string): PartFiles => ({ about: allParts.about, server: { ...allParts.server, [id]: async () => { throw new Error("no"); } } });
+  const planted: [string, string[], PartFiles][] = [
+    ["every single answer of an open round", ["scores"], change("scores", run("teams.read", async (b, { c }) => (await b.records.asResponses([c.id])).responses.map(r => r.answers)))],
+    ["the other side's rating, too early", ["two-sides"], change("two-sides", run("comparison.read", async (b, { c }) => (await b.records.asCollection(c.id)).collection.submissions!.map(s => s.answers)))],
+    ["a rating inside an error message", ["two-sides"], change("two-sides", run("comparison.read", async (b, { c }) => b.refuse(`Waiting. So far: ${JSON.stringify((await b.records.asCollection(c.id)).collection.submissions!.map(s => s.answers))}`)))],
+    ["the names on the two sides' forms swapped", ["two-sides"], change("two-sides", run("comparison.read", async (_b, _r, was) => { const x = await was(); return x.forms ? { ...x, forms: x.forms.map((f: object, n: number) => ({ ...f, name: x.forms[(n + 1) % x.forms.length].name })) } : x; }))],
+    ["a request for help, too early", ["requests"], change("requests", (o, b) => { o.actions["request.list"] = { ...o.actions["request.list"]!, run: async () => (await b.db.all<{ details: string }>("SELECT details FROM requests")).map(r => JSON.parse(r.details)) }; })],
+    ["more on somebody's form", ["totals"], change("totals", o => { o.gives["form.read"] = () => ({ peek: 1 }); })],
+    ["totals one higher, only while scores is broken", ["scores"], change("totals", run("totals.read", async (b, _r, was, i) => { const x = await was(); return (await b.on(i.project, "scores")) || !x.everyone ? x : { ...x, everyone: { ...x.everyone, average: x.everyone.average + 1 } }; }), without("scores"))],
+    ["coaching stops, only while requests is broken", ["requests"], change("coaching", run("coaching.read", async (b, { c }, was) => { if (!(await b.on(c.project, "requests"))) throw new TypeError("x"); return was(); }), without("requests"))]];
+  for (const [what, bad, files] of planted) assert(judge(sound, await lookAround(await site(db, w, files), w), bad, from).length > 0, `Not found: ${what}`);
 });
 test("With only the base: from the first question to the answers, and nobody sees more", async () => {
   const ask = await site(db, w, { about: {}, server: {} }); none(await baseWorks(ask, w.people.owner!, "Base only"), "The base"); none(judge(sound, await lookAround(ask, w), ids, from), "Looking around");
@@ -61,10 +64,10 @@ describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) te
     const ask = await site(db, w, broken(allParts, id, fault), /never/.test(fault) ? HURRY : PATIENCE), slow = fault === "never answering", what = `${id}, ${fault}`;
     none(await baseWorks(ask, w.people.owner!, `${id} ${fault}`), what);
     // Everybody looks around for the faults that matter most for privacy. For the others, and where waiting takes time, a few people are enough.
-    const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.of.get(name) !== id && name !== "form.read")); // With such a short limit, a busy computer can make a sound part miss it once. Twice would be a fault.
-    if (slow) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.of.get(name) !== id) now.set(k, await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
+    const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.get(name) !== id && name !== "form.read")); // With such a short limit, a busy computer can make a sound part miss it once. Twice would be a fault.
+    if (slow) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.get(name) !== id) now.set(k, await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
     none(judge(sound, now, [id], from), what);
-    if (slow) { const [name, input] = w.reads.find(([n]) => from.of.get(n) === id) ?? []; if (name) { const r = await ask(name, input, w.people.owner); assert([404, 422, 503].includes(r.status), `${what}: ${r.status}`); } }
+    if (slow) { const [name, input] = w.reads.find(([n]) => from.get(n) === id) ?? []; if (name) { const r = await ask(name, input, w.people.owner); assert([404, 422, 503].includes(r.status), `${what}: ${r.status}`); } }
     // The owner is told which part it is, and nobody else.
     if (/start|opening|about itself/.test(fault) && !/about a project/.test(fault) && (allParts.server[id] || /itself/.test(fault))) { const read = async (who: string) => (await ask("project.read", { project: w.project }, w.people[who])).body.broken; const b = await read("owner"); assert(b.some((x: { id: string; why: string }) => x.id === id && x.why.length > 10), what); assert.equal(await read("climber"), undefined); assert(!/SECRET/.test(JSON.stringify(b))); }
   }
@@ -72,7 +75,7 @@ describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) te
 test("A part that is here twice: the first one goes on, and the copy is left out", async () => {
   for (const id of ids) for (const [as, renamed] of [[`${id}-2`, false], [`${id}-2`, true], [`a-${id}`, true]] as const) {
     const ask = await site(db, w, twice(allParts, id, as, renamed)), now = await lookAround(ask, some("climber", "chief", "owner")), what = `${id} as ${as}, ${renamed ? "with a new id and the old names" : "exactly the same"}`; none(judge(sound, now, [], from), what);
-    const list = (await ask("project.read", { project: w.project }, w.people.owner)).body.broken; if (!renamed || [...from.of.values()].includes(id)) assert.deepEqual(list.map((x: { id: string }) => x.id), [as], what);
+    const list = (await ask("project.read", { project: w.project }, w.people.owner)).body.broken; if (!renamed || [...from.values()].includes(id)) assert.deepEqual(list.map((x: { id: string }) => x.id), [as], what);
   }
 });
 // What each part keeps, damaged. On a copy of the database, because some of it can't be changed.
@@ -82,8 +85,9 @@ const DAMAGE: Record<string, string[]> = {
 };
 for (const [id, sql] of Object.entries(DAMAGE).filter(([id]) => ids.includes(id) && (id !== "coaching" || has("two-sides")))) test(`"${id}", with damaged data`, async () => {
   const file = join(folder, `${id}.db`); db.raw.exec(`VACUUM INTO '${file.replaceAll("\\", "/")}'`); const other = sqliteDatabase(file);
-  try { for (const s of sql) other.raw.exec(s); const ask = await site(other, w, allParts), now = await lookAround(ask, w); assert(judge(sound, now, [], from).length > 0, "Nothing was damaged, so nothing is tested"); // A comparison shows the requests as well. Without the damaged ones, it still works.
-    const near = id === "requests" ? ["two-sides"] : []; none(judge(sound, now, [id, ...near], from), id); for (const [k, r] of sound) if (near.includes(from.of.get(k.split(" ")[1]!) ?? "")) assert.equal(now.get(k)!.status, r.status, k); none(await baseWorks(ask, w.people.owner!, `Damaged ${id}`), id);
+  try { for (const s of sql) other.raw.exec(s); const ask = await site(other, w, allParts), now = await lookAround(ask, w); assert(judge(sound, now, [], from).length > 0, "Nothing was damaged, so nothing is tested"); // On purpose: a comparison leaves the damaged requests out, and everything else in it stays letter by letter.
+    const drop = (v: any): any => (Array.isArray(v) ? v.map(drop) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "supportRequests" && k !== "requests").map(([k, x]) => [k, drop(x)])) : v), near = ["comparison.read", "overview.read"];
+    none(judge(sound, now, [id], from, id === "requests" ? (name, body) => (near.includes(name) ? drop(body) : body) : undefined), id); none(await baseWorks(ask, w.people.owner!, `Damaged ${id}`), id);
     const { file: backup } = (await ask("backup.make", { project: w.project }, w.people.owner)).body; assert(backup, "A backup still works"); } finally { other.close(); }
 });
 test("Several parts broken at once, each in its own way, 30 times", async () => {

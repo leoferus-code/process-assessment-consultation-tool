@@ -14,7 +14,7 @@ export class NotSignedIn extends Error { constructor() { super("Please sign in f
 // One sentence for "it isn't there" and "you may not see it", so nobody can find out what exists.
 export class NotForYou extends Error { constructor() { super("PACT can't find this, or you may not open it."); this.name = "NotForYou"; } }
 export class NeedsTwoSteps extends Error { constructor() { super("This needs two-step sign-in. Turn it on for your account first."); this.name = "NeedsTwoSteps"; } }
-export class PartBroken extends Error { constructor() { super("This part isn't working right now. Everything else is fine."); this.name = "PartBroken"; } }
+export class PartBroken extends Error { constructor(slow = false) { super(slow ? "This part took too long to answer. Try again in a moment. Everything else is fine." : "This part isn't working right now. Everything else is fine."); this.name = "PartBroken"; } }
 
 export type Input = Record<string, any>;
 export interface Action<Ready = any> {
@@ -34,7 +34,8 @@ export const action = <Ready>(a: Action<Ready>): Action<Ready> => a;
 export interface Door { method: "GET" | "POST" | "DELETE" | "OPTIONS"; path: string; open(request: Request): Promise<Response> | Response; limit?: number } // path: "/<id>", "/<id>/..." or "/.well-known/...". A "*" at the end stands for the rest.
 export interface Tables { steps: string[][]; own: Record<string, { people?: string[]; leaveOut?: string[] }> }
 export type Give = (input: any) => unknown;
-export interface PartOpened { actions?: Record<string, Action>; gives?: Record<string, Give>; doors?: Door[] }
+export interface Kept { evenOff: true; give: Give } // still answers after the owner switched the part off, for what was saved before
+export interface PartOpened { actions?: Record<string, Action>; gives?: Record<string, Give | Kept>; doors?: Door[] }
 export interface PartServer { tables?: Tables; open(base: Base): PartOpened | Promise<PartOpened> }
 export interface PartFiles { about: Files; server: Files }
 
@@ -44,6 +45,7 @@ export type Records = ReturnType<typeof openRecords>;
 export type Round = Awaited<ReturnType<Records["collection"]>>;
 export interface Ready { me: Account; m: Member; kit: Template }
 
+export interface Wait { seconds?: number; late?(part: string): void }
 // Everything these give is a copy of the part's own that can't be changed. Only the lines from "db" are yours to change.
 export interface Base {
   id: string; // the part's own id
@@ -89,16 +91,21 @@ export interface Base {
   note(me: Account | null, project: string | null, what: string, about?: string): Promise<void>; // a line in the log. Never put an answer in it.
 
   // Other parts. "null" when nobody can answer. With "project" or "collection" in the input, a part that is off there isn't asked.
-  // An answer gets 3 seconds, or the "seconds" that are asked for. A part that didn't answer in time isn't asked again for a minute.
-  ask<T = any>(name: string, input?: Input, wait?: { seconds?: number }): Promise<T | null>;
-  askAll<T = any>(name: string, input?: Input, wait?: { seconds?: number }): Promise<T[]>;
+  // An answer gets 3 seconds, or the "seconds" that are asked for. "late" hears the name of a part whose answer didn't come in time. Then say on the screen that something is missing, and offer to try again. Never show a smaller number without a word.
+  ask<T = any>(name: string, input?: Input, wait?: Wait): Promise<T | null>;
+  askAll<T = any>(name: string, input?: Input, wait?: Wait): Promise<T[]>;
 }
 
 // ---------- Tables ----------
 export const tableStart = (id: string) => `${id.replaceAll("-", "_")}_`;
+// Triggers are only made here. The base knows these texts, and refuses a part with any other trigger.
+export const MADE_HERE = new Set<string>();
+const made = (list: string[]): string[] => { list.forEach(x => MADE_HERE.add(x)); return list; };
 // For a table that only grows: these columns can't be changed, and a line only goes when its whole project is erased.
 // Leave out the columns that hold a person's id, because those must follow a person to a new account.
-export const onlyGrows = (table: string, columns: string[]): string[] => [
+export const onlyGrows = (table: string, columns: string[]): string[] => made([
   `CREATE TRIGGER ${table}_no_update BEFORE UPDATE OF ${columns.join(", ")} ON ${table} BEGIN SELECT RAISE(ABORT, '${table} can not be changed'); END`,
-  `CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} WHEN NOT EXISTS (SELECT 1 FROM erasing) BEGIN SELECT RAISE(ABORT, '${table} can not be changed'); END`];
+  `CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} WHEN NOT EXISTS (SELECT 1 FROM erasing) BEGIN SELECT RAISE(ABORT, '${table} can not be changed'); END`]);
+// The same for one column, such as one that a later step added.
+export const stays = (table: string, column: string): string[] => made([`CREATE TRIGGER ${table}_${column}_stays BEFORE UPDATE OF ${column} ON ${table} BEGIN SELECT RAISE(ABORT, '${table} can not be changed'); END`]);
 export type { BrokenPart, Changed as ChangedError, Refused as RefusedError };

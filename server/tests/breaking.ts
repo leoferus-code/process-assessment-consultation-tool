@@ -1,11 +1,12 @@
 // Ways to break a part on purpose, and a judge that compares what everybody gets with what they got before (docs/v3/PARTS.md, the break test).
 import type { Template } from "../../engine/src/index.ts";
-import type { PartFiles, PartOpened, PartServer } from "../src/part.ts";
+import { NotForYou, PartBroken } from "../src/part.ts";
+import type { Give, PartFiles, PartOpened, PartServer } from "../src/part.ts";
 import { allParts } from "../src/parts.ts";
 import type { Database, Identity } from "../src/ports.ts";
 import { openDoor } from "../src/web.ts";
 import { crewSite, join, shifts } from "./door.ts";
-import { gone } from "./needs.ts";
+import { gone, PartGone } from "./needs.ts";
 
 export const ADDRESS = "https://pact.example.com", BACKUP = "only-for-these-tests-backup-key-0123456789";
 // A part gets plenty of time, so a busy computer never makes a sound one look broken. Only where a part never answers, the wait is short.
@@ -18,6 +19,7 @@ const odd: any = { may: "all", kit: null, welcome: 7, requests: "x", revision: -
 // Changes what a part gives, once it is open.
 const opened = (was: One, change: (o: Required<PartOpened>) => PartOpened): One => ({ ...was, ...(was.server ? { server: async () => { const s = (await was.server!()).default as PartServer; return { default: { ...s, open: async (base: Parameters<PartServer["open"]>[0]) => change({ actions: {}, gives: {}, doors: [], ...(await s.open(base)) }) } }; } } : {}) });
 const each = <T>(o: Record<string, T>, f: (x: T, n: number) => T) => Object.fromEntries(Object.entries(o).map(([k, x], n) => [k, f(x, n)]));
+const none = (o: Required<PartOpened>, give: Give) => Object.fromEntries(Object.keys(o.gives).map(k => [k, { evenOff: true as const, give }]));
 const about = (was: One, change: object): One => ({ ...was, about: async () => ({ default: { ...(await was.about!()).default as object, ...change } }) });
 export const FAULTS: Record<string, (was: One) => One> = {
   "missing": () => ({}),
@@ -25,12 +27,12 @@ export const FAULTS: Record<string, (was: One) => One> = {
   "failing at the start, in its own file": was => ({ ...was, server: async () => fails() }),
   "failing at the start, while it opens": was => ({ ...was, server: async () => ({ default: { open: fails } }) }),
   "failing at the start, in its tables": was => ({ ...was, server: async () => ({ default: { ...(await was.server?.())?.default as object, tables: { steps: [["CREATE TABLE forms (project TEXT NOT NULL)"]], own: {} }, open: () => ({}) } }) }),
-  "failing on use": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, run: fails })), gives: each(o.gives, () => fails), doors: o.doors.map(d => ({ ...d, open: fails })) })),
-  "failing on use, while it checks who is asking": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, check: async () => { throw null; } })), gives: each(o.gives, () => fails), doors: [] })),
+  "failing on use": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, run: fails })), gives: none(o, fails), doors: o.doors.map(d => ({ ...d, open: fails })) })),
+  "failing on use, while it checks who is asking": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, check: async () => { throw null; } })), gives: none(o, fails), doors: [] })),
   "failing on use, when asked about a project": was => about(was, { has: (t: Template) => { if (t.items?.length) fails(); return false; } }),
   "never finishing its start": was => ({ ...was, server: never }),
-  "never answering": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, run: never })), gives: each(o.gives, () => never), doors: o.doors.map(d => ({ ...d, open: never })) })),
-  "answering nonsense": was => about(opened(was, o => ({ actions: each(o.actions, (a, n) => ({ ...a, run: async () => [undefined, () => 1, 10n, odd, "words", null][n % 6] })), gives: each(o.gives, () => () => odd), doors: [] })), { settings: () => "nonsense" }),
+  "never answering": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, run: never })), gives: none(o, never), doors: o.doors.map(d => ({ ...d, open: never })) })),
+  "answering nonsense": was => about(opened(was, o => ({ actions: each(o.actions, (a, n) => ({ ...a, run: async () => [undefined, () => 1, 10n, odd, "words", null][n % 6] })), gives: none(o, () => odd), doors: [] })), { settings: () => "nonsense" }),
   "answering nonsense about itself": was => about(was, { has: () => "yes", name: 5 }),
   "opening as nonsense": was => ({ ...was, server: async () => ({ default: { open: () => ({ actions: { "x.y": "nothing" }, doors: 3 }) } }) }),
 };
@@ -48,6 +50,8 @@ export type Reply = { status: number; body: any };
 export async function world(db: Database, raw: unknown) {
   const w = await crewSite(db, raw), { site, project, owner } = w, ok: typeof site.ok = async (path, input, cookie) => (gone(path, input) || (path === "report.freeze" && gone((input as { kind: string }).kind === "team" ? "teams.read" : "comparison.read")) ? {} : site.ok(path, input, cookie)); // without a part, what needs it is left out
   const now = await ok("template.read", { project }, owner); await ok("template.publish", { project, template: { ...now, version: "2.0.0", modules: [{ id: "coaching", enabled: true, settings: { any: 1 } }], collection: { ...now.collection, supportRequests: { enabled: true, from: ["own"], types: ["gear"] }, severalObservers: { allowed: true } } }, wordingConfirmed: true }, owner);
+  // A few finished people, so the totals hold numbers.
+  for (const [n, name] of ["one", "two", "three"].entries()) await w.finish(String(1 + n), await w.extra(name)).catch(e => { if (!(e instanceof PartGone)) throw e; });
   const done = await w.round(); await w.fill(w.lead, done, "seen", "1"); const own = await w.fill(w.climber, done, "own", "4", false); await ok("form.help", { form: own, item: "rope", type: "gear", request: "SECRET request" }, w.climber); await ok("form.send", { form: own, revision: 2 }, w.climber); await ok("collection.release", { collection: done }, w.lead);
   const { finding } = await ok("coaching.finding", { collection: done, observation: "SECRET finding", sources: ["rope"] }, w.lead); await ok("coaching.action", { collection: done, finding, text: "SECRET plan" }, w.climber);
   const { report } = await ok("report.freeze", { collection: done, kind: "comparison", title: "SECRET title" }, w.lead), waiting = await w.round(), half = await w.fill(w.lead, waiting, "seen", "1");
@@ -79,42 +83,40 @@ export const key = (who: string, name: string, input: object) => `${who} ${name}
 export async function lookAround(ask: Ask, world: World, only: (name: string) => boolean = () => true): Promise<Seen> { const out: Seen = new Map(); for (const [who, cookie] of Object.entries(world.people)) for (const [name, input] of world.reads) if (only(name)) out.set(key(who, name, input), await ask(name, input, cookie)); return out; }
 
 // ---------- The judge ----------
-// Which part an action comes from, and which parts can't work without another one.
-export async function whose(files: PartFiles = allParts): Promise<{ of: Map<string, string>; leans: Record<string, string[]> }> {
-  const of = new Map<string, string>(), leans: Record<string, string[]> = {}; const base: any = new Proxy({}, { get: () => () => undefined });
-  for (const [id, load] of Object.entries(files.about)) leans[id] = ((await load()).default as { parts: string[] }).parts;
+// Which part an action comes from.
+export async function whose(files: PartFiles = allParts): Promise<Map<string, string>> {
+  const of = new Map<string, string>(), base: any = new Proxy({}, { get: () => () => undefined });
   for (const [id, load] of Object.entries(files.server)) for (const name of Object.keys((await ((await load()).default as PartServer).open(base)).actions ?? {})) of.set(name, id);
-  return { of, leans };
+  return of;
+}
+// How a part that is broken, or needs a broken one, may answer: with one of these sentences and nothing else in it.
+const NO = [new PartBroken().message, new PartBroken(true).message, new NotForYou().message], OFF = /^"[^"]{1,40}" is switched off in this project, or the project doesn't have what it needs\.$/;
+const saysNo = ({ status, body }: Reply) => { const { error, problems = [], ...more } = body ?? {}; return status !== 200 && typeof error === "string" && !Object.keys(more).length && [error, ...problems.map((p: { message: string }) => p.message)].every(x => NO.includes(x) || OFF.test(x)); };
+// What the fault "nonsense" makes a part say. It holds nothing.
+const EMPTY = ['{"done":true}', '"words"'];
+// On purpose, these may differ: which parts are on, what a person may do with them (only less), and what a part adds to a form (only less).
+const less = (now: unknown, was: unknown): boolean => now === was || now === false || now === undefined;
+function same(name: string, is: Reply, was: Reply): boolean {
+  if (is.status !== was.status) return false;
+  if (is.status !== 200) return JSON.stringify(is.body) === JSON.stringify(was.body);
+  const [a, b] = [is.body, was.body], equal = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  if (name === "me") return equal({ ...a, projects: 0 }, { ...b, projects: 0 }); // the test makes and erases projects of its own
+  if (name === "log.read" || name === "parts.list") return true; // the log grows, and the list of parts is what changes. Secrets in them are looked for below.
+  if (name === "copy.about") return equal({ ...a, parts: 0, broken: 0 }, { ...b, parts: 0, broken: 0 });
+  if (name === "project.read") return equal({ ...a, parts: 0, broken: 0, may: 0, needsTwoStep: 0 }, { ...b, parts: 0, broken: 0, may: 0, needsTwoStep: 0 }) && a.may.every((x: string) => b.may.includes(x)) && Object.entries(a.parts).every(([p, on]) => !on || b.parts[p] === true || !(p in b.parts));
+  if (name === "form.read") return equal({ ...a, may: 0, requests: 0, slow: 0 }, { ...b, may: 0, requests: 0, slow: 0 }) && Object.entries(a.may).every(([k, v]) => less(v, b.may[k])) && (equal(a.requests, b.requests) || equal(a.requests, [])) && Array.isArray(a.slow);
+  return equal(a, b);
 }
 const secretsIn = (v: unknown) => new Set(JSON.stringify(v ?? null).match(/SECRET[\w ]*|North|South/g) ?? []);
-// Every fact in an answer: a name with its value. One that wasn't in the sound answer is something new, whatever it is.
-const facts = (v: unknown, name = "", out = new Set<string>()): Set<string> => { if (Array.isArray(v)) v.forEach(x => facts(x, name, out)); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) facts(x, k, out); else if (v !== null && v !== undefined) out.add(`${name}: ${JSON.stringify(v)}`); return out; };
-// What the faults themselves answer, a "no", and that there are no requests. None of these says anything.
-const NONSENSE = new Set(['done: true', ': "words"', "result: false", "ask: false", "requests: 0"]), THEIRS = new Set(["parts.list", "log.read", "project.read", "copy.about"]);
-// What may differ: which parts are on, what a person may do with them, and the log.
-function plain(name: string, body: any): unknown {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return body;
-  if (name === "project.read") { const { parts: _p, broken: _b, may: _m, needsTwoStep: _n, ...rest } = body; return rest; }
-  if (name === "copy.about") { const { parts: _p, broken: _b, ...rest } = body; return rest; }
-  if (name === "me") { const { projects: _p, ...rest } = body; return rest; }
-  if (name === "form.read") { const { may: _m, requests: _r, ...rest } = body; return rest; }
-  return body;
-}
-const less = (now: string[] = [], was: string[] = []) => now.every(x => was.includes(x));
-// Says what is wrong, in words. Nothing means: the base and every other part answer exactly as before, and nobody sees more.
-export function judge(before: Seen, now: Seen, bad: string[], { of, leans }: Awaited<ReturnType<typeof whose>>): string[] {
-  const out: string[] = [];
+// Says what is wrong, in words. Nothing means: every answer to every person is letter by letter the one from before. Only a part that is broken, or that needs a broken one, may say no instead.
+// "leans": which parts need another one. "differ": for one test, what may be left out of the comparison, and why is written there.
+export function judge(before: Seen, now: Seen, bad: string[], of: Map<string, string>, differ: (name: string, body: any) => unknown = (_, b) => b): string[] {
+  const out: string[] = [], leans: Record<string, string[]> = { coaching: ["two-sides"] };
   for (const [k, is] of now) {
-    const name = k.split(" ")[1]!, was = before.get(k)!, part = of.get(name), here = `${k}: ${is.status} ${JSON.stringify(is.body)?.slice(0, 160)}, before ${was.status}`;
+    const name = k.split(" ")[1]!, was = before.get(k)!, part = of.get(name), weak = part !== undefined && (bad.includes(part) || (leans[part] ?? []).some(x => bad.includes(x))), here = `${k}: ${is.status} ${JSON.stringify(is.body)?.slice(0, 200)}, before ${was.status} ${JSON.stringify(was.body)?.slice(0, 80)}`;
     if (is.status >= 500 && is.status !== 503) out.push(`An outage. ${here}`);
-    if ([...secretsIn(is.body)].some(s => !secretsIn(was.body).has(s))) out.push(`A leak. ${here}`);
-    if (is.status === 200 && !THEIRS.has(name)) { const own = (b: any) => (name === "me" ? plain(name, b) : b), had = facts(was.status === 200 ? own(was.body) : null), more = [...facts(own(is.body))].filter(f => !had.has(f) && !NONSENSE.has(f)); if (more.length) out.push(`Something new shows: ${more.slice(0, 3).join(", ")}. ${here}`); }
-    if ((bad.includes(part ?? "") ? [401, 403, 404].includes(was.status) : was.status !== 200) && is.status === 200) out.push(`Somebody got in. ${here}`);
-    if (part && (bad.includes(part) || leans[part]?.some(x => bad.includes(x)))) continue; // a broken part may say no, or nonsense. It may never say more.
-    if (["parts.list", "log.read"].includes(name)) { if (is.status !== was.status) out.push(`Another answer. ${here}`); continue; }
-    if (is.status !== was.status || JSON.stringify(plain(name, is.body)) !== JSON.stringify(plain(name, was.body))) out.push(`Another answer. ${here}`);
-    if (name === "project.read" && is.status === 200 && !(less(is.body.may, was.body.may) && Object.entries(is.body.parts).every(([p, on]) => !on || was.body.parts[p] === true || !(p in was.body.parts)))) out.push(`More than before. ${here}`);
-    if (name === "form.read" && is.status === 200 && Object.entries(is.body.may).some(([x, on]) => on === true && was.body.may[x] !== true)) out.push(`More than before. ${here}`);
+    else if ([...secretsIn(is.body)].some(s => !secretsIn(was.body).has(s))) out.push(`A leak. ${here}`);
+    else if (!same(name, { ...is, body: differ(name, is.body) }, { ...was, body: differ(name, was.body) }) && !(weak && (saysNo(is) || (was.status !== 401 && was.status !== 404 && EMPTY.includes(JSON.stringify(is.body)))))) out.push(`Another answer. ${here}`);
   }
   return out;
 }
