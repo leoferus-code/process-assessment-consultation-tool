@@ -2,6 +2,28 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 25, 2026: steps 2 and 3, the frame and the forms
+
+**Built, step 2**
+- The screens are in `app/`: React, one program, one style sheet. `app/build.mjs` puts them together, and the server hands them out on both hosts (`server/src/pages.ts`). Nothing loads from another site.
+- Every sentence of PACT's own is in `app/src/words.ts`. Every page is in the list in `app/src/pages.tsx`, with who may open it.
+- The test robot is `app/tests/robot.ts`. It uses the installed Chrome. On every page it checks phone and computer size, tap sizes, labels, contrast and sideways scrolling. Its pictures go to `app/pictures/`, which git ignores.
+- `npm run demo` opens PACT on this computer with every example. The setup key is `demo`.
+
+**Built, step 3**
+- Private links (D45): `pass.make`, `pass.look`, `pass.start`, `pass.ask`, `pass.renew`. Opening a link uses nothing up. Tapping "Yes, start" ties the form to that device.
+- Moving to another device with a picture code: `form.move` and `form.arrive`. Once, within 10 minutes.
+- Rounds, shared links, requests for help, people and their roles. One side can be made to send first, and the server enforces it.
+
+**Choices made**
+- A new link starts empty. Whoever makes it could open it first, and nobody may read another person's unsent draft.
+- Results never show through a link. The owner invites the person by email, and their earlier form follows them to the account.
+- Requests for help show to the people who handle them once both sides are in. Otherwise one side would see something of the other early.
+
+**A separate reviewer attacked step 1** and found 13 problems, 5 of them serious. All are fixed, each with a test in `engine/tests/hidden-parts.test.ts`. The worst: a follow-up question could show what one person had said, when it waited for two questions, or when a stage skipped it.
+
+**Next:** step 4.
+
 ## December 25, 2026: step 1, the hidden parts
 
 **Built**

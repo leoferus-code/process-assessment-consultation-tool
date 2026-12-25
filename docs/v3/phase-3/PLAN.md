@@ -52,7 +52,7 @@ Ricardo wants "minimal to no friction points." So there is no account, no passwo
 - Once it is in use, the link shows only "This form is already open on another device." No answers and no ratings.
 - **It locks on the tap, not when the link is opened.** Email programs often open links by themselves to check them, and that must not use up the link.
 
-**If the real person is locked out,** for example with a new phone, they tap **Ask for a new link**. The owner approves with one tap and sends it. The draft is kept, and the old device is shut out.
+**If the real person is locked out,** for example with a new phone, they tap **Ask for a new link**. The owner approves with one tap and sends it. The old device is shut out, and the new link starts empty. **Changed while building:** the draft was to be kept, but whoever makes the new link could then open it and read what the person hadn't sent. Moving with the picture code keeps the draft.
 
 **What is left:** someone could open the link before the right person does and say yes. Then the right person sees that the form is taken and asks for a new link. The owner cancels the first one, and anything written under it is set aside, not counted. An owner who can't accept that risk turns on sign-in for that project.
 
@@ -141,7 +141,7 @@ The number in brackets is the package number in the roadmap.
 - A survey taker reaches the first question with no account, unless the project asks for one.
 - Neither side can see the other before release. Tests ask the server directly, not only through the screen.
 - A draft started on one device is finished on another.
-- A forwarded link opens nothing on a second device. A program that only opens the link does not use it up. Replacing a link keeps the draft and shuts out the old device. Each has a test.
+- A forwarded link opens nothing on a second device. A program that only opens the link does not use it up. Replacing a link empties the draft and shuts out the old device. Each has a test.
 - The test robot fills in the Training and onboarding forms at phone size.
 
 ### 4. Build [1, 3, 5, 9]

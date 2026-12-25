@@ -5,9 +5,9 @@ import type { Database, Statement, Value } from "./ports.ts";
 import { STEPS } from "./tables.ts";
 
 const HEAD = "PACT-BACKUP-1", IN_ROUNDS = "collection IN (SELECT id FROM collections WHERE project = ?1)", IN_FORMS = `form IN (SELECT id FROM forms WHERE ${IN_ROUNDS})`;
-// In the order they are put back. Left out on purpose: invitations, form links and form keys, because each of them opens something.
+// In the order they are put back. Left out on purpose: invitations, form links, private links and form keys, because each of them opens something.
 const TABLES: [table: string, where: string, leaveOut?: string[]][] = [
-  ["projects", "id = ?1"], ["versions", "project = ?1"], ["collections", "project = ?1"], ["forms", IN_ROUNDS, ["key"]], ["answers", IN_FORMS], ["earlier", IN_FORMS], ["requests", IN_FORMS],
+  ["projects", "id = ?1"], ["versions", "project = ?1"], ["collections", "project = ?1"], ["forms", IN_ROUNDS, ["key", "moving", "moving_ends"]], ["answers", IN_FORMS], ["earlier", IN_FORMS], ["requests", IN_FORMS],
   ["reports", "project = ?1"], ["notes", "project = ?1"], ["history", `about IN (SELECT id FROM notes WHERE project = ?1) OR about IN (SELECT id FROM requests WHERE ${IN_FORMS})`],
   ["themes", IN_ROUNDS], ["snapshots", "project = ?1"], ["people", "project = ?1"], ["members", "project = ?1"], ["seats", IN_ROUNDS], ["log", "project = ?1"],
 ];
@@ -65,6 +65,6 @@ export async function restore(db: Database, inside: Inside): Promise<Record<stri
 // Takes away everything about one project. Only a line without details stays in the log.
 export function eraseProject(project: string): Statement[] {
   const one = (sql: string): Statement => ({ sql: sql.replaceAll("?1", "(SELECT project FROM erasing)") });
-  return [{ sql: "INSERT INTO erasing (project) VALUES (?)", values: [project] }, one(`DELETE FROM links WHERE ${IN_ROUNDS}`), one("DELETE FROM invitations WHERE project = ?1"),
+  return [{ sql: "INSERT INTO erasing (project) VALUES (?)", values: [project] }, one(`DELETE FROM links WHERE ${IN_ROUNDS}`), one(`DELETE FROM passes WHERE ${IN_ROUNDS}`), one("DELETE FROM invitations WHERE project = ?1"),
     ...["log", "seats", "members", "people", "snapshots", "themes", "history", "notes", "reports", "requests", "earlier", "answers", "forms", "collections", "versions", "projects"].map(t => one(`DELETE FROM ${t} WHERE ${TABLES.find(([x]) => x === t)![1]}`)), { sql: "DELETE FROM erasing" }];
 }

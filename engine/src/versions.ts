@@ -41,8 +41,10 @@ export function checkNewVersion(before: Template, after: Template, wordingConfir
 }
 
 // Two rounds with different versions are compared only on the questions both ask in the same way. The rest are listed apart.
+// How a question is answered. Two questions with the same text here can be compared for one person.
+export const answeredHow = (kit: Template, i: Item): string => JSON.stringify([i.type ?? null, i.unit ?? null, i.min ?? null, i.max ?? null, scaleOf(kit, i)?.options.map(o => [o.value, o.points ?? null, o.missing ?? null]) ?? null]);
 export function sharedQuestions(before: Template, after: Template): { shared: string[]; apart: string[] } {
-  const how = (kit: Template, i: Item) => JSON.stringify([i.type ?? null, i.unit ?? null, i.min ?? null, i.max ?? null, i.askWhen ?? null, scaleOf(kit, i)?.options.map(o => [o.value, o.points ?? null, o.missing ?? null]) ?? null]);
+  const how = (kit: Template, i: Item) => `${answeredHow(kit, i)} ${JSON.stringify(i.askWhen ?? null)}`; // asked of other people is another group
   const a = new Map((before.items || []).map(i => [i.id, how(before, i)])), b = new Map((after.items || []).map(i => [i.id, how(after, i)]));
   const shared = [...a.keys()].filter(id => a.get(id) === b.get(id));
   return { shared, apart: [...new Set([...a.keys(), ...b.keys()])].filter(id => !shared.includes(id)) };

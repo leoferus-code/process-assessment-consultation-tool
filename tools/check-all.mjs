@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url)), node = process.execPath, tests = dir => readdirSync(`${root}/${dir}`).filter(f => f.endsWith(".test.ts")).map(f => `${dir}/${f}`);
 const jobs = [["Modularity", ["tools/check-modularity.mjs"]], ["Privacy", ["tools/check-privacy.mjs"]], ["Prototype", ["prototype/build.mjs"]],
-  ...["tsconfig.json", "tsconfig.tests.json", "server/tsconfig.json", ...(process.env.PACT_NO_APP ? [] : ["app/tsconfig.json"])].map(c => [`Types ${c}`, ["node_modules/typescript/bin/tsc", "-p", c]]),
-  ["Engine and kits", ["--test", "engine/tests/*.test.ts", "kits/*/tests/*.test.ts"]], ...tests("server/tests").map(f => [f, ["--test", f]])];
+  ...["tsconfig.json", "tsconfig.tests.json", "server/tsconfig.json", "app/tsconfig.json"].map(c => [`Types ${c}`, ["node_modules/typescript/bin/tsc", "-p", c]]),
+  ["Engine and kits", ["--test", "engine/tests/*.test.ts", "kits/*/tests/*.test.ts"]], ...tests("app/tests").map(f => [f, ["--test", f]]), ...tests("server/tests").map(f => [f, ["--test", f]])];
 const start = Date.now(), failed = [];
 // A few at a time, so the computer stays usable.
 await Promise.all(Array.from({ length: 5 }, async () => {

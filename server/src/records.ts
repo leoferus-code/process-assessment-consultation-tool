@@ -66,7 +66,7 @@ export function openRecords(db: Database, tools: Tools) {
         checked("collection", details);
         list.push({ sql: "INSERT INTO collections (id, project, version, details, created) VALUES (?, ?, ?, ?, ?)", values: [collection, project, template.version, JSON.stringify(details), now()] });
         const forms: { role: string; perspective?: string; person?: string; stage?: string; date?: string; answers: Given; notes: Record<string, string>; asks: { item: string; [field: string]: unknown }[] }[] = [
-          ...sent.map((s: Submission) => { const side = sides.find(p => p.id === s.perspective)!; return { role: side.role, perspective: side.id, person: personOf(String(s.respondent ?? `${side.label ?? side.id}: ${c.subject ?? c.id}`), side.role), answers: (s.answers || {}) as Given, notes: (s.evidence || {}) as Record<string, string>, asks: s.supportRequests || [] }; }),
+          ...sent.map((s: Submission) => { const side = sides.find(p => p.id === s.perspective)!; return { role: side.role, perspective: side.id, person: personOf(String(s.respondent ?? s.who ?? `${side.label ?? side.id} ${sent.filter(x => x.perspective === s.perspective).indexOf(s) + 1}: ${c.subject ?? c.id}`), side.role), answers: (s.answers || {}) as Given, notes: (s.evidence || {}) as Record<string, string>, asks: s.supportRequests || [] }; }),
           ...(c.responses || []).map((r, n) => ({ role: r.role, ...(nameless ? {} : { person: personOf(r.person ? `${r.person} (made up)` : `Person ${n + 1}, ${c.label ?? c.id}`, r.role) }), ...(r.stage ? { stage: r.stage } : {}), date: r.date, answers: r.answers as Given, notes: {}, asks: [] }))];
         for (const f of forms) {
           const { answers, problems } = closeForm(template, tidy({ stage: f.stage, scope: c.scope, perspective: f.perspective }), Object.fromEntries(Object.entries(f.answers).filter(([id]) => questionsFor(template, tidy({ stage: f.stage, scope: c.scope, perspective: f.perspective })).some(q => q.id === id))), f.notes), id = tools.newId(), day = f.date?.slice(0, 10) ?? now().slice(0, 10);
@@ -108,7 +108,12 @@ export function openRecords(db: Database, tools: Tools) {
       if (org.roles?.length ? !org.roles.some(r => r.id === details.role) : details.role !== undefined) refuse(org.roles?.length ? "Say which of the project's roles this form is for." : "This project has no roles.");
       if (org.perspectives?.length ? !side || side.role !== details.role : details.perspective !== undefined) refuse(org.perspectives?.length ? "Say which side this form is for. The side must belong to the role." : "This project has no sides.");
       if (details.stage !== undefined && !kit.stages?.some(s => s.id === details.stage)) refuse(`This project has no stage "${details.stage}".`);
-      const scope = c.scope ?? details.scope;
+      // One side may have to send first, and one side may choose what was seen. The other sides follow it.
+      const place = side ? (kit.collection?.sequence || []).indexOf(side.id) : -1, earlier = place > 0 ? kit.collection!.sequence!.slice(0, place) : [], chooser = kit.collection?.scopeSetBy, others = side ? await db.all<{ perspective: string; state: string; scope: string | null }>("SELECT perspective, state, scope FROM forms WHERE collection = ?", [c.id]) : [];
+      const first = earlier.find(id => !others.some(f => f.perspective === id && f.state !== "draft") || others.some(f => f.perspective === id && f.state === "draft"));
+      if (first) refuse(`"${org.perspectives!.find(p => p.id === first)?.label ?? first}" has to be sent first. This form opens after that.`);
+      if (side && chooser && chooser !== side.id && details.scope !== undefined && details.scope !== c.scope) refuse(`"${org.perspectives!.find(p => p.id === chooser)?.label ?? chooser}" chooses which part this is about.`);
+      const scope = c.scope ?? (side && chooser && chooser !== side.id ? others.find(f => f.perspective === chooser && f.scope)?.scope ?? undefined : details.scope);
       if (scope !== undefined && !kit.collection?.scopes?.some(s => s.id === scope)) refuse(`This project has no scope "${scope}".`);
       if (kit.privacy?.anonymous && details.person !== undefined) refuse("This project is anonymous, so a form can't say who filled it in.");
       const several = (kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed, seat = !side ? null : several && details.person ? `${side.id}:${details.person}` : side.id;
@@ -197,7 +202,7 @@ export function openRecords(db: Database, tools: Tools) {
       const c = await collectionOf(id), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ? ORDER BY rowid", [id]), submissions = [];
       for (const f of forms) if (f.perspective) {
         const sent = f.state !== "draft", saved = sent ? await answersOf(f.id) : {}, asked = sent ? await db.all<{ details: string }>("SELECT details FROM requests WHERE form = ? ORDER BY rowid", [f.id]) : [];
-        submissions.push({ perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.map(r => JSON.parse(r.details)) });
+        submissions.push({ who: f.person ?? f.id, perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.map(r => JSON.parse(r.details)) });
       }
       const scope = c.scope ?? forms.find(f => f.scope)?.scope;
       return { kit: c.kit, collection: { id, ...(scope ? { scope } : {}), released: c.released !== null, submissions } };

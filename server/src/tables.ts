@@ -69,6 +69,14 @@ export const STEPS: string[][] = [[
   "CREATE TABLE people (project TEXT NOT NULL REFERENCES projects (id), id TEXT NOT NULL, name TEXT NOT NULL, email TEXT, role TEXT, PRIMARY KEY (project, id)) STRICT",
   // An example holds made-up answers, and every screen says so.
   "ALTER TABLE projects ADD COLUMN example INTEGER NOT NULL DEFAULT 0",
+  // A private link opens one person's form on one side. It works until somebody starts with it. From then on, only that device can open the form.
+  "CREATE TABLE passes (key TEXT PRIMARY KEY, collection TEXT NOT NULL REFERENCES collections (id), perspective TEXT NOT NULL, person TEXT NOT NULL, made TEXT NOT NULL, began TEXT, asked TEXT, closed INTEGER NOT NULL DEFAULT 0) STRICT",
+  "CREATE INDEX passes_seat ON passes (collection, perspective, person)",
+  // A picture code that takes a form along to another device. Once, and only for a few minutes.
+  "ALTER TABLE forms ADD COLUMN moving TEXT",
+  "ALTER TABLE forms ADD COLUMN moving_ends TEXT",
+  // An invitation for someone who already answered without an account, so their results find them.
+  "ALTER TABLE invitations ADD COLUMN person TEXT",
 ]];
 
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.

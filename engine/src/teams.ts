@@ -1,5 +1,5 @@
 // Teams side by side, with nobody standing alone. Every number in a team report comes from these columns.
-import { questionsNow, waitsFor } from "./asking.ts";
+import { asksAbout, opens, questionsNow, waitsFor } from "./asking.ts";
 import { groupMinimum } from "./privacy.ts";
 import { questionsFor } from "./template.ts";
 import { canScore, latestOf, officialOf, percent, scaleFor, scoreOne, topPoints } from "./scores.ts";
@@ -50,10 +50,12 @@ export function sumOf(kit: Template, columns: Column[], item: Item): Sum | null 
 export function columnScores(kit: Template, columns: Column[]) {
   const all = kit.items || [];
   const average = (items: Item[]): number | null => { const l = items.map(i => sumOf(kit, columns, i)?.percent).filter(x => typeof x === "number"); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
-  const sections = (kit.sections || []).map(s => ({ id: s.id, name: s.name, weight: s.weight, score: average(all.filter(i => i.section === s.id)) }));
-  const weights = sections.reduce((n, s) => n + s.weight, 0);
+  // A section with only follow-up questions that nobody was shown is left out, as it is for one person.
+  const unseen = (list: Item[]) => list.length > 0 && list.every(i => i.askWhen && !columns.some(c => c.people.some(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(q => q.id === i.id))));
+  const sections = (kit.sections || []).map(s => { const items = all.filter(i => i.section === s.id); return { id: s.id, name: s.name, weight: s.weight, score: average(items), ...(unseen(items) ? { notAsked: true } : {}) }; });
+  const counted = sections.filter(s => !s.notAsked), weights = counted.reduce((n, s) => n + s.weight, 0);
   return {
-    sections, overall: weights && sections.every(s => s.score !== null) ? sections.reduce((n, s) => n + s.score! * s.weight, 0) / weights : null,
+    sections, overall: weights && counted.every(s => s.score !== null) ? counted.reduce((n, s) => n + s.score! * s.weight, 0) / weights : null,
     teams: (kit.organization?.teams || []).map(t => ({ id: t.id, name: t.label, score: average(all.filter(i => i.team === t.id)) })),
     meters: (kit.measures || []).filter(m => m.items).map(m => ({ id: m.id, name: m.label, score: average(all.filter(i => m.items!.includes(i.id))) })),
   };
@@ -67,7 +69,20 @@ const sameAnswer = (kit: Template, column: Column, sum: Sum): boolean => !column
 
 // How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
 const isHidden = (kit: Template, column: Column, item: Item, sum: Sum | null): boolean => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
-const leadIsHidden = (kit: Template, column: Column, item: Item): boolean => Boolean(item.askWhen) && waitsFor(kit, item.id).some(id => { const lead = kit.items!.find(i => i.id === id); if (!lead) return false; const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); });
+function leadIsHidden(kit: Template, column: Column, item: Item): boolean {
+  if (!item.askWhen) return false;
+  const items = new Map((kit.items || []).map(i => [i.id, i])), chain = [item, ...waitsFor(kit, item.id).map(id => items.get(id)).filter(i => i !== undefined)];
+  // Two questions at once would show how their answers overlap. And a stage that skips one of them would show what the people in that stage said.
+  if (chain.some(i => asksAbout(i.askWhen).length > 1) || column.people.some(r => r.stage && chain.some(i => i.hiddenAt?.includes(r.stage!)))) return true;
+  return chain.filter(i => i.askWhen).some(i => {
+    const lead = items.get(asksAbout(i.askWhen)[0]!);
+    if (!lead) return true;
+    if (canScore(kit, lead)) { const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); }
+    // A question without points has no counts of its own. What shows is how many went on from it.
+    const asked = column.people.filter(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(q => q.id === lead.id) && r.answers[lead.id] !== undefined && r.answers[lead.id] !== null), on = asked.filter(r => opens(i.askWhen!, r.answers)).length;
+    return asked.length < groupMinimum(kit) || (asked.length < 2 * groupMinimum(kit) && (on === 0 || on === asked.length));
+  });
+}
 
 // A hidden answer must not come back through an average. The average is shown only if every hidden answer could still be at least two different things.
 function averageIsSafe(kit: Template, hidden: { item: Item; percent: number }[]): boolean {
@@ -85,10 +100,10 @@ function shownScores(kit: Template, column: Column) {
   const follows = (part: (i: Item) => boolean) => !column.official && (kit.items || []).some(i => part(i) && i.askWhen && leadIsHidden(kit, column, i)); // even that nobody saw it would tell something
   const sections = all.sections.map(s => {
     const hidden = hiddenIn(i => i.section === s.id), counted = hidden.filter(x => x.sum!.percent !== null).map(x => ({ item: x.item, percent: x.sum!.percent! }));
-    return !follows(i => i.section === s.id) && (!hidden.length || (!hidden.some(h => h.item.askWhen) && counted.length === hidden.length && averageIsSafe(kit, counted))) ? s : { ...s, score: null };
+    return !follows(i => i.section === s.id) && (!hidden.length || (!hidden.some(h => h.item.askWhen) && counted.length === hidden.length && averageIsSafe(kit, counted))) ? s : { id: s.id, name: s.name, weight: s.weight, score: null };
   });
   return {
-    sections, overall: sections.every(s => s.score !== null) ? all.overall : null,
+    sections, overall: sections.every(s => s.score !== null || ("notAsked" in s && s.notAsked)) ? all.overall : null,
     // These cut across the sections, so together they could be combined. They are shown only when nothing inside them is hidden.
     teams: all.teams.map(t => (follows(i => i.team === t.id) || hiddenIn(i => i.team === t.id).length ? { ...t, score: null } : t)),
     meters: all.meters.map(m => (follows(i => (kit.measures || []).find(x => x.id === m.id)!.items!.includes(i.id)) || hiddenIn(i => (kit.measures || []).find(x => x.id === m.id)!.items!.includes(i.id)).length ? { ...m, score: null } : m)),

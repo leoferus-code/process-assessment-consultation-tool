@@ -1,5 +1,5 @@
 // The shared tests inside Cloudflare's own local runtime, with D1. The same list runs on Node.js in node.test.ts.
-// The files cloudflare-1 to cloudflare-3 each run a part of it.
+// The files cloudflare-1 to cloudflare-4 each run a part of it.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -8,8 +8,9 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { cases as records } from "./contract.ts";
 import { cases as door } from "./door.ts";
 import { cases as later } from "./later.ts";
+import { cases as links } from "./links.ts";
 
-const cases = { ...records, ...door, ...later };
+const cases = { ...records, ...door, ...later, ...links };
 
 // Each test has its own database, so several can run at once.
 // They are split over several files, because each runtime works on one thing at a time.

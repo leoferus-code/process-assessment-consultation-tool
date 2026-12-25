@@ -1,3 +1,3 @@
 import { runPart } from "./cloudflare.ts";
 
-runPart(0, 3);
+runPart(0, 4);

@@ -1,6 +1,8 @@
 // The door. The same on every host: a request comes in, an answer goes out. It works with web standards only.
 import { NeedsTwoSteps, NotForYou, NotSignedIn, openPact } from "./actions.ts";
 import type { LibraryEntry } from "./actions.ts";
+import { builtIn, pageFor } from "./pages.ts";
+import type { Pages } from "./pages.ts";
 import { NotConnected } from "./ports.ts";
 import type { Connectors } from "./ports.ts";
 import { Changed, Refused } from "./records.ts";
@@ -15,12 +17,13 @@ export const webTools = {
   fingerprint: async (key: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, "0")).join(""),
 };
 
-export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; tools?: typeof webTools }
-export function openDoor({ connectors, address, setupKey, tools = webTools, ...more }: DoorSettings) {
+export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages; tools?: typeof webTools }
+export function openDoor({ connectors, address, setupKey, tools = webTools, pages = builtIn, ...more }: DoorSettings) {
   const pact = openPact({ ...tools, ...more, connectors, setupKey });
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     try {
+      if (request.method === "GET" || request.method === "HEAD") { const page = pageFor(pages, url.pathname, address.startsWith("https://")); if (page) return page; }
       if (!url.pathname.startsWith("/api/")) return answer({ error: "PACT doesn't have this page." }, 404);
       // Only PACT's own pages may ask. Another site can't make a signed-in person's browser do anything.
       if (request.method !== "POST" || request.headers.get("origin") !== address || !request.headers.get("content-type")?.startsWith("application/json")) return answer({ error: "PACT only takes requests from its own pages." }, 403);

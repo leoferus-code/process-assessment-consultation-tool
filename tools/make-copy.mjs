@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { buildApp } from "../app/build.mjs";
 import { checkSample, readTemplate } from "../engine/src/index.ts";
 import { ENGINE_VERSION } from "../server/src/records.ts";
 
@@ -26,17 +27,18 @@ const library = kits.map(k => {
   return { name: r.template.identity?.name ?? r.template.id, template: r.template, ...(demo?.collections || demo?.responses ? { demo } : {}) };
 });
 
+const pages = JSON.stringify(await buildApp());
 const { outputFiles } = await build({
   absWorkingDir: here(".."), // so no folder name from this computer ends up in the copy
   entryPoints: [here(host === "node" ? "../server/src/host-node.ts" : "../server/src/host-cloudflare.ts")], bundle: true, format: "esm", write: false, logLevel: "error", legalComments: "eof", external: ["node:*", "cloudflare:*"],
-  ...(host === "node" ? { platform: "node", target: "node22", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' } } : { conditions: ["workerd", "worker", "import"], define: { PACT_LIBRARY: JSON.stringify(library) } }),
+  ...(host === "node" ? { platform: "node", target: "node22", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, define: { PACT_PAGES: pages } } : { conditions: ["workerd", "worker", "import"], define: { PACT_LIBRARY: JSON.stringify(library), PACT_PAGES: pages } }),
 });
 const program = outputFiles[0].text, record = { engine: ENGINE_VERSION, host, made: new Date().toISOString().slice(0, 10), program: createHash("sha256").update(program).digest("hex"), templates: library.map(l => ({ id: l.template.id, version: l.template.version })) };
 mkdirSync(out, { recursive: true });
 const put = (name, text) => writeFileSync(join(out, name), text);
 put("pact.mjs", program); put("copy.json", JSON.stringify(record, null, 2) + "\n"); put("LICENSE", readFileSync(here("../LICENSE"), "utf8")); put("NOTICE", readFileSync(here("../NOTICE"), "utf8"));
 
-const common = `# This copy of PACT\n\nIt was made on ${record.made} with PACT ${ENGINE_VERSION}. \`copy.json\` keeps that record.\nIt has its own database, its own sign-in and its own owner. No other copy can see into it.\n\n**The screens aren't built yet.** This is the server only, for testing with made-up data. Don't put real answers in it.\n`;
+const common = `# This copy of PACT\n\nIt was made on ${record.made} with PACT ${ENGINE_VERSION}. \`copy.json\` keeps that record.\nIt has its own database, its own sign-in and its own owner. No other copy can see into it.\n\n**This is a test version.** Use made-up data only. An outside security review comes before any real answers.\n`;
 if (host === "node") {
   put("templates.json", JSON.stringify(library, null, 2) + "\n");
   put("start.mjs", `// Starts this copy. Settings come from the environment, so no password or key is ever kept in this folder.

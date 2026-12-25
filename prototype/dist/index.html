@@ -428,27 +428,43 @@ function waitsFor(kit          , id        )           {
   return [...out];
 }
 
-const MOST = 20000;
-// Can anybody ever see this question? It tries every answer that could matter. Null: too many to try.
+const MOST = 5000, MOST_SETS = 10;
+const testsOn = (ask                 , q        )         => (ask ? [...(ask.question === q && ask.answer ? [ask.answer] : []), ...[...(ask.all || []), ...(ask.any || [])].flatMap(a => testsOn(a, q))] : []);
+// Can anybody ever see this question? It tries one answer of every kind that could matter. Null: too many ways to try them all.
 window.PACT.canBeReached = canBeReached;
 function canBeReached(kit          , id        )                 {
-  const items = new Map((kit.items || []).map(i => [i.id, i])), lead = waitsFor(kit, id).map(q => items.get(q)).filter(i => i !== undefined);
-  const limits = (ask                 , q        )           => (ask ? [...(ask.question === q ? Object.values(ask.answer || {}).flat().map(Number).filter(n => !isNaN(n)) : []), ...[...(ask.all || []), ...(ask.any || [])].flatMap(a => limits(a, q))] : []);
+  const items = new Map((kit.items || []).map(i => [i.id, i])), lead = waitsFor(kit, id).map(q => items.get(q)).filter(i => i !== undefined), chain = [...lead, ...(items.has(id) ? [items.get(id) ] : [])], small = { ...kit, items: chain };
+  let unsure = false;
   const choices = lead.map((q)            => {
-    if (q.type === "number") { const near = [...items.values()].flatMap(i => limits(i.askWhen, q.id)).flatMap(n => [n - 1, n - 0.5, n, n + 0.5, n + 1]); return [...new Set([...near, q.min ?? 0, q.max ?? 0])].filter(n => (q.min === undefined || n >= q.min) && (q.max === undefined || n <= q.max)); }
-    const values = scaleOf(kit, q)?.options.map(o => o.value) || [];
-    return q.type === "many" ? [...values.map(v => [v]), ...values.flatMap((v, i) => values.slice(i + 1).map(w => [v, w])), values] : values;
-  }).map(list => [...list, null]);
-  const settings            = [undefined, ...(kit.stages || []).map(s => s.id)].flatMap(stage => [undefined, ...(kit.collection?.scopes || []).map(s => s.id)].flatMap(scope => [undefined, ...(kit.organization?.perspectives || []).map(p => p.id)].map(perspective => ({ ...(stage ? { stage } : {}), ...(scope ? { scope } : {}), ...(perspective ? { perspective } : {}) }))));
-  const places = settings.filter(s => questionsFor(kit, s).some(i => i.id === id)), ways = choices.reduce((n, c) => n * c.length, 1);
+    const tests = chain.flatMap(i => testsOn(i.askWhen, q.id));
+    let list           ;
+    if (q.type === "number") {
+      const near = [...new Set(tests.flatMap(t => Object.values(t).flat().map(Number).filter(n => !isNaN(n))))].sort((a, b) => a - b), low = q.min ?? (near[0] ?? 0) - 1, high = q.max ?? (near.at(-1) ?? 0) + 1, points = [...new Set([low, ...near.filter(n => n > low && n < high), high])];
+      list = points.flatMap((n, i) => (i ? [(points[i - 1]  + n) / 2, n] : [n]));
+    } else {
+      const values = scaleOf(kit, q)?.options.map(o => o.value) || [];
+      if (q.type !== "many") list = values;
+      else {
+        const named = values.filter(v => tests.some(t => [t.eq, t.not, ...(t.in || [])].some(x => String(x) === String(v)))), other = values.find(v => !named.includes(v));
+        if (named.length > MOST_SETS || tests.some(t => ["gte", "lte", "gt", "lt"].some(k => k in t))) { unsure = true; list = [...values.map(v => [v]), values]; }
+        else list = Array.from({ length: 2 ** named.length }, (_, n) => named.filter((_, i) => n & (1 << i))).flatMap(set => (other === undefined ? [set] : [set, [...set, other]])).filter(set => set.length);
+      }
+    }
+    // Two answers that every condition treats alike need only one try.
+    return [...new Map([...list, null].map(v => [tests.map(t => said(t, v)).join(), v]         )).values()];
+  });
+  // Places that show the same questions of this chain need only one try too.
+  const sees = (settings           ) => [...new Map(settings.map(s => [questionsFor(small, s).map(i => i.id).join("\n"), s]         )).values()], sides = kit.organization?.perspectives || [];
+  const places = sees([{}, ...(kit.stages || []).map(s => ({ stage: s.id }))]).flatMap(a => sees([{}, ...(kit.collection?.scopes || []).map(s => ({ scope: s.id }))]).flatMap(b => sees(sides.length ? sides.map(p => ({ perspective: p.id })) : [{}]).map(c => ({ ...a, ...b, ...c })))).filter(s => questionsFor(small, s).some(i => i.id === id));
   if (!places.length) return false;
+  const ways = choices.reduce((n, c) => n * c.length, 1);
   if (ways * places.length > MOST) return null;
   for (let n = 0; n < ways; n++) {
     let left = n; const given                          = {};
     choices.forEach((c, i) => { given[lead[i] .id] = c[left % c.length]; left = Math.floor(left / c.length); });
-    if (places.some(s => questionsNow(kit, s, given).some(i => i.id === id))) return true;
+    if (places.some(s => questionsNow(small, s, given).some(i => i.id === id))) return true;
   }
-  return false;
+  return unsure ? null : false;
 }
 
 })();
@@ -709,7 +725,7 @@ const latestOf = window.PACT.latestOf =                     (responses     )    
 })();
 (() => {
 // Teams side by side, with nobody standing alone. Every number in a team report comes from these columns.
-const { questionsNow, waitsFor } = window.PACT;
+const { asksAbout, opens, questionsNow, waitsFor } = window.PACT;
 const { groupMinimum } = window.PACT;
 const { questionsFor } = window.PACT;
 const { canScore, latestOf, officialOf, percent, scaleFor, scoreOne, topPoints } = window.PACT;
@@ -764,10 +780,12 @@ window.PACT.columnScores = columnScores;
 function columnScores(kit          , columns          ) {
   const all = kit.items || [];
   const average = (items        )                => { const l = items.map(i => sumOf(kit, columns, i)?.percent).filter(x => typeof x === "number"); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
-  const sections = (kit.sections || []).map(s => ({ id: s.id, name: s.name, weight: s.weight, score: average(all.filter(i => i.section === s.id)) }));
-  const weights = sections.reduce((n, s) => n + s.weight, 0);
+  // A section with only follow-up questions that nobody was shown is left out, as it is for one person.
+  const unseen = (list        ) => list.length > 0 && list.every(i => i.askWhen && !columns.some(c => c.people.some(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(q => q.id === i.id))));
+  const sections = (kit.sections || []).map(s => { const items = all.filter(i => i.section === s.id); return { id: s.id, name: s.name, weight: s.weight, score: average(items), ...(unseen(items) ? { notAsked: true } : {}) }; });
+  const counted = sections.filter(s => !s.notAsked), weights = counted.reduce((n, s) => n + s.weight, 0);
   return {
-    sections, overall: weights && sections.every(s => s.score !== null) ? sections.reduce((n, s) => n + s.score  * s.weight, 0) / weights : null,
+    sections, overall: weights && counted.every(s => s.score !== null) ? counted.reduce((n, s) => n + s.score  * s.weight, 0) / weights : null,
     teams: (kit.organization?.teams || []).map(t => ({ id: t.id, name: t.label, score: average(all.filter(i => i.team === t.id)) })),
     meters: (kit.measures || []).filter(m => m.items).map(m => ({ id: m.id, name: m.label, score: average(all.filter(i => m.items .includes(i.id))) })),
   };
@@ -781,7 +799,20 @@ const sameAnswer = (kit          , column        , sum     )          => !column
 
 // How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
 const isHidden = (kit          , column        , item      , sum            )          => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
-const leadIsHidden = (kit          , column        , item      )          => Boolean(item.askWhen) && waitsFor(kit, item.id).some(id => { const lead = kit.items .find(i => i.id === id); if (!lead) return false; const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); });
+function leadIsHidden(kit          , column        , item      )          {
+  if (!item.askWhen) return false;
+  const items = new Map((kit.items || []).map(i => [i.id, i])), chain = [item, ...waitsFor(kit, item.id).map(id => items.get(id)).filter(i => i !== undefined)];
+  // Two questions at once would show how their answers overlap. And a stage that skips one of them would show what the people in that stage said.
+  if (chain.some(i => asksAbout(i.askWhen).length > 1) || column.people.some(r => r.stage && chain.some(i => i.hiddenAt?.includes(r.stage )))) return true;
+  return chain.filter(i => i.askWhen).some(i => {
+    const lead = items.get(asksAbout(i.askWhen)[0] );
+    if (!lead) return true;
+    if (canScore(kit, lead)) { const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); }
+    // A question without points has no counts of its own. What shows is how many went on from it.
+    const asked = column.people.filter(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(q => q.id === lead.id) && r.answers[lead.id] !== undefined && r.answers[lead.id] !== null), on = asked.filter(r => opens(i.askWhen , r.answers)).length;
+    return asked.length < groupMinimum(kit) || (asked.length < 2 * groupMinimum(kit) && (on === 0 || on === asked.length));
+  });
+}
 
 // A hidden answer must not come back through an average. The average is shown only if every hidden answer could still be at least two different things.
 function averageIsSafe(kit          , hidden                                   )          {
@@ -799,10 +830,10 @@ function shownScores(kit          , column        ) {
   const follows = (part                      ) => !column.official && (kit.items || []).some(i => part(i) && i.askWhen && leadIsHidden(kit, column, i)); // even that nobody saw it would tell something
   const sections = all.sections.map(s => {
     const hidden = hiddenIn(i => i.section === s.id), counted = hidden.filter(x => x.sum .percent !== null).map(x => ({ item: x.item, percent: x.sum .percent  }));
-    return !follows(i => i.section === s.id) && (!hidden.length || (!hidden.some(h => h.item.askWhen) && counted.length === hidden.length && averageIsSafe(kit, counted))) ? s : { ...s, score: null };
+    return !follows(i => i.section === s.id) && (!hidden.length || (!hidden.some(h => h.item.askWhen) && counted.length === hidden.length && averageIsSafe(kit, counted))) ? s : { id: s.id, name: s.name, weight: s.weight, score: null };
   });
   return {
-    sections, overall: sections.every(s => s.score !== null) ? all.overall : null,
+    sections, overall: sections.every(s => s.score !== null || ("notAsked" in s && s.notAsked)) ? all.overall : null,
     // These cut across the sections, so together they could be combined. They are shown only when nothing inside them is hidden.
     teams: all.teams.map(t => (follows(i => i.team === t.id) || hiddenIn(i => i.team === t.id).length ? { ...t, score: null } : t)),
     meters: all.meters.map(m => (follows(i => (kit.measures || []).find(x => x.id === m.id) .items .includes(i.id)) || hiddenIn(i => (kit.measures || []).find(x => x.id === m.id) .items .includes(i.id)).length ? { ...m, score: null } : m)),
@@ -1257,7 +1288,7 @@ const TEMPLATE = window.PACT.TEMPLATE        = group({
   forms: list(group({ "id!": words, perspective: text, title: text, summaryFields: list(text) })),
   collection: group({
     rounds: group({ modes: list(oneOf("one-time", "recurring")) }), sequence: list(text), lockOnSubmit: yes, blindUntilRelease: yes, scopeSetBy: text, scopeShownTo: list(text), hideOutOfScopeItems: yes, keepRecordOfExcluded: yes, scopeMapStatus: text,
-    invitation: group({ generateLink: yes, generateEmailDraft: yes, send: oneOf("manual") }), release: group({ "by!": text, when: oneOf("manual"), note: text }), drafts: group({ resume: text, roles: list(text) }),
+    invitation: group({ generateLink: yes, generateEmailDraft: yes, send: oneOf("manual"), requireSignIn: yes }), release: group({ "by!": text, when: oneOf("manual"), note: text }), drafts: group({ resume: text, roles: list(text) }),
     severalObservers: group({ allowed: yes, combine: oneOf("keep-separate", "newest", "mean-with-spread") }), supportRequests: group({ enabled: yes, from: list(text), types: list(text), tracked: yes, statuses: list(text) }),
     scopes: list(labeled), cadence: group({ setBy: text, recommended: text, completionTargets: yes }), unitFields: list(labeled),
   }),
@@ -1367,6 +1398,9 @@ const { PRIVACY_FLOOR } = window.PACT;
 
 window.PACT.checkTemplate = checkTemplate;
 function checkTemplate(input         )            {
+  try { return checkAll(input); } catch (e) { if (e instanceof RangeError) return [{ at: "the file", message: "This template has settings inside settings, too deep to read." }]; throw e; }
+}
+function checkAll(input         )            {
   const { unknown, broken } = checkShape(input, TEMPLATE);
   // Deeper checks need a readable file. They run once the basics are right, so nobody chases a problem that isn't there.
   return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input            )];
@@ -1447,6 +1481,7 @@ function checkMeaning(t          )            {
   }
   // Questions that depend on an earlier answer
   const place = (id        ) => { const n = items.findIndex(i => i.id === id); return [items[n]?.order ?? n, n]         ; }, before = (a        , b        ) => { const x = place(a), y = place(b); return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]); };
+  let complex = 0;
   for (const i of items) if (i.askWhen) {
     const at = `items > ${i.id} > askWhen`, who = `Question ${i.id}`, start = out.length;
     const look = (a     )       => {
@@ -1461,7 +1496,7 @@ function checkMeaning(t          )            {
     look(i.askWhen);
     if (out.length > start) continue;
     if (waitsFor(t, i.id).includes(i.id)) say(at, `${who} waits for itself, through ${asksAbout(i.askWhen).join(" and ")}. So nobody could ever see it.`);
-    else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (canBeReached(t, i.id) === false) say(at, `Nobody could ever see question ${i.id}. No set of answers opens it.`); }
+    else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (complex < 20 && canBeReached(t, i.id) !== true) { complex++; say(at, canBeReached(t, i.id) === false ? `Nobody could ever see question ${i.id}. No set of answers opens it.` : `Question ${i.id} waits for so many things at once that PACT can't check it. Make the condition simpler.`); } }
   }
   const pairs = new Set        ();
   for (const m of t.scaleMaps || []) {
@@ -1683,9 +1718,11 @@ function checkNewVersion(before          , after          , wordingConfirmed = f
 }
 
 // Two rounds with different versions are compared only on the questions both ask in the same way. The rest are listed apart.
+// How a question is answered. Two questions with the same text here can be compared for one person.
+const answeredHow = window.PACT.answeredHow = (kit          , i      )         => JSON.stringify([i.type ?? null, i.unit ?? null, i.min ?? null, i.max ?? null, scaleOf(kit, i)?.options.map(o => [o.value, o.points ?? null, o.missing ?? null]) ?? null]);
 window.PACT.sharedQuestions = sharedQuestions;
 function sharedQuestions(before          , after          )                                        {
-  const how = (kit          , i      ) => JSON.stringify([i.type ?? null, i.unit ?? null, i.min ?? null, i.max ?? null, i.askWhen ?? null, scaleOf(kit, i)?.options.map(o => [o.value, o.points ?? null, o.missing ?? null]) ?? null]);
+  const how = (kit          , i      ) => `${answeredHow(kit, i)} ${JSON.stringify(i.askWhen ?? null)}`; // asked of other people is another group
   const a = new Map((before.items || []).map(i => [i.id, how(before, i)])), b = new Map((after.items || []).map(i => [i.id, how(after, i)]));
   const shared = [...a.keys()].filter(id => a.get(id) === b.get(id));
   return { shared, apart: [...new Set([...a.keys(), ...b.keys()])].filter(id => !shared.includes(id)) };
@@ -2023,7 +2060,7 @@ function betweenObservers(kit          , seen        , include           )      
   const questions = items.flatMap(i => {
     const l = ones.filter(o => o.item === i.id);
     if (!l.length) return [];
-    const people = subjects(l), wide = new Set(l.filter(o => share(o) + FINE >= WIDE).map(o => o.subject)).size;
+    const people = subjects(l), wide = [...new Set(l.map(o => o.subject))].filter(p => mean(l.filter(o => o.subject === p).map(share)) + FINE >= WIDE).length; // each person by their average, so one odd round marks nobody
     return [{ id: i.id, times: l.length, people, apart: mean(l.map(o => o.apart)), widest: Math.max(...l.map(o => o.apart)), often: people < minimum ? null : wide * 2 >= people }];
   }).sort((a, b) => b.apart - a.apart || b.widest - a.widest);
   const names = [...new Set(events.flatMap(e => e.ratings.map(r => r.who)))];
@@ -2049,7 +2086,7 @@ const { questionsNow } = window.PACT;
                                              
 const { pointsOf, scaleOf } = window.PACT;
                                                             
-const { sharedQuestions } = window.PACT;
+const { answeredHow } = window.PACT;
 
 // When a scale changed, a person writes down what each old choice means on the new scale. Without that, PACT doesn't compare.
                                                                                                                                                          
@@ -2067,12 +2104,12 @@ function mapFor(before          , after          , id        )                  
 // "before" and "after" are one person's or one place's answers. The numbers are on the newest scale.
 window.PACT.changeBetween = changeBetween;
 function changeBetween(before                                                        , after                                                        )             {
-  const { shared } = sharedQuestions(before.kit, after.kit), old = new Set((before.kit.items || []).map(i => i.id)), now = new Set((after.kit.items || []).map(i => i.id));
+  const old = new Set((before.kit.items || []).map(i => i.id)), now = new Set((after.kit.items || []).map(i => i.id));
   const askedThen = new Set(questionsNow(before.kit, before.setting || {}, before.answers).map(i => i.id)), askedNow = new Set(questionsNow(after.kit, after.setting || {}, after.answers).map(i => i.id));
   return [...new Set([...now, ...old])].map((id)           => {
     const none = (why        )           => ({ id, before: null, after: null, change: null, how: "not-compared", why });
     if (!old.has(id) || !now.has(id)) return none(WHY_NOT["one-round"]);
-    const item = after.kit.items .find(i => i.id === id) , same = shared.includes(id), map = same ? null : mapFor(before.kit, after.kit, id);
+    const item = after.kit.items .find(i => i.id === id) , same = answeredHow(before.kit, before.kit.items .find(i => i.id === id) ) === answeredHow(after.kit, item), map = same ? null : mapFor(before.kit, after.kit, id);
     if (!scaleOf(after.kit, item)?.options.some(o => o.points !== undefined)) return none(WHY_NOT["no-points"]);
     if (!same && !map) return none(WHY_NOT["no-map"]);
     const was = askedThen.has(id) ? before.answers[id] ?? null : null, is = askedNow.has(id) ? after.answers[id] ?? null : null, moved = was === null ? null : map ? map.values[String(was)] ?? null : was;
@@ -2113,11 +2150,12 @@ function dice(seed        ) {
 const HOW                         = { good: 0.95, borderline: 0.6, poor: 0.12 };
 
 // One answer. "height" is how good it should be, from 0 to 1.
-function answerTo(kit          , item      , d      , height        )              {
+function answerTo(kit          , item      , d      , height        )                     {
   if (item.type === "text") return d.pick(["This is a made-up comment.", "Made up: it went well most of the time.", "Made up: waiting took too long.", "Made up: I would change one thing."]);
   if (item.type === "number") { const low = item.min ?? 0, high = item.max ?? low + 10; return Math.min(high, Math.max(low, Math.round(low + (high - low) * d.next()))); }
   if (item.type === "date") return `2026-0${1 + Math.floor(d.next() * 9)}-1${Math.floor(d.next() * 10)}`;
   const options = scaleOf(kit, item)?.options.filter(o => !o.missing) || [];
+  if (!options.length) return null; // the choices aren't written yet
   if (item.type === "many") { const some = options.filter(() => d.next() < 0.5).map(o => o.value); return some.length ? some : [d.pick(options).value]; }
   const sorted = options.some(o => o.points !== undefined) ? options.filter(o => o.points !== undefined).sort((a, b) => a.points  - b.points ) : null;
   if (!sorted) return d.pick(options).value;

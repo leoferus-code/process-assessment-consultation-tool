@@ -21,11 +21,12 @@ type Dice = ReturnType<typeof dice>;
 const HOW: Record<string, number> = { good: 0.95, borderline: 0.6, poor: 0.12 };
 
 // One answer. "height" is how good it should be, from 0 to 1.
-function answerTo(kit: Template, item: Item, d: Dice, height: number): AnswerValue {
+function answerTo(kit: Template, item: Item, d: Dice, height: number): AnswerValue | null {
   if (item.type === "text") return d.pick(["This is a made-up comment.", "Made up: it went well most of the time.", "Made up: waiting took too long.", "Made up: I would change one thing."]);
   if (item.type === "number") { const low = item.min ?? 0, high = item.max ?? low + 10; return Math.min(high, Math.max(low, Math.round(low + (high - low) * d.next()))); }
   if (item.type === "date") return `2026-0${1 + Math.floor(d.next() * 9)}-1${Math.floor(d.next() * 10)}`;
   const options = scaleOf(kit, item)?.options.filter(o => !o.missing) || [];
+  if (!options.length) return null; // the choices aren't written yet
   if (item.type === "many") { const some = options.filter(() => d.next() < 0.5).map(o => o.value); return some.length ? some : [d.pick(options).value]; }
   const sorted = options.some(o => o.points !== undefined) ? options.filter(o => o.points !== undefined).sort((a, b) => a.points! - b.points!) : null;
   if (!sorted) return d.pick(options).value;

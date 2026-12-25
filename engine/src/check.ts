@@ -13,6 +13,9 @@ import type { Answer, Rule, Template, Test, When } from "./types.ts";
 type Entry = { id: string };
 
 export function checkTemplate(input: unknown): Problem[] {
+  try { return checkAll(input); } catch (e) { if (e instanceof RangeError) return [{ at: "the file", message: "This template has settings inside settings, too deep to read." }]; throw e; }
+}
+function checkAll(input: unknown): Problem[] {
   const { unknown, broken } = checkShape(input, TEMPLATE);
   // Deeper checks need a readable file. They run once the basics are right, so nobody chases a problem that isn't there.
   return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input as Template)];
@@ -92,6 +95,7 @@ function checkMeaning(t: Template): Problem[] {
   }
   // Questions that depend on an earlier answer
   const place = (id: string) => { const n = items.findIndex(i => i.id === id); return [items[n]?.order ?? n, n] as const; }, before = (a: string, b: string) => { const x = place(a), y = place(b); return x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]); };
+  let complex = 0;
   for (const i of items) if (i.askWhen) {
     const at = `items > ${i.id} > askWhen`, who = `Question ${i.id}`, start = out.length;
     const look = (a: Ask): void => {
@@ -106,7 +110,7 @@ function checkMeaning(t: Template): Problem[] {
     look(i.askWhen);
     if (out.length > start) continue;
     if (waitsFor(t, i.id).includes(i.id)) say(at, `${who} waits for itself, through ${asksAbout(i.askWhen).join(" and ")}. So nobody could ever see it.`);
-    else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (canBeReached(t, i.id) === false) say(at, `Nobody could ever see question ${i.id}. No set of answers opens it.`); }
+    else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (complex < 20 && canBeReached(t, i.id) !== true) { complex++; say(at, canBeReached(t, i.id) === false ? `Nobody could ever see question ${i.id}. No set of answers opens it.` : `Question ${i.id} waits for so many things at once that PACT can't check it. Make the condition simpler.`); } }
   }
   const pairs = new Set<string>();
   for (const m of t.scaleMaps || []) {

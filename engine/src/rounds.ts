@@ -4,7 +4,7 @@ import type { Setting } from "./asking.ts";
 import type { Breakdown } from "./totals.ts";
 import { pointsOf, scaleOf } from "./template.ts";
 import type { Answer, Answers, Template } from "./types.ts";
-import { sharedQuestions } from "./versions.ts";
+import { answeredHow } from "./versions.ts";
 
 // When a scale changed, a person writes down what each old choice means on the new scale. Without that, PACT doesn't compare.
 export interface ScaleMap { id: string; fromVersion: string; fromScale: string; toScale: string; values: Record<string, Answer | null>; explain: string }
@@ -21,12 +21,12 @@ function mapFor(before: Template, after: Template, id: string): ScaleMap | null 
 }
 // "before" and "after" are one person's or one place's answers. The numbers are on the newest scale.
 export function changeBetween(before: { kit: Template; answers: Answers; setting?: Setting }, after: { kit: Template; answers: Answers; setting?: Setting }): Compared[] {
-  const { shared } = sharedQuestions(before.kit, after.kit), old = new Set((before.kit.items || []).map(i => i.id)), now = new Set((after.kit.items || []).map(i => i.id));
+  const old = new Set((before.kit.items || []).map(i => i.id)), now = new Set((after.kit.items || []).map(i => i.id));
   const askedThen = new Set(questionsNow(before.kit, before.setting || {}, before.answers).map(i => i.id)), askedNow = new Set(questionsNow(after.kit, after.setting || {}, after.answers).map(i => i.id));
   return [...new Set([...now, ...old])].map((id): Compared => {
     const none = (why: string): Compared => ({ id, before: null, after: null, change: null, how: "not-compared", why });
     if (!old.has(id) || !now.has(id)) return none(WHY_NOT["one-round"]);
-    const item = after.kit.items!.find(i => i.id === id)!, same = shared.includes(id), map = same ? null : mapFor(before.kit, after.kit, id);
+    const item = after.kit.items!.find(i => i.id === id)!, same = answeredHow(before.kit, before.kit.items!.find(i => i.id === id)!) === answeredHow(after.kit, item), map = same ? null : mapFor(before.kit, after.kit, id);
     if (!scaleOf(after.kit, item)?.options.some(o => o.points !== undefined)) return none(WHY_NOT["no-points"]);
     if (!same && !map) return none(WHY_NOT["no-map"]);
     const was = askedThen.has(id) ? before.answers[id] ?? null : null, is = askedNow.has(id) ? after.answers[id] ?? null : null, moved = was === null ? null : map ? map.values[String(was)] ?? null : was;

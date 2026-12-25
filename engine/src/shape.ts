@@ -59,7 +59,7 @@ export const TEMPLATE: Shape = group({
   forms: list(group({ "id!": words, perspective: text, title: text, summaryFields: list(text) })),
   collection: group({
     rounds: group({ modes: list(oneOf("one-time", "recurring")) }), sequence: list(text), lockOnSubmit: yes, blindUntilRelease: yes, scopeSetBy: text, scopeShownTo: list(text), hideOutOfScopeItems: yes, keepRecordOfExcluded: yes, scopeMapStatus: text,
-    invitation: group({ generateLink: yes, generateEmailDraft: yes, send: oneOf("manual") }), release: group({ "by!": text, when: oneOf("manual"), note: text }), drafts: group({ resume: text, roles: list(text) }),
+    invitation: group({ generateLink: yes, generateEmailDraft: yes, send: oneOf("manual"), requireSignIn: yes }), release: group({ "by!": text, when: oneOf("manual"), note: text }), drafts: group({ resume: text, roles: list(text) }),
     severalObservers: group({ allowed: yes, combine: oneOf("keep-separate", "newest", "mean-with-spread") }), supportRequests: group({ enabled: yes, from: list(text), types: list(text), tracked: yes, statuses: list(text) }),
     scopes: list(labeled), cadence: group({ setBy: text, recommended: text, completionTargets: yes }), unitFields: list(labeled),
   }),

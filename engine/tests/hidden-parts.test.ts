@@ -99,3 +99,39 @@ test("Made-up answers fit the project, are marked, and are the same every time",
   const one = simulate(pairs(), "one-side").collections![0]!; same(compare(pairs(), one).status, "waiting");
   const never = choir([{ id: "a", section: "s" }], { sections: [{ id: "s", name: "S", weight: 100 }], rules: [{ id: "l", kind: "band", appliesTo: ["overall"], explain: "x", bands: [{ band: "up", from: 101 }, { band: "down", below: 101 }] }] }); same(reachLevels(never).map(l => l.reached), [false, true]);
 });
+
+// What a separate reviewer found in step 1.
+const teamKit = (items: Item[], more: object = {}) => choir(items.map(i => ({ section: "s", ...i })), { sections: [{ id: "s", name: "S", weight: 100 }], stages: [{ id: "early", label: "E" }, { id: "late", label: "L" }], organization: { teams: [{ id: "t", label: "T" }], roles: [{ id: "singer", label: "Singer", team: "t" }] }, reports: [{ id: "r", type: "team-report", team: "t", roles: ["singer"], column: "Singers" }], rules: [{ id: "l", kind: "band", appliesTo: ["overall"], explain: "x", bands: [{ band: "up", from: 50 }, { band: "down", below: 50 }] }], ...more });
+const factsOf = (kit: Template, list: (Answers & { stage?: string })[]) => teamFacts(kit, list.map(({ stage, ...answers }, n): Response => ({ role: "singer", date: `2026-01-${10 + n}`, ...(stage ? { stage } : {}), answers })));
+test("A follow-up to two questions never shows how their answers overlap", () => {
+  const kit = teamKit([{ id: "boss", scale: "yn", type: "choice" }, { id: "b", scale: "yn", type: "choice" }, { id: "d", askWhen: { any: [{ question: "boss", answer: { eq: "yes" } }, { question: "b", answer: { eq: "no" } }] } }]); same(checkTemplate(kit), []);
+  const world = (bossSays: string) => factsOf(kit, [["yes", bossSays], ["no", bossSays === "no" ? "yes" : "no"], ["no", "no"], ["no", "no"], ["no", "yes"], ["no", "yes"]].map(([boss, b]) => ({ boss: boss!, b: b!, ...(boss === "yes" || b === "no" ? { d: "3" } : {}) })));
+  same(world("yes"), world("no"));
+});
+test("A stage that skips the follow-up doesn't show what the people in it said", () => {
+  const kit = teamKit([{ id: "a", scale: "yn", type: "choice" }, { id: "b", hiddenAt: ["late"], askWhen: { question: "a", answer: { eq: "yes" } } }]), world = (late: string) => factsOf(kit, [{ stage: "late", a: late }, ...["yes", "yes", "no", late === "yes" ? "no" : "yes"].map(a => ({ stage: "early", a, ...(a === "yes" ? { b: "3" } : {}) }))]);
+  same(world("yes").items, world("no").items); same(world("yes").columns, world("no").columns);
+});
+test("An opener without points doesn't wipe out a large team's score", () => {
+  const plain = { id: "plain", options: [{ value: "y", label: "Y" }, { value: "n", label: "N" }] }, kit = teamKit([{ id: "o", scale: "plain", type: "choice", section: "s" }, { id: "f", askWhen: { question: "o", answer: { eq: "y" } } }, { id: "z" }], { scales: [four, yesNo, plain] }), f = factsOf(kit, Array.from({ length: 40 }, (_, n) => ({ o: n % 2 ? "y" : "n", z: String(1 + (n % 4)), ...(n % 2 ? { f: String(1 + (n % 3)) } : {}) })));
+  assert(f.items.some(i => i.id === "f")); assert.equal(typeof f.columns[0]!.scores.overall, "number");
+  const small = (o: string) => factsOf(kit, ["1", "2", "3"].map(z => ({ o, z, ...(o === "y" ? { f: z } : {}) }))); same(small("y"), small("n"), "Three people who all went on look like three who didn't");
+});
+test("A section nobody was shown is left out of a team's score, as it is for one person", () => {
+  const kit = teamKit([{ id: "a", scale: "yn", type: "choice" }, { id: "b", section: "s2", askWhen: { question: "a", answer: { eq: "yes" } } }], { sections: [{ id: "s", name: "S", weight: 50 }, { id: "s2", name: "S2", weight: 50 }] });
+  same(scoreOne(kit, { a: "no" }).overall, 0); same(factsOf(kit, ["no", "no", "no", "no"].map(a => ({ a }))).columns[0]!.scores.overall, 0);
+});
+test("The checker stays quick, accepts what can happen, and refuses what it can't be sure of", () => {
+  const big = { id: "big", options: Array.from({ length: 140 }, (_, n) => ({ value: `v${n}`, label: `${n}` })) }, last = { eq: "v139" }, many = choir([{ id: "p", scale: "big", type: "choice" }, { id: "q", scale: "big", type: "choice" }, ...Array.from({ length: 100 }, (_, n): Item => ({ id: `f${n}`, askWhen: { all: [{ question: "p", answer: last }, { question: "q", answer: last }] } }))], { scales: [four, big] });
+  const start = Date.now(); same(checkTemplate(many), []); assert(Date.now() - start < 1500, `${Date.now() - start} ms`);
+  const number = (min: number, max: number, answer: object) => checkTemplate(choir([{ id: "n", type: "number", min, max }, { id: "y", askWhen: { question: "n", answer } }])); same([number(30, 45, { gt: 36.5, lt: 37 }), number(0, 9, { gt: 0, lt: 0.5 })], [[], []]); assert(number(0, 9, { gt: 5, lt: 5 }).length);
+  const five = { id: "five", options: ["a", "b", "c", "d", "e"].map(v => ({ value: v, label: v })) }, one = (t: object) => ({ question: "m", answer: t }); same(checkTemplate(choir([{ id: "m", scale: "five", type: "many" }, { id: "y", askWhen: { all: [one({ eq: "a" }), one({ eq: "b" }), one({ eq: "c" }), one({ not: "d" })] } }], { scales: [four, five] })), []);
+  says(pairs({ items: [{ id: "a", text: "A", type: "rating", perspectives: ["seen"] }, { id: "b", text: "B", type: "rating", perspectives: ["own"], askWhen: { question: "a", answer: { eq: "1" } } }] }), /Nobody could ever see/);
+  const wide = Array.from({ length: 14 }, (_, n): Item => ({ id: `w${n}` })); says(choir([...wide, { id: "y", askWhen: { all: wide.map(w => ({ question: w.id, answer: { eq: "1" } })) } }]), /too|simpler|Nobody/);
+  let deep: object = { question: "a", answer: { eq: "1" } }; for (let n = 0; n < 5000; n++) deep = { all: [deep] }; says(choir([{ id: "a" }, { id: "y", askWhen: deep }]), /too deep/);
+});
+test("One odd round marks nobody, a new condition needs no scale map, and a scale without choices doesn't stop the made-up answers", () => {
+  const kit = pairs(), people = ["a", "b", "c", "d", "e"], rounds = people.flatMap(p => Array.from({ length: 10 }, (_, r) => seen(kit, p, r + 1, ["x", { pitch: "4" }], ["y", { pitch: r ? "4" : "1" }]))); same(betweenObservers(kit, rounds).questions[0]!.often, false);
+  const before = choir([{ id: "a" }, { id: "b" }]), after = choir([{ id: "a" }, { id: "b", askWhen: { question: "a", answer: { gte: 2 } } }], { version: "2.0.0" }); same(changeBetween({ kit: before, answers: { a: "2", b: "1" } }, { kit: after, answers: { a: "2", b: "4" } }).map(c => [c.how, c.change]), [["same", 0], ["same", 3]]);
+  const empty = choir([{ id: "a" }, { id: "b", scale: "none", type: "choice" }], { scales: [four, { id: "none", options: [] }] }); same(simulate(empty, "good").responses!.length, 3);
+});

@@ -42,24 +42,40 @@ export function waitsFor(kit: Template, id: string): string[] {
   return [...out];
 }
 
-const MOST = 20000;
-// Can anybody ever see this question? It tries every answer that could matter. Null: too many to try.
+const MOST = 5000, MOST_SETS = 10;
+const testsOn = (ask: Ask | undefined, q: string): Test[] => (ask ? [...(ask.question === q && ask.answer ? [ask.answer] : []), ...[...(ask.all || []), ...(ask.any || [])].flatMap(a => testsOn(a, q))] : []);
+// Can anybody ever see this question? It tries one answer of every kind that could matter. Null: too many ways to try them all.
 export function canBeReached(kit: Template, id: string): boolean | null {
-  const items = new Map((kit.items || []).map(i => [i.id, i])), lead = waitsFor(kit, id).map(q => items.get(q)).filter(i => i !== undefined);
-  const limits = (ask: Ask | undefined, q: string): number[] => (ask ? [...(ask.question === q ? Object.values(ask.answer || {}).flat().map(Number).filter(n => !isNaN(n)) : []), ...[...(ask.all || []), ...(ask.any || [])].flatMap(a => limits(a, q))] : []);
+  const items = new Map((kit.items || []).map(i => [i.id, i])), lead = waitsFor(kit, id).map(q => items.get(q)).filter(i => i !== undefined), chain = [...lead, ...(items.has(id) ? [items.get(id)!] : [])], small = { ...kit, items: chain };
+  let unsure = false;
   const choices = lead.map((q): unknown[] => {
-    if (q.type === "number") { const near = [...items.values()].flatMap(i => limits(i.askWhen, q.id)).flatMap(n => [n - 1, n - 0.5, n, n + 0.5, n + 1]); return [...new Set([...near, q.min ?? 0, q.max ?? 0])].filter(n => (q.min === undefined || n >= q.min) && (q.max === undefined || n <= q.max)); }
-    const values = scaleOf(kit, q)?.options.map(o => o.value) || [];
-    return q.type === "many" ? [...values.map(v => [v]), ...values.flatMap((v, i) => values.slice(i + 1).map(w => [v, w])), values] : values;
-  }).map(list => [...list, null]);
-  const settings: Setting[] = [undefined, ...(kit.stages || []).map(s => s.id)].flatMap(stage => [undefined, ...(kit.collection?.scopes || []).map(s => s.id)].flatMap(scope => [undefined, ...(kit.organization?.perspectives || []).map(p => p.id)].map(perspective => ({ ...(stage ? { stage } : {}), ...(scope ? { scope } : {}), ...(perspective ? { perspective } : {}) }))));
-  const places = settings.filter(s => questionsFor(kit, s).some(i => i.id === id)), ways = choices.reduce((n, c) => n * c.length, 1);
+    const tests = chain.flatMap(i => testsOn(i.askWhen, q.id));
+    let list: unknown[];
+    if (q.type === "number") {
+      const near = [...new Set(tests.flatMap(t => Object.values(t).flat().map(Number).filter(n => !isNaN(n))))].sort((a, b) => a - b), low = q.min ?? (near[0] ?? 0) - 1, high = q.max ?? (near.at(-1) ?? 0) + 1, points = [...new Set([low, ...near.filter(n => n > low && n < high), high])];
+      list = points.flatMap((n, i) => (i ? [(points[i - 1]! + n) / 2, n] : [n]));
+    } else {
+      const values = scaleOf(kit, q)?.options.map(o => o.value) || [];
+      if (q.type !== "many") list = values;
+      else {
+        const named = values.filter(v => tests.some(t => [t.eq, t.not, ...(t.in || [])].some(x => String(x) === String(v)))), other = values.find(v => !named.includes(v));
+        if (named.length > MOST_SETS || tests.some(t => ["gte", "lte", "gt", "lt"].some(k => k in t))) { unsure = true; list = [...values.map(v => [v]), values]; }
+        else list = Array.from({ length: 2 ** named.length }, (_, n) => named.filter((_, i) => n & (1 << i))).flatMap(set => (other === undefined ? [set] : [set, [...set, other]])).filter(set => set.length);
+      }
+    }
+    // Two answers that every condition treats alike need only one try.
+    return [...new Map([...list, null].map(v => [tests.map(t => said(t, v)).join(), v] as const)).values()];
+  });
+  // Places that show the same questions of this chain need only one try too.
+  const sees = (settings: Setting[]) => [...new Map(settings.map(s => [questionsFor(small, s).map(i => i.id).join("\n"), s] as const)).values()], sides = kit.organization?.perspectives || [];
+  const places = sees([{}, ...(kit.stages || []).map(s => ({ stage: s.id }))]).flatMap(a => sees([{}, ...(kit.collection?.scopes || []).map(s => ({ scope: s.id }))]).flatMap(b => sees(sides.length ? sides.map(p => ({ perspective: p.id })) : [{}]).map(c => ({ ...a, ...b, ...c })))).filter(s => questionsFor(small, s).some(i => i.id === id));
   if (!places.length) return false;
+  const ways = choices.reduce((n, c) => n * c.length, 1);
   if (ways * places.length > MOST) return null;
   for (let n = 0; n < ways; n++) {
     let left = n; const given: Record<string, unknown> = {};
     choices.forEach((c, i) => { given[lead[i]!.id] = c[left % c.length]; left = Math.floor(left / c.length); });
-    if (places.some(s => questionsNow(kit, s, given).some(i => i.id === id))) return true;
+    if (places.some(s => questionsNow(small, s, given).some(i => i.id === id))) return true;
   }
-  return false;
+  return unsure ? null : false;
 }

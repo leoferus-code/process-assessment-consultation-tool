@@ -74,7 +74,7 @@ export function betweenObservers(kit: Template, seen: Seen[], include?: string[]
   const questions = items.flatMap(i => {
     const l = ones.filter(o => o.item === i.id);
     if (!l.length) return [];
-    const people = subjects(l), wide = new Set(l.filter(o => share(o) + FINE >= WIDE).map(o => o.subject)).size;
+    const people = subjects(l), wide = [...new Set(l.map(o => o.subject))].filter(p => mean(l.filter(o => o.subject === p).map(share)) + FINE >= WIDE).length; // each person by their average, so one odd round marks nobody
     return [{ id: i.id, times: l.length, people, apart: mean(l.map(o => o.apart)), widest: Math.max(...l.map(o => o.apart)), often: people < minimum ? null : wide * 2 >= people }];
   }).sort((a, b) => b.apart - a.apart || b.widest - a.widest);
   const names = [...new Set(events.flatMap(e => e.ratings.map(r => r.who)))];
