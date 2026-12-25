@@ -12,6 +12,7 @@ interface DecisionRow { task: string; check_id: string; decision: string; reason
 // What the plan says about a task. Anything that isn't put together as expected is left out.
 const clean = (t: any): Task | null => { if (!t || typeof t.id !== "string" || typeof t.text !== "string" || typeof t.status !== "string") return null; const { goal, baseline, measure, finished, lookOn, findings, startTimes, doneAt, removed, ...rest } = t; return { ...rest, findings: Array.isArray(findings) ? findings.filter((x: unknown) => typeof x === "string") : [], ...(goal && typeof goal === "object" ? { goal } : {}), ...(baseline && typeof baseline === "object" ? { baseline } : {}), ...(typeof measure?.id === "string" && typeof measure.text === "string" ? { measure } : {}), ...(typeof finished === "string" ? { finished } : {}), ...(typeof lookOn === "string" ? { lookOn } : {}), startTimes: Array.isArray(startTimes) ? startTimes.filter((x: unknown) => typeof x === "string") : [], doneAt: typeof doneAt === "string" ? doneAt : null, removed: removed === true };  };
 
+const SLOW = { seconds: 10 }; // a large project takes longer than the usual 3 seconds
 export default {
   tables: {
     steps: [[
@@ -29,7 +30,7 @@ export default {
     const checksOf = async (project: string, task?: string) => { const out = new Map<string, ReturnType<typeof checkOf>[]>(); for (const r of await db.all<CheckRow>(`SELECT * FROM followup_checks WHERE project = ?${task ? " AND task = ?" : ""} ORDER BY rowid`, [project, ...(task ? [task] : [])])) out.set(r.task, [...(out.get(r.task) ?? []), checkOf(r)]); return out; };
     const decidedOf = async (project: string, task?: string) => { const out = new Map<string, (Decided & { person: string | null })[]>(); for (const r of await db.all<DecisionRow>(`SELECT * FROM followup_decisions WHERE project = ?${task ? " AND task = ?" : ""} ORDER BY rowid`, [project, ...(task ? [task] : [])])) out.set(r.task, [...(out.get(r.task) ?? []), { check: r.check_id, decision: r.decision as Decided["decision"], reason: r.reason, at: r.at, by: r.person ?? "", person: r.person }]); return out; };
     // The plan decides who may follow a task up: those who may change the plan, and the one who was asked to look.
-    const tasks = async (me: Account, project: string, task?: string) => ((await base.ask<unknown[]>("plan.followed", { me, project, ...(task ? { task } : {}) })) ?? []).map(clean).filter(t => t !== null);
+    const tasks = async (me: Account, project: string, task?: string) => ((await base.ask<unknown[]>("plan.followed", { me, project, ...(task ? { task } : {}) }, SLOW)) ?? []).map(clean).filter(t => t !== null);
     const inside = async (who: Account | null, i: { project: string }) => { const me = base.signedIn(who); if (!hasRights(await base.memberOf(me, i.project))) throw new NotForYou(); return me; };
     const taskFor = async (who: Account | null, i: { project: string; task: string }) => { const me = await inside(who, i), t = (await tasks(me, i.project, i.task)).find(x => x.id === i.task); if (!t) throw new NotForYou(); return { me, t }; };
     const named = async (project: string, id: string | null) => (id ? await base.nameFor(project, id) : null);

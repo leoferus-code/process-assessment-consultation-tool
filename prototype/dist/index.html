@@ -1344,6 +1344,22 @@ const TEMPLATE = window.PACT.TEMPLATE        = group({
                                                                                                                                                                                                                            
  
                                               
+
+// ---------- What a part gets to see ----------
+// A part gets its own copy, and nobody can change that copy. So a mistake in a part can't change a project, a round or a person for the rest of PACT.
+const done = new WeakSet        (), copies = new WeakMap                 ();
+const plain = (x         )                                           => { if (typeof x !== "object" || x === null) return false; const p = Object.getPrototypeOf(x); return Array.isArray(x) || p === Object.prototype || p === null; };
+window.PACT.freeze = freeze;
+function freeze   (x   )    { if (plain(x) && !done.has(x)) { done.add(x); Object.freeze(x); Object.values(x).forEach(freeze); } return x; }
+window.PACT.handOver = handOver;
+function handOver   (x   )    {
+  if (!plain(x) || done.has(x)) return x;
+  const made = copies.get(x); if (made) return made     ;
+  const copy      = Array.isArray(x) ? [] : {}; copies.set(x, copy);
+  for (const [k, v] of Object.entries(x)) Object.defineProperty(copy, k, { value: handOver(v), enumerable: true, writable: true, configurable: true });
+  done.add(copy); return Object.freeze(copy);
+}
+
 const aboutOf = window.PACT.aboutOf = (parts       , id        )                        => (Object.hasOwn(parts, id) ? parts[id] : undefined);
 
 // A part this copy doesn't have, or that is broken, is off. So is one that fails here.
@@ -1351,19 +1367,21 @@ window.PACT.partOn = partOn;
 function partOn(kit          , id        , parts       , seen           = [])          {
   const part = aboutOf(parts, id);
   if (!part || seen.includes(id) || kit.modules?.find(m => m.id === id)?.enabled === false) return false;
-  try { return part.has(kit) === true && part.parts.every(p => partOn(kit, p, parts, [...seen, id])); } catch { return false; }
+  const own = handOver(kit);
+  try { return part.has(own) === true && part.parts.every(p => partOn(kit, p, parts, [...seen, id])); } catch { return false; }
 }
 // What the owner sees before switching something on or off.
 window.PACT.partList = partList;
 function partList(kit          , parts       ) {
-  const all = Object.entries(parts).sort(([a, x], [b, y]) => x.order - y.order || (a < b ? -1 : 1)), ready = (p           ) => { try { return p.has(kit) === true && p.parts.every(x => partOn(kit, x, parts)); } catch { return false; } };
+  const all = Object.entries(parts).sort(([a, x], [b, y]) => x.order - y.order || (a < b ? -1 : 1)), own = handOver(kit), ready = (p           ) => { try { return p.has(own) === true && p.parts.every(x => partOn(kit, x, parts)); } catch { return false; } };
   return all.map(([id, p]) => ({ id, name: p.name, on: partOn(kit, id, parts), ready: ready(p), needs: p.needs, shows: p.shows, may: p.may, alsoOff: all.filter(([, o]) => o.parts.includes(id)).map(([o]) => o), undo: "Switch it back on. Nothing is deleted, and old reports still open." }));
 }
 // Parts the project file names, which this copy doesn't have. The file stays valid, and the owner is told.
 const partsMissing = window.PACT.partsMissing = (kit          , parts       )           => (kit.modules || []).filter(m => m.type !== "add-on" && m.version === undefined && !aboutOf(parts, m.id)).map(m => m.id);
 // What is wrong with the parts a project file switches on. A part that fails while it looks says nothing, because it is off anyway.
 window.PACT.checkParts = checkParts;
-function checkParts(kit          , parts       )            {
+function checkParts(given          , parts       )            {
+  const kit = handOver(given);
   const out            = [];
   for (const m of kit.modules || []) {
     const part = aboutOf(parts, m.id), at = `modules > ${m.id}`;
@@ -2491,7 +2509,7 @@ function answerFacts(kit          , responses            )              {
 (() => {
 // The clock on the wall in one time zone, and the moment it stands for. Every date of a plan and every calendar event uses this one rule.
 
-                                                       // time is "14:30". Without one, it is the whole day.
+                                                                      // time is "14:30". Without one, it is the whole day. second: when the clock goes back, an hour comes twice, and this is the second time
 const DAY = 864e5, two = (n        ) => String(n).padStart(2, "0");
 const isTime = window.PACT.isTime = (v         )              => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 window.PACT.isZone = isZone;
@@ -2502,14 +2520,17 @@ function clock(zone        )                      { let c = clocks.get(zone); if
 // What the clock on the wall says at one moment, as if it were a time in UTC. Subtracting the two gives the distance to UTC.
 function onWall(at        , zone        )         { const p = Object.fromEntries(clock(zone).formatToParts(at).map(x => [x.type, Number(x.value)]))                          ; return Date.UTC(p.year , p.month  - 1, p.day , p.hour , p.minute , p.second ); }
 window.PACT.momentOf = momentOf;
-function momentOf(at      , zone        )                   { const s = new Date(onWall(Math.floor(at.getTime() / 1000) * 1000, zone)).toISOString(); return { day: s.slice(0, 10), time: s.slice(11, 16) }; }
+function momentOf(at      , zone        )                            {
+  const now = Math.floor(at.getTime() / 1000) * 1000, s = new Date(onWall(now, zone)).toISOString(), m = { day: s.slice(0, 10), time: s.slice(11, 16) };
+  return now - instantOf(m, zone).getTime() >= 6e4 ? { ...m, second: true } : m;
+}
 
-// When summer time begins, an hour doesn't exist: that time moves on by the hour that was skipped. When it ends, an hour comes twice: the first one counts.
+// When summer time begins, an hour doesn't exist: that time moves on by the hour that was skipped. When it ends, an hour comes twice: the first one counts, unless it says "second".
 window.PACT.instantOf = instantOf;
-function instantOf({ day, time = "00:00" }        , zone        )       {
+function instantOf({ day, time = "00:00", second }        , zone        )       {
   const wall = Date.parse(`${day}T${time}:00Z`), off = (at        ) => onWall(at, zone) - at, before = wall - off(wall - DAY), after = wall - off(wall + DAY);
   const fits = [before, after].filter(at => onWall(at, zone) === wall);
-  return new Date(fits.length ? Math.min(...fits) : before);
+  return new Date(fits.length ? (second ? Math.max(...fits) : Math.min(...fits)) : before);
 }
 
 const addDays = window.PACT.addDays = (day        , n        ) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);

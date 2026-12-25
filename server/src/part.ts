@@ -44,6 +44,7 @@ export type Records = ReturnType<typeof openRecords>;
 export type Round = Awaited<ReturnType<Records["collection"]>>;
 export interface Ready { me: Account; m: Member; kit: Template }
 
+// Everything these give is a copy of the part's own that can't be changed. Only the lines from "db" are yours to change.
 export interface Base {
   id: string; // the part's own id
   address: string; // where this copy lives, for a link back to PACT
@@ -88,8 +89,9 @@ export interface Base {
   note(me: Account | null, project: string | null, what: string, about?: string): Promise<void>; // a line in the log. Never put an answer in it.
 
   // Other parts. "null" when nobody can answer. With "project" or "collection" in the input, a part that is off there isn't asked.
-  ask<T = any>(name: string, input?: Input): Promise<T | null>;
-  askAll<T = any>(name: string, input?: Input): Promise<T[]>;
+  // An answer gets 3 seconds, or the "seconds" that are asked for. A part that didn't answer in time isn't asked again for a minute.
+  ask<T = any>(name: string, input?: Input, wait?: { seconds?: number }): Promise<T | null>;
+  askAll<T = any>(name: string, input?: Input, wait?: { seconds?: number }): Promise<T[]>;
 }
 
 // ---------- Who counts, and who may see ratings ----------

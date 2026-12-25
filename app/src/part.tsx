@@ -2,7 +2,7 @@
 // Everything a part draws stands behind its own safety net, so a fault there never takes the page along.
 import { Component, createContext, Suspense, useContext, useEffect, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { partOn, PERMISSIONS } from "../../engine/src/index.ts";
+import { freeze, handOver, partOn, PERMISSIONS } from "../../engine/src/index.ts";
 import type { LayoutCard, Parts, Template } from "../../engine/src/index.ts";
 import { startAbouts, startParts, Unfit, WHY } from "../../engine/src/load.ts";
 import type { BrokenPart } from "../../engine/src/load.ts";
@@ -55,24 +55,26 @@ export async function openParts(files = { about: ABOUTS as import("../../engine/
   const started = await startParts(Object.fromEntries(Object.entries(files.app).filter(([id]) => Object.hasOwn(parts, id))), wait, (id, file: PartApp) => { const o = sound(id, file); words.set(id, file.words); return o; }, tell);
   for (const b of started.broken) { broken.push({ ...b, name: parts[b.id]?.name ?? null }); delete parts[b.id]; }
   const taken = new Set(own), open: Open[] = [];
-  for (const id of Object.keys(started.ready).sort()) {
+  for (const id of Object.keys(files.about).filter(x => Object.hasOwn(started.ready, x))) { // in the order of the list, so the one that was here first keeps its names
     const o = started.ready[id]!, names = [...o.pages.map(x => x.id), ...o.copyPages.map(x => `copy/${x.id}`), ...o.cards.map(c => `card ${c.type}`)], clash = names.find((n, i) => taken.has(n) || names.indexOf(n) !== i);
     if (clash) { tell(id, WHY.clash(clash)); broken.push({ id, name: parts[id]!.name, why: WHY.clash(clash) }); delete parts[id]; continue; }
     names.forEach(n => taken.add(n)); open.push({ ...o, order: parts[id]!.order });
     const said = words.get(id); for (const x of [...o.pages.map(x => x.id), ...o.copyPages.map(x => `copy/${x.id}`)]) W.pages[x] = said!.pages![x]!; for (const c of o.cards) W.cards[c.type] = said!.cards![c.type]!;
   }
+  freeze(W); // from here on, no part can change a sentence of another
   PARTS.abouts = parts; PARTS.broken = broken; PARTS.open = open.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
 }
 
 // ---------- Is a part on? ----------
+// What a part gets on the screens is its own copy too, and can't be changed.
 // The server decides for a project as it is now. For a draft that isn't published, the draft itself is asked too. A part that is broken on the server is off everywhere.
 export const partIsOn = (p: Project, id: string, draft?: Template): boolean => (draft ? Object.hasOwn(p.parts, id) && partOn(draft, id, PARTS.abouts) : p.parts[id] === true && Object.hasOwn(PARTS.abouts, id));
 // What a permission means, also one that a part brought.
 export const permissionSays = (id: string): string => PERMISSIONS[id] ?? PARTS.abouts[id.split(":")[0]!]?.permissions?.[id]?.says ?? id;
 export const partPermissions = (): [string, string][] => Object.values(PARTS.abouts).flatMap(a => Object.entries(a.permissions ?? {}).map(([id, x]): [string, string] => [id, x.says]));
 const sure = (ask: () => boolean) => { try { return ask() === true; } catch (e) { console.error(e); return false; } };
-export const partPages = (p: Project) => PARTS.open.filter(o => partIsOn(p, o.id)).flatMap(o => o.pages.filter(x => sure(() => x.open(p))).map(x => ({ ...x, part: o.id, show: (props: PageProps) => <Net part={o.id} at={props.arg.join("/")}><Run show={() => x.show(props)} /></Net> })));
-export const partCopyPages = (me: Me) => PARTS.open.flatMap(o => o.copyPages.filter(x => sure(() => x.open(me))).map(x => ({ ...x, part: o.id }))).sort((a, b) => a.order - b.order);
+export const partPages = (p: Project) => PARTS.open.filter(o => partIsOn(p, o.id)).flatMap(o => o.pages.filter(x => sure(() => x.open(handOver(p)))).map(x => ({ ...x, ...(x.next ? { next: (p: Project) => x.next!(handOver(p)) } : {}), part: o.id, show: (props: PageProps) => <Net part={o.id} at={props.arg.join("/")}><Run show={() => x.show(handOver(props))} /></Net> })));
+export const partCopyPages = (me: Me) => PARTS.open.flatMap(o => o.copyPages.filter(x => sure(() => x.open(handOver(me)))).map(x => ({ ...x, part: o.id }))).sort((a, b) => a.order - b.order);
 
 // ---------- The safety net ----------
 const Run = ({ show }: { show(): ReactNode }) => <>{show()}</>;
@@ -95,24 +97,25 @@ export const useProject = () => useContext(Here); // the open project, for a pie
 // Places the base fills by itself. The parts come after.
 export const OWN: { place: string; show: ComponentType<any>; open?(about: any): boolean }[] = [];
 // Shows what every working part put at a place. "children" show when there is nothing.
-const piecesAt = (name: string, about: object, p: Project | null, draft?: Template) => PARTS.open.flatMap(o => { const s = Object.hasOwn(o.slots, name) ? o.slots[name] : undefined; return s && (!p || partIsOn(p, o.id, draft)) && (!s.open || sure(() => s.open!(about))) ? [{ id: o.id, Show: s.show, order: s.order ?? o.order }] : []; }).sort((a, b) => a.order - b.order);
+const piecesAt = (name: string, given: object, p: Project | null, draft?: Template, about = handOver(given)) => PARTS.open.flatMap(o => { const s = Object.hasOwn(o.slots, name) ? o.slots[name] : undefined; return s && (!p || partIsOn(p, o.id, draft)) && (!s.open || sure(() => s.open!(about))) ? [{ id: o.id, Show: s.show, order: s.order ?? o.order }] : []; }).sort((a, b) => a.order - b.order);
 export const filled = (name: string, about: object, p: Project | null, draft?: Template) => piecesAt(name, about, p, draft).length > 0;
 export function Slot<About extends object>({ name, about, draft, children }: { name: string; about: About; draft?: Template; children?: ReactNode }) {
   const p = useContext(Here), own = OWN.filter(o => o.place === name && (!o.open || sure(() => o.open!(about)))), found = piecesAt(name, about, p, draft);
+  const theirs = handOver(about);
   if (!own.length && !found.length) return <>{children}</>;
-  return <>{own.map(({ show: Show }, n) => <Show key={n} {...about} />)}{found.map(({ id, Show }) => <Net key={id} part={id}><Show {...about} /></Net>)}</>;
+  return <>{own.map(({ show: Show }, n) => <Show key={n} {...about} />)}{found.map(({ id, Show }) => <Net key={id} part={id}><Show {...theirs} /></Net>)}</>;
 }
 
 // ---------- Cards ----------
 const allCards = () => PARTS.open.flatMap(o => o.cards.map(c => ({ ...c, part: o.id }))).sort((a, b) => a.order - b.order);
 // The cards this project can fill, one line for each kind.
-export function openCards(p: Project, t: Template, draft = false): { type: string; label: string; size: "half" | "full"; set: Partial<LayoutCard>; use?: PartCard["use"]; onlyAsked: boolean }[] {
-  const on = (id: string) => partIsOn(p, id, draft ? t : undefined);
+export function openCards(p: Project, given: Template, draft = false): { type: string; label: string; size: "half" | "full"; set: Partial<LayoutCard>; use?: PartCard["use"]; onlyAsked: boolean }[] {
+  const t = handOver(given), on = (id: string) => partIsOn(p, id, draft ? t : undefined);
   return allCards().filter(c => on(c.part) && sure(() => c.open(t, on))).flatMap(c => { const one = { type: c.type, label: W.cards[c.type]!, size: c.size ?? ("half" as const), set: {}, ...(c.use ? { use: c.use } : {}), onlyAsked: c.onlyAsked === true }; try { return c.kinds ? c.kinds(t).map(k => ({ ...one, ...k })) : [one]; } catch (e) { console.error(e); return []; } });
 }
-export const cardTitle = (t: Template, c: LayoutCard): string => { const def = allCards().find(x => x.type === c.type); try { const k = def?.kinds?.(t).find(k => Object.entries(k.set).every(([f, v]) => (c as unknown as Record<string, unknown>)[f] === v)); if (k) return k.label; } catch { /* its own name will do */ } return W.cards[c.type] ?? W.part.unknownCard; };
-export function ShowCard(props: CardProps): ReactNode {
-  const def = allCards().find(c => c.type === props.card.type), on = (id: string) => partIsOn(props.p, id);
+export const cardTitle = (t: Template, c: LayoutCard): string => { const def = allCards().find(x => x.type === c.type); try { const k = def?.kinds?.(handOver(t)).find(k => Object.entries(k.set).every(([f, v]) => (c as unknown as Record<string, unknown>)[f] === v)); if (k) return k.label; } catch { /* its own name will do */ } return W.cards[c.type] ?? W.part.unknownCard; };
+export function ShowCard(given: CardProps): ReactNode {
+  const props = handOver(given), def = allCards().find(c => c.type === props.card.type), on = (id: string) => partIsOn(props.p, id);
   if (!def) return <p className="quiet">{W.part.noCard}</p>;
   if (!on(def.part)) return <p className="quiet">{W.part.offCard}</p>;
   if (!sure(() => def.open(props.t, on))) return <p className="quiet">{W.part.emptyCard}</p>;

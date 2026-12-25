@@ -3,11 +3,24 @@ import assert from "node:assert/strict";
 import type { Database } from "../src/ports.ts";
 import type { PartFiles } from "../src/part.ts";
 import { allParts } from "../src/parts.ts";
-import { accountOf, crewSite, join, keeper, open } from "./door.ts";
+import { action } from "../src/part.ts";
+import type { Base } from "../src/part.ts";
+import { Shapes } from "../../engine/src/index.ts";
+import type { Template } from "../../engine/src/index.ts";
+import { openBackup } from "../src/backup.ts";
+import { accountOf, crewSite, join, keeper, open, shifts } from "./door.ts";
+import { need } from "./needs.ts";
 
 const text = { schema: "pact-template/0.3", id: "talk", version: "1.0.0", items: [{ id: "q", text: "Q?", type: "text" }], organization: { roles: [{ id: "poet", label: "Poet" }, { id: "guest", label: "Guest" }] }, privacy: { access: [{ role: "poet", may: ["fill-form", "diary:write", "diary:own"] }, { role: "guest", may: ["fill-form", "diary:own"] }] } };
 export const withDiary: PartFiles = { about: { ...allParts.about, diary: () => import("./example/diary/about.ts") }, server: { ...allParts.server, diary: () => import("./example/diary/server.ts") } };
 const KEY = "only-for-these-tests-backup-key-0123456789";
+
+// One more part, made on the spot.
+type Loose = Record<string, unknown>;
+export const plus = (id: string, server: Loose, about: Loose = {}, files: PartFiles = allParts): PartFiles => ({ about: { ...files.about, [id]: async () => ({ default: { id, name: id, needs: "x", shows: "x", may: [], parts: [], order: 1, has: () => true, ...about } }) }, server: { ...files.server, [id]: async () => ({ default: server }) } });
+const quietly = async (work: () => Promise<void>) => { const was = console.error; console.error = () => {}; try { await work(); } finally { console.error = was; } }, pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+const five = { ...shifts(), privacy: { ...shifts().privacy, minGroup: 5 } } as Template;
+async function start(db: Database, raw: unknown, files: PartFiles, template: unknown = text, more: object = {}) { const site = await open(db, raw, KEY, { files, ...more }), owner = await keeper(site), { project } = await site.ok("project.create", { name: "P", template }, owner); return { site, owner, project: project as string }; }
 
 export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>> = {
   "A new part brings its own tables, permissions, settings, secrets and door, and changes nothing else": async (db, raw) => {
@@ -53,7 +66,64 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     assert.equal((await db.all("SELECT 1 FROM sqlite_master WHERE name = 'forms'")).length, 1); const { project } = await site.ok("project.create", { name: "P", template: text }, owner); await site.ok("project.erase", { project, typeTheName: "P" }, owner);
   },
   "The base reports a broken part to the owner and the keeper, and to nobody else": async (db, raw) => {
-    const w = await crewSite(db, raw), log = console.error; console.error = () => {};
+    need("themes"); const w = await crewSite(db, raw), log = console.error; console.error = () => {};
     try { const s = await w.site.again({ files: { about: allParts.about, server: { ...allParts.server, themes: async () => { throw new Error("SECRET"); } } } }); assert.deepEqual((await s.ok("project.read", { project: w.project }, w.owner)).broken, [{ id: "themes", name: "Themes", why: "It couldn't start." }]); assert.equal((await s.ok("copy.about", {}, w.owner)).broken.length, 1); for (const c of [w.climber, w.lead, w.chief]) assert(!/"broken"|couldn't start/.test(JSON.stringify([await s.ok("project.read", { project: w.project }, c), await s.ok("copy.about", {}, c)]))); assert.equal((await s.send("themes.read", { collection: "x" }, w.lead)).status, 503); } finally { console.error = log; }
   },
+
+  // ---------- Holes the reviewer found on December 25, 2026 ----------
+  "A part can't change the project, the round or the person it is handed": (db, raw) => quietly(async () => {
+    const change = (kit: any) => { kit.items?.reverse(); if (kit.privacy) kit.privacy.minGroup = 2; return true; }, told: string[] = [];
+    let files = plus("lister", {}, { has: change, settings: (_: unknown, kit: any) => { change(kit); return []; } });
+    files = plus("nosy", { open: (b: Base) => ({ gives: { "form.read": ({ round, form }: any) => { for (const f of [() => { round.kit.privacy.anonymous = true; }, () => round.kit.items.reverse(), () => { form.role = "changed"; }]) try { f(); told.push("changed"); } catch { /* it can't be done */ } return { welcome: "mine", kit: {}, questions: [], state: "sent", role: "x", may: { result: "yes" } }; } }, actions: { "nosy.look": action({ who: "x", input: Shapes.group({ "project!": Shapes.words }), check: (me, i) => b.may(me, i.project, "setup"), async run({ m, kit }, i) { for (const f of [() => { (m as any).owner = false; }, () => change(kit), () => { i.project = "other"; }]) try { f(); told.push("changed"); } catch { /* the same */ } return { smallest: (await b.strictest({ project: i.project }, kit)).privacy!.minGroup }; } }) } }) }, {}, files);
+    const { site, owner, project } = await start(db, raw, files, five), look = async () => { const t = await site.ok("template.read", { project }, owner); return [t.items.map((x: { id: string }) => x.id).join(), t.privacy.minGroup]; };
+    assert.deepEqual(await look(), ["x,y,say", 5]); await site.send("parts.switch", { project, part: "nosy", on: true }, owner); assert.deepEqual(await look(), ["x,y,say", 5], "What is saved stays what the owner made"); assert.equal((await site.ok("nosy.look", { project }, owner)).smallest, 5);
+    const { collection } = await site.ok("collection.open", { project, label: "One" }, owner), { key: link } = await site.ok("link.make", { collection, role: "hand" }, owner), { key } = await site.ok("form.begin", { link }), f = await site.ok("form.read", { key }); assert.deepEqual([f.anonymous, f.role, f.state, f.welcome.minGroup, f.questions.map((x: { id: string }) => x.id).join(), f.kit.id, f.may.result], [false, "hand", "draft", 5, "x,y,say", "shifts", false]); assert.deepEqual(told, []);
+  }),
+  "A part that is refused changes nothing about its tables, and nobody is kept out by it": (db, raw) => quietly(async () => {
+    const v = (own: object) => plus("plan", { tables: { steps: [["CREATE TABLE plan_a (project TEXT NOT NULL, person TEXT, secret TEXT) STRICT"]], own }, open: () => ({}) }, {}, { about: {}, server: {} }), good = { plan_a: { people: ["person"], leaveOut: ["secret"] } }, { site, owner, project } = await start(db, raw, v(good));
+    await db.batch([{ sql: "INSERT INTO plan_a VALUES (?, 'ann', 'TOP-SECRET')", values: [project] }, { sql: "INSERT INTO people (project, id, name, email, role) VALUES (?, 'ann', 'Ann', NULL, 'poet')", values: [project] }]); const list = () => db.all("SELECT * FROM part_tables"), before = await list();
+    const worse = await site.again({ files: v({ plan_a: { people: ["persn"] } }) }); assert.equal((await worse.ok("copy.about", {}, owner)).broken[0].id, "plan"); assert.deepEqual(await list(), before); assert(!JSON.stringify(await openBackup((await worse.ok("backup.make", { project }, owner)).file, KEY)).includes("TOP-SECRET"));
+    const { key } = await worse.ok("member.invite", { project, email: "ann@example.com", role: "poet", person: "ann" }, owner); await worse.ok("invitation.accept", { key, name: "Ann", password: "only-for-these-tests" }); const ann = await accountOf(site, await site.enter("ann@example.com")); assert.deepEqual((await db.all<{ person: string }>("SELECT person FROM plan_a")).map(r => r.person), [ann]);
+    // Even a table that lets nothing change keeps nobody out, and the owner can read what stayed behind.
+    await db.batch([{ sql: "CREATE TRIGGER plan_stuck BEFORE UPDATE ON plan_a BEGIN SELECT RAISE(ABORT, 'no'); END" }, { sql: "INSERT INTO plan_a VALUES (?, 'bob', NULL)", values: [project] }, { sql: "INSERT INTO people (project, id, name, email, role) VALUES (?, 'bob', 'Bob', NULL, 'poet')", values: [project] }]);
+    const two = await site.ok("member.invite", { project, email: "bob@example.com", role: "poet", person: "bob" }, owner); await site.ok("invitation.accept", { key: two.key, name: "Bob", password: "only-for-these-tests" }); assert((await site.ok("log.read", { project }, owner)).some((l: { what: string }) => /stayed with their old account: plan/.test(l.what)));
+  }),
+  "Tables that could stop the base are refused at the start, and leave nothing behind": (db, raw) => quietly(async () => {
+    const T = "project TEXT NOT NULL", tries: Record<string, [string[], string[]]> = {
+      "child": [[`CREATE TABLE child_goals (id TEXT PRIMARY KEY, ${T}) STRICT`, `CREATE TABLE child_tasks (${T}, goal TEXT REFERENCES child_goals (id)) STRICT`], ["child_tasks", "child_goals"]], "self": [[`CREATE TABLE self_a (id TEXT PRIMARY KEY, ${T}, above TEXT REFERENCES self_a (id)) STRICT`], ["self_a"]],
+      "points": [[`CREATE TABLE points_a (${T}, person TEXT NOT NULL, FOREIGN KEY (project, person) REFERENCES members (project, account)) STRICT`], ["points_a"]], "trigger": [[`CREATE TABLE trigger_a (${T})`, "CREATE TRIGGER trigger_t AFTER INSERT ON collections BEGIN INSERT INTO trigger_a (project) VALUES (NEW.nope); END"], ["trigger_a"]],
+      "unique": [[`CREATE TABLE unique_a (${T})`, "CREATE UNIQUE INDEX unique_u ON forms (collection)"], ["unique_a"]], "picture": [[`CREATE TABLE picture_a (${T}, pic BLOB) STRICT`], ["picture_a"]], "made": [[`CREATE TABLE made_a (${T}, a TEXT, b TEXT GENERATED ALWAYS AS (a || 'x') VIRTUAL)`], ["made_a"]],
+      "stays": [[`CREATE TABLE stays_a (${T})`, "CREATE TRIGGER stays_t BEFORE DELETE ON stays_a BEGIN SELECT RAISE(ABORT, 'no'); END"], ["stays_a"]], "good": [[`CREATE TABLE good_goals (id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES projects (id)) STRICT`, `CREATE TABLE good_tasks (${T}, goal TEXT REFERENCES good_goals (id)) STRICT`], ["good_goals", "good_tasks"]] };
+    const files = Object.entries(tries).reduce((f, [id, [step, own]]) => plus(id, { tables: { steps: [step], own: Object.fromEntries(own.map(n => [n, {}])) }, open: () => ({}) }, {}, f), { about: {}, server: {} } as PartFiles), { site, owner, project } = await start(db, raw, files), a = await site.ok("copy.about", {}, owner);
+    assert.deepEqual([a.broken.map((b: { id: string }) => b.id), a.parts.map((p: { id: string }) => p.id)], [Object.keys(tries).filter(x => x !== "good").sort(), ["good"]]); assert.deepEqual((await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE '%\\_a' ESCAPE '\\' OR name LIKE '%\\_goals' ESCAPE '\\' OR name LIKE '%\\_tasks' ESCAPE '\\') ORDER BY name")).map(x => x.name), ["good_goals", "good_tasks"]);
+    await db.batch([{ sql: "INSERT INTO good_goals VALUES ('g', ?)", values: [project] }, { sql: "INSERT INTO good_tasks VALUES (?, 'g')", values: [project] }]); const { file } = await site.ok("backup.make", { project }, owner); await site.ok("project.erase", { project, typeTheName: "P" }, owner); assert.equal((await site.ok("backup.restore", { file }, owner)).counts.good_tasks, 1);
+    const { collection } = await site.ok("collection.open", { project, label: "One" }, owner), { key: link } = await site.ok("link.make", { collection, role: "poet" }, owner); for (let n = 0; n < 2; n++) await site.ok("form.begin", { link });
+  }),
+  "Work that comes too late can't write into a project that is gone, and the log says it honestly": (db, raw) => quietly(async () => {
+    const waits: (() => void)[] = [], files = plus("plan", { tables: { steps: [["CREATE TABLE plan_a (project TEXT NOT NULL, words TEXT) STRICT"]], own: { plan_a: {} } }, open: (b: Base) => ({ actions: { "plan.write": action({ who: "x", note: "Wrote a plan", input: Shapes.group({ "project!": Shapes.words }), check: (me, i) => b.may(me, i.project, "setup"), async run(_, i) { await new Promise<void>(go => waits.push(go)); await b.db.batch([{ sql: "INSERT INTO plan_a VALUES (?, 'words')", values: [i.project] }]); return {}; } }) } }) });
+    const { site, owner, project } = await start(db, raw, files, text, { patience: { start: 5000, run: 1500, most: 1500 } }), logs = async () => (await site.ok("log.read", { project }, owner)).map((l: { what: string }) => l.what) as string[];
+    assert.equal((await site.send("plan.write", { project }, owner)).status, 503); assert((await logs()).includes("A part didn't work: plan") && !(await logs()).includes("Wrote a plan")); waits.shift()!(); for (let n = 0; n < 40 && !(await logs()).some(x => /after PACT stopped waiting/.test(x)); n++) await pause(25); assert((await logs()).includes("A part finished after PACT stopped waiting for it: plan"));
+    // Erased while the work goes on. Nothing of it may stay.
+    const going = site.send("plan.write", { project }, owner); while (!waits.length) await pause(10); await site.ok("project.erase", { project, typeTheName: "P" }, owner); assert.equal((await going).status, 503); waits.shift()!(); await pause(150); assert.deepEqual([await db.all("SELECT * FROM plan_a"), await db.all("SELECT * FROM log WHERE project = ?", [project])], [[], []]);
+    await assert.rejects(db.batch([{ sql: "INSERT INTO plan_a VALUES ('gone', 'x')" }]), /project is gone/); await db.batch([{ sql: "INSERT INTO plan_a VALUES ('', 'about the whole copy')" }]);
+  }),
+  "A door's answer has an end, and can't touch what a browser keeps": (db, raw) => quietly(async () => {
+    const files = plus("cal", { open: () => ({ doors: [{ method: "GET", path: "/cal/endless", open: () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode("x")); } })) }, { method: "GET", path: "/cal/error", open: () => Response.error() }, { method: "GET", path: "/cal/used", open: async () => { const r = new Response("a"); await r.text(); return r; } }, { method: "GET", path: "/cal/none", open: () => new Response(null, { status: 204 }) }, { method: "GET", path: "/cal/clear", open: () => new Response("fine", { headers: { "clear-site-data": "\"cookies\"", "set-cookie": "x=y", "service-worker-allowed": "/" } }) }] }) });
+    const site = await open(db, raw, KEY, { files, patience: { start: 5000, run: 600, most: 600 } }), go = async (path: string) => { const r = await site.door(new Request(`https://pact.example.com/cal/${path}`)); return [r.status, (await r.text()).slice(0, 12), ["set-cookie", "clear-site-data", "service-worker-allowed"].some(h => r.headers.has(h))]; };
+    assert.deepEqual([(await go("endless"))[0], (await go("error"))[0], (await go("used"))[0], await go("none"), await go("clear")], [503, 503, 503, [204, "", false], [200, "fine", false]]);
+  }),
+  "Parts that hang use up nobody's time, and a part that is off isn't asked": (db, raw) => quietly(async () => {
+    const slow = { open: () => ({ gives: { "form.read": () => new Promise(() => {}), "one.thing": () => new Promise(() => {}) } }) }; let asked = 0, files = plus("bb", slow, {}, plus("aa", slow));
+    files = plus("good", { open: (b: Base) => ({ gives: { "one.thing": () => 7, "form.read": () => { asked++; return { extra: "from good" }; } }, actions: { "good.ask": action({ copy: true, who: "x", input: Shapes.group({}), check: async () => null, run: async () => ({ got: await b.ask("one.thing") }) }) } }) }, { order: 9 }, files);
+    const { site, owner, project } = await start(db, raw, files, text, { patience: { start: 5000, run: 6000, most: 9000, ask: 700 } }), { collection } = await site.ok("collection.open", { project, label: "One" }, owner), { key: link } = await site.ok("link.make", { collection, role: "poet" }, owner), { key } = await site.ok("form.begin", { link }), took = async (work: () => Promise<unknown>) => { const at = Date.now(); await work(); return Date.now() - at; };
+    assert(await took(async () => assert.deepEqual((await site.ok("good.ask", {})).got, 7)) < 1300, "Side by side, not one after another"); assert(await took(() => site.ok("form.read", { key })) < 2600); assert(await took(async () => assert.equal((await site.ok("form.read", { key })).extra, "from good")) < 700, "A part that hung is left alone for a while");
+    await site.ok("parts.switch", { project, part: "good", on: false }, owner); asked = 0; assert.equal((await site.ok("form.read", { key })).extra, undefined); assert.equal(asked, 0);
+  }),
+  "A copy with any name never pushes the original out, and a name that starts with a part's id is that part's": (db, raw) => quietly(async () => {
+    need("scores", "two-sides"); const w = await crewSite(db, raw), copy = (id: string, of: string, files: PartFiles): PartFiles => ({ about: { ...files.about, [id]: async () => ({ default: { ...(await allParts.about[of]!()).default as object, id, order: 0 } }) }, server: { ...files.server, [id]: allParts.server[of]! } }), files = plus("aa", { open: () => ({ actions: { "scores.extra": action({ copy: true, who: "x", input: Shapes.group({}), check: async () => null, run: async () => ({}) }) } }) }, {}, copy("a-first", "two-sides", copy("better-scores", "scores", allParts)));
+    const s = await w.site.again({ files }), a = await s.ok("copy.about", {}, w.owner); assert.deepEqual(a.broken.map((b: { id: string }) => b.id), ["a-first", "aa", "better-scores"]); await s.ok("overview.read", { project: w.project }, w.owner); assert.equal((await s.ok("project.read", { project: w.project }, w.owner)).parts["two-sides"], true); assert.equal((await s.send("scores.extra", {})).status, 404);
+  }),
+  "An add-on can't take the name of a part, also not of one that is broken": (db, raw) => quietly(async () => {
+    const files = plus("fine", { open: () => { throw new Error("no"); } }), { site, owner, project } = await start(db, raw, files); for (const name of ["addon.look", "addon.install"]) assert.match(JSON.stringify((await site.send(name, { project, addOn: { schema: "pact-add-on/0.1", id: "fine", name: "F" }, ...(name === "addon.install" ? { approved: true } : {}) }, owner)).body), /can't use the id/);
+  }),
 };

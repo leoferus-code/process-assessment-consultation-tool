@@ -15,6 +15,7 @@ const soundHeard = (h: any): h is Heard => Boolean(h) && [h.item, h.type, h.titl
 interface Work { who: string; task: { id: string; status: string } }
 const soundWork = (w: any): w is Work => Boolean(w) && [w.who, w.task?.id, w.task?.status].every(filled);
 
+const SLOW = { seconds: 10 }; // a large project takes longer than the usual 3 seconds
 export default {
   tables: {
     steps: [["CREATE TABLE review_looks (project TEXT NOT NULL, look INTEGER NOT NULL, person TEXT NOT NULL, tasks INTEGER NOT NULL, finished INTEGER NOT NULL, improved INTEGER NOT NULL, groups TEXT NOT NULL, taken TEXT NOT NULL, PRIMARY KEY (project, look, person)) STRICT"], [
@@ -28,11 +29,11 @@ export default {
   open(base: Base) {
     const { db, records } = base, input = group({ "project!": words }), MAY = ["comparisons", "coaching", "team-reports", "plan:manage"];
     const reviewer = async (who: Account | null, i: { project: string }) => { const me = base.signedIn(who), m = await base.memberOf(me, i.project), kit = await base.hush(records.template(i.project)); if (!MAY.some(p => base.can(m, kit, p))) throw new NotForYou(); base.twoSteps(me); return { me, kit }; };
-    const lines = async (me: Account, project: string, kit: Awaited<ReturnType<typeof reviewer>>["kit"]) => { const s = kit.modules?.find(m => m.id === "review")?.settings as ReviewSettings | undefined, all = (await base.askAll<unknown>("review.waiting", { me, project })).flatMap(x => (Array.isArray(x) ? x : [])).filter(soundLine); return queue(all, Array.isArray(s?.order) ? s.order : []).slice(0, MOST); };
+    const lines = async (me: Account, project: string, kit: Awaited<ReturnType<typeof reviewer>>["kit"]) => { const s = kit.modules?.find(m => m.id === "review")?.settings as ReviewSettings | undefined, all = (await base.askAll<unknown>("review.waiting", { me, project }, SLOW)).flatMap(x => (Array.isArray(x) ? x : [])).filter(soundLine); return queue(all, Array.isArray(s?.order) ? s.order : []).slice(0, MOST); };
     // Both parts have to answer. If one can't, the earlier numbers stay, because "nobody got better" would be wrong.
     async function workNow(project: string): Promise<PersonWork[] | null> {
-      const work = await base.ask<unknown[]>("plan.work", { project }); if (!Array.isArray(work) || !work.every(soundWork)) return null;
-      const better = await base.ask<unknown[]>("followup.improved", { project, tasks: work.map(w => w.task) }); if (!Array.isArray(better)) return null;
+      const work = await base.ask<unknown[]>("plan.work", { project }, SLOW); if (!Array.isArray(work) || !work.every(soundWork)) return null;
+      const better = await base.ask<unknown[]>("followup.improved", { project, tasks: work.map(w => w.task) }, SLOW); if (!Array.isArray(better)) return null;
       const yes = new Set(better), people = new Map<string, PersonWork>();
       for (const w of work) { const p = people.get(w.who) ?? { who: w.who, tasks: 0, finished: 0, improved: 0 }; people.set(w.who, p); p.tasks++; if (w.task.status === "completed") p.finished++; if (yes.has(w.task.id)) p.improved++; }
       return [...people.values()];
@@ -53,7 +54,7 @@ export default {
         }),
         "review.repeats": action({
           who: "Those who may read requests for help. It looks only at the requests they may read", input, check: (who, i) => base.may(who, i.project, "coaching"),
-          run: async ({ me }, i) => ({ repeats: comingBack(((await base.ask<unknown[]>("requests.read", { me, project: i.project })) ?? []).filter(soundHeard)) }),
+          run: async ({ me }, i) => ({ repeats: comingBack(((await base.ask<unknown[]>("requests.read", { me, project: i.project }, SLOW)) ?? []).filter(soundHeard)) }),
         }),
       },
     };

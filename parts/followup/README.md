@@ -11,6 +11,8 @@ Three questions with three answers: is the task done, was the goal met, is there
 - If fewer were looked at than the goal names, there is an answer only when the unseen ones couldn't change it.
 - A change needs a starting number and the **same measure**, asked in the same way. Otherwise it says why it can't compare.
 - Fewer than 30 before or after is a small sample, and that is said.
+- **A look keeps what it was compared with:** the start, the goal and the measure of that moment. Changing them later changes no answer, and the page says so. A new look compares with the new start.
+- A start that was written or changed after the work was finished, or after a look, is always pointed out, and the leaders' total doesn't count it.
 - `decide`: close, adjust or continue, always with a reason. Without enough evidence, it can't be closed.
 
 ## Server actions
@@ -32,5 +34,5 @@ Reviews saved before Phase 4 stay in `notes`, and can be read with `coaching.rea
 
 ## Screens
 - **Page** `act/followup`, and one task at `act/followup/<task>`.
-- **Place it fills:** `task.actions` under a finished task.
+- **Places it fills:** `task.actions` under a finished task, and `task.removed`: a task that was taken out keeps its looks and decisions.
 - **Place it offers:** `followup.actions`, about `{ project, task: { id, text } }`. Nobody uses it yet.

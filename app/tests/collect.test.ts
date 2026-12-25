@@ -15,7 +15,7 @@ const askFor = async (name: string, side: string) => { const card = owner.locato
 // Goes through every question on the screen, and stops at "Check and send".
 async function fillAll(page: Page, choice: (n: number) => number) { for (let n = 0; n < 60; n++) { await page.locator("#question").waitFor(); await answer(page, choice(n)); const last = await page.locator("button.main", { hasText: "Check and send" }).isVisible(); await page.locator("button.main").first().click(); if (last) break; const now = n + 2; await page.getByText(`Question ${now} of`).waitFor(); } await heading(page, "Check and send"); }
 
-test("Two sides, on two phones, with private links: from the first tap to the release", whenHere("two-sides"), async () => {
+test("Two sides, on two phones, with private links: from the first tap to the release", whenHere("two-sides", "requests"), async () => {
   const kit = twoSided(), project = await newProject(owner, kit), [first, second] = kit.template.collection!.sequence!.map(id => kit.template.organization!.perspectives!.find(p => p.id === id)!.label!) as [string, string]; await startRound(project, "First visit"); await look(owner, "round-new");
   const toFirst = await askFor("Bo Black", first); await look(owner, "round-link"); const toSecond = await askFor("Maria Lopez", second); assert.notEqual(toFirst, toSecond);
   const maria = await robot.person("phone"); await maria.goto(toSecond); await heading(maria, "This form is for Maria. Is that you?"); await look(maria, "pass-start"); await tap(maria, "Yes, start"); await maria.getByRole("alert").getByText("has to be sent first").waitFor();

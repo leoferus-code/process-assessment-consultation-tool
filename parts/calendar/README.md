@@ -11,13 +11,12 @@ Puts a task in the person's own calendar. PACT sends nothing by itself.
 - A task for a day is a whole day. A task with a time is 30 minutes, written in UTC, so it is right in every zone.
 - The same task keeps its `UID`. Every change raises `SEQUENCE`.
 
-## Names and results in the words
+## Names and numbers in the words
 People write tasks, and calendars are often shared.
-- `tells` notices a name or email address of anyone in the project, a percentage, and counts such as "3 of 4".
+- **The private link never carries the words of a task.** It always says "A task in PACT", with a link. No check can be sure what words tell.
+- One event: `tells` notices a name or email address of anyone in the project, an initial such as "J.", and any number, also written out in English. Then the page asks first, with the neutral title already chosen.
 - It looks at **everyone** in the project. A warning only for people who were rated would tell who was.
-- One event: the page asks first, with "Use a neutral title" as the main button.
-- The private link: nobody is there to ask, so it always takes the neutral title, "A task in PACT".
-- **What it can't notice:** nicknames, initials, wrong spellings, and results written in words. False alarms happen too, for names that are also words.
+- **What it can't notice:** nicknames, wrong spellings, results without a number, and numbers written out in other languages.
 
 ## What the companies describe themselves (read December 25, 2026)
 - **Google, one event:** yes, but for the address `/calendar/r/eventedit`. PACT uses `/calendar/render` with the same fields, because others report that it is the one that works on Android. Whole-day events aren't on Google's page.

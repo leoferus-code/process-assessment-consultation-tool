@@ -11,6 +11,7 @@ const { words, group } = Shapes, MINUTES = 10, HOUR = 36e5;
 interface Known { id: string; project: string; text: string; day: string | null; time: string | null; second?: boolean; zone: string; revision: number; changed: string; status: string }
 const soundTask = (t: Known | null): t is Known => Boolean(t) && [t!.id, t!.project, t!.text, t!.zone, t!.changed].every(x => typeof x === "string") && Number.isInteger(t!.revision) && (t!.day === null || /^\d{4}-\d\d-\d\d$/.test(t!.day));
 
+const SLOW = { seconds: 10 }; // a large project takes longer than the usual 3 seconds
 export default {
   tables: {
     steps: [[
@@ -64,7 +65,7 @@ export default {
             const key = new URL(request.url).pathname.split("/")[3] ?? "", mark = await base.fingerprint(key), [l] = key ? await db.all<{ person: string; read_at: string | null }>("SELECT person, read_at FROM calendar_links WHERE key = ? AND closed = 0", [mark]) : [];
             if (!l) return gone();
             const out: Dated[] = [];
-            for (const t of (await base.askAll<Known[]>("plan.owned", { person: l.person })).flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; const e = event(t); if (e) out.push(quiet(e)); }
+            for (const t of (await base.askAll<Known[]>("plan.owned", { person: l.person }, SLOW)).flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; const e = event(t); if (e) out.push(quiet(e)); }
             if (!l.read_at || base.now().getTime() - Date.parse(l.read_at) > HOUR) await db.batch([{ sql: "UPDATE calendar_links SET read_at = ? WHERE key = ?", values: [base.time(), mark] }]);
             return file(asFeed(out, "PACT"));
           },

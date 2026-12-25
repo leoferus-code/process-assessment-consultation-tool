@@ -15,6 +15,7 @@ interface TaskRow { id: string; project: string; plan: string; owner_person: str
 const TASK = ["id", "project", "plan", "owner_person", "reviewer_person", "due", "due_time", "due_second", "finished", "removed", "revision", "changed", "body"], VERSION = ["project", "task", "revision", "at", "by_person", "owner_person", "reviewer_person", "moved", "body"];
 const MOST_EVENTS = 20, MOST_PLANS = 200, LONGEST = 2000;
 
+const SLOW = { seconds: 10 }; // a large project takes longer than the usual 3 seconds
 export default {
   tables: {
     steps: [[
@@ -100,7 +101,7 @@ export default {
     // Advice from a finding needs a source. The part that knows findings answers. When nobody can, the link to the finding is left out.
     async function linked(me: Account, project: string, t: TaskFields): Promise<TaskFields> {
       const ids: string[] = [], plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), { findings = [], ...rest } = t;
-      for (const f of findings) { const got = await base.ask<{ id: string; next: string | null; usable: boolean }>("findings.keep", { me, project, finding: f }); if (!got) continue; if (got.next && !got.usable && plain(got.next) === plain(t.text)) refuse("This advice names no source yet. Add where it comes from first, or write the task in your own words."); if (!ids.includes(got.id)) ids.push(got.id); }
+      for (const f of findings) { const got = await base.ask<{ id: string; next: string | null; usable: boolean }>("findings.keep", { me, project, finding: f }, SLOW); if (!got) continue; if (got.next && !got.usable && plain(got.next) === plain(t.text)) refuse("This advice names no source yet. Add where it comes from first, or write the task in your own words."); if (!ids.includes(got.id)) ids.push(got.id); }
       return ids.length ? { ...rest, findings: ids } : rest;
     }
     const asFields = (v: unknown): TaskFields => { if (!v || typeof v !== "object" || Array.isArray(v)) return refuse("A task must be a group of settings."); const o = { ...(v as Record<string, unknown>) }; for (const k of ["id", "revision", "due", "state", "finished"]) delete o[k]; return o as unknown as TaskFields; };
@@ -177,7 +178,7 @@ export default {
           },
         }),
         // What stood out, for the page that makes a task from it. Whoever may not see the finding gets nothing.
-        "plan.finding": action({ who: "Anyone in the project. It shows only a finding they may see", input: group({ "project!": words, "finding!": words }), check: member, run: async (me, i) => ({ finding: await base.ask("findings.one", { me, project: i.project, finding: i.finding }) }) }),
+        "plan.finding": action({ who: "Anyone in the project. It shows only a finding they may see", input: group({ "project!": words, "finding!": words }), check: member, run: async (me, i) => ({ finding: await base.ask("findings.one", { me, project: i.project, finding: i.finding }, SLOW) }) }),
         "plan.add": action({ who: "Those who may change this plan", note: "Added tasks to a plan", input: group({ ...planIn, "tasks!": list(free), once: words }), check: (who, i) => planner(who, i.project, i.plan), run: (seen, i) => once(seen.me, i as unknown as Once, keep => again(seen, async p => { const made = await fresh(seen, p, i.tasks), result = { tasks: made.map(f => f.id) }; await put(p, made, seen.me, keep(result)); return result; })) }),
         // The rows of a file: new tasks and changes together, in one step.
         "plan.bring": action({
