@@ -21,7 +21,7 @@ export function useDraft(project: string): { draft: Draft | null; trouble: Troub
     if (!l.dirty || !l.t) return;
     l.dirty = false; setSaving("saving"); const sent = l.t;
     l.busy = (async () => {
-      try { l.revision = (await ask("draft.save", { project, template: sent, revision: l.revision, base: l.base })).revision; l.seen = sent; setSaving("saved"); setTrouble(null); }
+      try { l.revision = (await ask("draft.save", { project, template: sent, revision: l.revision, base: l.base })).revision; l.seen = sent; l.tried = []; setSaving("saved"); setTrouble(null); }
       catch (e) {
         const x = troubleOf(e); l.dirty = true;
         if (x.status === 409) { // Somebody else saved first. Take theirs, put mine on top, and save again.

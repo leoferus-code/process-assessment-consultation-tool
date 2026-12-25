@@ -17,9 +17,11 @@ export const WHY_NOT = {
 
 // The last number of a version never changes what an answer means.
 const sameMeaning = (a: string, b: string) => a.split(".").slice(0, 2).join() === b.split(".").slice(0, 2).join();
+// The map must be about exactly the choices the old round had.
+const fits = (m: ScaleMap, from: import("./types.ts").Scale) => { const keys = new Set(Object.keys(m.values)), all = new Set(from.options.map(o => String(o.value))); return [...keys].every(k => all.has(k)) && from.options.every(o => o.points === undefined || keys.has(String(o.value))); };
 function mapFor(before: Template, after: Template, id: string): ScaleMap | null {
   const from = scaleOf(before, before.items!.find(i => i.id === id)!), to = scaleOf(after, after.items!.find(i => i.id === id)!);
-  return (from && to && ((after.scaleMaps as ScaleMap[] | undefined) || []).find(m => sameMeaning(m.fromVersion, before.version) && m.fromScale === from.id && m.toScale === to.id)) || null;
+  return (from && to && ((after.scaleMaps as ScaleMap[] | undefined) || []).find(m => sameMeaning(m.fromVersion, before.version) && m.fromScale === from.id && m.toScale === to.id && fits(m, from))) || null;
 }
 // "before" and "after" are one person's or one place's answers. The numbers are on the newest scale.
 export function changeBetween(before: { kit: Template; answers: Answers; setting?: Setting }, after: { kit: Template; answers: Answers; setting?: Setting }): Compared[] {

@@ -1,6 +1,6 @@
 // Saving and reading the four building blocks. It decides nothing about who may do what: that is the permission check in front of it (step 7).
 // Every rule about answers, versions and results comes from the engine.
-import { acceptAnswer, LONGEST_TEXT, checkNewVersion, checkRecord, checkSample, checkTemplate, closeForm, questionsFor, sharedQuestions } from "../../engine/src/index.ts";
+import { acceptAnswer, LONGEST_TEXT, checkNewVersion, checkRecord, checkSample, checkTemplate, closeForm, questionsFor, sharedQuestions, whatChanged } from "../../engine/src/index.ts";
 import type { AnswerValue, Collection, Given, Problem, Response, Sample, SampleCollection, Submission, Template } from "../../engine/src/index.ts";
 import type { Database, Statement } from "./ports.ts";
 
@@ -89,6 +89,9 @@ export function openRecords(db: Database, tools: Tools) {
       const before = await templateOf(project), problems = checkNewVersion(before, template, wordingConfirmed);
       if (!problems.length && (await db.all("SELECT 1 FROM versions WHERE project = ? AND version = ?", [project, template.version])).length) refuse(`This project already has a version ${template.version}. Choose a higher number.`);
       if (problems.length) refuse(...problems);
+      // Versions that differ only in their last number always mean the same. Going back to an old one must not break that.
+      const family = template.version.split(".").slice(0, 2).join(".");
+      for (const v of await db.all<{ version: string }>("SELECT version FROM versions WHERE project = ?", [project])) if (v.version.split(".").slice(0, 2).join(".") === family && whatChanged(await templateOf(project, v.version), template).some(c => c.kind === "meaning")) refuse(`This isn't the same as version ${v.version}, so the first or second number of the version must go up.`);
       await onlyIf("SELECT 1 FROM projects WHERE id = ? AND version = ?", [project, before.version], [versionRow(project, template), { sql: "UPDATE projects SET version = ? WHERE id = ?", values: [template.version, project] }]);
     },
     // Going back keeps every later version, and every answer given under it.

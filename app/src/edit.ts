@@ -167,4 +167,4 @@ export function put(t: Template, at: string, value: unknown): Template {
   return go(t, at.split(" > ")) as Template;
 }
 const parts = (v: string) => v.split(".").map(Number) as [number, number, number], higher = (a: string, b: string) => { const x = parts(a), y = parts(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
-export function nextVersion(published: Template, draft: Template, all: string[]): { version: string; meaning: boolean } { const top = [...all, published.version].sort(higher).at(-1)!, [a, b, c] = parts(top), meaning = whatChanged(published, draft).some(x => x.kind === "meaning"); return { version: meaning ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`, meaning }; }
+export function nextVersion(published: Template, draft: Template, all: string[]): { version: string; meaning: boolean } { const top = [...all, published.version].sort(higher).at(-1)!, [a, b, c] = parts(top), meaning = whatChanged(published, draft).some(x => x.kind === "meaning"); const same = parts(published.version)[0] === a && parts(published.version)[1] === b; return { version: meaning || !same ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`, meaning }; }

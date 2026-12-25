@@ -265,16 +265,16 @@ export function openPact(settings: Settings) {
       who: "A project owner", note: "Switched a part on or off", input: group({ "project!": words, "part!": oneOf(...Object.keys(PARTS)), "on!": yes }), check: (me, i) => may(me, i.project, "setup"),
       async run({ m, kit }, i) {
         if (!m.owner) throw new NotForYou();
-        const modules = (kit.modules || []).filter(x => x.id !== i.part), was = kit.modules?.find(x => x.id === i.part), [a, b] = kit.version.split(".").map(Number);
-        await records.publishVersion(i.project, { ...kit, version: `${a}.${b! + 1}.0`, modules: [...modules, { ...was, id: i.part, enabled: i.on }] });
+        const modules = (kit.modules || []).filter(x => x.id !== i.part), was = kit.modules?.find(x => x.id === i.part);
+        await records.publishVersion(i.project, { ...kit, version: await nextFree(i.project, kit.version, true), modules: [...modules, { ...was, id: i.part, enabled: i.on }] });
       },
     }),
     "addon.look": action({ who: "A project owner", input: group({ "project!": words, "addOn!": free }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION); return problems.length ? { problems } : { problems, changes: whatChanged(kit, template).map(c => c.at), never: NEVER, says: i.addOn as AddOn }; } }),
     "addon.install": action({
       who: "A project owner, after looking at it", note: "Installed an add-on", input: group({ "project!": words, "addOn!": free, "approved!": yes }), check: (me, i) => may(me, i.project, "setup"),
-      async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (!i.approved) refuse("Look at what the add-on does, and approve it first."); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION); if (problems.length) throw new Refused(problems); await records.publishVersion(i.project, template); return { version: template.version }; },
+      async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (!i.approved) refuse("Look at what the add-on does, and approve it first."); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION); if (problems.length) throw new Refused(problems); const version = await nextFree(i.project, kit.version, true); await records.publishVersion(i.project, { ...template, version }); return { version }; },
     }),
-    "addon.remove": action({ who: "A project owner", note: "Removed an add-on", input: group({ "project!": words, "id!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (Object.hasOwn(PARTS, i.id) || !kit.modules?.some(x => x.id === i.id)) refuse("This project doesn't have that add-on."); const next = withoutAddOn(kit, i.id); await records.publishVersion(i.project, next); return { version: next.version }; } }),
+    "addon.remove": action({ who: "A project owner", note: "Removed an add-on", input: group({ "project!": words, "id!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (Object.hasOwn(PARTS, i.id) || !kit.modules?.some(x => x.id === i.id)) refuse("This project doesn't have that add-on."); const version = await nextFree(i.project, kit.version, true); await records.publishVersion(i.project, { ...withoutAddOn(kit, i.id), version }); return { version }; } }),
     "template.read": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: async ({ kit }) => kit }),
     "template.publish": action({ who: "Anyone in the project who may change settings", note: "Published a new version", input: group({ "project!": words, "template!": free, wordingConfirmed: yes }), check: (me, i) => may(me, i.project, "setup"),
       async run({ m, kit }, i) {
@@ -320,7 +320,7 @@ export function openPact(settings: Settings) {
       who: "Anyone in the project who may change settings", note: "Arranged a dashboard", input: group({ "project!": words, "layouts!": free, "version!": words }), check: (me, i) => may(me, i.project, "setup"),
       async run({ kit }, i) {
         if (i.version !== kit.version) throw new Changed();
-        const all = await records.versions(i.project), top = all.map(v => v.version.split(".").map(Number)).sort((a, b) => b[0]! - a[0]! || b[1]! - a[1]! || b[2]! - a[2]!)[0]!, version = `${top[0]}.${top[1]}.${top[2]! + 1}`;
+        const version = await nextFree(i.project, kit.version, false);
         await records.publishVersion(i.project, { ...kit, layouts: i.layouts, version } as Template); await db.batch([{ sql: "UPDATE workings SET base = CASE WHEN base = ? THEN ? ELSE base END, body = json_set(body, '$.layouts', json(?)), revision = revision + 1 WHERE project = ?", values: [kit.version, version, JSON.stringify(i.layouts), i.project] }]); // a draft from before another change still has to be looked at
         return { version };
       },
@@ -728,7 +728,7 @@ export function openPact(settings: Settings) {
   }
   // What was shown before stays, until the new totals can follow without showing anyone. Every total ever shown is kept, because a reader may have kept them too.
   async function newestTotals(project: string, kit: Template, tries = 3): Promise<Kept[]> {
-    const { rows } = await countedRounds(project, kit), [kept] = await db.all<{ body: string }>("SELECT body FROM snapshots WHERE project = ?", [project]);
+    const { rows, fits } = await countedRounds(project, kit), [kept] = await db.all<{ body: string }>("SELECT body FROM snapshots WHERE project = ?", [project]);
     const earlier: Kept[][] = kept ? JSON.parse(kept.body) : [], next = new Map<string, Kept>();
     for (const { id } of rows) {
       const value = await oneNumber(id);
@@ -737,7 +737,7 @@ export function openPact(settings: Settings) {
       next.set(who, { key: `${id} ${value}`, who, value, groups: Object.fromEntries((c.groups || []).map(g => [g.by, g.name])) }); // only the newest round of each person
     }
     // Totals from before the questions or the scale changed would stand on another ruler. They still protect people, but they no longer show.
-    const last = earlier.at(-1) || [], here = new Set(rows.map(r => r.id)), stays = last.every(k => here.has(k.key.split(" ")[0]!)) ? last : [];
+    const last = earlier.at(-1) || [], stays = last.every(k => fits.has(k.key.split(" ")[0]!)) ? last : [];
     if (!mayFollow(earlier, [...next.values()], groupMinimum(kit))) return stays;
     const body = JSON.stringify([...earlier, [...next.values()]]);
     // If someone else's look moved the totals at the same moment, start over from theirs.
@@ -745,11 +745,16 @@ export function openPact(settings: Settings) {
     catch (e) { if (e instanceof Changed && tries > 1) return newestTotals(project, kit, tries - 1); throw e; }
     return [...next.values()];
   }
+  // A number nobody used yet. After going back to an old version, the newest number may stand for something else, so the middle one goes up.
+  async function nextFree(project: string, now: string, meaning: boolean): Promise<string> {
+    const [a, b, c] = (await records.versions(project)).map(v => v.version.split(".").map(Number)).sort((x, y) => y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!)[0]! as [number, number, number];
+    return meaning || !now.startsWith(`${a}.${b}.`) ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
+  }
   // The rounds that can be added together: those whose questions and rules still mean the same.
-  async function countedRounds(project: string, kit: Template): Promise<{ rows: { id: string }[]; leftOut: boolean }> {
-    const all = await db.all<{ id: string; version: string }>("SELECT id, version FROM collections WHERE project = ? AND released IS NOT NULL ORDER BY rowid", [project]), same = new Map<string, boolean>();
-    for (const v of new Set(all.map(r => r.version))) same.set(v, v === kit.version || !whatChanged(await records.template(project, v), kit).some(c => c.kind === "meaning"));
-    return { rows: all.filter(r => same.get(r.version)), leftOut: all.some(r => !same.get(r.version)) };
+  async function countedRounds(project: string, kit: Template): Promise<{ rows: { id: string }[]; leftOut: boolean; fits: Set<string> }> {
+    const every = await db.all<{ id: string; version: string; released: string | null }>("SELECT id, version, released FROM collections WHERE project = ? ORDER BY rowid", [project]), all = every.filter(r => r.released !== null), same = new Map<string, boolean>();
+    for (const v of new Set(every.map(r => r.version))) same.set(v, v === kit.version || !whatChanged(await records.template(project, v), kit).some(c => c.kind === "meaning"));
+    return { rows: all.filter(r => same.get(r.version)), leftOut: all.some(r => !same.get(r.version)), fits: new Set(every.filter(r => same.get(r.version)).map(r => r.id)) };
   }
   // With two sides, a round is about the person who gives their own view. Without, it is about its subject, or stands by itself.
   async function aboutWhom(c: Awaited<ReturnType<typeof records.collection>>): Promise<string> {
