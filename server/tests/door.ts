@@ -212,7 +212,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const w = await crewSite(db, raw), { site, project } = w, totals = () => site.ok("totals.read", { project }, w.chief);
     let n = 0; const finish = async (rope: string) => { await w.finish(rope, await w.extra(`p${n++}`)); };
     await finish("1"); assert.equal((await totals()).everyone, null);
-    await finish("4"); const two = await totals(); assert.deepEqual([two.everyone.count, two.everyone.average], [2, 2.75]); assert(!/SECRET|climber/.test(JSON.stringify(two)));
+    await finish("4"); const two = await totals(); assert.deepEqual([two.everyone.count, two.everyone.average], [2, 2.8]); assert(!/SECRET|climber/.test(JSON.stringify(two)));
     await finish("2"); assert.deepEqual(await totals(), two);
     await finish("3"); assert.equal((await totals()).everyone.count, 4);
   },

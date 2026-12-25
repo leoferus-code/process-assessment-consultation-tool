@@ -168,9 +168,9 @@ test("A sum at an end of the scale gives nobody away", () => {
 });
 test("Trying every possible answer against what was shown never gives away a few people", () => {
   let shown = 0; const next = dice(7), floor = 2;
-  type One = { key: string; who: string; value: number; groups: Record<string, string>; ends: [number, number]; levels?: number[]; step?: number };
+  type One = { key: string; who: string; value: number; groups: Record<string, string>; ends: [number, number]; levels?: number[]; steps?: number[] };
   for (let n = 0; n < 24000; n++) {
-    const low = n % 3 === 2, top = low ? 19 : 3 + (n % 2), most = low ? 3 : top, seen: One[][] = []; let id = 0, now: One[] = []; const make = (old?: One): One => { const key = `r${id++}`; return { key, who: old?.who ?? key, value: 1 + Math.floor(next() * most), groups: old?.groups ?? { a: next() < 0.5 ? "x" : "y", b: next() < 0.5 ? "p" : "q" }, ends: [1, top], ...(low ? { step: 1 } : { levels: Array.from({ length: top }, (_, k) => k + 1) }) }; }; // the third kind: six questions, everyone near the bottom
+    const low = n % 3 === 2, top = low ? 19 : 3 + (n % 2), most = low ? 3 : top, seen: One[][] = []; let id = 0, now: One[] = []; const make = (old?: One): One => { const key = `r${id++}`; return { key, who: old?.who ?? key, value: 1 + Math.floor(next() * most), groups: old?.groups ?? { a: next() < 0.5 ? "x" : "y", b: next() < 0.5 ? "p" : "q" }, ends: [1, top], ...(low ? { steps: [1] } : { levels: Array.from({ length: top }, (_, k) => k + 1) }) }; }; // the third kind: six questions, everyone near the bottom
     for (let step = 0; step < 3 && id < 8; step++) { now = [...now.filter(() => next() < 0.9).map(p => (step && next() < 0.25 ? make(p) : p)), ...Array.from({ length: step ? Math.floor(next() * 5) : 2 + Math.floor(next() * 3) }, () => make())]; if (id > 8) break; if (mayFollow(seen, now, floor)) seen.push(now); }
     const all = [...new Map(seen.flat().map(p => [p.key, p])).values()], sums: { has: boolean[]; left: number }[] = [], add = (list: One[]) => { const keys = new Set(list.map(p => p.key)); sums.push({ has: all.map(p => keys.has(p.key)), left: list.reduce((t, p) => t + p.value, 0) }); };
     for (const look of seen) { const b = totalsBy(look, ["a", "b"], floor); if (b.everyone) { add(look); shown++; } for (const s of b.splits) for (const g of s.groups) if ("count" in g) add(look.filter(p => p.groups[s.by] === g.name)); }
@@ -187,4 +187,10 @@ test("What somebody could get at all: follow-ups, several raters, scores and too
   const scale = (id: string, from: number, to: number) => ({ id, options: Array.from({ length: to - from + 1 }, (_, n) => ({ value: String(n + from), label: String(n + from), points: n + from })) }), sides = { organization: { perspectives: [{ id: "own", label: "Own" }, { id: "seen", label: "Seen" }] }, comparison: { direction: { value: "own", minus: "seen" } } }, two = choir([{ id: "lead", scale: "a" }, { id: "more", scale: "b", askWhen: { question: "lead", answer: { eq: "1" } } }], { scales: [scale("a", 1, 4), scale("b", 0, 10)], ...sides } as never);
   const one = possibleResults(two, {})!; same(one.ends, [0.5, 5.5]); assert(one.levels!.includes(4)); const half = possibleResults(choir([{ id: "x", scale: "a" }], { scales: [scale("a", 1, 4)], ...sides } as never), {}, 2)!; same(half.levels, [1, 1.5, 2, 2.5, 3, 3.5, 4]);
   same(possibleResults(choir(Array.from({ length: 9 }, (_, n) => ({ id: `q${n}`, scale: "a" })), { scales: [scale("a", 1, 4)], ...sides } as never), {}), null);
+});
+test("Results that move in different steps: a blank question, and one rater or two", () => {
+  const p = (key: string, value: number, step: number, who = key) => ({ key, who, value, groups: {}, ends: [1, 4] as [number, number], steps: [step] }), sixth = 1 / 6, fifth = 1 / 5;
+  // Two people, 3.9 on average: with six answers against five, only 4.0 and 3.8 fit.
+  assert.equal(totalsBy([p("a", 4, sixth), p("b", 3.8, fifth)], [], 2).everyone, null); assert.equal(mayFollow([], [p("a", 4, sixth), p("b", 3.8, fifth)], 2), false);
+  assert(totalsBy([p("a", 3, sixth), p("b", 2.8, fifth), p("c", 2.5, sixth)], [], 2).everyone); assert(totalsBy([p("a", 3 + sixth, sixth), p("b", 3, sixth)], [], 2).everyone);
 });
