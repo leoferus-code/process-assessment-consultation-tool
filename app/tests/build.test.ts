@@ -7,6 +7,7 @@ import type { Page } from "playwright-core";
 import { checkTemplate } from "../../engine/src/index.ts";
 import type { Template } from "../../engine/src/index.ts";
 import { answer, firstOwner, heading, kitsLibrary, look, newProject, okay, openRobot, PASSWORD, scored, startSite, tap, twoSided, twoSteps } from "./robot.ts";
+import { whenHere } from "../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
 before(async () => { site = await startSite(); robot = await openRobot(site.address); owner = await robot.person(); await firstOwner(owner); });
@@ -48,7 +49,7 @@ test("The round trip: out of the wizard as a file, changed by hand, and back, wi
   }
   await owner.goto("/#/"); const project = await newProject(owner, scored(), "Broken"); await owner.goto(`/#/p/${project}/build/file`); await owner.getByLabel("Choose a project file").setInputFiles({ name: "p.json", mimeType: "application/json", buffer: Buffer.from('{"schema":"pact-template/0.3","id":"x","version":"1.0.0","itemz":[]}') }); await owner.getByRole("alert").getByText(/doesn't recognize the setting "itemz"/).waitFor(); assert.equal((await draftOf(owner, project)).revision, 0);
 });
-test("An add-on: looked at, installed, used on the dashboard, and removed, while an old report still opens", async () => {
+test("An add-on: looked at, installed, used on the dashboard, and removed, while an old report still opens", whenHere("scores", "briefs", "dashboard", "reports"), async () => {
   await owner.goto("/#/"); const { project } = await okay(owner, "project.example", { name: scored().name }); const rounds = await okay(owner, "scores.list", { project }), full = rounds.find((r: { sent: number }) => r.sent > 5); const { report } = await okay(owner, "report.freeze", { collection: full.id, kind: "team", title: "Before" });
   await owner.goto(`/#/p/${project}/build/parts`); await owner.reload(); await owner.getByLabel("Choose the add-on file").setInputFiles(fileURLToPath(new URL("../../docs/samples/add-on-weak-sections.json", import.meta.url))); await owner.getByRole("heading", { name: "Weak sections" }).waitFor(); await look(owner, "add-on"); await tap(owner, "Approve and install"); await owner.getByText("Installed.").waitFor();
   await owner.goto(`/#/p/${project}/discover/dashboard`); await owner.getByLabel("What are you trying to decide?").selectOption({ label: "Which section needs help first?" }); await owner.getByLabel("Which data?").selectOption(full.id); await owner.getByRole("heading", { name: "Which section needs help first?" }).first().waitFor(); await look(owner, "dashboard-question");
@@ -60,7 +61,7 @@ test("Two people build at the same time: both sets of changes stay", async () =>
   await owner.getByLabel("The name people see").fill("Changed by one"); await saved(owner); await two.getByLabel("What is it for?").fill("Changed by two"); await two.getByText("PACT put both sets of changes together").waitFor(); await saved(two); const { template } = await draftOf(owner, project); assert.deepEqual([(template.identity as { name: string }).name, (template.identity as { purpose: string }).purpose], ["Changed by one", "Changed by two"]);
   await owner.reload(); await owner.getByLabel("What is it for?").fill("One again"); await saved(owner); await two.getByLabel("What is it for?").fill("Two again"); await two.getByRole("heading", { name: "You both changed the same thing" }).waitFor(); await look(two, "clash"); await two.getByRole("button", { name: /^Keep mine/ }).click(); await two.waitForTimeout(1200); assert.equal(((await draftOf(owner, project)).template.identity as { purpose: string }).purpose, "Two again");
 });
-test("A page left open while somebody publishes: nothing is undone, and an older round keeps its own words", async () => {
+test("A page left open while somebody publishes: nothing is undone, and an older round keeps its own words", whenHere("two-sides"), async () => {
   await owner.goto("/#/"); const project = await newProject(owner, twoSided(), "Open page"), other = await owner.context().newPage(), kit = twoSided().template, scale = kit.scales![0]!; const { collection } = await okay(owner, "collection.open", { project, label: "Old round", scope: kit.collection!.scopes![0]!.id }), { minus, value } = kit.comparison!.direction, q = kit.items![0]!;
   for (const [side, answer] of [[minus, scale.options.find(o => o.points === 2)!.value], [value, scale.options.find(o => o.points === 4)!.value]] as const) { const { key } = await okay(owner, "pass.start", { key: (await okay(owner, "pass.make", { collection, perspective: side, name: "P" })).key }), { revision } = await okay(owner, "form.save", { key, revision: 1, answers: { [q.id]: answer }, notes: { [q.id]: "n" } }); await okay(owner, "form.send", { key, revision }); } await okay(owner, "collection.release", { collection });
   for (const p of [owner, other]) { await p.goto(`/#/p/${project}/build/setup/questions`); await p.getByLabel("Add a question").waitFor(); }

@@ -21,6 +21,7 @@ The framework stays the same. The topic, organization, roles, questions, and sco
 - `PLAN.md`: the project plan. Start here.
 - `AGENTS.md`: rules for any AI agent working in this repository.
 - `kits/`: saved examples and starting points (VMPI, Training Department, Wholesale Parts, anonymous onboarding), plus the blank-topic test. See [kits/README.md](kits/README.md).
+- `parts/`: everything that isn't the base, each in its own folder. `docs/v3/PARTS.md` says how to add, copy or take out one.
 - `docs/v3/`: the roadmap, architecture, requirements trace, change summary and decisions.
 - Earlier plans are kept for the record in the private repository `pact-private-archive`.
 - `docs/human/SETUP-GUIDE.md`: the manual for people.
