@@ -111,6 +111,8 @@ export default {
           const [same] = await db.all<{ id: string }>("SELECT id FROM findings_saved WHERE collection = ? AND json_extract(body, '$.id') = ? AND dropped IS NULL", [got.seen.c.id, finding]); if (same) return { ...says, id: same.id };
           const { id, row } = lineFor(project, got.seen.c.id, me.id, got.f); await db.batch([row]); return { ...says, id };
         },
+        // Which round each finding is from. For a check before something that rests on it goes out of PACT. It never goes to a page.
+        "findings.rounds": async ({ project }: { project: string }) => [...await db.all<{ id: string; collection: string }>("SELECT id, collection FROM findings_saved WHERE project = ?", [project]), ...(await records.notes(project, "finding")).map(f => ({ id: f.id as string, collection: f.collection as string }))],
         // Advice that can't be used yet, for the reviewer's list.
         "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
           const out = [], more = await cites(project), kit = await records.template(project);

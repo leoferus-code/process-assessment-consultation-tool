@@ -11,7 +11,7 @@ export interface Cite { source?: string; where?: string; rule?: string } // sour
 export interface Advice { text: string; by: "pact" | "person" | "ai"; cites: Cite[] }
 export interface Evidence {
   // name: the short name of the question, when it has one. said: the official answer, in the words of the scale
-  item?: string; question?: string; name?: string; section?: string; groups?: { name: string; value: number }[];
+  item?: string; question?: string; name?: string; section?: string; groups?: { name: string; value: number; count?: number }[];
   value?: number; unit?: "percent" | "points" | "rating"; met?: number; said?: string; // the number itself, and for a share the count behind it
   answered: number | null; needs?: number; // null: nobody knows how many. That is never the same as zero.
   sides?: { side: string; answer: string | number | null; says: string | null }[] /* says: the words of an answer that isn't a number, such as "not observed" */; gap?: number | null;
@@ -40,7 +40,7 @@ export function fromBrief(kit: Template, brief: { id: string; label?: unknown; n
       return a.status === "flagged" ? { ...one, state: "found", evidence, missing: [], ...next(r.rule) } : { ...one, state: "too-little", evidence, missing: [a.status === "count-missing" ? "count" : "more-answers"] };
     });
     if (r.status === "clear" || !r.level) return [];
-    const evidence: Evidence = { groups: [r.high, r.low].map(g => ({ name: g.label, value: g.score })), gap: r.gap, unit: "points", answered: r.high.count !== undefined && r.low.count !== undefined ? r.high.count + r.low.count : null };
+    const evidence: Evidence = { groups: [r.high, r.low].map(g => ({ name: g.label, value: g.score, ...(g.count !== undefined ? { count: g.count } : {}) })), gap: r.gap, unit: "points", answered: r.high.count !== undefined && r.low.count !== undefined ? r.high.count + r.low.count : null };
     return [{ ...base, id: key(where.collection, brief.id, r.rule.id), about: "agreement", state: r.status === "flagged" ? "found" : "check-first", finding: r.level.finding, evidence, missing: [...(r.status === "check-first" ? ["check-groups" as const] : []), ...(evidence.answered === null ? ["count" as const] : [])], ...(r.status === "flagged" ? next(r.rule) : {}) }];
   });
 }

@@ -7,7 +7,7 @@ import type { Fact } from "./gate.ts";
 export interface FindingLike {
   sourceNames?: { title: string; where?: string }[];
   id: string; title?: string; says?: string; observation?: string; finding?: string; about?: string; state?: string; collection?: string; item?: string; version?: string; missing?: string[]; guesses?: string[]; sources?: unknown[]; interpretation?: string; limits?: string;
-  evidence?: { question?: string; item?: string; section?: string; groups?: { name: string; value: number }[]; value?: number; unit?: string; met?: number; answered?: number | null; needs?: number; sides?: { side: string; answer: string | number | null }[]; gap?: number | null } | string;
+  evidence?: { question?: string; item?: string; section?: string; groups?: { name: string; value: number; count?: number }[]; value?: number; unit?: string; met?: number; answered?: number | null; needs?: number; sides?: { side: string; answer: string | number | null }[]; gap?: number | null } | string;
   rule?: { id: string; explain?: string; short?: string }; cites?: { source?: string; where?: string; rule?: string }[];
 }
 const short = (n: number) => Math.round(n * 10) / 10, units: Record<string, string> = { percent: "%", points: "points", rating: "on the answer scale" };
@@ -17,7 +17,7 @@ const own = (about: Fact["about"], ref: string, what: string): Fact => ({ about,
 export function factsOf(f: FindingLike, kit: Template, { personal, released }: { personal: boolean; released: boolean }): Fact[] {
   const e = typeof f.evidence === "object" && f.evidence ? f.evidence : null, rule1 = kit.rules?.find(r => r.id === f.rule?.id)?.kind, kind = personal || e?.sides?.length ? "person" as const : rule1 === "sort" || rule1 === "band" ? "official" as const : "group" as const, hidden = (f.missing ?? []).includes("too-few-to-show"), about = { kind, released, hidden },
     // How many people it rests on. With a result and no count, nobody knows, and then the gate keeps it here.
-    answered = !e ? undefined : typeof e.answered === "number" ? e.answered : [e.value, e.met, e.gap].some(x => typeof x === "number") || e.groups?.length ? null : undefined, rests = answered === undefined ? {} : { answered };
+    answered = !e ? undefined : typeof e.answered === "number" ? e.answered : [e.value, e.met, e.gap].some(x => typeof x === "number") || e.groups?.length ? null : undefined, rests = answered === undefined ? {} : { answered, ...(e?.groups?.length ? { each: e.groups.map(g => (typeof g.count === "number" ? g.count : null)) } : {}) };
   const question = e?.question ?? kit.items?.find(i => i.id === (e?.item ?? f.item))?.text, numbers: Value[] = [], add = (name: string, value: unknown, unit?: string) => { if (typeof value === "number" && Number.isFinite(value)) numbers.push({ name, value: short(value), ...(unit ? { unit } : {}) }); else if (typeof value === "string" && value) numbers.push({ name, value }); };
   if (e) {
     add("the result", e.value, units[e.unit ?? ""]); add("who gave that answer", e.met, "people"); add("who answered", e.answered, "people"); add("answers that are needed", e.needs, "people"); add("the difference", e.gap, e.unit === "percent" ? "points" : undefined);

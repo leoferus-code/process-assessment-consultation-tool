@@ -22,6 +22,7 @@ A finding explains itself: what was seen, how many answered, which rule found it
 - **findings.source** `{project, finding, source, where?}` and **findings.drop** `{project, finding}`. Who: the same.
 
 **Gives other parts**
+- `findings.rounds {project}`: which round each finding is from. Only for a check on the server, never for a page.
 - `findings.one {me, project, finding}`: one finding in short, or `null` when this person may not see it.
 - `findings.keep {me, project, finding}`: the same, and saves one of PACT's own with its numbers. The plan asks this before it takes advice over.
 - `review.waiting {me, project}`: advice without a source.

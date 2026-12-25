@@ -19,7 +19,7 @@ export interface Fact extends Sendable {
   about: About;
   ref: string; // PACT's own id. It never leaves. The AI gets a short one that means nothing.
   who?: string; // who wrote a comment, one mark for each person. It never leaves. It is only used to count different people.
-  facts: { what: string; numbers?: Value[]; wrote?: string; answered?: number | null }; // wrote: what a respondent typed, and only a comment has it. answered: how many people a group's number rests on, and null when nobody knows. It never leaves by itself.
+  facts: { what: string; numbers?: Value[]; wrote?: string; answered?: number | null; each?: (number | null)[] }; // wrote: what a respondent typed, and only a comment has it. answered: how many people a group's number rests on, and null when nobody knows. each: the same for each group that is compared. Neither leaves by itself.
 }
 export type Use = "explain" | "themes" | "ask" | "step" | "map";
 export interface Setting { switches: Switches; people: string[]; smallest: number; room: number; words?: string; own?: string[] } // people: every name and email of this project. words and own: the project's own words and sentences
@@ -61,7 +61,7 @@ export function prepare(use: Use, facts: Fact[], { switches, people, smallest, r
   // First what is hidden, not released or switched off, and then what this use has no business with. A comment is a comment in both ways, or it stays.
   let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")))
     // The gate counts for itself, whatever the fact says about being hidden. A number about a group goes only when it is known to rest on enough people.
-    .filter(f => f.kind !== "group" || (f.facts.answered === undefined ? !f.facts.numbers?.length : f.facts.answered === null ? !f.facts.numbers?.length : f.facts.answered >= floor));
+    .filter(f => f.kind !== "group" || (f.facts.answered === undefined ? !f.facts.numbers?.length : f.facts.answered === null ? !f.facts.numbers?.length : f.facts.answered >= floor) && (f.facts.each ?? []).every(n => n !== null && n >= floor));
   // Too few people wrote something: then even the words alone would point at someone.
   const writers = new Set(may.filter(f => f.about === "comment").map(f => f.who));
   if (writers.size < floor) may = may.filter(f => f.about !== "comment");

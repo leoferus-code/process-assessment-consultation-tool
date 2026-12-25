@@ -66,6 +66,7 @@ describe("What may leave", () => {
   test("a finding counts its own people: too few, or nobody knows how many, and it stays", () => {
     const kit = { id: "x", version: "1.0.0", items: [] } as never, f = (evidence: object) => prepare("explain", factsOf({ id: "f", title: "Low", evidence } as never, kit, { personal: false, released: true }), { ...off, smallest: 5 });
     assert.ok(f({ value: 0, unit: "percent", met: 1, answered: 1, needs: 5, groups: [{ name: "Night team", value: 0 }] }).empty); assert.ok(f({ value: 3, unit: "rating", answered: 4 }).empty); assert.ok(f({ value: 3, unit: "rating" }).empty); assert.ok(f({ value: 3, answered: null }).empty);
+    const two = (a: object, b: object) => f({ groups: [{ name: "Day", value: 60, ...a }, { name: "Night", value: 20, ...b }], gap: 40, unit: "points", answered: 12 }).empty; assert.ok(two({ count: 11 }, { count: 1 }) && two({ count: 6 }, {}) && !two({ count: 6 }, { count: 6 }));
     const good = f({ value: 40, unit: "percent", met: 2, answered: 5 }); assert.ok(!good.empty); assert.doesNotMatch(good.question.data, /"answered"/);
   });
   test("the preview is what is sent, and respondents' words can't leave their box", async () => {
@@ -157,7 +158,7 @@ describe("What an AI wrote", () => {
 
 describe("What an AI app may read", () => {
   const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], words: "", own: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal });
-  const run = async (t: Tool, r: Round | null, more: { names?: boolean; off?: string[] } = {}) => { const asked: string[] = [], out = await runTool(t, { act: async name => { asked.push(name); return { facts: null, findings: [], themes: [], rows: [], ranked: [], status: "compared", overall: 7 }; }, on: async p => !more.off?.includes(p), project: "p", rules: { ...rules, names: more.names ?? true }, kit, round: r }); return { asked, out: JSON.stringify(out) }; };
+  const run = async (t: Tool, r: Round | null, more: { names?: boolean; off?: string[] } = {}) => { const asked: string[] = [], out = await runTool(t, { act: async name => { asked.push(name); return { facts: null, findings: [], themes: [], rows: [], ranked: [], status: "compared", overall: 7 }; }, on: async p => !more.off?.includes(p), find: async () => null, rests: async () => null, me: "me", project: "p", rules: { ...rules, names: more.names ?? true }, kit, round: r }); return { asked, out: JSON.stringify(out) }; };
   test("every tool that reads a round gets nothing, and asks for nothing, before the round is released", async () => {
     const some = TOOLS.filter(t => t.needs === "round"); assert.ok(some.length >= 5);
     for (const t of some) for (const r of [round(null), null]) { const { asked, out } = await run(t, r); assert.deepEqual(asked, [], t.name); assert.match(out, /isn't finished and released yet/, t.name); }

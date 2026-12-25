@@ -7,6 +7,7 @@ import { allParts } from "../../../server/src/parts.ts";
 import type { Database } from "../../../server/src/ports.ts";
 import { webTools } from "../../../server/src/web.ts";
 import { accountOf, crewSite, join, keeper, open, phoneCode, phones, shifts } from "../../../server/tests/door.ts";
+import { gone } from "../../../server/tests/needs.ts";
 import type { Mode } from "./pretend-server.ts";
 
 const HERE = "https://pact.example.com";
@@ -128,7 +129,7 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     const code = await owner.code(); for (const [body, headers, status] of [[{ question, yes: true, code }, { origin: "https://evil.example" }, 403], [{ question, yes: true, code: "000000" }, {}, 422], [{ question, yes: true }, {}, 422], [{ question: `${question}x`, yes: true, code }, {}, 422], [{ yes: true, code }, {}, 400]] as const) assert.equal((await say(site, owner.cookie, body, headers)).status, status, JSON.stringify([body, headers]).slice(0, 80));
     same((await say(site, "", { question, yes: true, code })).status, 401);
     const yes = await say(site, owner.cookie, { question, yes: true, code: await owner.code() }); same(yes.status, 200); same(yes.cookies, []); await app.finish(yes.body.go);
-    const names = await app.use(async c => (await c.listTools()).tools); same(names.length, 8); assert.ok(names.every(t => t.annotations?.readOnlyHint === true && t.description!.startsWith("Use this")));
+    const names = await app.use(async c => (await c.listTools()).tools); same(names.length, 9); assert.ok(names.every(t => t.annotations?.readOnlyHint === true && t.description!.startsWith("Use this")));
     same((await app.tool("list_projects")).body.projects.map((p: { project: string }) => p.project), [project]);
     same(app.log.filter(l => / 5\d\d$/.test(l)), []);
     // The app gets a new key by itself.
@@ -140,7 +141,7 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
   },
   "The newest form of the protocol, the one Claude Code uses first, works the same": async (db, raw) => {
     const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, ...OPEN }, owner.cookie);
-    const app = appClient(site, { newest: true }); await letIn(site, app, owner); same(await app.use(async c => (await c.listTools()).tools.length), 8); same((await app.tool("list_projects")).body.projects[0].project, project); same((await app.tool("read_totals", { project: "made-up" })).wrong, true);
+    const app = appClient(site, { newest: true }); await letIn(site, app, owner); same(await app.use(async c => (await c.listTools()).tools.length), 9); same((await app.tool("list_projects")).body.projects[0].project, project); same((await app.tool("read_totals", { project: "made-up" })).wrong, true);
   },
   "Results are the same with AI on, in use, failing, slow, switched off or taken out": async (db, raw, ai) => {
     await ai.set("good"); const { site, owner, project } = await shiftSite(db, raw, ai.url), round = await shiftRound(site, owner, project, ["The queue is long", "We wait in a queue", "Queue", "d", "e"]), me = (await site.identity.whoIs(new Headers({ cookie: owner })))!;
@@ -194,7 +195,7 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     for (const [name, cookie] of Object.entries(who)) { apps[name] = appClient(site); await letIn(site, apps[name]!, person(cookie)); }
     // What each tool stands on. If the app gets something, the person's own screen gets it too.
     const stands: Record<string, [string, "project" | "collection"][]> = { read_totals: [["totals.read", "project"]], read_group_results: [["teams.read", "collection"], ["answers.read", "collection"]], read_official_result: [["official.read", "collection"]], read_comparison: [["comparison.read", "collection"]], read_themes: [["themes.read", "collection"]] };
-    const look = async () => { const out: Record<string, Record<string, string>> = {}; for (const [name, app] of Object.entries(apps)) { out[name] = {}; for (const round of [done, waiting]) for (const t of ["look_at_project", ...Object.keys(stands), "read_findings"]) { const r = await app.tool(t, { project, ...(/look|totals/.test(t) ? {} : { round }) }); out[name]![`${t}${round === done ? "" : " waiting"}`] = r.wrong ? "no" : r.text; } } return out; };
+    const look = async () => { const out: Record<string, Record<string, string>> = {}; for (const [name, app] of Object.entries(apps)) { out[name] = {}; for (const round of [done, waiting]) for (const t of ["look_at_project", ...Object.keys(stands), "read_findings", "read_plans"]) { const r = await app.tool(t, { project, ...(/look|totals|plans/.test(t) ? {} : { round }) }); out[name]![`${t}${round === done ? "" : " waiting"}`] = r.wrong ? "no" : r.text; } } return out; };
     // Closed for AI apps until the project's owner opens it.
     for (const app of Object.values(apps)) same((await app.tool("list_projects")).text.includes(project), false); assert.ok(Object.values(await look()).every(o => Object.values(o).every(x => x === "no")));
     await site.ok("ai.allow", { project, ...OPEN }, owner);
@@ -202,7 +203,7 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     await site.ok("ai.allow", { project, ...OPEN, names: true }, owner); seen = await look();
     for (const [name, o] of Object.entries(seen)) for (const [t, on] of Object.entries(stands)) for (const [round, more] of [[done, ""], [waiting, " waiting"]] as const) if (o[`${t}${more}`] !== "no" && !o[`${t}${more}`]!.includes('"nothing"')) assert.ok((await Promise.all(on.map(([a, k]) => site.send(a, { [k]: k === "project" ? project : round }, who[name])))).some(r => r.status === 200), `${name} ${t}`);
     for (const n of ["owner", "lead", "climber"]) assert.match(seen[n]!.read_comparison!, /Rope work/, n); for (const n of ["farLead", "chief", "clerk", "stranger"]) same(seen[n]!.read_comparison, "no");
-    for (const o of Object.values(seen)) { assert.doesNotMatch(JSON.stringify(o), /SECRET (seen|own)/); for (const [k, v] of Object.entries(o)) if (/ waiting$/.test(k) && !/look|totals/.test(k)) assert.ok(v === "no" || v.includes('"nothing"'), k); }
+    for (const o of Object.values(seen)) { assert.doesNotMatch(JSON.stringify(o), /SECRET (seen|own)/); for (const [k, v] of Object.entries(o)) if (/ waiting$/.test(k) && !/look|totals|plans/.test(k)) assert.ok(v === "no" || v.includes('"nothing"'), k); }
     same((await site.ok("ai.copy", {}, owner)).apps.in.length, 7);
   },
   "Hidden groups stay hidden through an app, also after many questions, and the limit holds for each person": async (db, raw) => {
@@ -318,6 +319,24 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     const [user] = await db.all<any>('SELECT * FROM "user"'), [yes] = await db.all<any>('SELECT * FROM "oauthConsent"'), put = (table: string, row: any) => ({ sql: `INSERT INTO "${table}" (${Object.keys(row).map(c => `"${c}"`).join(", ")}) VALUES (${Object.keys(row).map(() => "?").join(", ")})`, values: Object.values(row) as any[] });
     for (let n = 0; n < 250; n += 25) await db.batch(Array.from({ length: 25 }, (_, i) => n + i).flatMap(i => [put("user", { ...user, id: `u${i}`, email: `u${i}@example.com` }), put("oauthConsent", { ...yes, id: `c${i}`, userId: `u${i}` })]));
     const kept = appClient(site); await letIn(site, kept, owner); await db.batch([{ sql: `UPDATE "oauthClient" SET createdAt = '2020-01-01T00:00:00.000Z'` }]); same((await register(site, { redirect_uris: ["https://claude.ai/api/mcp/auth_callback"] })).status, 201); assert.ok(await kept.tool("list_projects")); assert.ok(await first.tool("list_projects"));
+  },
+  "Plans through an app: what is due, who does it and whether it helped, for whoever may see it, and never a name while names are off": async (db, raw) => {
+    if (gone("plan.list") || gone("followup.list") || gone("findings.save") || gone("comparison.read")) return;
+    const s = await crewSite(db, raw), { site, project, owner, lead, climber, chief } = s, p = { project }, done = await s.finish("1", climber), fresh = { name: "The talk", zone: "America/New_York", day: "2026-03-02" };
+    // One plan about the round of one person, and one for everybody. In the second, a task comes from a finding about that person, and one names them.
+    const { finding } = await site.ok("findings.save", { collection: done, observation: "Knots slip" }, lead), { plan: talk } = await site.ok("plan.start", { ...p, ...fresh, collection: done }, lead), { plan: free } = await site.ok("plan.start", { ...p, ...fresh, name: "Everybody" }, owner), who = (await site.ok("plan.read", { ...p, plan: free }, owner)).people, id = (name: string) => who.find((x: { name: string }) => x.name === name).id as string, task = (text: string, more = {}) => ({ text, status: "open", order: 1, origin: { from: "own" }, ...more });
+    await site.ok("plan.add", { ...p, plan: talk, tasks: [task("Tie PERSONAL knots", { owner: { person: id("climber") } })] }, lead);
+    const { tasks: [counted] } = await site.ok("plan.add", { ...p, plan: free, tasks: [task("Check the board", { owner: { person: id("chief") }, when: { day: "2026-03-01" }, baseline: { met: 1, of: 4 }, goal: { text: "All four", met: 4, of: 4 }, measure: { id: "m", text: "boards checked" }, note: "PRIVATE NOTE" }), task("Ask climber and Zed about the ropes", { owner: { name: "Zed Outside" } }), task("From a PERSONAL finding", { findings: [finding] })] }, owner);
+    await site.ok("plan.status", { ...p, task: counted, status: "completed" }, chief); await site.ok("followup.check", { ...p, task: counted, met: 4, of: 4, same: true }, owner);
+    await site.ok("ai.appsOn", { understood: true }, owner); await site.ok("ai.allow", { project, ...OPEN }, owner); const apps: Record<string, ReturnType<typeof appClient>> = {}; for (const [name, cookie] of Object.entries({ owner, lead, chief, clerk: s.clerk, stranger: s.stranger, climber: (await site.twoSteps(climber)).cookie })) { apps[name] = appClient(site); await letIn(site, apps[name]!, person(cookie)); }
+    const read = async (name: string) => apps[name]!.tool("read_plans", { project }), all = (await read("owner")).body, [plan] = all.plans; same([all.plans.length, plan.plan, plan.tasks.length], [1, "Everybody", 2]);
+    same(plan.tasks[0], { task: "Check the board", who: "[name]", due: "2026-03-01", progress: "completed", goal: "All four", goalReached: "yes", change: "better" }); same([plan.tasks[1].task, plan.tasks[1].who], ["Ask [name] and [name] about the ropes", "[name]"]);
+    for (const name of Object.keys(apps)) assert.doesNotMatch((await read(name)).text, /PERSONAL|PRIVATE|climber|Zed|@example/i, name);
+    same((await read("chief")).body.otherTasksOfThisPerson.map((x: any) => [x.task, x.who]), [["Check the board", "the person who is asking"]]); for (const name of ["lead", "clerk", "climber"]) assert.ok((await read(name)).body.nothing, name); same((await read("stranger")).wrong, true);
+    await site.ok("ai.allow", { project, ...OPEN, names: true }, owner); const open = (await read("owner")).body; same(open.plans.map((x: any) => x.tasks.length).sort(), [1, 3]); assert.match(JSON.stringify(open), /Ask climber and Zed/); assert.match((await read("climber")).text, /PERSONAL knots/); assert.doesNotMatch((await read("chief")).text, /PERSONAL/); assert.ok((await read("clerk")).body.nothing);
+    // The round is opened again. Then nothing that rests on it leaves, whatever the switches say.
+    await site.ok("form.reopen", { collection: done, perspective: "seen" }, lead); assert.doesNotMatch((await read("owner")).text, /PERSONAL/); assert.doesNotMatch((await read("climber")).text, /PERSONAL/);
+    await site.ok("parts.switch", { project, part: "plan", on: false }, owner); assert.match((await read("owner")).text, /switched off/);
   },
 };
 // An app that signs itself up, and the address it sends the browser to.

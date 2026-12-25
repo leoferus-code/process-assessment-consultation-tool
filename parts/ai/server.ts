@@ -17,7 +17,7 @@ import { AiTrouble, REASONS } from "./providers/shape.ts";
 import { provider, PROVIDERS } from "./providers/list.ts";
 import { ownTexts } from "./names.ts";
 import { clean, INSTRUCTIONS, maybe, runTool, TOOLS } from "./read.ts";
-import type { Rules } from "./read.ts";
+import type { Rests, Rules } from "./read.ts";
 
 const { words, text, yes, whole, list, group, oneOf } = Shapes;
 const AT = "/ai/mcp", DOORS = { authorize: "/ai/authorize", token: "/ai/token", register: "/ai/register", revoke: "/ai/revoke" };
@@ -126,6 +126,14 @@ export default {
     }
     const closed = () => Response.json({ error: "PACT doesn't have this page." }, { status: 404 });
     const door = (method: Door["method"], path: string, open: (r: Request, c: Copy) => Promise<Response>): Door => ({ method, path, async open(r) { const c = await copy(); return c.apps === 1 ? open(r, c) : closed(); } });
+    const shortRound = (r: Awaited<ReturnType<typeof records.collection>>) => ({ id: r.id, label: r.label, released: r.stopped ? null : r.released, personal: !!r.kit.comparison });
+    const roundOf = async (project: string, id: string) => { const r = await records.collection(id); return r.project === project ? shortRound(r) : null; };
+    // What the tasks of a project rest on: the round of their plan, and the round of each finding they come from. A finding nobody knows counts as a round nobody knows, so its task stays.
+    const restsOf = async (project: string): Promise<Rests | null> => {
+      const r = await base.ask<{ tasks: { id: string; collection: string | null; findings: string[] }[]; names: string[] }>("plan.rests", { project }); if (!Array.isArray(r?.tasks)) return null;
+      const from = new Map((r.tasks.some(t => t.findings.length) ? await base.askAll<{ id: string; collection: string }[]>("findings.rounds", { project }) : []).flatMap(x => (Array.isArray(x) ? x : [])).map(f => [f.id, f.collection]));
+      return { tasks: new Map(r.tasks.map(t => [t.id, [t.collection, ...t.findings.map(f => from.get(f) ?? "unknown")]])), names: Array.isArray(r.names) ? r.names : [] };
+    };
     const RATE = "You have reached the number of requests this PACT allows for one person this month. The person who runs this PACT can raise it.";
 
     function toolsFor(me: Account, app: string, c: Copy) {
@@ -147,7 +155,7 @@ export default {
             if (!(await maybe(base.memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
             const rules = await rulesOf(project), read = await base.act<{ kit: Template }>(me, "project.read", { project });
             const r = t.needs === "round" ? await maybe(records.collection(String(i.round))) : null; if (t.needs === "round" && r?.project !== project) return said(shut, true);
-            const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), project, rules, kit: r ? r.kit : read.kit, round: r ? { id: r.id, label: r.label, released: r.stopped ? null : r.released, personal: !!r.kit.comparison } : null });
+            const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), find: id => roundOf(project, id), rests: () => restsOf(project), me: me.id, project, rules, kit: r ? r.kit : read.kit, round: r ? shortRound(r) : null });
             await base.note(me, project, `An AI app read: ${t.kinds}`, app);
             return said(result);
           } catch (e) {
