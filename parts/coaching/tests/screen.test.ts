@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import type { Page } from "playwright-core";
+import { firstOwner, look, newProject, okay, openRobot, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
+
+let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
+before(async () => { site = await startSite(); robot = await openRobot(site.address); owner = await robot.person(); await firstOwner(owner); });
+after(async () => { try { await robot?.close(); } finally { await site?.close(); } });
+const see = async (p: Page, name: string) => { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await look(p, name); };
+
+test("The talk on a phone: my own comment, a shared list, and accepting a plan while seeing it differently", async () => {
+  const entry = twoSided(), t = entry.template, { value, minus } = t.comparison!.direction, project = await newProject(owner, entry, "Talks"), side = t.organization!.perspectives!.find(p => p.id === value)!, { collection } = await okay(owner, "collection.open", { project, label: "Spring visit", scope: t.collection!.scopes![0]!.id });
+  const { key: invite } = await okay(owner, "member.invite", { project, email: "sam@example.com", role: side.role, reach: [] }), page = await robot.person("phone"); await page.goto(`/#/join/${invite}`); await page.getByLabel("Your name").fill("Sam"); await page.getByLabel("Choose a password").fill("only-for-these-tests"); await tap(page, "Join"); await page.getByRole("heading", { name: "Talks" }).waitFor();
+  const sam = (await okay(owner, "member.list", { project })).find((m: { email: string }) => m.email === "sam@example.com").account, answers = (n: number) => Object.fromEntries(t.items!.slice(0, 6).map((i, q) => [i.id, String(q === 2 ? n : 3)])); await okay(owner, "seat.give", { collection, perspective: value, account: sam });
+  const pass = await okay(owner, "pass.make", { collection, perspective: minus, name: "Robin" }), { key } = await okay(owner, "pass.start", { key: pass.key }), first = await okay(owner, "form.save", { key, revision: 1, answers: answers(1), notes: Object.fromEntries(t.items!.slice(0, 6).map(i => [i.id, "Seen"])) }); await okay(owner, "form.send", { key, revision: first.revision });
+  const { form } = await okay(page, "seat.begin", { collection, perspective: value }), saved = await okay(page, "form.save", { form, revision: 1, answers: answers(4), notes: Object.fromEntries(t.items!.slice(0, 6).map(i => [i.id, "Did it"])) }); await okay(page, "form.send", { form, revision: saved.revision }); await page.goto(`/#/p/${project}/act/coaching`); await page.getByRole("heading", { name: "No talk yet" }).waitFor(); await okay(owner, "collection.release", { collection }); await page.reload();
+  await page.getByRole("heading", { name: /^Start with this/ }).waitFor(); await page.getByText("Robin has no account").waitFor(); await page.getByLabel("Your comment").fill("I explained it at the end."); await see(page, "coaching-talk"); await tap(page, "Save my comment"); await page.locator("label.choice", { hasText: "Different observation windows" }).click(); await page.locator("label.choice.picked", { hasText: "Different observation windows" }).waitFor();
+  await tapGo(page, "Make a plan together"); await page.getByLabel("What is this plan for?").fill("One step"); await tap(page, "Start a plan"); await tap(page, "Add a task"); await page.getByRole("button", { name: /Write it myself/ }).click(); await page.getByLabel("What needs to happen?").fill("Ask everyone to explain it back"); await page.locator("label.choice", { hasText: "No date yet" }).click(); await tap(page, "Add the task"); await page.getByText("Everyone in this talk shares this one plan.").waitFor();
+  await page.goto(`/#/p/${project}/act/coaching/${collection}`); await page.getByText("Ask everyone to explain it back").waitFor(); await page.locator("label.choice", { hasText: "still see it differently" }).click(); await tap(page, "Save my answer"); await page.getByText("some things are still seen differently").waitFor(); await see(page, "coaching-ended"); assert.equal((await okay(page, "comparison.read", { collection })).rows[2].raw[value], "4");
+});
+const tapGo = (p: Page, name: string) => p.getByRole("link", { name }).click();

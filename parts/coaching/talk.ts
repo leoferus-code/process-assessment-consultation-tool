@@ -15,7 +15,7 @@ export const endingsFor = (s: CoachingSettings): Ending[] => ENDINGS.filter(e =>
 
 export interface Comment { who: string; text: string; revision: number }
 export interface Factor { text: string; who: string } // a possible cause, and who thought of it. Always a guess.
-export interface Said { who: string; ending: Ending; plan: number } // plan: the version of the plan it was said about
+export interface Said { who: string; ending: Ending; plan: string } // plan: a mark of the plan as it was when they said it
 export interface Talk { people: string[]; comments: Comment[]; factors: Factor[]; said: Said[] } // people: the ones this round is about, on both sides
 export const LONGEST_COMMENT = 4000, MOST_FACTORS = 30;
 
@@ -35,14 +35,14 @@ export function factor(t: Talk, me: string, words: string, on: boolean): Talk | 
   if (on) return there ? t : t.factors.length >= MOST_FACTORS ? { problem: `This list holds ${MOST_FACTORS} possible causes.` } : { ...t, factors: [...t.factors, { text: said, who: me }] };
   return !there ? t : there.who !== me ? { problem: "Somebody else added this. Only they can take it out." } : { ...t, factors: t.factors.filter(f => f !== there) };
 }
-export function end(t: Talk, me: string, ending: string, plan: number, s: CoachingSettings): Talk | { problem: string } {
+export function end(t: Talk, me: string, ending: string, plan: string, s: CoachingSettings): Talk | { problem: string } {
   if (!t.people.includes(me)) return { problem: "Only the people this is about can say how it ended." };
   if (!(endingsFor(s) as string[]).includes(ending)) return { problem: "Choose one of the answers on the page." };
   return { ...t, said: [...t.said.filter(x => x.who !== me), { who: me, ending: ending as Ending, plan }] };
 }
 export type Standing = "not-talked" | "waiting" | "plan-changed" | "agreed" | "agreed-differ";
 // Where the talk stands. A plan that changed after somebody accepted it isn't accepted any more.
-export function standing(t: Talk, plan: number): Standing {
+export function standing(t: Talk, plan: string): Standing {
   const each = t.people.map(p => t.said.find(s => s.who === p)), yes = each.filter(s => s && s.ending !== "not-yet");
   if (!yes.length || !t.people.length) return "not-talked";
   if (yes.some(s => s!.plan !== plan)) return "plan-changed";

@@ -212,6 +212,12 @@ export default {
           for (const r of await db.all<TaskRow>(`SELECT * FROM plan_tasks WHERE project = ? AND removed = 0${task ? " AND id = ?" : ""} ORDER BY rowid`, [project, ...(task ? [task] : [])])) { const p = plans.get(r.plan) ?? (r.reviewer_person === me.id ? await planRow(r.plan) : null); if (!p) continue; const t = taskOf(r); out.push({ id: t.id, text: t.text, plan: p.id, planName: p.name, collection: p.collection, status: t.status, goal: t.goal ?? null, baseline: t.baseline ?? null, measure: t.measure ?? null, finished: r.finished, lookOn: r.finished ? lookAgain(t, { day: r.finished }, p.zone)?.day ?? null : null, findings: t.findings ?? [], today: today(p.zone) }); }
           return out;
         },
+        // The shared plan of one talk, in short. "mark" changes when what was agreed changes, and not when somebody finishes a task.
+        "plan.forRound": async ({ me, project, collection }: { me: Account; project: string; collection: string }) => {
+          if (!(await quietly(entry(me, project, collection)))) return null; const [r] = await db.all<PlanRow>("SELECT * FROM plan_plans WHERE collection = ? AND project = ?", [collection, project]); if (!r) return { plan: null, tasks: [], mark: "none" };
+          const p = planOf(r), tasks = inPlan((await rowsOf(p.id)).map(taskOf)), out = await Promise.all(tasks.map(async t => ({ text: t.text, who: t.owner?.person ? await base.nameFor(project, t.owner.person) : t.owner?.name ?? null, day: dueOf(t, p)?.day ?? null, status: t.status })));
+          return { plan: p.id, tasks: out, mark: await base.fingerprint(JSON.stringify(tasks.map((t, n) => [t.id, t.text, out[n]!.who, dueOf(t, p), t.goal ?? null]))) };
+        },
         "plan.waiting": async ({ me, project }: { me: Account; project: string }) => {
           if (!(await quietly(base.memberOf(me, project)))) return [];
           const out: object[] = [], seen = new Set<string>(), say = (r: TaskRow, zone: string, opens: string) => { const s = shown(r, zone).state; if (seen.has(r.id) || !["late", "today", "soon"].includes(s)) return; seen.add(r.id); out.push({ about: `task ${r.id}`, title: taskOf(r).text, reason: s === "late" ? "late" : "due-soon", since: s === "late" ? r.due! : addDays(r.due!, -7), opens }); };

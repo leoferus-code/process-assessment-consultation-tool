@@ -2,6 +2,7 @@
 export const APPS = {
   "briefs": () => import("./briefs/app.tsx"),
   "calendar": () => import("./calendar/app.tsx"),
+  "coaching": () => import("./coaching/app.tsx"),
   "dashboard": () => import("./dashboard/app.tsx"),
   "findings": () => import("./findings/app.tsx"),
   "followup": () => import("./followup/app.tsx"),

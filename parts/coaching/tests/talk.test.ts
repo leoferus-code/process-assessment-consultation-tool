@@ -21,14 +21,14 @@ test("possible causes are shared, and only my own can be taken out by me", () =>
   assert.equal(ok(factor(t, "a", "Different days", false)).factors.length, 0);
 });
 test("accepting the plan and still seeing it differently is a real choice", () => {
-  const t = ok(end(ok(end(start, "a", "accept", 3, both)), "b", "accept-differ", 3, both));
-  assert.equal(standing(t, 3), "agreed-differ");
-  assert.equal(standing(ok(end(t, "b", "accept", 3, both)), 3), "agreed");
-  assert.equal(standing(ok(end(start, "a", "accept", 3, both)), 3), "waiting");
-  assert.equal(standing(start, 1), "not-talked");
-  assert.equal(standing(t, 4), "plan-changed", "the plan changed after they accepted it");
+  const t = ok(end(ok(end(start, "a", "accept", "3", both)), "b", "accept-differ", "3", both));
+  assert.equal(standing(t, "3"), "agreed-differ");
+  assert.equal(standing(ok(end(t, "b", "accept", "3", both)), "3"), "agreed");
+  assert.equal(standing(ok(end(start, "a", "accept", "3", both)), "3"), "waiting");
+  assert.equal(standing(start, "1"), "not-talked");
+  assert.equal(standing(t, "4"), "plan-changed", "the plan changed after they accepted it");
   assert.deepEqual(endingsFor({}), ["accept", "not-yet"]);
-  assert("problem" in end(start, "b", "accept-differ", 1, {}));
+  assert("problem" in end(start, "b", "accept-differ", "1", {}));
 });
 test("nothing opens before the results are out, or in a stopped round", () => {
   assert.deepEqual([isOpen({ released: null }), isOpen({ released: "2026-01-01" }), isOpen({ released: "2026-01-01", stopped: "2026-01-02" })], [false, true, false]);
