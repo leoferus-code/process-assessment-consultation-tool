@@ -36,7 +36,7 @@ export default {
       const where = { collection: c.id };
       if (c.kit.comparison) return (await base.on(c.project, "two-sides")) ? fromComparison(c.kit, compare(c.kit, (await records.asCollection(c.id)).collection), where) : [];
       if (!(await base.on(c.project, "scores"))) return [];
-      const { kit: own, responses } = await records.asResponses([c.id]), strict = await base.strictest(c, own), facts = teamFacts(strict, responses), one = officialOf(own, responses), scores = one ? fromScore(own, scoreOne(own, one.answers, one.stage), where) : [];
+      const { kit: own, responses } = await records.asResponses([c.id]), strict = await base.strictest(c, own), facts = teamFacts(strict, responses), one = officialOf(own, responses), scores = one ? fromScore(own, scoreOne(own, one.answers, one.stage), where, one.answers) : [];
       // The same numbers as on the dashboard, from what a team report may show.
       const figures: Figures = {
         areas: facts.everyone.sections.filter(s => s.score !== null).map(s => ({ id: s.id, label: s.name, score: s.score!, validResponses: Math.max(0, ...facts.items.filter(i => own.items?.find(q => q.id === i.id)?.section === s.id).map(i => i.everyone!.total)) })),
