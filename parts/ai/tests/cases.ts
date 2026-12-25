@@ -132,6 +132,17 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     await site.ok("ai.appsCut", { app: list[0].app, account: list[0].account }, owner.cookie); await assert.rejects(app.tool("list_projects")); same((await site.ok("ai.copy", {}, owner.cookie)).apps.in, []);
     const log = JSON.stringify(await db.all("SELECT what FROM log")); assert.match(log, /Let an AI app in/); assert.match(log, /An AI app read: project names/);
   },
+  "Without the yes, looked up for that very request, nothing is done for anybody": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, ...OPEN }, owner.cookie);
+    const app = appClient(site); await letIn(site, app, owner); const good = app.tokens().access_token as string, done = async () => (await db.all("SELECT 1 FROM log WHERE what LIKE 'An AI app read%'")).length;
+    const call = async (headers: Record<string, string>) => (await go(site)(`${HERE}/ai/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_projects", arguments: {} } }) })).status;
+    const [head, body, sign] = good.split(".") as [string, string, string], claims = JSON.parse(atob(body.replaceAll("-", "+").replaceAll("_", "/"))), forge = (more: object) => [head, btoa(JSON.stringify({ ...claims, ...more })).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_"), sign].join("."), none = [btoa('{"alg":"none"}').replace(/=+$/, ""), body, ""].join(".");
+    // A signed-in browser is not enough, and neither is a pass that somebody changed.
+    for (const headers of [{}, { cookie: owner.cookie }, { cookie: owner.cookie, origin: HERE }, { authorization: "Bearer x" }, { authorization: `Bearer ${forge({ exp: claims.exp + 9999 })}` }, { authorization: `Bearer ${forge({ sub: "someone-else" })}` }, { authorization: `Bearer ${none}` }, { authorization: `Bearer ${app.tokens().refresh_token}` }] as Record<string, string>[]) same(await call(headers), 401);
+    same(await done(), 0); same(await call({ authorization: `Bearer ${good}` }), 200); same(await done(), 1);
+    // The pass itself is still valid, but the yes is gone. Then the pass is worth nothing.
+    await db.batch([{ sql: 'DELETE FROM "oauthConsent"' }]); same(await call({ authorization: `Bearer ${good}` }), 401); same(await done(), 1);
+  },
   "Saying no, and a person who takes their yes back": async (db, raw) => {
     const site = await open(db, raw), owner = person(await keeper(site)); await site.ok("ai.appsOn", { understood: true }, owner.cookie);
     const app = appClient(site), { question } = await atTheDoor(site, await app.knock(), owner.cookie), no = await say(site, owner.cookie, { question, yes: false }); same(no.status, 200); assert.match(no.body.go, /^http:\/\/localhost:3118\/callback\?error=access_denied/);

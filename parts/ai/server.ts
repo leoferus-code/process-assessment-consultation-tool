@@ -153,7 +153,9 @@ export default {
       }),
       door("POST", AT, async (r, c) => (await apps()).enter(r, async ({ account, app }) => {
         const a = await (await apps()).look(app); if (!a || !trusted(c, a)) return Response.json({ jsonrpc: "2.0", error: { code: -32000, message: "This app isn't allowed here any more." }, id: null }, { status: 403 });
-        return createMcpHandler(() => toolsFor(account, a.returnsTo.join(" "), c), { responseMode: "json", maxSubscriptions: 0, keepAliveMs: 0, maxRequestBodySize: 200_000, onerror: e => console.error('Part "ai", an AI app:', e.message) }).fetch(r);
+        // The whole answer is read before it leaves, so the work stays inside the time limit and the safety net of a door.
+        const reply = await createMcpHandler(() => toolsFor(account, a.returnsTo.join(" "), c), { maxSubscriptions: 0, keepAliveMs: 0, maxRequestBodySize: 200_000, onerror: e => console.error('Part "ai", an AI app:', e.message) }).fetch(r), said = await reply.text();
+        return new Response(said || null, { status: reply.status, headers: reply.headers });
       })),
     ];
 
@@ -165,7 +167,7 @@ export default {
           who: "The person this copy belongs to", copy: true, input: group({}), check: who => keeperOnly(who),
           async run() {
             const c = await copy(), waiting = (JSON.parse(c.waiting) as string[]).filter(h => !extra(c).includes(h));
-            return { providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps }) => ({ id, way, name, about, cost, needs, steps })), guides: APPS.map(({ hosts: _h, describes: _d, ...a }) => a),
+            return { ownServer: local, providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps }) => ({ id, way, name, about, cost, needs, steps })), guides: APPS.map(({ hosts: _h, describes: _d, ...a }) => a),
               now: c.provider ? { provider: c.provider, name: provider(c.provider)?.name ?? c.provider, model: c.model, address: c.address, most: c.most, used: await used("ask") } : null, most: c.most,
               apps: { on: c.apps === 1, each: c.each, address: `${here}${AT}`, online, allowed: extra(c), waiting, in: c.apps === 1 ? (await (await apps()).list()).map(x => ({ ...describe(x), account: x.account, person: x.person, since: x.since })) : [] } };
           },
