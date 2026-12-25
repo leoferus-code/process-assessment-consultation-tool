@@ -6,7 +6,7 @@ import { nameFinder, withoutNames } from "./names.ts";
 type Any = Record<string, any>;
 export type Act = <T = any>(name: string, input?: Any) => Promise<T>;
 export interface Rules { names: boolean; comments: boolean; people: string[]; words: string; own: string[] }
-export interface Round { id: string; label: string; released: string | null; personal: boolean }
+export interface Round { id: string; label: string; released: string | null; personal: boolean; ratings: boolean } // ratings: this person may see what somebody was rated, by the base's one rule for that
 export interface ToolWay { act: Act; rules: Rules; kit: Any | null; round: Round | null; me: string }
 export interface Tool { name: string; title: string; about: string; needs: "nothing" | "project" | "round"; kinds: string; run(w: ToolWay): Promise<unknown> }
 
@@ -15,7 +15,7 @@ export interface Tool { name: string; title: string; about: string; needs: "noth
 // - of "round": it belongs to one round. Nothing of it leaves before that round is released.
 // - "safe": it is about the project. The words say why nothing unreleased can be in it.
 // - part: the part it comes from. Off in this project means that it isn't there.
-// - person: it is about one person, so names must be allowed.
+// - person: it is about one person, so names must be allowed, and this person must be somebody who may see ratings.
 // - of "plans": each plan and each task may rest on a round. "only" leaves out what rests on a round that isn't released, or that is about one person while names are off.
 type Keep = { round(id: string | null | undefined): Promise<boolean>; task(id: string): Promise<boolean> };
 const some = async <T>(list: T[], keep: (x: T) => Promise<boolean>): Promise<T[]> => { const yes = await Promise.all(list.map(keep)); return list.filter((_, n) => yes[n]); };
@@ -43,7 +43,7 @@ export async function runTool(t: Tool, w: { act(name: string, input: Any): Promi
   const act: Act = async (name, more = {}) => {
     const a = Object.hasOwn(ACTS, name) ? ACTS[name] : undefined; if (!a) throw new Error(`The tool "${t.name}" uses "${name}", which isn't on the list.`);
     if (a.part && !(await w.on(a.part))) throw new Held(NOT_HERE);
-    if (a.of === "round") { if (!w.round?.released) throw new Held(NOT_YET); if ((a.person || w.round.personal) && w.rules.names !== true) throw new Held(NAMES_OFF); }
+    if (a.of === "round") { if (!w.round?.released) throw new Held(NOT_YET); if ((a.person || w.round.personal) && w.rules.names !== true) throw new Held(NAMES_OFF); if (a.person && !w.round.ratings) throw new Held(NOT_HERE); }
     if (a.of === "plans") typed = (await (rests ??= w.rests()))?.names ?? [];
     const got = await w.act(name, { ...more, ...(a.of === "round" ? { collection: w.round!.id } : { project: w.project }) });
     return a.of === "plans" ? a.only(got, keep) : got;
@@ -81,7 +81,7 @@ export const TOOLS: Tool[] = [
     return only(await act("totals.read", {}), { everyone: { name: true, count: true, average: true }, splits: { by: true, shown: true, groups: { name: true, count: true, average: true, hidden: true } }, leftOut: true });
   } },
   { name: "read_findings", title: "Read the findings of a round", about: "Use this for what stands out in one released round, with how many people answered, the rule that found it, what is only a guess, and what is missing.", needs: "round", kinds: "findings", async run({ act, round, rules }) {
-    const all = (await act<{ findings: Any[] }>("findings.list", {})).findings.filter(f => rules.names || !f.known?.evidence?.sides?.length);
+    const all = (await act<{ findings: Any[] }>("findings.list", {})).findings.filter(f => (rules.names && (!round!.personal || round!.ratings)) || !f.known?.evidence?.sides?.length);
     return { findings: all.slice(0, 100).map(f => only({ ...f, ...f.known, guesses: f.guesses, missing: f.missing, sources: f.sources, next: f.next }, { title: true, says: true, about: true, state: true, evidence: { section: true, value: true, unit: true, met: true, answered: true, needs: true, gap: true, groups: { name: true, value: true }, sides: { side: true, answer: true } }, rule: { explain: true }, guesses: true, missing: true, sources: { title: true, where: true }, next: { text: true, by: true }, version: true })) };
   } },
   { name: "read_group_results", title: "Read group results of a round", about: "Use this for the results of one released round: each group side by side, and how people answered each question. Small groups are left out.", needs: "round", kinds: "group results", async run({ act, round, kit }) {

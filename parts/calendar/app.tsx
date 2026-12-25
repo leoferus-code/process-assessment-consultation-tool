@@ -6,7 +6,7 @@ import { buttonsFor } from "./services.ts";
 import { NEUTRAL } from "./event.ts";
 import { C, pages } from "./words.ts";
 
-interface Look { title: string; tells: ("name" | "result")[]; neutral: string; day: string | null; time: string | null; buttons: { id: string; own: string; neutral: string }[] }
+interface Look { title: string; tells: ("name" | "number")[]; neutral: string; day: string | null; time: string | null; buttons: { id: string; own: string; neutral: string }[] }
 const LAST = "pact-calendar", last = () => { try { return localStorage.getItem(LAST) ?? undefined; } catch { return undefined; } };
 // What this device calls itself. A newer iPad says it is a Mac, and Apple's calendar fits both.
 const device = () => `${(navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? ""} ${navigator.userAgent}`;
@@ -16,7 +16,7 @@ function Add({ project, task, done }: { project: string; task: { id: string }; d
   const look = useAsk<Look>("calendar.look", { project, task: task.id }), [words, setWords] = useState<"neutral" | "own">("neutral"), [pressed, setPressed] = useState(false);
   return <Shown from={look}>{d => { if (!d.day) return <p>{C.noDate}</p>; const plain = d.tells.length > 0 && words === "neutral", list = buttonsFor(device(), last()), [first, ...rest] = list, take = (id: string) => { setPressed(true); try { localStorage.setItem(LAST, id); } catch { /* it only remembers which button comes first */ } void ask("calendar.took", { project, task: task.id }).then(done, () => {}); };
     const one = (s: (typeof list)[number], main = false) => { const b = d.buttons.find(x => x.id === s.id), to = s.way === "subscribe" ? "#/copy/my-calendar" : b && (plain ? b.neutral : b.own); return to ? <li key={s.id}><a className={`button${main ? " main" : ""}`} href={to} {...(s.way === "address" ? { target: "_blank", rel: "noopener noreferrer" } : s.way === "file" ? { download: s.id === "file" ? "task.ics" : undefined } : {})} onClick={s.way === "subscribe" ? undefined : () => take(s.id)}>{s.name}</a><small>{C.how[s.id]}{main ? ` ${C.first}` : ""}</small></li> : null; };
-    return <>{d.tells.length ? <><p className="status-watch">! {d.tells.length > 1 ? C.both : d.tells[0] === "name" ? C.names : C.results}</p><Choices name={`words-${task.id}`} legend={C.which} value={words} set={setWords} options={[{ value: "neutral", label: C.neutral(d.neutral), more: C.neutralMore }, { value: "own", label: C.own, more: d.title }]} /></> : null}
+    return <>{d.tells.length ? <><p className="status-watch">! {d.tells.length > 1 ? C.both : d.tells[0] === "name" ? C.names : C.numbers}</p><Choices name={`words-${task.id}`} legend={C.which} value={words} set={setWords} options={[{ value: "neutral", label: C.neutral(d.neutral), more: C.neutralMore }, { value: "own", label: C.own, more: d.title }]} /></> : null}
       <p>{C.whatGoes(plain ? d.neutral : d.title, `${niceDate(d.day)}${d.time ? ` at ${time(d.time)}` : ""}`)}</p><ul className="ways">{one(first!, true)}</ul><h3>{C.others}</h3><ul className="ways">{rest.map(s => one(s))}</ul><p className="quiet">{C.spare}</p>{pressed ? <Say kind="none">{C.done}</Say> : null}</>; }}</Shown>;
 }
 function UnderTask({ project, task }: { project: string; task: { id: string; due: string | null; status?: string } }) {

@@ -157,7 +157,7 @@ describe("What an AI wrote", () => {
 });
 
 describe("What an AI app may read", () => {
-  const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], words: "", own: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal });
+  const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], words: "", own: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal, ratings: true });
   const run = async (t: Tool, r: Round | null, more: { names?: boolean; off?: string[] } = {}) => { const asked: string[] = [], out = await runTool(t, { act: async name => { asked.push(name); return { facts: null, findings: [], themes: [], rows: [], ranked: [], status: "compared", overall: 7 }; }, on: async p => !more.off?.includes(p), find: async () => null, rests: async () => null, me: "me", project: "p", rules: { ...rules, names: more.names ?? true }, kit, round: r }); return { asked, out: JSON.stringify(out) }; };
   test("every tool that reads a round gets nothing, and asks for nothing, before the round is released", async () => {
     const some = TOOLS.filter(t => t.needs === "round"); assert.ok(some.length >= 5);

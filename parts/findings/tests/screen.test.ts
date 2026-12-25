@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
-import { firstOwner, heading, look, okay, openExample, openRobot, scored, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
+import { firstOwner, kitWith, heading, look, okay, openExample, openRobot, scored, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
 import { whenHere } from "../../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
@@ -20,4 +20,10 @@ test("Two sides: what stands out, in words, and what a person writes stays a gue
 });
 test("Scores: the first fixes, each with the question it is about", whenHere("scores"), async () => {
   await openExample(owner, scored().name); const project = idOf(owner); await owner.goto(`/#/p/${project}/discover/findings`); const cards = owner.locator("section.card", { hasText: "Why PACT shows this" }); await cards.first().waitFor(); await cards.first().getByText("A next step:").waitFor(); await see("findings-scores"); await owner.getByRole("button", { name: /^Show the other/ }).click(); assert((await cards.count()) > 5);
+});
+test("A gap between groups counts once somebody has ticked every check", whenHere("scores"), async () => {
+  const kit = kitWith(t => (t.briefs ?? []).some(b => b.rules?.some(r => r.kind === "gap" && r.checkFirst?.length))); await openExample(owner, kit.name); const project = idOf(owner), rounds = (await okay(owner, "collection.list", { project })) as { id: string }[]; let at = "";
+  for (const r of rounds) if ((await okay(owner, "findings.list", { collection: r.id })).findings.some((f: { checks?: unknown[] }) => f.checks?.length)) at = r.id; assert(at, "one round of the example has such a gap");
+  await owner.goto(`/#/p/${project}/discover/findings/${at}`); await owner.locator("section.card", { hasText: "Why PACT shows this" }).first().waitFor(); const more = owner.getByRole("button", { name: /^Show the other/ }); if (await more.count()) await more.click(); const card = owner.locator("section.card", { hasText: "Tick what you have checked" }), boxes = card.locator("fieldset label.choice"); await card.waitFor(); assert.equal(await boxes.count(), 3); assert.equal(await card.getByText("A next step:").count(), 0);
+  for (let n = 0; n < 3; n++) { await boxes.nth(n).click(); await card.locator("fieldset label.choice.picked").nth(n).waitFor(); if (n === 0) await see("findings-checks"); } await card.getByText("A next step:").waitFor();
 });

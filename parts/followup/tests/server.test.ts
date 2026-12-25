@@ -28,3 +28,16 @@ test("a page can't claim that something else is the same measure", whenHere("pla
 test("without the plan nothing opens, and what was saved is still there afterwards", whenHere("plan"), () => withCrew(async w => {
   const { t, p } = await setup(w); await w.site.ok("followup.check", { ...t, met: 1, of: 2 }, w.owner); await w.site.ok("parts.switch", { ...p, part: "plan", on: false }, w.owner); assert.notEqual((await w.site.send("followup.read", t, w.owner)).status, 200); await w.site.ok("parts.switch", { ...p, part: "plan", on: true }, w.owner); assert.equal((await w.site.ok("followup.read", t, w.owner)).checks.length, 1);
 }));
+
+// ---------- Found by the reviewer ----------
+test("a look keeps what it was compared with. A start that is corrected later changes no answer, and that is said", () => withCrew(async w => {
+  const { site } = w, { t, p, plan, task } = await setup(w, { baseline: { met: 3, of: 4 }, measure: { id: "m", text: "Knots" }, goal: { met: 4, of: 4 } }), read = async () => (await site.ok("followup.read", t, w.owner)), save = async (more: object) => { const now = (await site.ok("plan.read", { ...p, plan }, w.owner)).tasks[0]; await site.ok("plan.save", { ...t, base: now, mine: { ...now, ...more } }, w.owner); };
+  await site.ok("followup.check", { ...t, met: 3, of: 4, same: true }, w.owner); const a = await read(); assert.deepEqual([a.answers.change, a.answers.goal, a.answers.changedSince, a.corrected], ["same", "missed", false, false]);
+  await save({ baseline: { met: 1, of: 4 }, goal: { met: 2, of: 4 }, measure: { id: "m", text: "Radios" } }); const b = await read(); assert.deepEqual([b.answers.change, b.answers.goal, b.answers.numbers.before, b.answers.changedSince, b.corrected], ["same", "missed", { met: 3, of: 4 }, true, true]);
+  // A new look compares with the new start, and the page still says that it was corrected afterward. The leaders' total doesn't count it.
+  await site.ok("followup.check", { ...t, met: 3, of: 4, same: true }, w.owner); const c = await read(); assert.deepEqual([c.answers.change, c.answers.changedSince, c.corrected], ["better", false, true]); assert.equal(task, t.task);
+}));
+test("taking a task out keeps its looks and decisions, and nobody can add to them", () => withCrew(async w => {
+  const { site } = w, { t, p, plan } = await setup(w), { check } = await site.ok("followup.check", { ...t, met: 0, of: 4 }, w.owner); await site.ok("followup.decide", { ...t, check, decision: "adjust", reason: "Kept reason" }, w.owner); const now = (await site.ok("plan.read", { ...p, plan }, w.owner)).tasks[0]; await site.ok("plan.save", { ...t, base: now, mine: { ...now, removed: true } }, w.owner);
+  const r = await site.ok("followup.read", t, w.owner); assert.deepEqual([r.task.removed, r.decided[0].reason, r.waits], [true, "Kept reason", null]); assert.equal((await site.send("followup.check", { ...t, met: 1, of: 4 }, w.owner)).status, 422); assert.equal((await site.send("followup.decide", { ...t, check, decision: "close", reason: "x" }, w.owner)).status, 422); assert.deepEqual((await site.ok("followup.list", p, w.owner)).map((x: { removed: boolean }) => x.removed), [true]);
+}));

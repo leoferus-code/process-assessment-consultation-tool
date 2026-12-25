@@ -10,8 +10,10 @@ export interface Owner { person?: string; name?: string } // someone in the proj
 export interface Goal { text?: string; met?: number; of?: number; better?: "higher" | "lower" }
 export interface Measure { id: string; text: string; version?: string } // what is counted. The same id before and after means the same thing was measured.
 export interface TaskFields {
-  text: string; owner?: Owner; when?: When; goal?: Goal; baseline?: Count; measure?: Measure; window?: { amount: number; unit: string }; reviewer?: string;
-  status: string; priority?: string; needs?: string[]; fields?: Record<string, string>; findings?: string[]; note?: string; order: number; removed?: boolean; origin: Origin;
+  text: string; owner?: Owner; when?: When; goal?: Goal; baseline?: Count; measure?: Measure; window?: { amount: number; unit: string }; reviewer?: string; reviewerName?: string; // reviewer: a person in the project. reviewerName: anybody else, in words
+ 
+  status: string; priority?: string; needs?: string[]; fields?: Record<string, string>; findings?: string[]; note?: string; reply?: string; // note: from whoever plans. reply: from whoever does the task. One never replaces the other
+  order: number; removed?: boolean; origin: Origin;
   original?: string; history?: { suggestion: string; decision: string }[]; // drafts that were offered, and what was decided
 }
 export interface Task extends TaskFields { id: string; revision: number }
@@ -21,7 +23,7 @@ const { text, words, whole, yes, oneOf, list, map, group, either, number } = Sha
 export const MOST_TASKS = 500, LONGEST_TASK = 2000;
 export const TASK_SHAPE = group({
   "text!": words, owner: group({ person: words, name: words }), when: either(group({ day: words, time: words, after: group({ "event!": words, "amount!": whole, "unit!": oneOf(...UNITS) }) })), goal: group({ text, met: whole, of: whole, better: oneOf("higher", "lower") }), baseline: group(count),
-  measure: group({ "id!": words, "text!": words, version: text }), window: group({ "amount!": whole, "unit!": oneOf(...UNITS) }), reviewer: text, "status!": oneOf(...STATUSES), priority: oneOf(...PRIORITIES), needs: list(words), fields: map(text), findings: list(words), note: text,
+  measure: group({ "id!": words, "text!": words, version: text }), window: group({ "amount!": whole, "unit!": oneOf(...UNITS) }), reviewer: words, reviewerName: words, "status!": oneOf(...STATUSES), priority: oneOf(...PRIORITIES), needs: list(words), fields: map(text), findings: list(words), note: text, reply: text,
   "order!": number, removed: yes, "origin!": group({ "from!": oneOf(...ORIGINS), ref: text }), original: text, history: list(group({ "suggestion!": text, "decision!": text })),
 });
 
@@ -48,6 +50,7 @@ export function checkTask(task: unknown, plan: { events: PlanEvent[]; zone: stri
   const t = task as TaskFields, known = new Set(plan.tasks.map(id));
   if (t.text.length > LONGEST_TASK) say("text", `Keep a task under ${LONGEST_TASK} letters.`);
   if (t.owner && Boolean(t.owner.person) === Boolean(t.owner.name)) say("owner", "Choose one person, or type one name.");
+  if (t.reviewer && t.reviewerName) say("reviewer", "Choose one person to check it, or type one name.");
   if (t.when) { if ("after" in t.when && ("day" in t.when || "time" in t.when)) say("when", "Use an exact date, or a time after a start. Not both."); else { const m = momentFor(t.when, plan.events, plan.zone); if ("problem" in m) say("when", m.problem); } }
   const sound = (c: { met?: number; of?: number }) => c.of! > 0 && c.met! >= 0 && c.met! <= c.of!;
   if (t.baseline && !sound(t.baseline)) say("baseline", "A starting number needs both parts, such as 3 of 4.");
@@ -121,16 +124,16 @@ export function answerDraft<T extends TaskFields>(task: T, draft: Draft, decisio
 
 // ---------- What the owner of a task sees ----------
 export interface OwnField { id: string; label: string; forOwner?: boolean }
-export interface OwnTask { id: string; text: string; status: string; due: Moment | null; zone: string; goal?: string; note?: string; waits: boolean; fields: { label: string; value: string }[]; revision: number }
+export interface OwnTask { id: string; text: string; status: string; due: Moment | null; zone: string; goal?: string; note?: string; reply?: string; waits: boolean; fields: { label: string; value: string }[]; revision: number }
 // The task, and nothing behind it: no starting number, no finding, no source, no other task's words. A field of the project's own shows only if the project says so.
 export function forOwner(task: Task, plan: Plan, fields: OwnField[] = []): OwnTask {
-  return { id: task.id, text: task.text, status: task.status, due: dueOf(task, plan), zone: plan.zone, ...(task.goal?.text ? { goal: task.goal.text } : {}), ...(task.note ? { note: task.note } : {}), waits: waitsFor(task, plan.tasks).open.length > 0, fields: fields.filter(f => f.forOwner === true && task.fields?.[f.id]).map(f => ({ label: f.label, value: task.fields![f.id]! })), revision: task.revision };
+  return { id: task.id, text: task.text, status: task.status, due: dueOf(task, plan), zone: plan.zone, ...(task.goal?.text ? { goal: task.goal.text } : {}), ...(task.note ? { note: task.note } : {}), ...(task.reply ? { reply: task.reply } : {}), waits: waitsFor(task, plan.tasks).open.length > 0, fields: fields.filter(f => f.forOwner === true && task.fields?.[f.id]).map(f => ({ label: f.label, value: task.fields![f.id]! })), revision: task.revision };
 }
 
 // ---------- Actions saved before plans existed ----------
 export function fromSaved(saved: { id: string; text: string; source?: string; finding?: string; owner?: string; due?: string; target?: string; window?: string; reviewer?: string; baseline?: Count; status?: string }, history: { status: string }[], order: number): Task {
   const from = saved.source === "agent" ? "ai" : saved.source === "library" || saved.source === "import" ? saved.source : "own", now = history.at(-1)?.status ?? saved.status ?? "open";
-  return { id: saved.id, revision: Math.max(1, history.length), text: saved.text, order, origin: { from }, status: STATUSES.includes(now) ? now : "open", ...(saved.owner ? { owner: { name: saved.owner } } : {}), ...(saved.due ? { when: { day: saved.due } } : {}), ...(saved.target ? { goal: { text: saved.target } } : {}), ...(saved.baseline ? { baseline: saved.baseline } : {}), ...(saved.reviewer ? { reviewer: saved.reviewer } : {}), ...(saved.window ? { note: saved.window } : {}), ...(saved.finding ? { findings: [saved.finding] } : {}) };
+  return { id: saved.id, revision: Math.max(1, history.length), text: saved.text, order, origin: { from }, status: STATUSES.includes(now) ? now : "open", ...(saved.owner ? { owner: { name: saved.owner } } : {}), ...(saved.due ? { when: { day: saved.due } } : {}), ...(saved.target ? { goal: { text: saved.target } } : {}), ...(saved.baseline ? { baseline: saved.baseline } : {}), ...(saved.reviewer ? { reviewerName: saved.reviewer } : {}), ...(saved.window ? { note: saved.window } : {}), ...(saved.finding ? { findings: [saved.finding] } : {}) };
 }
 // When to look again: so long after the work was finished. Without a window nobody promised a day.
 export function lookAgain(task: { window?: { amount: number; unit: string } }, finished: Moment, zone: string): Moment | null {

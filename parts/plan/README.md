@@ -20,13 +20,15 @@ One plan with tasks from four sources: written, from the library, from a file, o
 ## Who may do what
 - **`plan:manage`**, "Make and change action plans": a permission this part brings. Owners have it. A project file can give it to a role. It needs two-step sign-in.
 - **A plan about one round with two sides** opens after release, for those with `coaching` who reach that round, and for both people with `own-coaching`. They share one plan and may all change it. A plan about another round needs `plan:manage` and reach.
-- **The owner of a task** needs no permission. They see `forOwner`: the words, the date, the goal in words, the note, and fields marked `forOwner`. No starting number, no finding, no other task.
+- **The owner of a task** needs no permission. They see `forOwner`: the words, the date, the goal in words, the planner's note, their own answer (`reply`), and fields marked `forOwner`. No starting number, no finding, no other task.
 - **Someone who may only see totals** gets nothing from this part.
 
 ## Server actions
 - For the plan: `plan.list`, `plan.start`, `plan.read`, `plan.events`, `plan.add`, `plan.bring`, `plan.save`, `plan.move`, `plan.history`, `plan.draft`.
 - For the owner of a task: `plan.mine`, `plan.status`. For the first page: `plan.due`. For a task from a finding: `plan.finding`.
 - `plan.save` takes `base`, what the page showed, and `mine`. Different fields of two people both stay. For the same field the saved one stays, and mine comes back in `clashes`.
+- `plan.start`, `plan.add` and `plan.bring` take `once`, a key the page makes. The same key twice counts once.
+- `plan.status` with a note: from the owner of the task it becomes `reply`, and never replaces `note`.
 - `plan.events` moves every task that counts from a start, and raises its `revision`, so calendars notice.
 - `plan.draft` answers a draft. A rejected one changes nothing. An old one can't replace newer words.
 
@@ -35,7 +37,7 @@ One plan with tasks from four sources: written, from the library, from a file, o
 - `plan.followed`: what following up needs. For those who may change the plan, and the one asked to check a task.
 - `plan.forRound`: the shared plan of a talk in short, with a `mark` that changes when what was agreed changes.
 - `plan.rests {project}`: which round and findings each task rests on, and the owners' names that were typed. Only for a check on the server before something leaves PACT, never for a page.
-- `plan.work`: who has which tasks. Only for `review` on the server, never for a page.
+- `plan.work`: which person has which tasks. Only people with an account and rights. A typed name is nobody here. Only for `review` on the server, never for a page.
 - `review.waiting`: late tasks and tasks due soon.
 
 ## Tables
@@ -46,4 +48,4 @@ Actions saved before Phase 4 stay in `notes`. When a talk starts its plan, `from
 ## Screens
 - **Pages** `act/plan` and `act/my-tasks`. `act/plan/from/<finding>/<round>` makes a task from a finding, `act/plan/round/<round>` opens the plan of a talk.
 - **Places it fills:** `home.due` and `finding.actions`.
-- **Places it offers:** `task.actions`, and `plan.add` for another way to add tasks, such as a draft from AI. `about`: `{ project, plan, finding, add(tasks) }`.
+- **Places it offers:** `task.actions`, `task.removed` under a task that was taken out, and `plan.add` for another way to add tasks, such as a draft from AI. `about`: `{ project, plan, finding, add(tasks) }`.

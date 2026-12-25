@@ -14,10 +14,15 @@ test("in every zone, a time on the wall and back is the same time", () => {
   const roll = dice(905), zones = [NY, "Europe/Brussels", "Asia/Kolkata", "Pacific/Auckland", "Pacific/Chatham", "America/St_Johns", "UTC", "Africa/Casablanca", "Pacific/Kiritimati"]; let naive = 0;
   for (let n = 0; n < 3000; n++) {
     const zone = zones[Math.floor(roll() * zones.length)]!, at = new Date(Math.floor(Date.parse("2000-01-01") / 6e4 + roll() * 28e6) * 6e4), m = momentOf(at, zone), back = instantOf(m, zone);
-    assert.deepEqual(momentOf(back, zone), m); assert(back <= at, `${zone} ${at.toISOString()}`);
+    assert.equal(back.getTime(), at.getTime(), `${zone} ${at.toISOString()}`);
     if (new Date(`${m.day}T${m.time}:00Z`).getTime() !== back.getTime()) naive++;
   }
   assert(naive > 2000, "reading the wall as UTC must be found wrong");
+});
+test("the hour that comes twice keeps its place: every moment of a year comes back exactly", () => {
+  assert.deepEqual([momentOf(new Date("2026-11-01T05:30:00Z"), NY), momentOf(new Date("2026-11-01T06:30:00Z"), NY)], [{ day: "2026-11-01", time: "01:30" }, { day: "2026-11-01", time: "01:30", second: true }]); let twice = 0;
+  for (const zone of [NY, "Europe/Berlin", "Australia/Lord_Howe", "America/Santiago", "Asia/Tehran"]) for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 18e5) { const m = momentOf(new Date(t), zone); if (m.second) twice++; assert.equal(instantOf(m, zone).getTime(), t, zone); }
+  assert(twice > 5);
 });
 test("days and months end on a day that exists", () => {
   assert.deepEqual([addMonths("2026-01-31", 1), addMonths("2028-01-31", 1), addMonths("2024-02-29", 12), addMonths("2026-03-31", -1), addMonths("2026-12-01", 1)], ["2026-02-28", "2028-02-29", "2025-02-28", "2026-02-28", "2027-01-01"]);

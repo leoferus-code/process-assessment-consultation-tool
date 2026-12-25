@@ -21,6 +21,10 @@ A finding explains itself: what was seen, how many answered, which rule found it
 - **findings.save** `{collection, observation, item?, answered?, guess?, next?, source?, where?}`. Who: `coaching` for a round with two sides, `team-reports` for others.
 - **findings.source** `{project, finding, source, where?}` and **findings.drop** `{project, finding}`. Who: the same.
 
+- **findings.confirm** `{project, finding, check, on}`. Who: the same. A gap between groups counts only after a person has ticked every check the rule asks for.
+
+**Ratings.** PACT's own findings of a round with two sides show only to those who may open the comparison (`ratingsFor` in `server/src/part.ts`). Others who may coach see only findings in words. A saved finding of PACT's own is as closed.
+
 **Gives other parts**
 - `findings.rounds {project}`: which round each finding is from. Only for a check on the server, never for a page.
 - `findings.one {me, project, finding}`: one finding in short, or `null` when this person may not see it.
@@ -29,7 +33,7 @@ A finding explains itself: what was seen, how many answered, which rule found it
 
 ## Tables
 - `findings_saved`: can't be changed, only dropped. People: `person`.
-- `findings_cites`: sources added later. Only grows. People: `person`.
+- `findings_cites`: sources added later. `findings_checks`: what was confirmed by hand. Both only grow. People: `person`.
 
 Findings saved before Phase 4 stay in the base table `notes`. They show as findings in words.
 

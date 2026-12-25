@@ -1,38 +1,33 @@
-// Totals for people who may see numbers and no names. A count, a due date or a task can give someone away, so only averages over enough people leave this file,
-// worked out by the engine's own privacy functions. Finished work and proven improvement are two numbers.
-import { mayFollow, PRIVACY_FLOOR, totalsBy } from "../../engine/src/index.ts";
-import type { Counted, Kept } from "../../engine/src/index.ts";
+// Two numbers about the whole project, for people who may see totals and no names: how many finished everything, and how many got better at something.
+//
+// The reader may know this file, who is in the project, and every page they ever saw. What protects one person then:
+// 1. People come in only in groups of at least GROUP(smallest). From then on they stay in, also when they leave. So nobody can subtract one person.
+// 2. When the numbers move on depends on the calendar alone: with the first look in a new month. That a number did or didn't move says nothing about when somebody finished.
+// 3. A number is one of three words. The lowest and the highest always leave room for several people.
+// In a group that came in together, nobody differs from the others in anything the reader can see. So whatever can be worked out is true for all of them at once, never for one.
+// That a group agrees may show, when it is at least twice the smallest group (decision D35).
+import { PRIVACY_FLOOR } from "../../engine/src/index.ts";
 
-export interface PersonWork { who: string; groups: Record<string, string>; tasks: number; finished: number; improved: number } // about one person: how many tasks, how many finished, and how many with evidence of improvement
-interface Work extends Kept { tasks: number; finished: number; improved: number }
-export interface Shown { finished: number; improved: number; people: number } // in percent of the people: finished everything agreed, and got better at something
-export interface LeadersView { everyone: Shown | null; splits: { by: string; groups: ({ name: string } & (Shown | { hidden: true }))[] }[] }
+export interface PersonWork { who: string; tasks: number; finished: number; improved: number } // about one person: how many tasks, how many finished, and how many with evidence of improvement
+export interface Kept { who: string; batch: number; done: boolean; better: boolean } // batch: the group this person came in with
+export type Level = "few" | "half" | "most";
+export interface LeadersView { done: Level; better: Level }
 
-// One yes or no for each person, so everyone weighs the same whatever the number of tasks: is everything finished, and is there evidence that something got better?
-const all = (w: PersonWork) => (w.finished === w.tasks ? 100 : 0), some = (w: PersonWork) => (w.improved > 0 ? 100 : 0);
-// The third look is the difference. If nobody had one, a reader would know that whoever finished also got better.
-const LOOKS: ((w: PersonWork) => Counted)[] = [
-  w => ({ value: all(w), groups: w.groups, ends: [0, 100], levels: [0, 100] }), w => ({ value: some(w), groups: w.groups, ends: [0, 100], levels: [0, 100] }), w => ({ value: all(w) - some(w), groups: w.groups, ends: [-100, 100], levels: [-100, 0, 100] }),
-];
+// Twice the smallest group, and two more: so the words still leave room when a reader knows about themself.
+export const GROUP = (minimum?: number): number => 2 * Math.max(PRIVACY_FLOOR, minimum ?? 0) + 2;
+export function levelOf(yes: number, of: number, minimum?: number): Level { const edge = Math.max(Math.max(PRIVACY_FLOOR, minimum ?? 0), Math.floor(of / 3)); return yes <= edge ? "few" : yes >= of - edge ? "most" : "half"; }
 const sound = (w: PersonWork) => Number.isInteger(w.tasks) && w.tasks > 0 && [w.finished, w.improved].every(n => Number.isInteger(n) && n >= 0 && n <= w.tasks);
 
-export function leadersView(work: PersonWork[], minimum?: number): LeadersView {
-  const people = work.filter(sound), splits = [...new Set(people.flatMap(p => Object.keys(p.groups)))].sort(), looks = LOOKS.map(look => totalsBy(people.map(look), splits, minimum)), round = (n: number) => Math.round(n);
-  if (new Set(people.map(p => p.who)).size !== people.length) throw new Error("Each person counts once");
-  if (looks.some(l => !l.everyone)) return { everyone: null, splits: [] };
-  // A group shows only if it is safe in all three. Showing fewer groups than are safe never tells more.
-  return {
-    everyone: { finished: round(looks[0]!.everyone!.average), improved: round(looks[1]!.everyone!.average), people: people.length },
-    splits: splits.map((by, s) => ({ by, groups: looks[0]!.splits[s]!.groups.map(g => { const each = looks.map(l => l.splits[s]!.groups.find(x => x.name === g.name)!); return each.every(x => "count" in x) ? { name: g.name, finished: round((each[0] as { average: number }).average), improved: round((each[1] as { average: number }).average), people: (each[0] as { count: number }).count } : { name: g.name, hidden: true as const }; }) })),
-  };
+// Works out what the next month starts with. Whoever is new waits until enough others are new too. Whoever has no tasks any more keeps what was last known.
+export function nextMonth(kept: Kept[], work: PersonWork[], minimum?: number): Kept[] {
+  const people = work.filter(sound), now = new Map(people.map(w => [w.who, { done: w.finished === w.tasks, better: w.improved > 0 }]));
+  if (now.size !== people.length) throw new Error("Each person counts once");
+  const known = new Set(kept.map(k => k.who)), fresh = people.filter(w => !known.has(w.who)), batch = 1 + Math.max(0, ...kept.map(k => k.batch));
+  return [...kept.map(k => ({ ...k, ...now.get(k.who) })), ...(fresh.length >= GROUP(minimum) ? fresh.map(w => ({ who: w.who, batch, ...now.get(w.who)! })) : [])];
 }
-
-// Tasks are finished one at a time. Someone who looks each day would see whose it was. So the numbers move on only when enough people changed, in every group.
-export type Look = Work[];
-const keep = (w: PersonWork): Omit<Work, "value"> => ({ ...w, key: JSON.stringify([w.who, all(w), some(w), Object.entries(w.groups).sort()]) });
-// A look as it was saved, ready to be compared with a new one.
-export const lookOf = (work: PersonWork[]): Look => work.map(w => ({ ...keep(w), value: 0 }));
-export function nextLook(earlier: Look[], work: PersonWork[], minimum?: number): Look | null {
-  const people = work.filter(sound), floor = Math.max(PRIVACY_FLOOR, minimum ?? 0), ok = LOOKS.every(look => { const as = (list: PersonWork[]): Kept[] => list.map(w => ({ ...keep(w), ...look(w) })); return mayFollow(earlier.map(as), as(people), floor); });
-  return ok ? lookOf(people) : null;
+export function leadersView(kept: Kept[], minimum?: number): LeadersView | null {
+  const count = (yes: (k: Kept) => boolean) => levelOf(kept.filter(yes).length, kept.length, minimum);
+  return kept.length < GROUP(minimum) ? null : { done: count(k => k.done), better: count(k => k.better) };
 }
+// The numbers move on with the first look in a new month. Before there are any, every look may bring the first ones.
+export const isDue = (taken: string | null, today: string): boolean => taken === null || taken.slice(0, 7) < today.slice(0, 7);

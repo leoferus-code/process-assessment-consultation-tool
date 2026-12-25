@@ -4,7 +4,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { groupMinimum, Shapes } from "../../engine/src/index.ts";
 import type { Template } from "../../engine/src/index.ts";
-import { action, Changed, NotForYou } from "../../server/src/part.ts";
+import { action, Changed, NotForYou, ratingsFor } from "../../server/src/part.ts";
 import type { Account, AppIn, Apps, Base, Door, Input, PartServer } from "../../server/src/part.ts";
 import { cleanAddress } from "./address.ts";
 import { APPS, appOf, DESCRIBES, isLocal, mayConnect, samePlace, siteOf } from "./apps.ts";
@@ -98,7 +98,8 @@ export default {
       if (short && at) f = fromList((await maybe(base.act<{ findings: { id: string }[] }>(me, "findings.list", { collection: at })))?.findings?.find(x => x.id === i.finding)) ?? short;
       if (!f && round) f = ((await base.act<{ findings: FindingLike[] }>(me, "coaching.read", { collection: round.id })).findings ?? []).find(x => x.id === i.finding) ?? null;
       if (!f || typeof f !== "object") return notForYou();
-      const from = at ? await hush(records.collection(at)) : null, ready = i.use === "step" ? (((kit.modules ?? []).find(m => m.id === "plan")?.settings as { library?: { id: string; text: string }[] } | undefined)?.library ?? []).slice(0, 40) : [];
+      const from = at ? await hush(records.collection(at)) : null; if (from?.kit.comparison && typeof f.evidence === "object" && f.evidence?.sides?.length && !(await ratingsFor(base, me, from))) return notForYou();
+      const ready = i.use === "step" ? (((kit.modules ?? []).find(m => m.id === "plan")?.settings as { library?: { id: string; text: string }[] } | undefined)?.library ?? []).slice(0, 40) : [];
       return { facts: [...factsOf(f, from?.kit ?? kit, { personal: !!from?.kit.comparison, released: !!from?.released && !from.stopped }), ...taskFacts(ready)], kit, smallest: await of(kit) };
     }
     async function prepared(me: Account, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
@@ -126,8 +127,8 @@ export default {
     }
     const closed = () => Response.json({ error: "PACT doesn't have this page." }, { status: 404 });
     const door = (method: Door["method"], path: string, open: (r: Request, c: Copy) => Promise<Response>): Door => ({ method, path, async open(r) { const c = await copy(); return c.apps === 1 ? open(r, c) : closed(); } });
-    const shortRound = (r: Awaited<ReturnType<typeof records.collection>>) => ({ id: r.id, label: r.label, released: r.stopped ? null : r.released, personal: !!r.kit.comparison });
-    const roundOf = async (project: string, id: string) => { const r = await records.collection(id); return r.project === project ? shortRound(r) : null; };
+    const shortRound = async (me: Account, r: Awaited<ReturnType<typeof records.collection>>) => ({ id: r.id, label: r.label, released: r.stopped ? null : r.released, personal: !!r.kit.comparison, ratings: !r.kit.comparison || (await ratingsFor(base, me, r)) !== null });
+    const roundOf = async (me: Account, project: string, id: string) => { const r = await records.collection(id); return r.project === project ? shortRound(me, r) : null; };
     // What the tasks of a project rest on: the round of their plan, and the round of each finding they come from. A finding nobody knows counts as a round nobody knows, so its task stays.
     const restsOf = async (project: string): Promise<Rests | null> => {
       const r = await base.ask<{ tasks: { id: string; collection: string | null; findings: string[] }[]; names: string[] }>("plan.rests", { project }); if (!Array.isArray(r?.tasks)) return null;
@@ -155,7 +156,7 @@ export default {
             if (!(await maybe(base.memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
             const rules = await rulesOf(project), read = await base.act<{ kit: Template }>(me, "project.read", { project });
             const r = t.needs === "round" ? await maybe(records.collection(String(i.round))) : null; if (t.needs === "round" && r?.project !== project) return said(shut, true);
-            const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), find: id => roundOf(project, id), rests: () => restsOf(project), me: me.id, project, rules, kit: r ? r.kit : read.kit, round: r ? shortRound(r) : null });
+            const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), find: id => roundOf(me, project, id), rests: () => restsOf(project), me: me.id, project, rules, kit: r ? r.kit : read.kit, round: r ? await shortRound(me, r) : null });
             await base.note(me, project, `An AI app read: ${t.kinds}`, app);
             return said(result);
           } catch (e) {

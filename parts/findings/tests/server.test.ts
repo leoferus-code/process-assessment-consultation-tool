@@ -3,11 +3,12 @@ import { test } from "node:test";
 import { sqliteDatabase } from "../../../server/src/database-sqlite.ts";
 import { join, keeper, open, shifts } from "../../../server/tests/door.ts";
 import { onlyThese, withCrew } from "../../../server/tests/who.ts";
+import type { Crew } from "../../../server/tests/who.ts";
 import { whenHere } from "../../../server/tests/needs.ts";
 
 test("only those who may see a result see what stands out in it", () => withCrew(async w => {
   const c = { collection: w.done }, { finding } = await w.site.ok("findings.save", { ...c, observation: "SECRET words" }, w.lead), p = { project: w.project, finding };
-  await onlyThese(w, ["findings"], { "findings.list": [c, ["climber", "lead", "owner"]], "findings.save": [{ ...c, observation: "x" }, ["lead", "owner"]], "findings.source": [{ ...p, source: "none" }, ["lead", "owner"]], "findings.drop": [p, ["lead", "owner"]] });
+  await onlyThese(w, ["findings"], { "findings.list": [c, ["climber", "lead", "owner"]], "findings.save": [{ ...c, observation: "x" }, ["lead", "owner"]], "findings.source": [{ ...p, source: "none" }, ["lead", "owner"]], "findings.confirm": [{ ...p, check: "x", on: true }, ["lead", "owner"]], "findings.drop": [p, ["lead", "owner"]] });
 }));
 test("PACT's own findings come with their numbers, and nothing shows before the results are out", whenHere("two-sides"), () => withCrew(async w => {
   const { site } = w, d = await site.ok("findings.list", { collection: w.done }, w.climber); assert.deepEqual([d.out, d.write], [true, false]);
@@ -36,5 +37,27 @@ test("with scores: fixes and dashboard questions, only for those who may see the
     assert.equal((await site.send("findings.list", { collection }, staff)).status, 404);
     assert.equal((await site.send("findings.save", { collection, observation: "One person", answered: 1 }, chief)).status, 422);
     await site.ok("parts.switch", { project, part: "scores", on: false }, owner); assert.deepEqual((await site.ok("findings.list", { collection }, chief)).findings, []);
+  } finally { db.close(); }
+});
+
+// ---------- Found by the reviewer ----------
+const noRatings = async (w: Crew) => { const t = await w.site.ok("template.read", { project: w.project }, w.owner); await w.site.ok("template.publish", { project: w.project, wordingConfirmed: true, template: { ...t, version: "2.0.0", rules: [{ id: "gap", kind: "gap", between: "perspectives", explain: "x", levels: [{ gap: 1, finding: "apart" }] }], privacy: { ...t.privacy, access: t.privacy.access.map((a: { role: string }) => (a.role === "climber" ? { role: "climber", may: ["fill-form", "own-coaching"] } : a.role === "lead" ? { role: "lead", may: ["fill-form", "coaching"] } : a)) } } }, w.owner); return w.finish("1", w.climber); };
+test("a rating shows only to those who may open the comparison, wherever it could show", whenHere("two-sides", "coaching", "plan"), () => withCrew(async w => {
+  const collection = await noRatings(w), c = { collection }, { site } = w, p = { project: w.project }, all = (await site.ok("findings.list", c, w.owner)).findings; assert(all.some((f: { known: { evidence?: { sides?: unknown } } }) => f.known.evidence?.sides), "the owner sees it"); const { finding } = await site.ok("findings.save", { ...c, observation: "In words" }, w.lead);
+  // Kept by the owner with a task, so it is saved with its ratings.
+  const { plan } = await site.ok("plan.start", { ...p, name: "P", zone: "UTC", day: "2026-03-01", ...c }, w.owner); await site.ok("plan.add", { ...p, plan, tasks: [{ text: "T", status: "completed", order: 1, origin: { from: "own" }, findings: [all[0].id] }] }, w.owner); const kept = (await site.ok("plan.read", { ...p, plan }, w.owner)).tasks[0];
+  for (const who of [w.climber, w.lead]) {
+    assert.equal((await site.send("comparison.read", c, who)).status, 404); const d = await site.ok("findings.list", c, who); assert.deepEqual([d.ratings, d.findings.map((f: { id: string }) => f.id)], [false, [finding]]);
+    assert.equal((await site.ok("coaching.talk", c, who)).first, null); for (const id of [all[0].id, kept.findings[0]]) assert.equal((await site.ok("plan.finding", { ...p, finding: id }, who)).finding, null); assert.equal((await site.ok("followup.read", { ...p, task: kept.id }, who)).from, null);
+  }
+}));
+test("a gap between groups stays \"check first\" until a person has confirmed every check", whenHere("scores"), async () => {
+  const db = sqliteDatabase(":memory:");
+  try {
+    const site = await open(db, db.raw), owner = await keeper(site), checks = ["group-sizes", "question-overlap", "scoring"], t = shifts({ briefs: [{ id: "apart", label: "Apart", nextStep: "Talk it over", rules: [{ id: "between", kind: "gap", between: "groups", explain: "15 or more.", levels: [{ gap: 15, finding: "discuss" }], checkFirst: checks }] }] }), { project } = await site.ok("project.create", { name: "S", template: t }, owner), { collection } = await site.ok("collection.open", { project, label: "June" }, owner);
+    for (const [role, forms] of [["head", [["4", "4"]]], ["hand", [["1", "2"], ["2", "1"], ["1", "1"], ["2", "2"], ["1", "2"]]]] as const) { const { key: link } = await site.ok("link.make", { collection, role }, owner); for (const [x, y] of forms) { const { key } = await site.ok("form.begin", { link }), { revision } = await site.ok("form.save", { key, revision: 1, answers: { x, y } }); await site.ok("form.send", { key, revision }); } } await site.ok("collection.release", { collection }, owner);
+    const one = async () => (await site.ok("findings.list", { collection }, owner)).findings.find((f: { known: { rule?: { id: string } } }) => f.known.rule?.id === "between"), before = await one(); assert.deepEqual([before.known.state, before.next, before.checks], ["check-first", null, checks.map(id => ({ id, done: false }))]);
+    const staff = await join(site, owner, project, "hand", { role: "hand", reach: "all" }, false), say = (check: string, on: boolean, who = owner) => site.send("findings.confirm", { project, finding: before.id, check, on }, who); assert.equal((await say("scoring", true, staff)).status, 404); assert.equal((await say("something-else", true)).status, 422);
+    for (const c of checks.slice(0, 2)) assert.equal((await say(c, true)).status, 200); assert.equal((await one()).known.state, "check-first"); await say("scoring", true); const now = await one(); assert.deepEqual([now.known.state, now.next.text, now.next.usable], ["found", "Talk it over", true]); await say("scoring", false); assert.equal((await one()).known.state, "check-first", "taking a check back closes it again");
   } finally { db.close(); }
 });

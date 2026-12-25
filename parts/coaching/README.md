@@ -20,6 +20,8 @@ The talk about one round. Each person has their own comment, both share one list
 - **coaching.comment**, **coaching.factor**, **coaching.end**. Who: only the people the round is about. The person comes from the sign-in, never from the page. `coaching.end` sends the `mark` of the plan on the page. If the plan moved on, the answer is refused.
 - **coaching.read**, **coaching.finding**, **coaching.action**: from before Phase 4. Writing now waits for the release too. Reading is as it was: those who may coach still see what was saved earlier.
 
+The ratings to start with show only to those who may open the comparison.
+
 If a form is opened again, the release is taken back, and the talk closes until the next one. Nothing is deleted.
 
 **Someone without an account** can't write or answer here. The page says so, and doesn't call the plan accepted by both.

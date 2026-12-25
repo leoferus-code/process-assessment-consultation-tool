@@ -1,7 +1,7 @@
 // Comparing two sides: one person, everybody, the raters with each other, and one person over time.
 import { answeredHow, betweenObservers, changeBetween, compare, compareSeveral, seenIn, Shapes, urgentTier } from "../../engine/src/index.ts";
 import type { Answers, Template } from "../../engine/src/index.ts";
-import { action, NeedsTwoSteps, NotForYou } from "../../server/src/part.ts";
+import { action, NeedsTwoSteps, NotForYou, ratingsFor } from "../../server/src/part.ts";
 import type { Account, Base, PartServer, Round } from "../../server/src/part.ts";
 
 const { words, text, list, group } = Shapes;
@@ -32,8 +32,8 @@ export default { open(base: Base) {
       who: "Both people after release. The role that releases, once both forms are sent", input: group({ "collection!": words }),
       async check(who, i) {
         const me = signedIn(who), c = await hush(records.collection(i.collection)), m = await memberOf(me, c.project), kit = await records.template(c.project), seats = await seatsOf(me, c.id);
-        const others = can(m, kit, "comparisons") && reaches(m, c, seats), own = tookPart(seats) && can(m, kit, "own-comparison");
-        if (!c.kit.comparison || !(others || (own && c.released))) throw new NotForYou();
+        const ratings = await ratingsFor(base, me, c), others = ratings === "others";
+        if (!ratings) throw new NotForYou();
         if (others) twoSteps(me);
         return { c, early: others && releases(m, kit), busy: seats.some(s => !s.sent) };
       },

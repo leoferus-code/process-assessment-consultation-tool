@@ -25,14 +25,14 @@ test("a changed date is said to whoever put the old one in their calendar, and n
 }));
 test("the private link shows only my own open tasks, never names, and can be cut off at once", whenHere("plan"), () => withCrew(async w => {
   const { p, plan, task, id } = await setup(w, "Check it"), { site } = w; await site.ok("plan.add", { ...p, plan, tasks: [{ text: "Ask climber", status: "open", order: 2, origin: { from: "own" }, owner: { person: id("chief") }, when: { day: "2026-05-01" } }, { text: "SECRET other", status: "open", order: 3, origin: { from: "own" }, owner: { person: id("other") }, when: { day: "2026-05-02" } }] }, w.owner);
-  const { address } = await site.ok("calendar.link", {}, w.chief), f = await open(w, address); assert.equal(f.status, 200); assert.deepEqual([f.text.match(/SUMMARY:.*/g), /climber|SECRET/.test(f.text)], [["SUMMARY:Check it", "SUMMARY:A task in PACT"], false]);
+  const { address } = await site.ok("calendar.link", {}, w.chief), f = await open(w, address); assert.equal(f.status, 200); assert.deepEqual([f.text.match(/SUMMARY:.*/g), /climber|SECRET/.test(f.text)], [["SUMMARY:A task in PACT", "SUMMARY:A task in PACT"], false]);
   assert(!JSON.stringify(await w.db.all("SELECT * FROM calendar_links")).includes(address.split("/")[5]!), "only a fingerprint is kept"); const { file } = await site.ok("backup.make", p, w.owner); assert(file); assert.equal((await site.ok("calendar.state", {}, w.chief)).link.read !== null, true);
-  await site.ok("plan.status", { ...p, task, status: "completed" }, w.chief); assert(!(await open(w, address)).text.includes("Check it"));
+  await site.ok("plan.status", { ...p, task, status: "completed" }, w.chief); assert.equal((await open(w, address)).text.match(/SUMMARY:/g)!.length, 1);
   // Somebody who left the project has nothing of it in their calendar any more.
   await site.ok("member.remove", { ...p, account: id("chief") }, w.owner); assert(!(await open(w, address)).text.includes("VEVENT"));
   const next = (await site.ok("calendar.link", {}, w.chief)).address; assert.deepEqual([(await open(w, address)).status, (await open(w, next)).status], [404, 200]); await site.ok("calendar.cut", {}, w.chief); assert.equal((await open(w, next)).status, 404);
 }));
 test("without the plan there is nothing to show, and the link still answers", whenHere("plan"), () => withCrew(async w => {
   const { p, task } = await setup(w, "Check it"), { address } = await w.site.ok("calendar.link", {}, w.chief); await w.site.ok("parts.switch", { ...p, part: "plan", on: false }, w.owner);
-  assert.notEqual((await w.site.send("calendar.look", { ...p, task }, w.chief)).status, 200); const f = await open(w, address); assert.equal(f.status, 200); assert(!f.text.includes("Check it"));
+  assert.notEqual((await w.site.send("calendar.look", { ...p, task }, w.chief)).status, 200); const f = await open(w, address); assert.equal(f.status, 200); assert(!f.text.includes("VEVENT"));
 }));

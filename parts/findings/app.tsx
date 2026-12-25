@@ -1,12 +1,12 @@
 // What stands out in a round, and how PACT knows. What is known and what is guessed never share a line.
 import { useState } from "react";
-import { After, ask, Button, Card, Empty, Field, Go, Moves, Pick, PickRound, Shown, Slot, Status, Sure, useAsk, useDo, useRound, W } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Empty, Field, Go, Moves, Pick, PickRound, Shown, Slot, Status, Sure, Tick, useAsk, useDo, useRound, W } from "../../app/src/part.tsx";
 import type { CardProps, PageProps, PartApp } from "../../app/src/part.tsx";
 import type { Explained } from "./finding.ts";
-import { ABOUT, F, MISSING, pages, SIGN, signOf, WARNING, wordFor } from "./words.ts";
+import { ABOUT, CHECK, F, MISSING, pages, SIGN, signOf, WARNING, wordFor } from "./words.ts";
 
-type One = Explained & { id: string; title: string; says: string; saved: boolean };
-interface Listed { out: boolean; write: boolean; findings: One[]; sources: { id: string; title: string }[] }
+type One = Explained & { id: string; title: string; says: string; saved: boolean; checks?: { id: string; done: boolean }[] };
+interface Listed { out: boolean; write: boolean; ratings: boolean; findings: One[]; sources: { id: string; title: string }[] }
 const FIRST = 3;
 // Everything about one question is one card, also when it stands out for two reasons.
 function byQuestion(list: One[]): One[][] { const out = new Map<string, One[]>(); for (const f of list) { const e = f.known.evidence, k = f.saved || f.known.about === "words" ? f.id : e?.item ?? e?.section ?? f.id; out.set(k, [...(out.get(k) ?? []), f]); } const n = (l: One[]) => Object.keys(SIGN).indexOf(signOf(l.map(f => f.known))); return [...out.values()].map((l, at) => ({ l, at })).sort((a, b) => n(a.l) - n(b.l) || a.at - b.at).map(x => x.l); }
@@ -32,13 +32,14 @@ function OneCard({ p, list, place, d, at, again }: { p: PageProps["p"]; list: On
   const work = useDo(), f = list[0]!, kind = signOf(list.map(x => x.known)), sign = SIGN[kind], next = list.find(x => x.next?.usable)?.next, waits = list.find(x => x.next && !x.next.usable), guesses = list.flatMap(x => x.guesses), mine = d.write && f.saved;
   return <Card title={`${place}. ${f.title}`}><p><Status kind={sign[0]}>{sign[1]}</Status></p><p className="seen">{f.says}</p>{list.filter(x => x.known.finding).map(x => <p key={x.id}>{ABOUT[x.known.about]}: <strong>{wordFor(x.known)}</strong></p>)}
     {next ? <p><strong>{F.next}:</strong> {next.text}</p> : null}{waits ? <p><strong>{F.next}:</strong> {waits.next!.text}<br /><span className="status-watch">! {F.mustSource}</span></p> : null}{guesses.length ? <p><strong>? {F.guess}:</strong> {guesses.join("; ")}</p> : null}
-    {kind === "note" ? null : <Slot name="finding.actions" about={{ project: p.id, finding: { id: (list.find(x => x.next) ?? f).id, observation: f.says, item: f.known.evidence?.item ?? null, collection: at } }} />}{mine && waits ? <AddSource project={p.id} f={waits} sources={d.sources} done={again} /> : null}<Why list={list} />
+    {f.checks && d.write ? <fieldset className="gap"><legend>{F.confirm}</legend>{f.checks.map(c => <Tick key={c.id} on={c.done} set={on => void work.run(async () => { await ask("findings.confirm", { project: p.id, finding: f.id, check: c.id, on }); await again(); })}>{CHECK[c.id] ?? c.id.replaceAll("-", " ")}</Tick>)}</fieldset> : null}
+    {kind === "note" || kind === "check-first" ? null : <Slot name="finding.actions" about={{ project: p.id, finding: { id: (list.find(x => x.next) ?? f).id, observation: f.says, item: f.known.evidence?.item ?? null, collection: at } }} />}{mine && waits ? <AddSource project={p.id} f={waits} sources={d.sources} done={again} /> : null}<Why list={list} />
     {mine ? <Sure ask={F.dropAsk} yes={F.dropYes} onYes={() => void work.run(async () => { await ask("findings.drop", { project: p.id, finding: f.id }); await again(); })}>{F.drop}</Sure> : null}<After work={work} /></Card>;
 }
 function Findings({ p, arg, link }: PageProps) {
   const { rounds, list, at } = useRound(p, arg, r => r.released !== null && !r.stopped), data = useAsk<Listed>("findings.list", at ? { collection: at.id } : null), [writing, setWriting] = useState(false), [all, setAll] = useState(false);
   return <Shown from={rounds}>{() => !at ? <Empty>{F.closed} <Go to={link("collect")}>{W.discover.ask}</Go></Empty> : <><PickRound list={list} at={at} to={v => link("discover/findings", v)} />
-    <Shown from={data}>{d => { const cards = byQuestion(d.findings), shown = all ? cards : cards.slice(0, FIRST), signs = [...new Set(cards.map(l => signOf(l.map(f => f.known))))]; return <>
+    <Shown from={data}>{d => { const cards = byQuestion(d.findings), shown = all ? cards : cards.slice(0, FIRST), signs = [...new Set(cards.map(l => signOf(l.map(f => f.known))))]; return <>{d.ratings ? null : <p className="quiet">{F.noRatings}</p>}
       {writing ? <Write p={p} id={at.id} sources={d.sources} done={async () => { setAll(true); await data.again(); }} stop={() => setWriting(false)} /> : null}
       {cards.length ? <><ul className="signs" aria-label={F.legend}>{(Object.keys(SIGN) as (keyof typeof SIGN)[]).filter(k => signs.includes(k)).map(k => <li key={k}><Status kind={SIGN[k][0]}>{SIGN[k][1]}</Status> {SIGN[k][2]}</li>)}</ul><div className="stacked">{shown.map((l, n) => <OneCard key={l[0]!.id} p={p} list={l} place={n + 1} d={d} at={at.id} again={data.again} />)}</div></> : <Card title={F.none}><p>{F.noneMore}</p></Card>}
       <Moves>{cards.length > FIRST ? <Button onClick={() => setAll(!all)}>{all ? F.fewer : F.others(cards.length - FIRST)}</Button> : null}{d.write && !writing ? <Button main onClick={() => { setWriting(true); scrollTo(0, 0); }}>{F.write}</Button> : null}</Moves>
