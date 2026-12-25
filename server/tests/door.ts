@@ -26,7 +26,8 @@ export const shifts = (more: object = {}): Template => ({
 type Reply = { status: number; body: any; cookie: string; headers: Headers };
 export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789", more: Partial<Parameters<typeof openDoor>[0]> = {}) {
   await prepare(db);
-  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), door = await openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], ...more });
+  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), doorFor = (more: Partial<Parameters<typeof openDoor>[0]>) => openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], ...more });
+  const through = (door: Awaited<ReturnType<typeof doorFor>>) => {
   let caller = 0;
   const send = async (path: string, input: unknown = {}, cookie = "", more: Record<string, string> = {}, method = "POST"): Promise<Reply> => {
     const r = await door(new Request(`${ADDRESS}/api/${path}`, { method, headers: { origin: ADDRESS, "content-type": "application/json", "x-caller": `10.0.${caller >> 8}.${caller++ & 255}`, ...(cookie ? { cookie } : {}), ...more }, ...(method === "GET" ? {} : { body: typeof input === "string" ? input : JSON.stringify(input) }) }));
@@ -41,6 +42,9 @@ export async function open(db: Database, raw: unknown, backupKey = "only-for-the
     return { cookie: r.cookie || cookie, uri: totpURI as string };
   };
   return { send, ok, enter, twoSteps, identity, door };
+  };
+  // "again" is the same place and the same people, with other parts.
+  return { ...through(await doorFor(more)), again: async (more: Partial<Parameters<typeof openDoor>[0]>) => through(await doorFor(more)) };
 }
 async function phoneCode(uri: string): Promise<string> {
   const secret = new URL(uri).searchParams.get("secret")!, bits = [...secret.replace(/=+$/, "")].map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join(""), key = Uint8Array.from(bits.match(/.{8}/g)!.map(b => parseInt(b, 2)));
