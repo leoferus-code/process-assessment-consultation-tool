@@ -5,6 +5,7 @@ export const ABOUTS = {
   "coaching": () => import("./coaching/about.ts"),
   "dashboard": () => import("./dashboard/about.ts"),
   "findings": () => import("./findings/about.ts"),
+  "followup": () => import("./followup/about.ts"),
   "plan": () => import("./plan/about.ts"),
   "reports": () => import("./reports/about.ts"),
   "requests": () => import("./requests/about.ts"),

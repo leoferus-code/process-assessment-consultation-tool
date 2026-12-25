@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { onlyThese, withCrew } from "../../../server/tests/who.ts";
+import type { Crew } from "../../../server/tests/who.ts";
+
+const setup = async (w: Crew, more = {}, collection?: string) => { const p = { project: w.project }, { plan } = await w.site.ok("plan.start", { ...p, name: "N", zone: "UTC", day: "2026-03-07", ...(collection ? { collection } : {}) }, w.owner), people = (await w.site.ok("plan.read", { ...p, plan }, w.owner)).people as { id: string; name: string }[], id = (n: string) => people.find(x => x.name === n)!.id, { tasks: [task] } = await w.site.ok("plan.add", { ...p, plan, tasks: [{ text: "SECRET step", status: "completed", order: 1, origin: { from: "own" }, ...more }] }, w.owner); return { p, plan: plan as string, task: task as string, id, t: { ...p, task } }; };
+
+test("only those who may change the plan, and the one asked to check it, follow a task up", () => withCrew(async w => {
+  const { t, p, task, id } = await setup(w, {}, w.done), inside = ["other", "climber", "lead", "farLead", "chief", "clerk", "owner"] as const, they = ["climber", "lead", "owner"] as const;
+  await onlyThese(w, ["followup"], { "followup.list": [p, [...inside]], "followup.read": [t, [...they]], "followup.check": [{ ...t, met: 5, of: 4 }, [...they]], "followup.decide": [{ ...t, check: "x", decision: "close", reason: "r" }, [...they]] });
+  assert.deepEqual(await w.site.ok("followup.list", p, w.chief), []);
+  // The one who owns a task isn't thereby allowed to see how it is judged. The one asked to check it is.
+  const free = await setup(w, { owner: { person: id("lead") }, reviewer: id("chief") }); assert.equal((await w.site.send("followup.read", free.t, w.lead)).status, 404); assert.equal((await w.site.send("followup.read", free.t, w.chief)).status, 200); assert.equal((await w.site.ok("followup.list", p, w.chief)).length, 1); assert.notEqual(free.task, task);
+}));
+test("a finished task isn't proof. Then a look, a decision with its reason, and nothing is ever overwritten", () => withCrew(async w => {
+  const { t, p } = await setup(w, { baseline: { met: 6, of: 10 }, measure: { id: "m", text: "Sent in time" }, goal: { text: "Most", met: 8, of: 10 } }), { site } = w, read = () => site.ok("followup.read", t, w.owner);
+  const a = await read(); assert.deepEqual([a.answers.done, a.answers.goal, a.answers.change, a.waits], [true, "not-checked", "not-checked", "check-undated"]); assert.equal((await site.send("followup.decide", { ...t, check: "x", decision: "close", reason: "Fine" }, w.owner)).status, 422);
+  const { check } = await site.ok("followup.check", { ...t, met: 8, of: 10, same: true }, w.owner), b = await read(); assert.deepEqual([b.answers.goal, b.answers.change, b.answers.numbers.points, b.answers.numbers.small, b.answers.cause], ["met", "better", 20, true, "not-known"]);
+  assert.equal((await site.send("followup.decide", { ...t, check, decision: "close", reason: " " }, w.owner)).status, 422); const next = await site.ok("followup.check", { ...t, note: "Nobody was there" }, w.owner); assert.match((await site.send("followup.decide", { ...t, check, decision: "adjust", reason: "Old" }, w.owner)).body.error, /newer look/);
+  assert.equal((await site.send("followup.decide", { ...t, check: next.check, decision: "close", reason: "Enough" }, w.owner)).status, 422); await site.ok("followup.decide", { ...t, check: next.check, decision: "adjust", reason: "Look on another day" }, w.owner); const c = await read(); assert.deepEqual([c.answers.goal, c.checks.length, c.decided[0].reason], ["not-enough", 2, "Look on another day"]);
+  await assert.rejects(w.db.batch([{ sql: "UPDATE followup_decisions SET reason = 'x'" }]), /can not be changed/); await assert.rejects(w.db.batch([{ sql: "DELETE FROM followup_checks" }]), /can not be changed/); assert.equal((await site.send("followup.check", { ...t, met: 3 }, w.owner)).status, 422); assert.equal((await site.ok("followup.list", p, w.owner)).length, 1);
+}));
+test("a page can't claim that something else is the same measure", () => withCrew(async w => {
+  const { t } = await setup(w, { baseline: { met: 6, of: 10 }, measure: { id: "sent in time", text: "Sent in time" } }); await w.site.ok("followup.check", { ...t, met: 9, of: 10, measure: "Sent in time" }, w.owner); assert.equal((await w.site.ok("followup.read", t, w.owner)).answers.change, "other-measure");
+  assert.equal((await w.site.send("followup.check", { ...t, met: 9, of: 10, collection: "not-a-round" }, w.owner)).status, 404);
+}));
+test("without the plan nothing opens, and what was saved is still there afterwards", () => withCrew(async w => {
+  const { t, p } = await setup(w); await w.site.ok("followup.check", { ...t, met: 1, of: 2 }, w.owner); await w.site.ok("parts.switch", { ...p, part: "plan", on: false }, w.owner); assert.notEqual((await w.site.send("followup.read", t, w.owner)).status, 200); await w.site.ok("parts.switch", { ...p, part: "plan", on: true }, w.owner); assert.equal((await w.site.ok("followup.read", t, w.owner)).checks.length, 1);
+}));

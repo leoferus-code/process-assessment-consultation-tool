@@ -4,6 +4,7 @@ export const SERVERS = {
   "coaching": () => import("./coaching/server.ts"),
   "dashboard": () => import("./dashboard/server.ts"),
   "findings": () => import("./findings/server.ts"),
+  "followup": () => import("./followup/server.ts"),
   "plan": () => import("./plan/server.ts"),
   "reports": () => import("./reports/server.ts"),
   "requests": () => import("./requests/server.ts"),

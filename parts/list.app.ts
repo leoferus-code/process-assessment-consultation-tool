@@ -4,6 +4,7 @@ export const APPS = {
   "calendar": () => import("./calendar/app.tsx"),
   "dashboard": () => import("./dashboard/app.tsx"),
   "findings": () => import("./findings/app.tsx"),
+  "followup": () => import("./followup/app.tsx"),
   "plan": () => import("./plan/app.tsx"),
   "reports": () => import("./reports/app.tsx"),
   "requests": () => import("./requests/app.tsx"),
