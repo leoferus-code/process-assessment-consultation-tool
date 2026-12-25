@@ -21,6 +21,6 @@ function ThemesCard({ round }: CardProps) { const d = useAsk<Themes>("themes.rea
 
 export default {
   pages: [{ id: "discover/themes", order: 60, path: true, open: p => p.may.includes("totals"), show: x => <ThemesPage {...x} /> }],
-  cards: [{ type: "themes", order: 100, open: () => true, show: x => <ThemesCard {...x} /> }],
+  cards: [{ type: "themes", order: 90, open: () => true, show: x => <ThemesCard {...x} /> }],
   words: { pages, cards: { themes: "What people said most" } },
 } satisfies PartApp;

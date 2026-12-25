@@ -5,14 +5,13 @@ import { CAN_LEAD, describe, groupMinimum, levelRule, observerMinimum, PERMISSIO
 import type { Answers, Item, Option, Rule, Template } from "../../../engine/src/index.ts";
 import { ask, useAsk, useDo } from "../api.ts";
 import * as E from "../edit.ts";
-import { After, Button, Card, Choices, count, Field, go, Go, Head, List, Moves, niceDate, Oops, Pick, round, Say, Shown, Status, Sure, Tick, upper, useMe, Waiting } from "../pieces.tsx";
+import { After, Button, Card, Choices, Field, go, Go, Head, List, Moves, niceDate, Oops, Pick, round, Say, Shown, Status, Sure, Tick, upper, useMe, Waiting } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { ACCEPTS, fromText, readQuestions } from "../upload.ts";
 import type { Lines } from "../upload.ts";
 import { W } from "../words.ts";
-import { suggested } from "../layouts.ts";
-import { cardTitle } from "../part.tsx";
+import { filled, partPermissions, Slot } from "../part.tsx";
 import { Saving, STEP_OF, useDraft } from "./draft.tsx";
 import type { Draft } from "./draft.tsx";
 
@@ -32,15 +31,15 @@ export function NewProject() {
 
 // ---------- The seven steps ----------
 function Wizard(props: PageProps) {
-  const { p, arg, link } = props, { draft: d, trouble } = useDraft(p.id), step = STEPS.includes(arg[0] ?? "") ? arg[0]! : "purpose", at = STEPS.indexOf(step), title = useRef<HTMLHeadingElement>(null), first = useRef(true);
+  const { p, arg, link } = props, { draft: d, trouble } = useDraft(p.id), steps = STEPS.filter(s => s !== "dashboard" || filled("build.dashboard", {}, p, d?.t)), step = steps.includes(arg[0] ?? "") ? arg[0]! : "purpose", at = steps.indexOf(step), title = useRef<HTMLHeadingElement>(null), first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } title.current?.focus({ preventScroll: true }); }, [step]);
   if (!d) return trouble ? <Oops trouble={trouble} /> : <Waiting />;
   const to = (s: string) => link("build/setup", s), bad = (s: string) => d.problems.some(x => STEP_OF[x.at.split(" > ")[0]!] === s), all: StepProps = { ...props, d };
-  return <><div role="navigation" aria-label={W.pages["build/setup"]!.tab} className="tabs steps">{STEPS.map((s, n) => <a key={s} href={to(s)} aria-current={s === step ? "step" : undefined}>{n + 1}. {B.steps[s]}{bad(s) && s !== "publish" ? <span className="sr"> ({W.errors.look})</span> : null}{bad(s) ? <span aria-hidden="true">&nbsp;!</span> : null}</a>)}</div>
-    <h2 className="big" tabIndex={-1} ref={title}>{B.step(at + 1, STEPS.length, B.steps[step]!)}</h2>
+  return <><div role="navigation" aria-label={W.pages["build/setup"]!.tab} className="tabs steps">{steps.map((s, n) => <a key={s} href={to(s)} aria-current={s === step ? "step" : undefined}>{n + 1}. {B.steps[s]}{bad(s) && s !== "publish" ? <span className="sr"> ({W.errors.look})</span> : null}{bad(s) ? <span aria-hidden="true">&nbsp;!</span> : null}</a>)}</div>
+    <h2 className="big" tabIndex={-1} ref={title}>{B.step(at + 1, steps.length, B.steps[step]!)}</h2>
     {d.joined ? <Say kind="watch">{B.joined}</Say> : null}{d.clashes.map(c => <Card key={c.at} title={B.clash}><p className="quiet">{W.common.where(c.at)}</p><p>{B.clashMore}</p><Moves><Button onClick={() => { d.edit(t => E.put(t, c.at, c.mine)); d.settle(c.at); }}>{B.mine}: {brief(c.mine)}</Button><Button onClick={() => d.settle(c.at)}>{B.theirs}: {brief(c.theirs)}</Button></Moves></Card>)}<Oops trouble={d.trouble} />
-    {step === "purpose" ? <Purpose {...all} /> : step === "audience" ? <Audience {...all} /> : step === "knowledge" ? <Knowledge {...all} /> : step === "questions" ? <Questions {...all} /> : step === "analysis" ? <Analysis {...all} /> : step === "dashboard" ? <DashboardStep {...all} /> : <Publish {...all} />}
-    {step !== "publish" ? <Saving d={d} /> : null}<Moves>{at < STEPS.length - 1 ? <Go main to={to(STEPS[at + 1]!)}>{B.next(B.steps[STEPS[at + 1]!]!)}</Go> : null}{at ? <Go to={to(STEPS[at - 1]!)}>{W.common.back}</Go> : null}</Moves></>;
+    {step === "purpose" ? <Purpose {...all} /> : step === "audience" ? <Audience {...all} /> : step === "knowledge" ? <Knowledge {...all} /> : step === "questions" ? <Questions {...all} /> : step === "analysis" ? <Analysis {...all} /> : step === "dashboard" ? <><Wrong d={d} at="layouts" /><Slot name="build.dashboard" about={{ t: d.t, edit: d.edit }} draft={d.t} /></> : <Publish {...all} />}
+    {step !== "publish" ? <Saving d={d} /> : null}<Moves>{at < steps.length - 1 ? <Go main to={to(steps[at + 1]!)}>{B.next(B.steps[steps[at + 1]!]!)}</Go> : null}{at ? <Go to={to(steps[at - 1]!)}>{W.common.back}</Go> : null}</Moves></>;
 }
 const brief = (v: unknown): string => { if (v === undefined || v === null || v === "") return B.nothing; const s = typeof v === "string" ? v : typeof v === "object" && v && "text" in v ? String((v as { text: unknown }).text) : JSON.stringify(v); return s.length > 60 ? `${s.slice(0, 57)}…` : s; };
 
@@ -74,7 +73,7 @@ function Audience({ d, p }: StepProps) {
       <NamedList title={A.scopes} more={A.scopesMore} list={t.collection?.scopes ?? []} set={l => { change({ scopes: l.length ? l : undefined, ...(l.length ? {} : { scopeSetBy: undefined, scopeShownTo: undefined }) }); if (!l.length) edit(x => ({ ...x, items: (x.items ?? []).map(({ scopes: _s, ...i }) => i as Item) })); }} spare="part" />
       {now === "sides" && t.collection?.scopes?.length ? <Pick label={A.scopeBy} value={t.collection.scopeSetBy ?? ""} set={v => change({ scopeSetBy: v || undefined, scopeShownTo: v ? sides.map(s => s.id).filter(x => x !== v) : undefined })} options={[["", A.orderAny], ...sides.map(s => [s.id, s.label ?? s.id] as const)]} /> : null}
       {now !== "sides" ? <NamedList title={A.stages} more={A.stagesMore} list={(t.stages ?? []).map(s => ({ id: s.id, label: s.label ?? s.id }))} set={l => edit(x => ({ ...x, stages: l.map(s => ({ ...(x.stages ?? []).find(o => o.id === s.id), ...s })), items: (x.items ?? []).map(i => (i.hiddenAt ? { ...i, hiddenAt: i.hiddenAt.filter(h => l.some(s => s.id === h)) } : i)) }))} spare="stage" /> : null}</More>
-    {roles.length ? <More title={A.see}><p className="quiet">{A.seeMore}</p><Wrong d={d} at="privacy > access" />{roles.map(r => { const may = t.privacy?.access?.find(a => a.role === r.id)?.may ?? ["fill-form"], fits = Object.entries(PERMISSIONS).filter(([k]) => (now === "sides" ? !["own-result", "team-reports"].includes(k) : ["fill-form", "own-result", "team-reports", "totals", "setup"].includes(k))); return <fieldset className="block" key={r.id}><legend>{r.label}</legend>{fits.map(([k, label]) => <Tick key={k} on={may.includes(k)} set={on => edit(x => E.setMay(x, r.id, k, on))}>{label}</Tick>)}</fieldset>; })}</More> : null}</>;
+    {roles.length ? <More title={A.see}><p className="quiet">{A.seeMore}</p><Wrong d={d} at="privacy > access" />{roles.map(r => { const may = t.privacy?.access?.find(a => a.role === r.id)?.may ?? ["fill-form"], fits = Object.entries(PERMISSIONS).filter(([k]) => (now === "sides" ? !["own-result", "team-reports"].includes(k) : ["fill-form", "own-result", "team-reports", "totals", "setup"].includes(k))).concat(partPermissions()); return <fieldset className="block" key={r.id}><legend>{r.label}</legend>{fits.map(([k, label]) => <Tick key={k} on={may.includes(k)} set={on => edit(x => E.setMay(x, r.id, k, on))}>{label}</Tick>)}</fieldset>; })}</More> : null}</>;
 
 }
 function NamedList({ title, more, list, set, spare }: { title: string; more: string; list: { id: string; label: string }[]; set(l: { id: string; label: string }[]): void; spare: string }) {
@@ -163,13 +162,7 @@ function Briefs({ d }: { d: Draft }) {
     {kinds.length ? <div className="split"><Pick label={S.addBrief} value={use} set={setKind} options={kinds} /><Button onClick={() => edit(x => ({ ...x, briefs: [...(x.briefs ?? []), make(E.freshId(use, (x.briefs ?? []).map(b => b.id)))] }))}>{S.addBrief}</Button></div> : null}</Card>;
 }
 
-// ---------- Dashboard and publishing ----------
-export function DashboardStep({ d, p }: { d: Draft; p: PageProps["p"] }) {
-  const D = B.dash, { t, edit } = d, layouts = t.layouts ?? [], roles = t.organization?.roles ?? [];
-  return <Card><p>{D.lead}</p><Wrong d={d} at="layouts" />{layouts.map(l => <details className="each" key={l.id}><summary><span className="title">{l.label}</span><span className="quiet">{count(l.cards.length, "card")}</span></summary><Field label={D.label} value={l.label} set={v => edit(x => ({ ...x, layouts: x.layouts!.map(o => (o.id === l.id ? { ...o, label: v } : o)) }))} />
-    {roles.length ? <fieldset><legend>{D.for} <span className="hint">{D.forAll}</span></legend>{roles.map(r => <Tick key={r.id} on={l.for?.includes(r.id) === true} set={v => edit(x => ({ ...x, layouts: x.layouts!.map(o => (o.id === l.id ? { ...o, for: v ? [...(o.for ?? []), r.id] : (o.for ?? []).filter(f => f !== r.id) } : o)) }))}>{r.label}</Tick>)}</fieldset> : null}<List items={l.cards.map(c => cardTitle(t, c))} /><Moves><Button onClick={() => edit(x => ({ ...x, layouts: x.layouts!.filter(o => o.id !== l.id) }))}>{D.remove}</Button></Moves></details>)}
-    <Moves><Button onClick={() => edit(x => ({ ...x, layouts: [...(x.layouts ?? []), suggested(p, x, E.freshId("dashboard", (x.layouts ?? []).map(l => l.id)))] }))}>{layouts.length ? D.make : D.start}</Button></Moves></Card>;
-}
+// ---------- Publishing ----------
 function Publish({ d, p, again, link }: StepProps) {
   const U = B.publish, versions = useAsk<{ version: string; added: string; now: number; rounds: number }[]>("version.list", { project: p.id }), work = useDo(), [sure, setSure] = useState(false), [done, setDone] = useState<string | null>(null), changes = whatChanged(d.published, d.t).filter(c => !(c.at.startsWith("items > ") && c.at.endsWith(" > order"))), rebased = d.base !== d.published.version, empty = !d.t.items?.length, next = E.nextVersion(d.published, d.t, (versions.data ?? []).map(v => v.version)), reworded = !next.meaning && changes.some(c => c.at.startsWith("items > ") && /(^| > )(text|title)$|textAt/.test(c.at)), levels = !d.problems.length && levelRule(d.t) ? reachLevels(d.t).filter(l => !l.reached) : [];
   const publish = () => void work.run(async () => { const revision = await d.flush(); await ask("draft.publish", { project: p.id, revision, version: next.version, wordingConfirmed: sure }); setDone(next.version); await Promise.all([d.reload(), versions.again(), again()]); });
