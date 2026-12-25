@@ -2,7 +2,10 @@
 // The AI app is the official MCP client. The AI company is the pretend one, over real HTTP. The subject is made up: a mountain rescue crew.
 import assert from "node:assert/strict";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { openPact } from "../../../server/src/actions.ts";
+import { allParts } from "../../../server/src/parts.ts";
 import type { Database } from "../../../server/src/ports.ts";
+import { webTools } from "../../../server/src/web.ts";
 import { accountOf, crewSite, join, keeper, open, phoneCode, phones, shifts } from "../../../server/tests/door.ts";
 import type { Mode } from "./pretend-server.ts";
 
@@ -12,7 +15,9 @@ const go = (site: Site, extra: Record<string, string> = {}) => (async (to: strin
 // A person with two-step sign-in, and the phone that makes the codes.
 export const person = (cookie: string) => ({ cookie, code: () => phoneCode(phones.get(cookie)!) });
 
-export function appClient(site: Site, { redirect = "http://localhost:3118/callback", name = "Test app", log = [] as string[], fetch: way = go(site) } = {}) {
+export function appClient(site: Site, { redirect = "http://localhost:3118/callback", name = "Test app", log = [] as string[], fetch: way = go(site), newest = false } = {}) {
+  // Claude Code speaks the newest form of the protocol first, and other apps the one before. PACT answers both.
+  const talk = () => new Client({ name, version: "1" }, newest ? { versionNegotiation: { mode: { pin: "2026-07-28" } } } : {});
   let info: any, tokens: any, verifier = "", to = "", state: any; const provider = {
     redirectUrl: redirect, clientMetadata: { client_name: name, redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
     clientInformation: () => info, saveClientInformation: (i: unknown) => { info = i; }, tokens: () => tokens, saveTokens: (t: unknown) => { tokens = t; }, redirectToAuthorization: (u: URL) => { to = u.href; }, saveCodeVerifier: (v: string) => { verifier = v; }, codeVerifier: () => verifier, saveDiscoveryState: (s: unknown) => { state = s; }, discoveryState: () => state,
@@ -22,9 +27,9 @@ export function appClient(site: Site, { redirect = "http://localhost:3118/callba
   return {
     log, provider, tokens: () => tokens, forget: () => { tokens = undefined; },
     // Asks, and is told to sign in first. Gives the address the browser is sent to.
-    async knock() { await assert.rejects(new Client({ name, version: "1" }).connect(one)); assert.ok(to, "the app was sent to PACT to sign in"); return to; },
+    async knock() { await assert.rejects(talk().connect(one)); assert.ok(to, "the app was sent to PACT to sign in"); return to; },
     async finish(back: string) { await one.finishAuth(new URL(back).searchParams); },
-    async use<T>(work: (c: Client) => Promise<T>): Promise<T> { const c = new Client({ name, version: "1" }); await c.connect(transport()); try { return await work(c); } finally { await c.close(); } },
+    async use<T>(work: (c: Client) => Promise<T>): Promise<T> { const c = talk(); await c.connect(transport()); try { return await work(c); } finally { await c.close(); } },
     async tool(tool: string, args: Record<string, string> = {}) { return this.use(async c => { const r = await c.callTool({ name: tool, arguments: args }), text = (r.content as { text: string }[])[0]!.text; return { wrong: r.isError === true, text, body: (() => { try { return JSON.parse(text); } catch { return null; } })() }; }); },
   };
 }
@@ -131,6 +136,20 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     const list = (await site.ok("ai.copy", {}, owner.cookie)).apps.in; same([list.length, list[0].person, list[0].says], [1, "Keeper", "Test app"]);
     await site.ok("ai.appsCut", { app: list[0].app, account: list[0].account }, owner.cookie); await assert.rejects(app.tool("list_projects")); same((await site.ok("ai.copy", {}, owner.cookie)).apps.in, []);
     const log = JSON.stringify(await db.all("SELECT what FROM log")); assert.match(log, /Let an AI app in/); assert.match(log, /An AI app read: project names/);
+  },
+  "The newest form of the protocol, the one Claude Code uses first, works the same": async (db, raw) => {
+    const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, ...OPEN }, owner.cookie);
+    const app = appClient(site, { newest: true }); await letIn(site, app, owner); same(await app.use(async c => (await c.listTools()).tools.length), 8); same((await app.tool("list_projects")).body.projects[0].project, project); same((await app.tool("read_totals", { project: "made-up" })).wrong, true);
+  },
+  "Results are the same with AI on, in use, failing, slow, switched off or taken out": async (db, raw, ai) => {
+    await ai.set("good"); const { site, owner, project } = await shiftSite(db, raw, ai.url), round = await shiftRound(site, owner, project, ["The queue is long", "We wait in a queue", "Queue", "d", "e"]), me = (await site.identity.whoIs(new Headers({ cookie: owner })))!;
+    const asked: [string, object][] = [["teams.read", { collection: round }], ["answers.read", { collection: round }], ["totals.read", { project }], ["scores.list", { project }], ["themes.read", { collection: round }], ["project.read", { project }], ["template.read", { project }], ["collection.list", { project }]], results = async () => JSON.stringify(await Promise.all(asked.map(([n, i]) => site.ok(n, i, owner)))), before = await results();
+    await site.ok("ai.allow", { project, use: true, apps: true, names: true, comments: true }, owner); const q = { project, use: "themes", collection: round };
+    await site.ok("ai.ask", q, owner); same(await results(), before); await ai.set("broken"); same((await site.send("ai.ask", q, owner)).status, 422); same(await results(), before);
+    await ai.set("slow"); const waiting = site.send("ai.ask", q, owner); same(await results(), before); await ai.set("good"); void waiting; await site.ok("ai.disconnect", { what: "all" }, owner); same(await results(), before);
+    // Without the folder: the same database, and every other part.
+    const drop = (f: Record<string, unknown>) => Object.fromEntries(Object.entries(f).filter(([id]) => id !== "ai")) as never, without = await openPact({ ...webTools, connectors: { database: db, identity: site.identity }, setupKey: "", files: { about: drop(allParts.about), server: drop(allParts.server) } });
+    same(Object.keys(without.actions).filter(a => a.startsWith("ai.")), []); same(without.doors.filter(d => d.part === "ai"), []); const now = JSON.parse(JSON.stringify(await Promise.all(asked.map(([n, i]) => without.do(n, me, i))))), was = JSON.parse(before); delete was[5].parts.ai; same(now, was);
   },
   "Without the yes, looked up for that very request, nothing is done for anybody": async (db, raw) => {
     const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, ...OPEN }, owner.cookie);
