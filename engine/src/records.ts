@@ -17,7 +17,7 @@ export const RECORDS: Record<string, Shape> = {
   form: group({ "collection!": words, role: text, perspective: text, person: text, stage: text, scope: text }),
   request: group({ "item!": words, "type!": words, priority: text, issue: text, impact: text, "request!": words, owner: text }),
   // 3. Comparison. It keeps what was looked at, what was left out and why, so a result can always be explained.
-  report: group({ "project!": words, "title!": words, "kind!": oneOf("comparison", "score", "team", "themes", "brief", "other"), "collections!": list(words), "result!": free }),
+  report: group({ "project!": words, "title!": words, "kind!": oneOf("comparison", "score", "team", "answers", "themes", "brief", "other"), "collections!": list(words), "result!": free }),
   // 4. Finding and action
   finding: group({ "project!": words, collection: text, item: text, "observation!": words, evidence: text, interpretation: text, limits: text, nextStep: text, "sources!": list(words) }),
   action: group({

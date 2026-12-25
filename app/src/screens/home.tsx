@@ -5,6 +5,7 @@ import { After, Button, Card, Field, go, Go, Head, List, Moves, Shown, useMe } f
 import { nextPage, openPages, STEPS } from "../pages.tsx";
 import type { Project } from "../pages.tsx";
 import { W } from "../words.ts";
+import { Restore } from "./safe.tsx";
 
 const H = W.home;
 // The project first, then each step one stair lower. A step this person can't open is drawn, but isn't a link.
@@ -25,7 +26,7 @@ export function Home() {
   const last = me.projects.at(-1);
   return <><div className="hero"><Head title={H.title} lead={me.projects.length ? H.lead : H.none}>{!me.projects.length && !me.keeper ? <p>{H.noneMore}</p> : null}{me.keeper ? <p className="moves"><Go main to="#/new">{H.scratch}</Go></p> : null}</Head><Cascade to={s => (last ? `#/p/${last.id}/${s}` : null)} /></div>
     {me.projects.length ? <><h2 className="big">{H.yours}</h2><div className="grid">{me.projects.map(p => <a className="card pick" key={p.id} href={`#/p/${p.id}`}><strong className="title">{p.name}</strong><span className="quiet">{p.example ? H.example : p.owner ? H.owner : H.member}</span><span className="status">{H.open}</span></a>)}</div></> : null}
-    {me.keeper ? <Templates done={reload} /> : null}
+    {me.keeper ? <Templates done={reload} /> : null}{me.keeper ? <details className="card"><summary><span className="title">{W.setup.restore}</span></summary><Restore /></details> : null}
     <div className="grid wide"><Card title={H.always}><List items={H.alwaysList} /></Card></div></>;
 }
 interface FromLibrary { name: string; id: string; version: string; questions: number }

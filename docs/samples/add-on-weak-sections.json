@@ -1,0 +1,24 @@
+{
+  "schema": "pact-add-on/0.1",
+  "id": "weak-sections",
+  "name": "Weak sections",
+  "version": "1.0.0",
+  "does": "Adds one question to decide: which section needs help first. It flags a section below 60 when at least 3 people answered.",
+  "worksWith": { "from": "0.3.0", "before": "2.0.0" },
+  "needs": ["scores"],
+  "outputs": ["A card on the dashboard that names the weakest section"],
+  "tests": ["Tried with made-up answers in PACT's own tests"],
+  "undo": "Remove it on the Add-ons page. Old results stay.",
+  "adds": {
+    "briefs": [
+      {
+        "id": "weakest",
+        "label": "Which section needs help first?",
+        "nextStep": "Talk to the people who answered low in this section, and agree on one change.",
+        "rules": [
+          { "id": "below-60", "kind": "flag", "scope": "section", "explain": "Flags a section below 60 when at least 3 people answered.", "when": { "all": [{ "score": { "lt": 60 } }, { "validResponses": { "gte": 3 } }] }, "then": { "finding": "weak section" } }
+        ]
+      }
+    ]
+  }
+}

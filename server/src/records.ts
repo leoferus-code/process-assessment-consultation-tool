@@ -1,10 +1,11 @@
 // Saving and reading the four building blocks. It decides nothing about who may do what: that is the permission check in front of it (step 7).
 // Every rule about answers, versions and results comes from the engine.
-import { acceptAnswer, checkNewVersion, checkRecord, checkSample, checkTemplate, closeForm, questionsFor, sharedQuestions } from "../../engine/src/index.ts";
+import { acceptAnswer, LONGEST_TEXT, checkNewVersion, checkRecord, checkSample, checkTemplate, closeForm, questionsFor, sharedQuestions } from "../../engine/src/index.ts";
 import type { AnswerValue, Collection, Given, Problem, Response, Sample, SampleCollection, Submission, Template } from "../../engine/src/index.ts";
 import type { Database, Statement } from "./ports.ts";
 
 export const ENGINE_VERSION = "0.3.0";
+const MOST_REQUESTS = 30;
 export class Refused extends Error { problems: Problem[]; constructor(problems: Problem[]) { super(problems.map(p => p.message).join(" ")); this.name = "Refused"; this.problems = problems; } }
 export class Changed extends Error { constructor() { super("Someone changed this a moment ago. Load it again, then try once more. Nothing was saved."); this.name = "Changed"; } }
 
@@ -86,10 +87,12 @@ export function openRecords(db: Database, tools: Tools) {
     async publishVersion(project: string, template: Template, wordingConfirmed = false): Promise<void> {
       sound(template);
       const before = await templateOf(project), problems = checkNewVersion(before, template, wordingConfirmed);
+      if (!problems.length && (await db.all("SELECT 1 FROM versions WHERE project = ? AND version = ?", [project, template.version])).length) refuse(`This project already has a version ${template.version}. Choose a higher number.`);
       if (problems.length) refuse(...problems);
       await onlyIf("SELECT 1 FROM projects WHERE id = ? AND version = ?", [project, before.version], [versionRow(project, template), { sql: "UPDATE projects SET version = ? WHERE id = ?", values: [template.version, project] }]);
     },
     // Going back keeps every later version, and every answer given under it.
+    versions: (project: string) => db.all<{ version: string; added: string; now: number; rounds: number }>("SELECT v.version, v.added, v.version = p.version AS now, (SELECT COUNT(*) FROM collections c WHERE c.project = v.project AND c.version = v.version) AS rounds FROM versions v JOIN projects p ON p.id = v.project WHERE v.project = ? ORDER BY v.rowid DESC", [project]),
     async useVersion(project: string, version: string): Promise<void> { await templateOf(project, version); await db.batch([{ sql: "UPDATE projects SET version = ? WHERE id = ?", values: [version, project] }]); },
 
     // ---- 2. Collection and forms ----
@@ -113,6 +116,7 @@ export function openRecords(db: Database, tools: Tools) {
       const first = earlier.find(id => !others.some(f => f.perspective === id && f.state !== "draft") || others.some(f => f.perspective === id && f.state === "draft"));
       if (first) refuse(`"${org.perspectives!.find(p => p.id === first)?.label ?? first}" has to be sent first. This form opens after that.`);
       if (side && chooser && chooser !== side.id && details.scope !== undefined && details.scope !== c.scope) refuse(`"${org.perspectives!.find(p => p.id === chooser)?.label ?? chooser}" chooses which part this is about.`);
+      if (side && chooser && chooser !== side.id && !c.scope && kit.collection?.scopes?.length && details.person && !others.some(f => f.perspective === chooser)) refuse(`"${org.perspectives!.find(p => p.id === chooser)?.label ?? chooser}" chooses first which part this is about. This form opens after that.`);
       const scope = c.scope ?? (side && chooser && chooser !== side.id ? others.find(f => f.perspective === chooser && f.scope)?.scope ?? undefined : details.scope);
       if (scope !== undefined && !kit.collection?.scopes?.some(s => s.id === scope)) refuse(`This project has no scope "${scope}".`);
       if (kit.privacy?.anonymous && details.person !== undefined) refuse("This project is anonymous, so a form can't say who filled it in.");
@@ -144,7 +148,7 @@ export function openRecords(db: Database, tools: Tools) {
     async saveDraft(id: string, revision: number, answers: Given, notes: Record<string, string> = {}): Promise<number> {
       const f = await formOf(id), { kit } = await collectionOf(f.collection), asked = new Map(questionsFor(kit, setting(f)).map(i => [i.id, i])), problems: string[] = [];
       for (const [item, given] of Object.entries(answers)) { const q = asked.get(item), a = q ? acceptAnswer(kit, q, given) : { problem: `Question ${item} isn't part of this form.` }; if ("problem" in a) problems.push(a.problem); }
-      for (const item of Object.keys(notes)) if (!asked.has(item)) problems.push(`Question ${item} isn't part of this form.`);
+      for (const [item, note] of Object.entries(notes)) if (!asked.has(item)) problems.push(`Question ${item} isn't part of this form.`); else if (note.length > LONGEST_TEXT) problems.push(`The note for question ${item} is longer than ${LONGEST_TEXT} letters.`);
       if (problems.length) refuse(...problems);
       await onlyIf("SELECT 1 FROM forms WHERE id = ? AND state = 'draft' AND revision = ?", [id, revision], [{ sql: "UPDATE forms SET draft = ?, revision = revision + 1 WHERE id = ?", values: [JSON.stringify({ answers, notes }), id] }]);
       return revision + 1;
@@ -188,6 +192,11 @@ export function openRecords(db: Database, tools: Tools) {
       const f = await formOf(form), { kit } = await collectionOf(f.collection), id = tools.newId(), statuses = (kit.collection?.supportRequests as { statuses?: string[] } | undefined)?.statuses;
       if (!kit.items?.some(i => i.id === request.item)) refuse(`There is no question ${request.item}.`);
       if (f.state !== "draft") refuse("This form is already sent. A request for help goes with the form.");
+      const ask = kit.collection?.supportRequests as { from?: string[]; types?: string[] } | undefined;
+      if (f.perspective && ask?.from && !ask.from.includes(f.perspective)) refuse("This side can't ask for help in this project.");
+      if (ask?.types?.length && !ask.types.includes(request.type)) refuse(`Choose one of: ${ask.types.join(", ")}.`);
+      if (request.request.length > 2000) refuse("Keep the request under 2000 letters.");
+      if ((await db.all("SELECT 1 FROM requests WHERE form = ?", [form])).length >= MOST_REQUESTS) refuse(`One form can hold ${MOST_REQUESTS} requests.`);
       await db.batch([{ sql: "INSERT INTO requests (id, form, details, created) VALUES (?, ?, ?, ?)", values: [id, form, JSON.stringify(request), when(kit)] }, { sql: "INSERT INTO history (about, place, status, at) VALUES (?, 1, ?, ?)", values: [id, statuses?.[0] ?? "received", when(kit)] }]);
       return id;
     },
@@ -224,6 +233,7 @@ export function openRecords(db: Database, tools: Tools) {
       await db.batch([{ sql: "INSERT INTO reports (id, project, versions, engine, body, made) VALUES (?, ?, ?, ?, ?, ?)", values: [id, report.project, JSON.stringify([...new Set(used.map(c => c.version))]), ENGINE_VERSION, JSON.stringify(report), now()] }]);
       return id;
     },
+    reports: async (project: string) => (await db.all<{ id: string; body: string; made: string; versions: string }>("SELECT id, body, made, versions FROM reports WHERE project = ? ORDER BY rowid DESC", [project])).map(r => { const b = JSON.parse(r.body); return { id: r.id, title: b.title as string, kind: b.kind as string, collections: b.collections as string[], made: r.made, versions: JSON.parse(r.versions) as string[] }; }),
     async readReport(id: string) { const r = await one<{ versions: string; engine: string; body: string; made: string }>("this report", "SELECT * FROM reports WHERE id = ?", id); return { ...(JSON.parse(r.body) as { title: string; kind: string; collections: string[]; result: unknown }), versions: JSON.parse(r.versions) as string[], engine: r.engine, made: r.made }; },
 
     // ---- 4. Finding, action and review ----

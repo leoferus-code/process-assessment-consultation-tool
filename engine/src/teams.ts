@@ -69,7 +69,7 @@ const sameAnswer = (kit: Template, column: Column, sum: Sum): boolean => !column
 
 // How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
 const isHidden = (kit: Template, column: Column, item: Item, sum: Sum | null): boolean => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
-function leadIsHidden(kit: Template, column: Column, item: Item): boolean {
+export function leadIsHidden(kit: Template, column: Column, item: Item): boolean {
   if (!item.askWhen) return false;
   const items = new Map((kit.items || []).map(i => [i.id, i])), chain = [item, ...waitsFor(kit, item.id).map(id => items.get(id)).filter(i => i !== undefined)];
   // Two questions at once would show how their answers overlap. And a stage that skips one of them would show what the people in that stage said.

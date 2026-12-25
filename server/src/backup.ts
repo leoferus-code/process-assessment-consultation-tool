@@ -65,6 +65,6 @@ export async function restore(db: Database, inside: Inside): Promise<Record<stri
 // Takes away everything about one project. Only a line without details stays in the log.
 export function eraseProject(project: string): Statement[] {
   const one = (sql: string): Statement => ({ sql: sql.replaceAll("?1", "(SELECT project FROM erasing)") });
-  return [{ sql: "INSERT INTO erasing (project) VALUES (?)", values: [project] }, one(`DELETE FROM links WHERE ${IN_ROUNDS}`), one(`DELETE FROM passes WHERE ${IN_ROUNDS}`), one("DELETE FROM invitations WHERE project = ?1"),
+  return [{ sql: "INSERT INTO erasing (project) VALUES (?)", values: [project] }, one(`DELETE FROM links WHERE ${IN_ROUNDS}`), one(`DELETE FROM passes WHERE ${IN_ROUNDS}`), one("DELETE FROM invitations WHERE project = ?1"), one("DELETE FROM workings WHERE project = ?1"),
     ...["log", "seats", "members", "people", "snapshots", "themes", "history", "notes", "reports", "requests", "earlier", "answers", "forms", "collections", "versions", "projects"].map(t => one(`DELETE FROM ${t} WHERE ${TABLES.find(([x]) => x === t)![1]}`)), { sql: "DELETE FROM erasing" }];
 }

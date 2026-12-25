@@ -38,6 +38,8 @@ export const RULES: Record<string, Shape> = {
   suppress: group({ ...rule, minimum: whole }),
 };
 
+// The cards a dashboard can hold. Each shows a result that is already safe to show.
+export const CARDS = ["summary", "official", "sections", "teams", "fixes", "first", "gaps", "coverage", "totals", "themes", "brief", "rounds", "observers", "requests", "note"];
 export const MEASURE: Shape = group({ "id!": words, label: text, kind: oneOf("weighted", "percent", "over-time"), status: text, over: text, weightsFrom: text, max: number, per: text, items: list(text) });
 const labeled = group({ "id!": words, "label!": words }), steps = list(either(number, text));
 export const TEMPLATE: Shape = group({
@@ -79,5 +81,9 @@ export const TEMPLATE: Shape = group({
     text: either(text, list(text)), forAnswer: value, forLevel: text, section: text, label: text, heading: text, points: list(group({ label: text, text })), steps: list(text), band: text, detailLabel: text,
     detail: list(group({ step: text, good: text, breaks: text })), items: list(group({ word: text, meaning: text })), ask: text, units: list(text), sources: list(text), rate: number, empty: text,
   })),
+  // Where the project's knowledge comes from. Explaining results with it comes later; for now it says what was used.
+  sources: list(group({ "id!": words, "title!": words, kind: oneOf("policy", "procedure", "manual", "research", "best-practice", "process-map", "experience", "other"), date: text, status: oneOf("approved", "to-check"), link: text, note: text })),
+  // How a dashboard is arranged. "for" lists the roles it was made for.
+  layouts: list(group({ "id!": words, "label!": words, for: list(text), "cards!": list(group({ "id!": words, "type!": oneOf(...CARDS), size: oneOf("half", "full"), brief: text, by: text, text })) })),
   modules: list(group({ "id!": words, enabled: yes, type: oneOf("add-on"), version: text, settings: free })),
 });

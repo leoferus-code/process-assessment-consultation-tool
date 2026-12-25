@@ -10,7 +10,7 @@ import { W } from "../words.ts";
 import { Fill } from "./form.tsx";
 
 const R = W.rounds, NEW = "+";
-export interface Round { id: string; label: string; round: number | null; subject: string | null; scope: string | null; groups: { by: string; name: string }[]; version: string; created: string; released: string | null; stopped: string | null; sent: number; started: number; seats: number; asked: number; outside: boolean; people: { side: string; name: string }[]; release: boolean }
+export interface Round { id: string; label: string | null; round: number | null; subject: string | null; scope: string | null; groups: { by: string; name: string }[]; version: string; created: string; released: string | null; stopped: string | null; sent: number; started: number; seats: number; asked: number; outside: boolean; people: { side: string; name: string }[]; release: boolean }
 export const isTwoSided = (p: PageProps["p"]) => Boolean(p.kit.organization?.perspectives?.length);
 export const roundState = (r: Round, two: boolean): [Kind, string] => (r.stopped ? ["watch", R.state.stopped] : r.released ? ["good", two ? R.state.released : R.state.closed] : ["none", R.state.open]);
 export const linkTo = (kind: "f" | "me" | "join", key: string) => `${location.origin}/#/${kind}/${key}`;
@@ -22,7 +22,7 @@ export function Message({ title, email, subject, text, link, note }: { title: st
 }
 
 function RoundsPage(props: PageProps) {
-  const { p, arg, link } = props, rounds = useAsk<Round[]>("collection.list", { project: p.id }), two = isTwoSided(p);
+  const { p, arg, link } = props, rounds = useAsk<Round[]>("collection.list", { project: p.id }, 30), two = isTwoSided(p);
   if (!p.kit.items?.length) return <Card cls="chosen"><p>{R.noQuestions}</p></Card>;
   return <Shown from={rounds}>{list => { const open = arg[0] ? list.find(r => r.id === arg[0]) : null; return open ? <OneRound {...props} r={open} reload={rounds.again} /> : <>
     <NewRound {...props} list={list} done={async id => { await rounds.again(); go(link("collect/rounds", id)); }} />
@@ -46,7 +46,7 @@ function OneRound(props: PageProps & { r: Round; reload(): Promise<void> }) {
 
 interface Seat { side: string; person: string; name: string; email: string | null; account: boolean; link: boolean; opened: boolean; asked: string | null; state: "asked" | "started" | "sent" }
 function Sides({ p, r, reload }: PageProps & { r: Round; reload(): Promise<void> }) {
-  const seats = useAsk<Seat[]>("seat.list", { collection: r.id }), people = useAsk<{ id: string; name: string; email: string | null; role: string; account: number }[]>("people.list", { project: p.id }), work = useDo(), [made, setMade] = useState<{ key: string; name: string; email: string | null; join?: boolean } | null>(null), sides = p.kit.organization?.perspectives ?? [], several = (p.kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed === true, minutes = Math.max(1, Math.round((p.kit.items?.length ?? 0) * 0.35)), project = p.name;
+  const seats = useAsk<Seat[]>("seat.list", { collection: r.id }, 30), people = useAsk<{ id: string; name: string; email: string | null; role: string; account: number }[]>("people.list", { project: p.id }), work = useDo(), [made, setMade] = useState<{ key: string; name: string; email: string | null; join?: boolean } | null>(null), sides = p.kit.organization?.perspectives ?? [], several = (p.kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed === true, minutes = Math.max(1, Math.round((p.kit.items?.length ?? 0) * 0.35)), project = p.name;
   const again = async () => { await Promise.all([seats.again(), people.again(), reload()]); };
   return <>{made ? made.join ? <Message key={made.key} title={R.resultsLink(made.name)} email={made.email} subject={W.people.subject(project)} link={linkTo("join", made.key)} text={R.resultsText(made.name.split(" ")[0]!, project, linkTo("join", made.key))} note={W.people.once} /> : <Message key={made.key} title={R.linkFor(made.name)} email={made.email} subject={R.mailSubject(project)} link={linkTo("me", made.key)} text={R.mailText(made.name.split(" ")[0]!, project, linkTo("me", made.key), minutes)} /> : null}
     <After work={work} /><Shown from={seats}>{list => <div className="grid wide">{sides.map(side => { const mine = list.filter(s => s.side === side.id); return <Card key={side.id} title={side.label ?? side.id}>

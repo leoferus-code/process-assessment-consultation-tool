@@ -22,7 +22,8 @@ export const troubleOf = (e: unknown): Trouble => (e instanceof Trouble ? e : ne
 
 export interface Asked<T> { data: T | null; trouble: Trouble | null; loading: boolean; again(): Promise<void>; set(data: T): void }
 // Loads something when a page opens. "input" is null while the page isn't ready to ask.
-export function useAsk<T = any>(name: string, input: object | null): Asked<T> {
+// "every" asks again after that many seconds, while the page is in view, so new forms show up by themselves.
+export function useAsk<T = any>(name: string, input: object | null, every = 0): Asked<T> {
   const [state, setState] = useState<{ data: T | null; trouble: Trouble | null; loading: boolean }>({ data: null, trouble: null, loading: true }), turn = useRef(0), key = JSON.stringify([name, input]);
   const again = useCallback(async () => {
     const [what, given] = JSON.parse(key) as [string, object | null], mine = ++turn.current;
@@ -32,6 +33,11 @@ export function useAsk<T = any>(name: string, input: object | null): Asked<T> {
     catch (e) { if (mine === turn.current) setState({ data: null, trouble: troubleOf(e), loading: false }); }
   }, [key]);
   useEffect(() => { setState({ data: null, trouble: null, loading: true }); void again(); return () => { turn.current++; }; }, [again]);
+  useEffect(() => {
+    if (!every || !input) return;
+    const [what, given] = JSON.parse(key) as [string, object], timer = setInterval(() => { if (document.visibilityState !== "visible") return; const mine = turn.current; ask<T>(what, given).then(data => { if (mine === turn.current) setState(s => (JSON.stringify(s.data) === JSON.stringify(data) ? s : { data, trouble: null, loading: false })); }, () => {}); }, every * 1000);
+    return () => clearInterval(timer);
+  }, [key, every]);
   return { ...state, again, set: data => setState({ data, trouble: null, loading: false }) };
 }
 // Runs one thing at a time, and remembers how it went. A second tap while it runs does nothing.

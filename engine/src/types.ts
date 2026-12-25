@@ -48,6 +48,8 @@ export type Rule = BandRule | CapRule | SelectRule | SortRule | TierRule | FlagR
 export interface TaskCard { id: string; label: string; counts: { of: string; where?: Record<string, unknown> } }
 export interface Report { id: string; type: string; team: string; roles: string[]; column: string; cards?: TaskCard[]; [field: string]: unknown }
 export interface Access { role: string; sees?: string; may: string[]; whenAllowed?: string[] }
+export interface LayoutCard { id: string; type: string; size?: string; brief?: string; by?: string; text?: string }
+export interface Layout { id: string; label: string; for?: string[]; cards: LayoutCard[] }
 export interface Template {
   id: string; version: string; [section: string]: unknown;
   organization?: { teams?: Team[]; roles?: Role[]; perspectives?: Perspective[] };
@@ -62,6 +64,8 @@ export interface Template {
     drafts?: { roles?: string[] }; supportRequests?: { enabled?: boolean; from?: string[] }; [field: string]: unknown };
   forms?: { id: string; perspective?: string; [field: string]: unknown }[];
   briefs?: { id: string; rules?: Rule[]; [field: string]: unknown }[];
+  sources?: { id: string; title: string; kind?: string; date?: string; status?: string; link?: string; note?: string }[];
+  layouts?: Layout[];
   modules?: { id: string; enabled?: boolean; type?: string; version?: string; [field: string]: unknown }[];
   content?: { id: string; type: string; text?: unknown; forAnswer?: Answer; [field: string]: unknown }[];
 }

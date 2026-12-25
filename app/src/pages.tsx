@@ -7,7 +7,9 @@ export interface PageProps { p: Project; arg: string[]; again(): Promise<void>; 
 export interface PageDef { id: string; open(p: Project): boolean; show(props: PageProps): ReactNode; path?: boolean } // path: part of the main way through a project
 export const STEPS = ["build", "collect", "discover", "act", "setup"];
 export const PAGES: PageDef[] = [];
-export const openPages = (p: Project): PageDef[] => PAGES.filter(x => x.open(p));
+// The order of the tabs, and of the main way through a project.
+const ORDER = ["build/setup", "build/preview", "build/survey", "build/parts", "build/file", "collect/rounds", "collect/mine", "discover/overview", "discover/compare", "discover/results", "discover/teams", "discover/answers", "discover/themes", "discover/totals", "discover/between", "discover/history", "discover/dashboard", "discover/reports", "act/requests", "setup/people", "setup/safe", "setup/log"];
+export const openPages = (p: Project): PageDef[] => PAGES.filter(x => x.open(p)).sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
 // The next page on the main way. It always leads somewhere.
 export function nextPage(here: string, open: PageDef[]): PageDef | null {

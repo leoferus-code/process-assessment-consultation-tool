@@ -4,7 +4,7 @@ import { scaleOf } from "./template.ts";
 import type { Item, Template } from "./types.ts";
 
 export interface Change { at: string; kind: "wording" | "meaning"; was: unknown; now: unknown }
-const WORDS_ONLY = new Set(["schema", "version", "status", "note", "identity", "terms", "content", "actions", "modules", "forms"]);
+const WORDS_ONLY = new Set(["schema", "version", "status", "note", "identity", "terms", "content", "actions", "modules", "forms", "sources", "layouts"]);
 const WORDING = new Set(["text", "title", "label", "name", "meaning", "explain", "status", "note", "sees", "fix", "direction", "evidencePrompt", "column", "people", "work", "nextStep", "order", "countsAs", "minGroupStatus", "scopeMapStatus", "replaces"]);
 const WORDING_GROUPS = new Set(["textAt", "fixAt", "anchors"]);
 

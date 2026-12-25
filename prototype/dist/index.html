@@ -799,6 +799,7 @@ const sameAnswer = (kit          , column        , sum     )          => !column
 
 // How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
 const isHidden = (kit          , column        , item      , sum            )          => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
+window.PACT.leadIsHidden = leadIsHidden;
 function leadIsHidden(kit          , column        , item      )          {
   if (!item.askWhen) return false;
   const items = new Map((kit.items || []).map(i => [i.id, i])), chain = [item, ...waitsFor(kit, item.id).map(id => items.get(id)).filter(i => i !== undefined)];
@@ -1267,6 +1268,8 @@ const RULES = window.PACT.RULES                        = {
   suppress: group({ ...rule, minimum: whole }),
 };
 
+// The cards a dashboard can hold. Each shows a result that is already safe to show.
+const CARDS = window.PACT.CARDS = ["summary", "official", "sections", "teams", "fixes", "first", "gaps", "coverage", "totals", "themes", "brief", "rounds", "observers", "requests", "note"];
 const MEASURE = window.PACT.MEASURE        = group({ "id!": words, label: text, kind: oneOf("weighted", "percent", "over-time"), status: text, over: text, weightsFrom: text, max: number, per: text, items: list(text) });
 const labeled = group({ "id!": words, "label!": words }), steps = list(either(number, text));
 const TEMPLATE = window.PACT.TEMPLATE        = group({
@@ -1308,6 +1311,10 @@ const TEMPLATE = window.PACT.TEMPLATE        = group({
     text: either(text, list(text)), forAnswer: value, forLevel: text, section: text, label: text, heading: text, points: list(group({ label: text, text })), steps: list(text), band: text, detailLabel: text,
     detail: list(group({ step: text, good: text, breaks: text })), items: list(group({ word: text, meaning: text })), ask: text, units: list(text), sources: list(text), rate: number, empty: text,
   })),
+  // Where the project's knowledge comes from. Explaining results with it comes later; for now it says what was used.
+  sources: list(group({ "id!": words, "title!": words, kind: oneOf("policy", "procedure", "manual", "research", "best-practice", "process-map", "experience", "other"), date: text, status: oneOf("approved", "to-check"), link: text, note: text })),
+  // How a dashboard is arranged. "for" lists the roles it was made for.
+  layouts: list(group({ "id!": words, "label!": words, for: list(text), "cards!": list(group({ "id!": words, "type!": oneOf(...CARDS), size: oneOf("half", "full"), brief: text, by: text, text })) })),
   modules: list(group({ "id!": words, enabled: yes, type: oneOf("add-on"), version: text, settings: free })),
 });
 
@@ -1385,6 +1392,7 @@ function bringUpToDate(input         )                                          
 // Is this template sound? Every problem comes back in plain words, with the place to look.
 const { asksAbout, CAN_LEAD, canBeReached, waitsFor } = window.PACT;
                                        
+const { isDay } = window.PACT;
 const { bringUpToDate } = window.PACT;
 const { PARTS } = window.PACT;
 const { checkShape } = window.PACT;
@@ -1497,6 +1505,12 @@ function checkMeaning(t          )            {
     if (out.length > start) continue;
     if (waitsFor(t, i.id).includes(i.id)) say(at, `${who} waits for itself, through ${asksAbout(i.askWhen).join(" and ")}. So nobody could ever see it.`);
     else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (complex < 20 && canBeReached(t, i.id) !== true) { complex++; say(at, canBeReached(t, i.id) === false ? `Nobody could ever see question ${i.id}. No set of answers opens it.` : `Question ${i.id} waits for so many things at once that PACT can't check it. Make the condition simpler.`); } }
+  }
+  once(t.sources, "sources", "sources"); once(t.layouts, "layouts", "dashboards");
+  for (const s of t.sources || []) if (s.date !== undefined && s.date !== "" && !isDay(s.date)) say(`sources > ${s.id} > date`, `The source "${s.title}" needs a real date, such as 2026-12-31.`);
+  for (const l of t.layouts || []) {
+    each(roles, l.for, `layouts > ${l.id} > for`, `The dashboard ${l.label}`, "the role"); once(l.cards, `layouts > ${l.id} > cards`, "cards");
+    for (const c of l.cards) if (c.type === "brief") { if (!c.brief) say(`layouts > ${l.id} > ${c.id}`, `The card ${c.id} must say which question it answers.`); known(ids(t.briefs), c.brief, `layouts > ${l.id} > ${c.id}`, `The card ${c.id}`, "the brief"); }
   }
   const pairs = new Set        ();
   for (const m of t.scaleMaps || []) {
@@ -1679,7 +1693,7 @@ const { scaleOf } = window.PACT;
                                                  
 
                                                                                                
-const WORDS_ONLY = new Set(["schema", "version", "status", "note", "identity", "terms", "content", "actions", "modules", "forms"]);
+const WORDS_ONLY = new Set(["schema", "version", "status", "note", "identity", "terms", "content", "actions", "modules", "forms", "sources", "layouts"]);
 const WORDING = new Set(["text", "title", "label", "name", "meaning", "explain", "status", "note", "sees", "fix", "direction", "evidencePrompt", "column", "people", "work", "nextStep", "order", "countsAs", "minGroupStatus", "scopeMapStatus", "replaces"]);
 const WORDING_GROUPS = new Set(["textAt", "fixAt", "anchors"]);
 
@@ -1749,7 +1763,7 @@ const RECORDS = window.PACT.RECORDS                        = {
   form: group({ "collection!": words, role: text, perspective: text, person: text, stage: text, scope: text }),
   request: group({ "item!": words, "type!": words, priority: text, issue: text, impact: text, "request!": words, owner: text }),
   // 3. Comparison. It keeps what was looked at, what was left out and why, so a result can always be explained.
-  report: group({ "project!": words, "title!": words, "kind!": oneOf("comparison", "score", "team", "themes", "brief", "other"), "collections!": list(words), "result!": free }),
+  report: group({ "project!": words, "title!": words, "kind!": oneOf("comparison", "score", "team", "answers", "themes", "brief", "other"), "collections!": list(words), "result!": free }),
   // 4. Finding and action
   finding: group({ "project!": words, collection: text, item: text, "observation!": words, evidence: text, interpretation: text, limits: text, nextStep: text, "sources!": list(words) }),
   action: group({
@@ -2199,6 +2213,54 @@ function reachLevels(kit          )                                             
   return rule.bands.map(b => ({ level: b.band, reached: found.has(b.band), example: found.get(b.band) ?? null }));
 }
 const canSimulate = window.PACT.canSimulate = (kit          )              => { const sides = Boolean(kit.organization?.perspectives?.length), graded = Boolean(levelRule(kit) || orderOf(kit)); return (Object.keys(SITUATIONS)               ).filter(s => questionsFor(kit).length > 0 && (s !== "one-side" || sides) && (graded || !["borderline", "poor"].includes(s))); };
+
+})();
+(() => {
+// What people answered, for questions without a score: counts for choices, an average for numbers. The same group rules as a team report.
+const { questionsNow } = window.PACT;
+const { groupMinimum } = window.PACT;
+const { latestOf } = window.PACT;
+const { leadIsHidden } = window.PACT;
+const { scaleOf } = window.PACT;
+                                         
+                                                                   
+
+                                                                                                                                        
+                                                                                                                                                                                               
+
+// Groups by role, where the project has them. A group that is too small joins another one, and if there is nobody to join, it is only counted.
+function groupsOf(kit          , responses            )                                        {
+  const floor = groupMinimum(kit), now = latestOf(responses), reports = (kit.reports || []).filter(r => r.type === "team-report");
+  const roles = reports.length ? reports.map(r => ({ id: r.id, name: r.column, has: (x          ) => r.roles.includes(x.role) })) : (kit.organization?.roles || []).map(r => ({ id: r.id, name: r.label, has: (x          ) => x.role === r.id }));
+  if (!roles.length) return now.length >= floor ? { columns: [{ ids: ["all"], names: [], people: now }], hidden: 0 } : { columns: [], hidden: now.length };
+  const placed = roles.map((r)         => ({ ids: [r.id], names: [r.name], people: now.filter(r.has) })), rest = now.filter(x => !roles.some(r => r.has(x))); if (rest.length) placed.push({ ids: ["other"], names: ["Other"], people: rest });
+  const teams = placed.filter(c => c.people.length), join = (list          )         => ({ ids: list.flatMap(g => g.ids), names: list.flatMap(g => g.names), people: list.flatMap(g => g.people) }), small = teams.filter(c => c.people.length < floor), columns = teams.filter(c => c.people.length >= floor);
+  if (!small.length) return { columns, hidden: 0 };
+  const joined = join(small);
+  if (joined.people.length >= floor) return { columns: [...columns, joined], hidden: 0 };
+  if (!columns.length) return { columns: [], hidden: joined.people.length };
+  const least = columns.reduce((a, b) => (b.people.length < a.people.length ? b : a)); columns.splice(columns.indexOf(least), 1, join([least, joined]));
+  return { columns, hidden: 0 };
+}
+const saidIn = (kit          , column        , item      ) => column.people.filter(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(i => i.id === item.id)).map(r => r.answers[item.id]           ).filter(v => v !== undefined && v !== null && v !== "");
+function counted(kit          , item      , said           )           {
+  if (item.type === "number") return { answered: said.length, counts: null, average: (said            ).reduce((a, b) => a + b, 0) / said.length };
+  if (item.type === "date") return { answered: said.length, counts: null, average: null };
+  return { answered: said.length, average: null, counts: (scaleOf(kit, item)?.options || []).map(o => ({ value: o.value, label: o.label ?? String(o.value), count: said.filter(v => (Array.isArray(v) ? v.includes(o.value) : v === o.value)).length })) };
+}
+window.PACT.answerFacts = answerFacts;
+function answerFacts(kit          , responses            )              {
+  const floor = groupMinimum(kit), { columns, hidden } = groupsOf(kit, responses);
+  // Everyone in a group that isn't at least twice the smallest size gave the same answer. Showing it would give away each person's (decision D35).
+  const shows = (c        , item      , said           ) => said.length >= floor && !(said.length < 2 * floor && said.every(v => JSON.stringify(v) === JSON.stringify(said[0]))) && !leadIsHidden(kit, c, item);
+  return {
+    count: columns.reduce((n, c) => n + c.people.length, 0), hidden, columns: columns.map(c => ({ names: c.names, count: c.people.length })),
+    items: (kit.items || []).filter(i => i.type !== "text").map(item => {
+      const each = columns.map(c => { const said = saidIn(kit, c, item); return shows(c, item, said) ? said : null; }), all = each.filter(s => s !== null).flat();
+      return { id: item.id, columns: each.map(s => (s ? counted(kit, item, s) : null)), everyone: all.length ? counted(kit, item, all) : null };
+    }),
+  };
+}
 
 })();
 (() => {

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import type { Template } from "../../engine/src/index.ts";
 import type { Database } from "../src/ports.ts";
-import { join, keeper, open } from "./door.ts";
+import { accountOf, crewSite, join, keeper, open } from "./door.ts";
 
 const four = { id: "s", default: true, options: ["1", "2", "3", "4"].map(v => ({ value: v, label: `Level ${v}`, points: Number(v) })) };
 const kennel = (more: object = {}, collection: object = {}): Template => ({
@@ -11,6 +11,7 @@ const kennel = (more: object = {}, collection: object = {}): Template => ({
   privacy: { minGroup: 2, access: [{ role: "boss", may: ["fill-form", "comparisons", "coaching"] }, { role: "walker", may: ["fill-form", "own-comparison"] }] },
   comparison: { direction: { value: "own", minus: "seen" } }, collection: { release: { by: "boss", when: "manual" }, scopes: [{ id: "long", label: "Long walk" }, { id: "short", label: "Short walk" }], supportRequests: { enabled: true, from: ["own"], types: ["gear"], statuses: ["received", "done"] }, ...collection }, ...more,
 }) as Template;
+let again: Awaited<ReturnType<typeof start>> | undefined;
 type Site = Awaited<ReturnType<typeof open>>;
 async function start(db: Database, raw: unknown, template = kennel()) {
   const site = await open(db, raw), owner = await keeper(site), { project } = await site.ok("project.create", { name: "Kennel", template }, owner), { collection } = await site.ok("collection.open", { project, label: "Monday" }, owner);
@@ -69,6 +70,54 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const { site, owner, project, pass } = await start(db, raw), one = await pass("seen", "Bo"), two = await pass("own", "Maria"), b = (await site.ok("pass.start", { key: two.key })).key; await site.ok("form.help", { key: b, item: "lead", type: "gear", request: "SECRET new leads" }); await send(site, b, { lead: "4" });
     const list = () => site.ok("request.list", { project }, owner); assert.deepEqual(await list(), []); await send(site, (await site.ok("pass.start", { key: one.key })).key, { lead: "2" }); const [r] = await list(); assert.deepEqual([r.request, r.from, r.history.length], ["SECRET new leads", "Maria", 1]);
     assert.equal((await site.send("request.status", { project, request: r.id, status: "lost" }, owner)).status, 422); assert.equal((await site.send("request.status", { project, request: "x", status: "done" }, owner)).status, 404); await site.ok("request.status", { project, request: r.id, status: "done", note: "Bought two" }, owner); assert.deepEqual((await site.ok("form.read", { key: b })).requests[0].history.map((h: { status: string }) => h.status), ["received", "done"]);
+  },
+  "A shared draft: two people can't overwrite each other, and only an owner changes who sees what": async (db, raw) => {
+    const { site, owner, project } = await start(db, raw), clerkKit = kennel(); clerkKit.version = "1.1.0"; clerkKit.organization!.roles!.push({ id: "clerk", label: "Clerk", givesName: true }); clerkKit.privacy!.access!.push({ role: "clerk", may: ["setup"] }); await site.ok("template.publish", { project, template: clerkKit }, owner); const clerk = await join(site, owner, project, "clerk", { role: "clerk", reach: "all" });
+    const d = await site.ok("draft.read", { project }, owner); assert.deepEqual([d.revision, d.template.version], [0, "1.1.0"]); const mine = { ...d.template, items: [...d.template.items, { id: "bowl", text: "Bowl", type: "rating" }] };
+    assert.deepEqual(await site.ok("draft.save", { project, template: mine, revision: 0 }, owner), { revision: 1, problems: [] }); assert.equal((await site.send("draft.save", { project, template: d.template, revision: 0 }, clerk)).status, 409); assert.equal((await site.ok("template.read", { project }, owner)).items.length, 2, "Saving a draft publishes nothing");
+    const sneaky = { ...mine, privacy: { ...mine.privacy, access: [{ role: "clerk", may: ["setup", "comparisons"] }] } }; assert.match((await site.send("draft.save", { project, template: sneaky, revision: 1 }, clerk)).body.error, /Only a project owner/); assert.equal((await site.ok("draft.save", { project, template: { ...mine, items: [{ id: "x" }] }, revision: 1 }, clerk)).problems.length, 1); await site.ok("draft.save", { project, template: mine, revision: 2 }, clerk);
+    assert.equal((await site.send("draft.publish", { project, revision: 2, version: "1.2.0" }, owner)).status, 409); await site.ok("draft.publish", { project, revision: 3, version: "1.2.0" }, owner); assert.equal((await site.ok("draft.read", { project }, owner)).revision, 0);
+    await site.ok("version.use", { project, version: "1.1.0" }, owner); assert.equal((await site.ok("template.read", { project }, owner)).items.length, 2); await site.ok("draft.save", { project, template: d.template, revision: 0 }, owner); assert.match((await site.send("draft.publish", { project, revision: 1, version: "1.2.0" }, owner)).body.error, /already has a version|must be higher/);
+    const list = await site.ok("version.list", { project }, owner); assert.deepEqual(list.map((v: { version: string; now: number }) => [v.version, v.now]), [["1.2.0", 0], ["1.1.0", 1], ["1.0.0", 0]]);
+    const saved = await site.ok("layout.save", { project, version: "1.1.0", layouts: [{ id: "a", label: "All", cards: [{ id: "c", type: "coverage" }] }] }, owner); assert.equal(saved.version, "1.2.1"); assert.equal((await site.send("layout.save", { project, version: "1.2.1", layouts: [{ id: "a", label: "All", cards: [{ id: "c", type: "poem" }] }] }, owner)).status, 422);
+  },
+  // What a separate reviewer found in steps 2 and 3.
+  "A link somebody kept opens nothing once the person signed in, sent, or was removed": async (db, raw) => {
+    const { site, owner, project, collection } = await start(db, raw), walker = await join(site, owner, project, "walker", { role: "walker" }, false), person = await accountOf(site, walker), { key } = await site.ok("pass.make", { collection, perspective: "own", person }, owner);
+    const { form } = await site.ok("seat.begin", { collection, perspective: "own" }, walker); await site.ok("form.save", { form, revision: 1, answers: { lead: "1" }, notes: { lead: "SECRET" } }, walker); assert.equal((await site.send("pass.start", { key })).status, 422); await site.ok("form.send", { form, revision: 2 }, walker); assert.equal((await site.send("pass.start", { key })).status, 422);
+    const two = (await site.ok("collection.open", { project, label: "Two" }, owner)).collection, kept = await site.ok("pass.make", { collection: two, perspective: "own", person }, owner), device = (await site.ok("pass.start", { key: kept.key })).key, mine = (await site.ok("form.mine", { project }, walker))[0].form;
+    await site.ok("form.save", { form: mine, revision: (await site.ok("form.read", { form: mine }, walker)).revision, answers: { lead: "2" }, notes: { lead: "SECRET" } }, walker); assert.equal((await site.send("form.read", { key: device })).status, 404, "Opening it with the account shuts out whoever started with the link");
+    const three = (await site.ok("collection.open", { project, label: "Three" }, owner)).collection, last = await site.ok("pass.make", { collection: three, perspective: "own", person }, owner), held = (await site.ok("pass.start", { key: last.key })).key; await site.ok("member.remove", { project, account: person }, owner); assert.equal((await site.send("form.read", { key: held })).status, 404);
+  },
+  "Several observers: nobody sees another view before giving their own": async (db, raw) => {
+    const { site, owner, project, collection, pass } = await start(db, raw, kennel({}, { severalObservers: { allowed: true, combine: "keep-separate" } })), boss = await join(site, owner, project, "boss", { role: "boss", reach: "all" }), one = await pass("seen", "First"), own = await pass("own", "Maria"); await site.ok("seat.give", { collection, perspective: "seen", account: await accountOf(site, boss) }, owner);
+    await send(site, (await site.ok("pass.start", { key: one.key })).key, { lead: "1" }, { lead: "SECRET one" }); const b = (await site.ok("pass.start", { key: own.key })).key; await site.ok("form.help", { key: b, item: "lead", type: "gear", request: "SECRET help" }); await send(site, b, { lead: "4" }, { lead: "SECRET own" });
+    for (const step of ["asked", "started"]) { const r = await site.ok("comparison.read", { collection }, boss); assert.deepEqual([r.status, r.urgent], ["waiting", false], step); assert(!/SECRET/.test(JSON.stringify([r, await site.ok("request.list", { project }, boss)]))); if (step === "asked") await site.ok("seat.begin", { collection, perspective: "seen" }, boss); }
+    const [f] = await site.ok("form.mine", { project }, boss); await site.ok("form.send", { form: f.form, revision: (await site.ok("form.save", { form: f.form, revision: 1, answers: { lead: "3" } }, boss)).revision }, boss); assert.equal((await site.ok("comparison.read", { collection }, boss)).status, "compared"); assert.equal((await site.ok("request.list", { project }, boss)).length, 1);
+  },
+  "A picture code made before the person got an account opens nothing after": async (db, raw) => {
+    const { site, owner, project, pass } = await start(db, raw), { key, person } = await pass("own", "Maria"), device = (await site.ok("pass.start", { key })).key, { move } = await site.ok("form.move", { key: device }), invite = await site.ok("member.invite", { project, email: "maria@example.com", role: "walker", person }, owner);
+    await site.ok("invitation.accept", { key: invite.key, name: "Maria", password: "only-for-these-tests" }); assert.equal((await site.send("form.arrive", { move })).status, 404); assert.equal((await site.send("form.read", { key: device })).status, 404);
+  },
+  "A new link made at the very moment the person starts never shows what they wrote": async (db, raw) => {
+    for (let n = 0; n < 6; n++) {
+      const { site, owner, collection, pass } = n ? again! : (again = await start(db, raw, kennel({}, { severalObservers: { allowed: true, combine: "keep-separate" } }))), { key, person } = await pass("seen", `Bo ${n}`);
+      const [begun, renewed] = await Promise.all([site.send("pass.start", { key }).then(async r => { if (r.status === 200) await site.send("form.save", { key: r.body.key, revision: 1, answers: { lead: "1" }, notes: { lead: "SECRET" } }); return r; }), site.send("pass.renew", { collection, perspective: "seen", person }, owner)]);
+      if (renewed.status !== 200) continue; const next = await site.send("pass.start", { key: renewed.body.key }); assert.equal(next.status, 200, JSON.stringify(next.body)); if (begun.status === 200) assert.equal((await site.send("form.read", { key: begun.body.key })).status, 404); assert(!/SECRET/.test(JSON.stringify(await site.ok("form.read", { key: next.body.key }))));
+    }
+  },
+  "Someone who may only see totals gets no names and no counts of a round": async (db, raw) => {
+    const w = await crewSite(db, raw); await w.finish("1", w.climber); const list = await w.site.ok("collection.list", { project: w.project }, w.chief); assert.deepEqual([list[0].label, list[0].subject, list[0].sent, list[0].people], [null, null, null, []]);
+  },
+  "The side that chooses the part has to choose, and the other side waits for it": async (db, raw) => {
+    const { site, owner, project, collection, pass } = await start(db, raw, kennel({}, { scopeSetBy: "seen", scopeShownTo: ["own"] })), one = await pass("seen", "Bo"), two = await pass("own", "Maria"); assert.match((await site.send("pass.start", { key: two.key })).body.error, /chooses first/); assert.match((await site.send("pass.start", { key: one.key })).body.error, /Choose which part/);
+    const a = (await site.ok("pass.start", { key: one.key, scope: "short" })).key; assert(a); assert.equal((await site.ok("form.read", { key: (await site.ok("pass.start", { key: two.key })).key })).scope, "short");
+    const walker = await join(site, owner, project, "boss", { role: "boss" }); assert.deepEqual((await site.ok("project.read", { project }, walker)).kit.collection.scopeSetBy, "seen"); void collection;
+  },
+  "Limits: long notes, many requests, and requests this project doesn't take": async (db, raw) => {
+    const { site, owner, project, pass } = await start(db, raw), key = (await site.ok("pass.start", { key: (await pass("own", "Maria")).key })).key, boss = (await site.ok("pass.start", { key: (await pass("seen", "Bo")).key })).key; assert.match((await site.send("form.save", { key, revision: 1, answers: {}, notes: { lead: "x".repeat(20001) } })).body.error, /longer than/);
+    const ask = (k: string, type = "gear") => site.send("form.help", { key: k, item: "lead", type, request: "r" }); assert.equal((await ask(key, "money")).status, 422); assert.equal((await ask(boss)).status, 422); for (let n = 0; n < 30; n++) assert.equal((await ask(key)).status, 200); assert.equal((await ask(key)).status, 422);
+    const lead = await pass("seen", "x").catch(() => null); assert.equal(lead, null); assert.equal((await site.ok("collection.list", { project }, owner))[0].asked, 0);
   },
   "A shared form link can be closed, and says so": async (db, raw) => {
     const site = await open(db, raw), owner = await keeper(site), { project } = await site.ok("project.create", { name: "Box", template: { schema: "pact-template/0.3", id: "box", version: "1.0.0", identity: { name: "Idea box" }, privacy: { anonymous: true, minGroup: 3 }, items: [{ id: "say", text: "Say", type: "text" }] } }, owner), { collection } = await site.ok("collection.open", { project, label: "May" }, owner), { key: link } = await site.ok("link.make", { collection }, owner);

@@ -1,0 +1,147 @@
+// Changing a project, one plain step at a time. Every function gives back a new template and touches only what was asked.
+import { groupMinimum, scaleOf, whatChanged } from "../../engine/src/index.ts";
+import type { Item, Option, Rule, Scale, Section, Template } from "../../engine/src/index.ts";
+
+export const slug = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32).replace(/-$/, "");
+export function freshId(wanted: string, taken: string[]): string { let id = wanted, n = 2; while (taken.includes(id)) id = `${wanted}-${n++}`; return id; }
+const idFor = (label: string, taken: string[], spare: string) => freshId(slug(label) || spare, taken);
+const without = <T extends object>(o: T, ...keys: string[]): T => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k))) as T;
+export const blankProject = (name: string, purpose: string): Template => ({ schema: "pact-template/0.3", id: `my-${slug(name) || "project"}`, version: "0.1.0", status: "draft", identity: { name: name.trim(), ...(purpose.trim() ? { purpose: purpose.trim() } : {}) }, items: [] }) as Template;
+
+// ---------- Who ----------
+export type Who = "nobody-named" | "roles" | "sides" | "open";
+export const whoOf = (t: Template): Who => (t.organization?.perspectives?.length ? "sides" : t.organization?.roles?.length ? "roles" : t.privacy?.anonymous ? "nobody-named" : "open");
+const role = (label: string, taken: string[], givesName: boolean) => ({ id: idFor(label, taken, "role"), label, givesName });
+export const GAPS = [{ gap: 0, finding: "aligned" }, { gap: 1, finding: "discuss" }, { gap: 2, finding: "investigate" }];
+const NEEDS_SIDES = ["gap", "tier", "require"], keepRules = (t: Template, drop: (r: Rule) => boolean) => (t.rules || []).filter(r => !drop(r));
+
+export function setWho(t: Template, who: Who, names: string[]): Template {
+  if (who === whoOf(t)) return t;
+  const base = without(t, "organization", "comparison", "reports", "forms") as Template, privacy = without({ ...(t.privacy || {}) }, "anonymous", "matchAcrossRounds", "access"), collection = without({ ...(t.collection || {}) }, "release", "sequence", "scopeSetBy", "scopeShownTo", "blindUntilRelease", "lockOnSubmit", "severalObservers", "supportRequests", "invitation", "drafts"), items = (t.items || []).map(i => without(i, "perspectives", "team")), rules = keepRules(t, r => NEEDS_SIDES.includes(r.kind) || r.kind === "select" || (r.kind === "flag" && r.scope === "item") || (r.kind === "cap" && r.when.any.measure === "team"));
+  const out: Template = { ...base, items, privacy, collection, rules };
+  if (who === "nobody-named") out.privacy = { ...privacy, anonymous: true, matchAcrossRounds: false, minGroup: Math.max(3, groupMinimum(t)) };
+  if (who === "roles") { const taken: string[] = [], roles = names.map(n => { const r = role(n, taken, false); taken.push(r.id); return r; }); Object.assign(out, { organization: { roles }, privacy: { ...privacy, access: roles.map(r => ({ role: r.id, may: ["fill-form", "own-result"] })) } }); return byRole(out); }
+  if (who === "sides") {
+    const taken: string[] = [], [a, b] = names.slice(0, 2).map(n => { const r = role(n, taken, true); taken.push(r.id); return r; }) as [ReturnType<typeof role>, ReturnType<typeof role>];
+    out.organization = { roles: [a, b], perspectives: [{ id: `${a.id}-view`, label: `${a.label}'s view`, role: a.id }, { id: `${b.id}-view`, label: `${b.label}'s own view`, role: b.id }] };
+    out.privacy = { ...privacy, access: [{ role: a.id, may: ["fill-form", "comparisons", "coaching", "history", "totals"] }, { role: b.id, may: ["fill-form", "own-comparison", "own-coaching", "own-history"] }] };
+    out.comparison = { method: "one-to-one", numericOnly: true, direction: { value: `${b.id}-view`, minus: `${a.id}-view` }, consensusRating: "none", alwaysVisible: ["critical", "supportRequests"] };
+    out.collection = { ...collection, lockOnSubmit: true, blindUntilRelease: true, release: { by: a.id, when: "manual" }, invitation: { generateLink: true, generateEmailDraft: true, send: "manual" } };
+    out.rules = [...rules, { id: "difference", kind: "gap", between: "perspectives", explain: "How far apart the two views are. No gap is aligned, 1 point is worth a talk, 2 or more is worth a closer look.", levels: GAPS }];
+  }
+  return out;
+}
+export function addRole(t: Template, label: string): Template {
+  const org = t.organization || {}, r = role(label, (org.roles || []).map(x => x.id), whoOf(t) === "sides");
+  return byRole({ ...t, organization: { ...org, roles: [...(org.roles || []), r] }, privacy: { ...t.privacy, access: [...(t.privacy?.access || []), { role: r.id, may: whoOf(t) === "sides" ? ["totals"] : ["fill-form", "own-result"] }] } });
+}
+export function removeRole(t: Template, id: string): Template {
+  return byRole({ ...t, organization: { ...t.organization, roles: (t.organization?.roles || []).filter(r => r.id !== id) }, privacy: { ...t.privacy, access: (t.privacy?.access || []).filter(a => a.role !== id) }, rules: keepRules(t, r => r.kind === "select" && r.from.role === id), ...(t.layouts ? { layouts: t.layouts.map(l => ({ ...l, ...(l.for ? { for: l.for.filter(f => f !== id) } : {}) })) } : {}) });
+}
+export const changeRole = (t: Template, id: string, more: { label?: string; givesName?: boolean }): Template => byRole({ ...t, organization: { ...t.organization, roles: (t.organization?.roles || []).map(r => (r.id === id ? { ...r, ...more } : r)) }, ...(more.givesName === false ? { rules: keepRules(t, r => r.kind === "select" && r.from.role === id) } : {}) });
+// One team report for each role, so results by role show without any extra setting up. A project with teams of its own is left alone.
+export function byRole(t: Template): Template {
+  const roles = t.organization?.roles || [], own = (t.organization?.teams || []).some(x => !roles.some(r => r.id === x.id && r.team === x.id)) && (t.organization?.teams || []).length > 0;
+  if (whoOf(t) !== "roles" || (own && !(t.reports || []).every(r => r.id.startsWith("by-role-"))) || (t.reports || []).some(r => !r.id.startsWith("by-role-"))) return t;
+  return { ...t, organization: { ...t.organization, teams: roles.map(r => ({ id: r.id, label: r.label })), roles: roles.map(r => ({ ...r, team: r.id })) }, reports: roles.map(r => ({ id: `by-role-${r.id}`, type: "team-report", team: r.id, roles: [r.id], column: r.label, label: r.label })), items: (t.items || []).map(i => (i.team && !roles.some(r => r.id === i.team) ? without(i, "team") : i)) };
+}
+export const officialRole = (t: Template): string => { const r = (t.rules || []).find(x => x.kind === "select"); return r?.kind === "select" ? r.from.role : ""; };
+export function setOfficial(t: Template, id: string): Template {
+  const rules = keepRules(t, r => r.kind === "select"), label = t.organization?.roles?.find(r => r.id === id)?.label ?? id;
+  if (!id) return { ...t, rules };
+  const named = changeRole({ ...t, rules }, id, { givesName: true }), access = (named.privacy?.access || []).map(a => (a.role === id ? { ...a, may: [...new Set([...a.may, "team-reports"])] } : a));
+  return { ...named, privacy: { ...named.privacy, access }, rules: [...rules, { id: "official", kind: "select", from: { role: id }, explain: `The newest form from the role "${label}" counts as the official result.` }] };
+}
+export const setMay = (t: Template, id: string, permission: string, on: boolean): Template => { const list = t.privacy?.access || [], had = list.find(a => a.role === id) ?? { role: id, may: ["fill-form"] }, next = { ...had, may: on ? [...new Set([...had.may, permission])] : had.may.filter(p => p !== permission), ...(on && had.whenAllowed ? { whenAllowed: had.whenAllowed.filter(p => p !== permission) } : {}) }; return { ...t, privacy: { ...t.privacy, access: list.some(a => a.role === id) ? list.map(a => (a.role === id ? next : a)) : [...list, next] } }; };
+
+// ---------- Questions ----------
+export const KINDS = ["text", "scale", "many", "number", "date"] as const;
+export type Kind = (typeof KINDS)[number];
+export const kindOf = (i: Item): Kind => (i.type === "text" || i.type === "many" || i.type === "number" || i.type === "date" ? i.type : "scale");
+export const inOrder = (t: Template): Item[] => [...(t.items || [])].map((i, n) => [i, i.order ?? n + 1, n] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+const numbered = (list: Item[]) => list.map((i, n) => ({ ...i, order: n + 1 }));
+export const READY: Record<string, { label: string; options: Option[] }> = {
+  "yes-partly-no": { label: "Yes, partly, no", options: [{ value: "yes", label: "Yes", points: 2 }, { value: "partly", label: "Partly", points: 1 }, { value: "no", label: "No", points: 0 }] },
+  "one-to-four": { label: "Four levels", options: [{ value: "4", label: "Exceeds", points: 4 }, { value: "3", label: "Meets", points: 3 }, { value: "2", label: "Partly meets", points: 2 }, { value: "1", label: "Doesn't meet", points: 1 }] },
+  "agree": { label: "Agree or disagree", options: [{ value: "5", label: "Strongly agree", points: 5 }, { value: "4", label: "Agree", points: 4 }, { value: "3", label: "In between", points: 3 }, { value: "2", label: "Disagree", points: 2 }, { value: "1", label: "Strongly disagree", points: 1 }] },
+  "yes-no": { label: "Yes or no", options: [{ value: "yes", label: "Yes", points: 1 }, { value: "no", label: "No", points: 0 }] },
+};
+export function useScale(t: Template, ready: string): [Template, string] {
+  const have = (t.scales || []).find(s => s.id === ready);
+  return have ? [t, ready] : [{ ...t, scales: [...(t.scales || []), { id: ready, options: READY[ready]!.options }] }, ready];
+}
+export function newScale(t: Template): [Template, string] { const id = freshId("choices", (t.scales || []).map(s => s.id)); return [{ ...t, scales: [...(t.scales || []), { id, options: [{ value: "a", label: "First choice" }, { value: "b", label: "Second choice" }] }] }, id]; }
+export const scaleName = (s: Scale): string => (s.id in READY && JSON.stringify(s.options) === JSON.stringify(READY[s.id]!.options) ? READY[s.id]!.label : s.options.map(o => o.label ?? String(o.value)).join(", "));
+export const setScale = (t: Template, id: string, options: Option[]): Template => ({ ...t, scales: (t.scales || []).map(s => (s.id === id ? { ...s, options } : s)) });
+
+export function addQuestions(t: Template, list: { text: string; kind?: Kind; scale?: string; section?: string }[]): Template {
+  if (!t.scales?.length) { if (list.some(q => q.kind === "many" && !q.scale)) [t] = newScale(t); else if (list.some(q => q.kind === "scale" && !q.scale)) [t] = useScale(t, "one-to-four"); }
+  const taken = (t.items || []).map(i => i.id), next = () => { let n = taken.length + 1; while (taken.includes(`Q${n}`)) n++; taken.push(`Q${n}`); return `Q${n}`; }, first = t.scales?.find(s => s.default)?.id ?? t.scales?.[0]?.id;
+  return { ...t, items: numbered([...inOrder(t), ...list.map((q): Item => { const kind = q.kind ?? "text", scale = q.scale ?? first; return { id: next(), text: q.text, ...(kind === "scale" && scale ? { type: "rating", scale } : { type: kind === "scale" ? "text" : kind, ...(kind === "many" && scale ? { scale } : {}) }), ...(q.section ? { section: q.section } : t.sections?.length ? { section: t.sections.at(-1)!.id } : {}) }; })]) };
+}
+export const changeQuestion = (t: Template, id: string, change: (i: Item) => Item): Template => ({ ...t, items: (t.items || []).map(i => (i.id === id ? change(i) : i)) });
+export function setKind(t: Template, id: string, kind: Kind, scale?: string): Template {
+  let next = t, use = scale ?? (t.items || []).find(i => i.id === id)?.scale;
+  if (kind === "scale" || kind === "many") { if (!use || !(t.scales || []).some(s => s.id === use)) { const ready = kind === "many" ? null : (t.scales || [])[0]?.id ?? "one-to-four"; [next, use] = ready ? (ready in READY ? useScale(t, ready) : [t, ready]) : newScale(t); } }
+  return tidyConditions(changeQuestion(next, id, i => ({ ...without(i, "unit", "min", "max", "scale", "anchors"), type: kind === "scale" ? "rating" : kind, ...(kind === "scale" || kind === "many" ? { scale: use! } : {}) })));
+}
+export function removeQuestion(t: Template, id: string): Template {
+  return tidyConditions({ ...t, items: numbered(inOrder(t).filter(i => i.id !== id)), ...(t.measures ? { measures: t.measures.map(m => (m.items ? { ...m, items: m.items.filter(x => x !== id) } : m)) } : {}) });
+}
+export function copyQuestion(t: Template, id: string): Template { const list = inOrder(t), at = list.findIndex(i => i.id === id), copy = { ...structuredClone(list[at]!), id: freshId(`${id}-copy`, list.map(i => i.id)) }; list.splice(at + 1, 0, copy); return { ...t, items: numbered(list) }; }
+export function moveQuestion(t: Template, id: string, to: number): Template { const list = inOrder(t), at = list.findIndex(i => i.id === id), [one] = list.splice(at, 1); list.splice(Math.max(0, Math.min(list.length, to)), 0, one!); return { ...t, items: numbered(list) }; }
+// A condition that points at a question or an answer that is gone would close the question for good. So it goes too.
+export function tidyConditions(t: Template): Template {
+  const items = new Map((t.items || []).map(i => [i.id, i])), ok = (a: any): boolean => { if (!a) return true; if (a.question) { const lead = items.get(a.question); if (!lead || lead.type === "text" || lead.type === "date") return false; const values = scaleOf(t, lead)?.options.map(o => String(o.value)), used = [a.answer?.eq, a.answer?.not, ...(a.answer?.in || [])].filter(v => v !== undefined); if (values && !used.every(v => values.includes(String(v)))) return false; } return [...(a.all || []), ...(a.any || [])].every(ok); };
+  return { ...t, items: (t.items || []).map(i => (ok(i.askWhen) ? i : without(i, "askWhen"))) };
+}
+
+// ---------- Sections and scores ----------
+export function addSection(t: Template, name: string): Template { const list = t.sections || [], id = idFor(name, list.map(s => s.id), "part"), first = !list.length, s = { id, name, order: list.length + 1 } as Section; return evenIfScored({ ...t, sections: [...list, s], ...(first ? { items: (t.items || []).map(i => ({ ...i, section: id })) } : {}) }); }
+export function removeSection(t: Template, id: string): Template { const left = (t.sections || []).filter(s => s.id !== id), to = left[0]?.id; return evenIfScored({ ...t, sections: left, items: (t.items || []).map(i => (i.section === id ? (to ? { ...i, section: to } : without(i, "section")) : i)), ...(t.content ? { content: t.content.filter(c => c.section !== id) } : {}), ...(left.length ? {} : { rules: keepRules(t, isScoreRule) }) }); }
+export const isScored = (t: Template) => (t.rules || []).some(r => r.kind === "band" && r.enabled !== false && (r.appliesTo || []).includes("overall"));
+const isScoreRule = (r: Rule) => (r.kind === "band" && (r.appliesTo || []).includes("overall")) || r.kind === "cap" || (r.kind === "sort" && r.target === "fixes");
+export const evenWeights = (t: Template): Template => { const n = t.sections?.length ?? 0, each = Math.floor(100 / (n || 1)); return { ...t, sections: (t.sections || []).map((s, i) => ({ ...s, weight: i === 0 ? 100 - each * (n - 1) : each })) }; };
+const evenIfScored = (t: Template) => (isScored(t) ? evenWeights(t) : t);
+export function setScored(t: Template, on: boolean): Template {
+  if (!on) return { ...t, rules: keepRules(t, isScoreRule), ...(t.sections ? { sections: t.sections.map(s => without(s, "weight")) as Section[] } : {}) };
+  const withPart = t.sections?.length ? t : addSection(t, "All questions"), placed = { ...withPart, items: (withPart.items || []).map(i => (i.section ? i : { ...i, section: withPart.sections![0]!.id })) };
+  return evenWeights({ ...placed, rules: [...keepRules(placed, isScoreRule), { id: "levels", kind: "band", appliesTo: ["overall"], explain: "The total score decides the level.", bands: [{ band: "green", from: 80 }, { band: "yellow", from: 50 }, { band: "red", below: 50 }] },
+    { id: "first-fixes", kind: "sort", target: "fixes", explain: "Must-haves come first, then what costs the most points.", where: { answer: { not: topAnswer(placed) } }, keys: [{ field: "mustHave", order: "true-first" }, { field: "pointsLost", order: "desc" }, { field: "order", order: "asc" }], keepTop: 5 }] });
+}
+const topAnswer = (t: Template) => { const o = (t.scales || []).flatMap(s => s.options).filter(x => x.points !== undefined).sort((a, b) => b.points! - a.points!)[0]; return o?.value ?? "4"; };
+export const levelsOf = (t: Template) => { const r = (t.rules || []).find(x => x.kind === "band" && (x.appliesTo || []).includes("overall")); return r?.kind === "band" ? r.bands : []; };
+export function setLevels(t: Template, bands: { band: string; from?: number; below?: number }[]): Template {
+  const old = levelsOf(t), fixed = bands.map((b, i) => (i === bands.length - 1 ? { band: b.band, below: bands.at(-2)?.from ?? 0 } : { band: b.band, from: b.from ?? 0 })), renamed = new Map(old.map((b, i) => [b.band, fixed[i]?.band ?? b.band]));
+  return { ...t, rules: (t.rules || []).map(r => (r.kind === "band" && (r.appliesTo || []).includes("overall") ? { ...r, bands: fixed } : r.kind === "cap" ? { ...r, then: { bestBand: renamed.get(r.then.bestBand) ?? r.then.bestBand }, when: { any: { ...r.when.any, ...(r.when.any.band ? { band: renamed.get(r.when.any.band) ?? r.when.any.band } : {}) } } } : r)), ...(t.content ? { content: t.content.map(c => (typeof c.forLevel === "string" ? { ...c, forLevel: renamed.get(c.forLevel) ?? c.forLevel } : c)) } : {}) };
+}
+export const holdsBack = (t: Template) => (t.rules || []).some(r => r.kind === "cap" && r.when.any.item?.mustHave === true);
+export const setHoldsBack = (t: Template, on: boolean): Template => ({ ...t, rules: [...keepRules(t, r => r.kind === "cap" && r.when.any.item?.mustHave === true), ...(on ? [{ id: freshId("must-haves", (t.rules || []).map(r => r.id)), kind: "cap" as const, explain: "While a must-have isn't fully in place, the result can't reach the best level.", when: { any: { item: { mustHave: true }, answer: { not: topAnswer(t) } } }, then: { bestBand: levelsOf(t)[1]?.band ?? levelsOf(t)[0]?.band ?? "" } }] : [])] });
+
+// ---------- Notes, order, observers ----------
+export const noteFrom = (t: Template): string[] => { const r = (t.rules || []).find(x => x.kind === "require" && x.id === "notes"); return r?.kind === "require" ? r.cases.flatMap(c => c.when.answer.in ?? (c.when.answer.eq !== undefined ? [c.when.answer.eq] : [])).map(String) : []; };
+export const setNoteFrom = (t: Template, values: (string | number)[]): Template => ({ ...t, rules: [...keepRules(t, r => r.kind === "require" && r.id === "notes"), ...(values.length ? [{ id: "notes", kind: "require" as const, explain: "These answers need a short note, so the other person understands them.", cases: [{ when: { answer: { in: values } }, then: { need: "a short reason" } }] }] : [])] });
+export const setCollection = (t: Template, more: object): Template => ({ ...t, collection: without({ ...t.collection, ...more }, ...Object.entries(more).filter(([, v]) => v === undefined).map(([k]) => k)) });
+export function setContent(t: Template, id: string, type: string, text: string, more: object = {}): Template { const rest = (t.content || []).filter(c => c.id !== id); return { ...t, content: text.trim() ? [...rest, { id, type, text, ...more }] : rest }; }
+
+// ---------- Two people, and versions ----------
+const isList = (v: unknown): v is { id: string }[] => Array.isArray(v) && v.length > 0 && v.every(x => x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string"), isGroup = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v), text = (v: unknown) => JSON.stringify(v);
+export interface Clash { at: string; mine: unknown; theirs: unknown }
+// Puts two people's changes together. Where both changed the same thing, theirs stays for now, and both are shown so a person can choose.
+export function together(base: unknown, mine: unknown, theirs: unknown, at: string[] = [], clashes: Clash[] = []): { value: unknown; clashes: Clash[] } {
+  if (text(mine) === text(theirs) || text(mine) === text(base)) return { value: theirs, clashes };
+  if (text(theirs) === text(base)) return { value: mine, clashes };
+  if (isGroup(mine) && isGroup(theirs)) { const b = isGroup(base) ? base : {}, out: Record<string, unknown> = {}; for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) { const { value } = together(b[k], mine[k], theirs[k], [...at, k], clashes); if (value !== undefined) out[k] = value; } return { value: out, clashes }; }
+  if ((isList(mine) || isList(theirs)) && Array.isArray(mine) && Array.isArray(theirs)) {
+    const get = (l: unknown, id: string) => (Array.isArray(l) ? (l as { id: string }[]).find(x => x.id === id) : undefined), order = [...new Set([...(theirs as { id: string }[]).map(x => x.id), ...(mine as { id: string }[]).map(x => x.id)])];
+    return { value: order.flatMap(id => { const { value } = together(get(base, id), get(mine, id), get(theirs, id), [...at, id], clashes); return value === undefined ? [] : [value]; }), clashes };
+  }
+  if (at.at(-1) !== "order") clashes.push({ at: at.join(" > "), mine, theirs });
+  return { value: theirs, clashes };
+}
+export function put(t: Template, at: string, value: unknown): Template {
+  const go = (v: unknown, [k, ...rest]: string[]): unknown => { if (k === undefined) return value; if (Array.isArray(v)) return v.some(x => x.id === k) ? v.map(x => (x.id === k ? go(x, rest) : x)).filter(x => x !== undefined) : rest.length ? v : [...v, value]; const o = { ...(v as object) } as Record<string, unknown>, next = go(o[k], rest); if (next === undefined) delete o[k]; else o[k] = next; return o; };
+  return go(t, at.split(" > ")) as Template;
+}
+const parts = (v: string) => v.split(".").map(Number) as [number, number, number], higher = (a: string, b: string) => { const x = parts(a), y = parts(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
+export function nextVersion(published: Template, draft: Template, all: string[]): { version: string; meaning: boolean } { const top = [...all, published.version].sort(higher).at(-1)!, [a, b, c] = parts(top), meaning = whatChanged(published, draft).some(x => x.kind === "meaning"); return { version: meaning ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`, meaning }; }

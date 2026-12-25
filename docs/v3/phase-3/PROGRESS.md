@@ -2,6 +2,35 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder.
 
+## December 25, 2026: steps 4 and 5, build and explore
+
+**Built, step 4**
+- The wizard in seven steps (`app/src/screens/build.tsx`). Each step edits one shared draft (`draft.read`, `draft.save`, `draft.publish`). Two people's changes are put together, and what both changed is shown (`together` in `app/src/edit.ts`).
+- Starting from a survey, with fixed rules and no AI (`app/src/survey.ts`). Word, Excel, CSV and pasted lists.
+- Preview as each role with made-up answers, add-ons, the project as a file and back, earlier versions.
+- A sample add-on is in `docs/samples/`.
+
+**Built, step 5**
+- Overview, side by side, between raters, history, results, by group, answers without scores, totals, themes, saved reports and a dashboard to arrange (`app/src/screens/discover.tsx` and `dashboard.tsx`).
+- Counts for questions without a score follow the same group rules as team reports (`engine/src/answered.ts`).
+- Backup, restore, erase, older results and the log have pages.
+
+**The original VMPI dashboard's jobs (BL-16), one by one**
+- Sign-in first: yes. Looks for new results every 30 seconds: yes, on Rounds and Results.
+- The list of places with the official result, weakest area, open must-haves, participation and change: yes, on Results. Sorting: yes.
+- A link maker: yes, on Rounds. Backup, and bringing in results codes: yes, under Setup.
+- The service department view: Results. Compare people: By group. The team reports: By group, one for each group. Print to PDF: yes.
+- **Left out on purpose:** one staff member's own results. The server never shows a single staff form to anyone else (D35, D43). Each person sees their own result when they send.
+
+**Choices made**
+- A dashboard is saved for everyone as a small new version, without a separate publish step.
+- "Usually rates lower" and the like are on "Between raters", which the rated person can't open.
+- Reordering uses buttons and a list, not dragging. That works on a phone and with a keyboard.
+
+**A separate reviewer attacked steps 2 and 3** and found 15 problems, 5 of them serious. All are fixed, each with a test in `server/tests/links.ts` or `app/tests/collect.test.ts`. The worst: whoever made a private link and kept it could open the person's form after they had signed in.
+
+**Next:** step 6.
+
 ## December 25, 2026: steps 2 and 3, the frame and the forms
 
 **Built, step 2**

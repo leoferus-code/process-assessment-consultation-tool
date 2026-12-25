@@ -1,6 +1,7 @@
 // Is this template sound? Every problem comes back in plain words, with the place to look.
 import { asksAbout, CAN_LEAD, canBeReached, waitsFor } from "./asking.ts";
 import type { Ask } from "./asking.ts";
+import { isDay } from "./answers.ts";
 import { bringUpToDate } from "./files.ts";
 import { PARTS } from "./parts.ts";
 import { checkShape } from "./shapes.ts";
@@ -111,6 +112,12 @@ function checkMeaning(t: Template): Problem[] {
     if (out.length > start) continue;
     if (waitsFor(t, i.id).includes(i.id)) say(at, `${who} waits for itself, through ${asksAbout(i.askWhen).join(" and ")}. So nobody could ever see it.`);
     else { const late = asksAbout(i.askWhen).find(q => !before(q, i.id)); if (late) say(at, `${who} waits for question ${late}, which comes after it. Move it further down.`); else if (complex < 20 && canBeReached(t, i.id) !== true) { complex++; say(at, canBeReached(t, i.id) === false ? `Nobody could ever see question ${i.id}. No set of answers opens it.` : `Question ${i.id} waits for so many things at once that PACT can't check it. Make the condition simpler.`); } }
+  }
+  once(t.sources, "sources", "sources"); once(t.layouts, "layouts", "dashboards");
+  for (const s of t.sources || []) if (s.date !== undefined && s.date !== "" && !isDay(s.date)) say(`sources > ${s.id} > date`, `The source "${s.title}" needs a real date, such as 2026-12-31.`);
+  for (const l of t.layouts || []) {
+    each(roles, l.for, `layouts > ${l.id} > for`, `The dashboard ${l.label}`, "the role"); once(l.cards, `layouts > ${l.id} > cards`, "cards");
+    for (const c of l.cards) if (c.type === "brief") { if (!c.brief) say(`layouts > ${l.id} > ${c.id}`, `The card ${c.id} must say which question it answers.`); known(ids(t.briefs), c.brief, `layouts > ${l.id} > ${c.id}`, `The card ${c.id}`, "the brief"); }
   }
   const pairs = new Set<string>();
   for (const m of t.scaleMaps || []) {

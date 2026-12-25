@@ -77,6 +77,8 @@ export const STEPS: string[][] = [[
   "ALTER TABLE forms ADD COLUMN moving_ends TEXT",
   // An invitation for someone who already answered without an account, so their results find them.
   "ALTER TABLE invitations ADD COLUMN person TEXT",
+  // Changes to a project that aren't published yet. Everyone who may change the project works on the same one.
+  "CREATE TABLE workings (project TEXT PRIMARY KEY REFERENCES projects (id), base TEXT NOT NULL, body TEXT NOT NULL, revision INTEGER NOT NULL, at TEXT NOT NULL, account TEXT NOT NULL) STRICT",
 ]];
 
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.

@@ -9,6 +9,7 @@ import { nextPage, openPages, STEPS } from "./pages.tsx";
 import type { Project } from "./pages.tsx";
 import { AccountPage, First, Join, SignIn, TwoSteps } from "./screens/enter.tsx";
 import { ArrivePage, LinkPage, PassPage } from "./screens/form.tsx";
+import { NewProject } from "./screens/build.tsx";
 import { Home, ProjectHome } from "./screens/home.tsx";
 import { W } from "./words.ts";
 import "./screens/index.ts";
@@ -61,13 +62,14 @@ function App() {
   let body: ReactNode;
   // Someone answering never needs an account, so these pages come first and show no menu.
   const answering = ["f", "me", "m"].includes(route[0] ?? "") && route[1] ? route[1] : null;
-  if (answering) body = route[0] === "f" ? <LinkPage key={at} link={answering} /> : route[0] === "me" ? <PassPage key={at} link={answering} /> : <ArrivePage key={at} move={answering} />;
+  if (answering) body = route[0] === "f" ? <LinkPage key={at} link={answering} /> : route[0] === "me" ? <PassPage key={at} link={answering} /> : <ArrivePage key={at} move={answering} from={route.slice(2)} />;
   else if (trouble && me === undefined) body = <Oops trouble={trouble} retry={() => void reload()} />;
   else if (route[0] === "join" && route[1]) body = me === undefined ? <Waiting /> : <Join code={route[1]} />;
   else if (me === undefined) body = <Waiting />;
   else if (!me) body = claimed ? <SignIn /> : <First />;
   else if (me.keeper && !me.twoStep) body = <TwoSteps />;
   else if (!route.length) body = <Home />;
+  else if (route[0] === "new" && me.keeper) body = <NewProject />;
   else if (route[0] === "account") body = <AccountPage />;
   else if (inProject) body = project.trouble ? <><Head title={W.notHere.title} lead={W.notHere.lead} /><Oops trouble={project.trouble.status === 404 ? null : project.trouble} retry={project.again} /><Moves><Go to="#/">{W.notHere.home}</Go></Moves></> : p ? p.needsTwoStep ? <TwoSteps done={() => void project.again()} /> : <ProjectPages p={p} route={route.slice(2)} again={project.again} /> : <Waiting />;
   else body = <><Head title={W.notHere.title} lead={W.notHere.lead} /><Moves><Go to="#/">{W.notHere.home}</Go></Moves></>;

@@ -1,7 +1,7 @@
 // Everything a person can ask PACT to do. Each action says who may do it, and nothing runs before that is checked.
 // An action without a check can't be written: the check gives the action what it works with.
-import { compare, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy } from "../../engine/src/index.ts";
-import type { AddOn, CodeFormat, Given, Kept, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
+import { answeredHow, answerFacts, betweenObservers, changeBetween, checkTemplate, compare, compareSeveral, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, seenIn, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy } from "../../engine/src/index.ts";
+import type { AddOn, Answers, CodeFormat, Given, Kept, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
 import { countsOf, eraseProject, makeBackup, openBackup, restore } from "./backup.ts";
 import { NotConnected } from "./ports.ts";
 import type { Account, Connectors, Statement } from "./ports.ts";
@@ -28,7 +28,7 @@ const OWNER_CAN = new Set(Object.keys(PERMISSIONS).filter(p => p !== "fill-form"
 const NEEDS_TWO = new Set(["comparisons", "coaching", "history", "team-reports", "setup"]);
 const { text, words, file, whole, yes, free, oneOf, list, group, either } = Shapes;
 const reach = either(oneOf("all"), list(group({ "by!": words, "name!": words })));
-const INVITE_DAYS = 7, MOVE_MINUTES = 10, SEES_ROUNDS = ["setup", "comparisons", "coaching", "history", "team-reports", "totals"], DEFAULT_STATUSES = ["received", "in progress", "completed", "declined"];
+const MOST_DRAFT = 900_000, INVITE_DAYS = 7, MOVE_MINUTES = 10, SEES_ROUNDS = ["setup", "comparisons", "coaching", "history", "team-reports", "totals"], DEFAULT_STATUSES = ["received", "in progress", "completed", "declined"];
 
 export function openPact(settings: Settings) {
   const { connectors, now, newId, newKey, fingerprint } = settings, db = connectors.database, records = openRecords(db, { now, newId });
@@ -83,6 +83,8 @@ export function openPact(settings: Settings) {
     if (!seat) throw new NotForYou();
     const m = await memberOf(me, seat.project);
     if (!can(m, await records.template(seat.project), "fill-form")) throw new NotForYou();
+    // Whoever made a private link could have started with it. Once the person signs in, only their account opens the form.
+    if ((await db.all("SELECT 1 FROM forms WHERE id = ? AND key IS NOT NULL", [seat.form])).length) await db.batch(onlyAccount(seat.form));
     return { form: seat.form, person: me };
   };
   const roleExists = (kit: Template, role: string | undefined) => { if (role !== undefined && !kit.organization?.roles?.some(r => r.id === role)) refuse(`This project has no role "${role}".`); };
@@ -93,8 +95,10 @@ export function openPact(settings: Settings) {
   const dropInvitations = (project: string, account: string): Statement => ({ sql: "DELETE FROM invitations WHERE used IS NULL AND project = ? AND (inviter = ? OR email = (SELECT email FROM members WHERE project = ? AND account = ?))", values: [project, account, project, account] });
   const identity = () => { if (!connectors.identity) throw new NotConnected("Sign-in"); return connectors.identity; };
   const formInput = { form: text, key: text };
-  const result = async (kind: string, input: Input, ready: { kit: Template; c: { id: string; project: string; released: string | null } }) => (kind === "comparison" ? comparisonOf(ready.c.id) : teamsOf(ready.c));
-  const comparisonOf = async (id: string) => { const { kit, collection } = await records.asCollection(id), r = compare(kit, collection); return { version: kit.version, ...r, notes: Object.fromEntries([kit.comparison!.direction.minus, kit.comparison!.direction.value].map(id => [id, collection.submissions?.find(s => s.perspective === id)?.evidence ?? {}])) }; };
+  const result = async (kind: string, input: Input, ready: { kit: Template; c: { id: string; project: string; released: string | null } }) => (kind === "comparison" ? comparisonOf(ready.c.id) : kind === "answers" ? answersIn(ready.c) : teamsOf(ready.c));
+  const comparisonOf = async (id: string) => { const { kit, collection } = await records.asCollection(id), r = compare(kit, collection); return { version: kit.version, ...r, notes: Object.fromEntries([kit.comparison!.direction.minus, kit.comparison!.direction.value].map(id => [id, collection.submissions?.find(s => s.perspective === id)?.evidence ?? {}])),
+    // Every form apart, so the reader can pick observers. All of it may be seen by whoever may see the comparison.
+    forms: await withNames(id, collection), ...(collection.scope ? { scope: collection.scope } : {}) }; };
   // The smallest group is the larger of what the round promised and what the project asks now.
   const strictest = async (c: { project: string }, kit: Template): Promise<Template> => ({ ...kit, privacy: { ...kit.privacy, minGroup: Math.max(groupMinimum(kit), groupMinimum(await records.template(c.project))) } });
   const teamsOf = async (c: { id: string; project: string; released: string | null }) => {
@@ -124,7 +128,7 @@ export function openPact(settings: Settings) {
         const [p] = await db.all<{ name: string; example: number }>("SELECT name, example FROM projects WHERE id = ?", [i.project]), may = Object.keys(PERMISSIONS).filter(x => can(m, kit, x)), wide = may.some(x => ["setup", "comparisons", "coaching", "history", "team-reports", "totals"].includes(x));
         const { privacy, modules: _m, ...rest } = kit, mine = new Set((kit.organization?.perspectives || []).filter(x => x.role === m.role).map(x => x.id));
         // Someone who only fills in forms gets the words, and the questions of their own side.
-        const shown = wide ? rest : { schema: kit.schema, id: kit.id, version: kit.version, identity: kit.identity, terms: kit.terms, organization: kit.organization, scales: kit.scales, sections: kit.sections, comparison: kit.comparison, items: (kit.items || []).filter(q => !q.perspectives || q.perspectives.some(x => mine.has(x))) };
+        const shown = wide ? rest : { schema: kit.schema, id: kit.id, version: kit.version, identity: kit.identity, terms: kit.terms, organization: kit.organization, scales: kit.scales, sections: kit.sections, comparison: kit.comparison, collection: { scopes: kit.collection?.scopes, scopeSetBy: kit.collection?.scopeSetBy }, items: (kit.items || []).filter(q => !q.perspectives || q.perspectives.some(x => mine.has(x))) };
         return { id: i.project, name: p!.name, example: p!.example === 1, owner: m.owner, role: m.role, needsTwoStep: !me.twoStep && (m.owner || may.some(x => NEEDS_TWO.has(x))), may, parts: Object.fromEntries(Object.keys(PARTS).map(x => [x, partOn(kit, x)])), kit: { ...shown, privacy: { minGroup: groupMinimum(kit), anonymous: privacy?.anonymous === true } } };
       },
     }),
@@ -152,6 +156,7 @@ export function openPact(settings: Settings) {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email)) refuse("This doesn't look like an email address.");
         // Someone who answered through a private link gets their results in the new account.
         if (i.person && !(await db.all("SELECT 1 FROM people WHERE project = ? AND id = ? AND NOT EXISTS (SELECT 1 FROM members m WHERE m.project = people.project AND m.account = people.id)", [i.project, i.person])).length) refuse("PACT can't find this person, or they already have an account.");
+        if (i.person && (await db.all("SELECT 1 FROM members m JOIN seats a ON a.account = m.account JOIN seats b ON b.collection = a.collection AND b.perspective = a.perspective AND b.account = ? WHERE m.project = ? AND m.email = ?", [i.person, i.project, i.email.toLowerCase()])).length) refuse("This email belongs to someone who was asked for the same form. Each of them needs their own.");
         const key = newKey(), ends = new Date(now().getTime() + INVITE_DAYS * 864e5).toISOString();
         await db.batch([{ sql: "INSERT INTO invitations (key, project, email, owner, role, reach, inviter, ends, person) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", values: [await fingerprint(key), i.project, i.email.toLowerCase(), i.owner ? 1 : 0, i.role ?? null, JSON.stringify(i.reach ?? (i.owner ? "all" : [])), me.id, ends, i.person ?? null] }]);
         return { key, ends }; // shown once. A person sends it on.
@@ -199,7 +204,7 @@ export function openPact(settings: Settings) {
         await records.onlyIf(ownersStay, [i.project, me.id, i.account, stays ? 1 : 0], [dropInvitations(i.project, i.account), { sql: "UPDATE members SET owner = ?, role = ?, allowed = ?, reach = ? WHERE project = ? AND account = ?", values: [stays ? 1 : 0, role, i.allowed ? JSON.stringify(i.allowed) : i.role ? "[]" : was.allowed, i.reach ? JSON.stringify(i.reach) : was.reach, i.project, i.account] }]);
       },
     }),
-    "member.remove": action({ who: "A project owner", note: "Removed someone", input: group({ "project!": words, "account!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ me, m }, i) { if (!m.owner) throw new NotForYou(); await anotherOwner(i.project, i.account); await records.onlyIf(ownersStay, [i.project, me.id, i.account, 0], [dropInvitations(i.project, i.account), { sql: "DELETE FROM members WHERE project = ? AND account = ?", values: [i.project, i.account] }]); } }),
+    "member.remove": action({ who: "A project owner", note: "Removed someone", input: group({ "project!": words, "account!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ me, m }, i) { if (!m.owner) throw new NotForYou(); await anotherOwner(i.project, i.account); await records.onlyIf(ownersStay, [i.project, me.id, i.account, 0], [dropInvitations(i.project, i.account), { sql: "DELETE FROM members WHERE project = ? AND account = ?", values: [i.project, i.account] }, { sql: "UPDATE passes SET closed = 1 WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [i.account, i.project] }, { sql: "UPDATE forms SET key = NULL, moving = NULL WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [i.account, i.project] }]); } }),
     "log.read": action({ who: "A project owner", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => db.all("SELECT at, account, what, about FROM log WHERE project = ? ORDER BY rowid DESC LIMIT 200", [i.project]) }),
 
     "copy.about": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async () => ({ engine: ENGINE_VERSION, modified: settings.modified === true, templates: (settings.library || []).map(l => ({ name: l.name, id: l.template.id, version: l.template.version, questions: l.template.items?.length ?? 0 })) }) }),
@@ -277,6 +282,46 @@ export function openPact(settings: Settings) {
         if (!m.owner && JSON.stringify(whoSees(i.template)) !== JSON.stringify(whoSees(kit))) refuse("Only a project owner can change who may see what.");
         await records.publishVersion(i.project, i.template, i.wordingConfirmed === true);
       } }),
+    // The shared draft. Saving never publishes, and two people can't overwrite each other: the second is told, and gets the newest.
+    "draft.read": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ kit }, i) { const d = await working(i.project); return d ? { template: JSON.parse(d.body), base: d.base, revision: d.revision, at: d.at, by: d.name, published: kit } : { template: kit, base: kit.version, revision: 0, at: null, by: null, published: kit }; } }),
+    "draft.save": action({
+      who: "Anyone in the project who may change settings", input: group({ "project!": words, "template!": free, "revision!": whole }), check: (me, i) => may(me, i.project, "setup"),
+      async run({ me, m, kit }, i) {
+        const t = asRecord(i.template), body = JSON.stringify(t);
+        if (body.length > MOST_DRAFT) refuse("This project is too large to save.");
+        if (t.id !== kit.id) refuse("This draft belongs to another template.");
+        if (!m.owner && JSON.stringify(whoSees(t as Partial<Template>)) !== JSON.stringify(whoSees(((await working(i.project))?.body ? JSON.parse((await working(i.project))!.body) : kit) as Template))) refuse("Only a project owner can change who may see what.");
+        await records.onlyIf("SELECT 1 WHERE COALESCE((SELECT revision FROM workings WHERE project = ?), 0) = ?", [i.project, i.revision], [{ sql: "INSERT INTO workings (project, base, body, revision, at, account) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT (project) DO UPDATE SET body = excluded.body, revision = revision + 1, at = excluded.at, account = excluded.account", values: [i.project, kit.version, body, time(), me.id] }]);
+        return { revision: i.revision + 1, problems: checkTemplate(t) };
+      },
+    }),
+    "draft.drop": action({ who: "Anyone in the project who may change settings", note: "Threw a draft away", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), async run(_, i) { await db.batch([{ sql: "DELETE FROM workings WHERE project = ?", values: [i.project] }]); } }),
+    "draft.publish": action({
+      who: "Anyone in the project who may change settings", note: "Published a new version", input: group({ "project!": words, "revision!": whole, "version!": words, wordingConfirmed: yes }), check: (me, i) => may(me, i.project, "setup"),
+      async run({ m, kit }, i) {
+        const d = await working(i.project); if (!d || d.revision !== i.revision) throw new Changed();
+        const template = { ...JSON.parse(d.body), version: i.version } as Template;
+        if (!m.owner && JSON.stringify(whoSees(template)) !== JSON.stringify(whoSees(kit))) refuse("Only a project owner can change who may see what.");
+        if (d.base !== kit.version) refuse("Someone published another version in the meantime. Look at what changed first.");
+        await records.publishVersion(i.project, template, i.wordingConfirmed === true); await db.batch([{ sql: "DELETE FROM workings WHERE project = ? AND revision = ?", values: [i.project, i.revision] }]);
+        return { version: i.version };
+      },
+    }),
+    // After somebody else published, the draft goes on from their version.
+    "draft.rebase": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words, "revision!": whole }), check: (me, i) => may(me, i.project, "setup"), async run({ kit }, i) { await records.onlyIf("SELECT 1 FROM workings WHERE project = ? AND revision = ?", [i.project, i.revision], [{ sql: "UPDATE workings SET base = ? WHERE project = ?", values: [kit.version, i.project] }]); } }),
+    "version.list": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => records.versions(i.project) }),
+    "version.read": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words, "version!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => records.template(i.project, i.version) }),
+    "version.use": action({ who: "A project owner", note: "Went back to another version", input: group({ "project!": words, "version!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ m }, i) { if (!m.owner) throw new NotForYou(); await records.useVersion(i.project, i.version); } }),
+    // Arranging a dashboard changes no question and no rule, so it takes effect at once, as a small new version.
+    "layout.save": action({
+      who: "Anyone in the project who may change settings", note: "Arranged a dashboard", input: group({ "project!": words, "layouts!": free, "version!": words }), check: (me, i) => may(me, i.project, "setup"),
+      async run({ kit }, i) {
+        if (i.version !== kit.version) throw new Changed();
+        const all = await records.versions(i.project), top = all.map(v => v.version.split(".").map(Number)).sort((a, b) => b[0]! - a[0]! || b[1]! - a[1]! || b[2]! - a[2]!)[0]!, version = `${top[0]}.${top[1]}.${top[2]! + 1}`;
+        await records.publishVersion(i.project, { ...kit, layouts: i.layouts, version } as Template); await db.batch([{ sql: "UPDATE workings SET base = ?, body = json_set(body, '$.layouts', json(?)), revision = revision + 1 WHERE project = ?", values: [version, JSON.stringify(i.layouts), i.project] }]);
+        return { version };
+      },
+    }),
     "collection.open": action({ who: "Anyone in the project who may change settings", note: "Opened a round", input: group({ "project!": words, "label!": words, round: whole, subject: text, event: text, scope: text, groups: list(group({ "by!": words, "name!": words })) }), check: (me, i) => may(me, i.project, "setup"), run: async (_, i) => ({ collection: await records.openCollection(i as never) }) }),
     "seat.give": action({
       who: "Anyone in the project who may change settings", note: "Asked someone for a form", input: group({ "collection!": words, "perspective!": words, "account!": words }), check: (me, i) => mayFor(me, i.collection, "setup"),
@@ -320,12 +365,13 @@ export function openPact(settings: Settings) {
     "pass.renew": action({
       who: "Anyone in the project who may change settings", note: "Made a new private link", input: group({ "collection!": words, "perspective!": words, "person!": words }), check: (me, i) => mayFor(me, i.collection, "setup"),
       async run({ c }, i) {
-        const [seat] = await db.all<{ form: string | null; state: string | null }>("SELECT s.form, f.state FROM seats s LEFT JOIN forms f ON f.id = s.form WHERE s.collection = ? AND s.perspective = ? AND s.account = ? AND EXISTS (SELECT 1 FROM passes p WHERE p.collection = s.collection AND p.perspective = s.perspective AND p.person = s.account)", [c.id, i.perspective, i.person]);
+        const [seat] = await db.all<{ form: string | null; state: string | null }>("SELECT s.form, f.state FROM seats s LEFT JOIN forms f ON f.id = s.form WHERE s.collection = ? AND s.perspective = ? AND s.account = ? AND (EXISTS (SELECT 1 FROM passes p WHERE p.collection = s.collection AND p.perspective = s.perspective AND p.person = s.account) OR NOT EXISTS (SELECT 1 FROM members m WHERE m.project = ? AND m.account = s.account))", [c.id, i.perspective, i.person, c.project]), here = [c.id, i.perspective, i.person], mine = "(SELECT form FROM seats WHERE collection = ? AND perspective = ? AND account = ?)";
         if (!seat) return refuse("PACT can't find a private link for this person.");
         if (seat.state && seat.state !== "draft") refuse("This form is already sent. Open it again first, then make a new link.");
         const key = newKey();
-        await records.onlyIf("SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE id = ? AND state <> 'draft')", [seat.form ?? ""], [{ sql: "UPDATE passes SET closed = 1 WHERE collection = ? AND perspective = ? AND person = ?", values: [c.id, i.perspective, i.person] }, { sql: "INSERT INTO passes (key, collection, perspective, person, made) VALUES (?, ?, ?, ?, ?)", values: [await fingerprint(key), c.id, i.perspective, i.person, time()] },
-          { sql: "DELETE FROM history WHERE about IN (SELECT id FROM requests WHERE form = ?)", values: [seat.form ?? ""] }, { sql: "DELETE FROM requests WHERE form = ?", values: [seat.form ?? ""] }, { sql: "UPDATE forms SET key = NULL, moving = NULL, revision = revision + 1, draft = '{\"answers\":{},\"notes\":{}}' WHERE id = ?", values: [seat.form ?? ""] }]);
+        // The form is looked up inside the same step, because the person may be starting it at this very moment.
+        await records.onlyIf(`SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM forms WHERE id = ${mine} AND state <> 'draft')`, here, [{ sql: "UPDATE passes SET closed = 1 WHERE collection = ? AND perspective = ? AND person = ?", values: [c.id, i.perspective, i.person] }, { sql: "INSERT INTO passes (key, collection, perspective, person, made) VALUES (?, ?, ?, ?, ?)", values: [await fingerprint(key), c.id, i.perspective, i.person, time()] },
+          { sql: `DELETE FROM history WHERE about IN (SELECT id FROM requests WHERE form = ${mine})`, values: here }, { sql: `DELETE FROM requests WHERE form = ${mine}`, values: here }, { sql: `UPDATE forms SET key = NULL, moving = NULL, revision = revision + 1, draft = '{"answers":{},"notes":{}}' WHERE id = ${mine}`, values: here }]);
         return { key };
       },
     }),
@@ -333,7 +379,7 @@ export function openPact(settings: Settings) {
     "seat.list": action({
       who: "Anyone in the project who may change settings", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "setup"),
       run: async ({ c }) => (await db.all<{ perspective: string; person: string; name: string | null; email: string | null; state: string | null; member: number; asked: string | null; pass: number; began: number }>("SELECT s.perspective, s.account AS person, p.name, p.email, f.state, m.account IS NOT NULL AS member, (SELECT MAX(asked) FROM passes x WHERE x.collection = s.collection AND x.perspective = s.perspective AND x.person = s.account AND x.closed = 0) AS asked, EXISTS (SELECT 1 FROM passes x WHERE x.collection = s.collection AND x.perspective = s.perspective AND x.person = s.account) AS pass, EXISTS (SELECT 1 FROM passes x WHERE x.collection = s.collection AND x.perspective = s.perspective AND x.person = s.account AND x.closed = 0 AND x.began IS NOT NULL) AS began FROM seats s JOIN collections c ON c.id = s.collection LEFT JOIN forms f ON f.id = s.form LEFT JOIN people p ON p.project = c.project AND p.id = s.account LEFT JOIN members m ON m.project = c.project AND m.account = s.account WHERE s.collection = ? ORDER BY s.rowid", [c.id]))
-        .map(s => ({ side: s.perspective, person: s.person, name: s.name ?? s.email ?? "", email: s.email, account: s.member === 1, link: s.pass === 1, opened: s.began === 1, asked: s.asked, state: s.state === null ? "asked" : s.state === "draft" ? "started" : "sent" })),
+        .map(s => ({ side: s.perspective, person: s.person, name: s.name ?? s.email ?? "", email: s.email, account: s.member === 1, link: s.pass === 1 || s.member === 0, opened: s.began === 1, asked: s.asked, state: s.state === null ? "asked" : s.state === "draft" ? "started" : "sent" })),
     }),
     "people.list": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => db.all("SELECT p.id, p.name, p.email, COALESCE(m.role, p.role) AS role, m.account IS NOT NULL AS account FROM people p LEFT JOIN members m ON m.project = p.project AND m.account = p.id WHERE p.project = ? AND COALESCE(m.role, p.role) IS NOT NULL ORDER BY p.name", [i.project]) }),
     "form.mine": action({
@@ -345,10 +391,12 @@ export function openPact(settings: Settings) {
       who: "Anyone who may change settings or see results", input: group({ "project!": words }),
       async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project), kit = await hush(records.template(i.project)); if (!SEES_ROUNDS.some(x => can(m, kit, x))) throw new NotForYou(); if (m.owner || SEES_ROUNDS.some(x => NEEDS_TWO.has(x) && can(m, kit, x))) twoSteps(me); return { me, m, kit }; },
       async run({ me, m, kit }, i) {
-        const rows = await db.all<{ id: string; version: string; details: string; created: string; released: string | null; stopped: string | null; sent: number; started: number; seats: number; asked: number; outside: number }>("SELECT c.id, c.version, c.details, c.created, c.released, c.stopped, (SELECT COUNT(*) FROM forms f WHERE f.collection = c.id AND f.state <> 'draft') AS sent, (SELECT COUNT(*) FROM forms f WHERE f.collection = c.id AND f.state = 'draft') AS started, (SELECT COUNT(*) FROM seats s WHERE s.collection = c.id) AS seats, (SELECT COUNT(*) FROM passes p WHERE p.collection = c.id AND p.closed = 0 AND p.asked IS NOT NULL) AS asked, EXISTS (SELECT 1 FROM forms f WHERE f.collection = c.id AND f.outside IS NOT NULL) AS outside FROM collections c WHERE c.project = ? ORDER BY c.rowid DESC", [i.project]);
+        const rows = await db.all<{ id: string; version: string; details: string; created: string; released: string | null; stopped: string | null; sent: number; started: number; seats: number; asked: number; outside: number }>("SELECT c.id, c.version, c.details, c.created, c.released, c.stopped, (SELECT COUNT(*) FROM forms f WHERE f.collection = c.id AND f.state <> 'draft') AS sent, (SELECT COUNT(*) FROM forms f WHERE f.collection = c.id AND f.state = 'draft') AS started, (SELECT COUNT(*) FROM seats s WHERE s.collection = c.id) AS seats, (SELECT COUNT(*) FROM passes p WHERE p.collection = c.id AND p.closed = 0 AND p.asked IS NOT NULL AND NOT EXISTS (SELECT 1 FROM forms f WHERE f.collection = p.collection AND f.perspective = p.perspective AND f.person = p.person AND f.state <> 'draft')) AS asked, EXISTS (SELECT 1 FROM forms f WHERE f.collection = c.id AND f.outside IS NOT NULL) AS outside FROM collections c WHERE c.project = ? ORDER BY c.rowid DESC", [i.project]);
         const mine = await db.all<{ collection: string; perspective: string; form: string | null; sent: number }>("SELECT s.collection, s.perspective, s.form, COALESCE(f.state <> 'draft', 0) AS sent FROM seats s LEFT JOIN forms f ON f.id = s.form JOIN collections c ON c.id = s.collection WHERE s.account = ? AND c.project = ?", [me.id, i.project]);
+        // Someone who may only see totals gets no name, and no count of one round either.
+        const detail = SEES_ROUNDS.some(x => x !== "totals" && can(m, kit, x)), two = Boolean(kit.organization?.perspectives?.length);
         const names = can(m, kit, "comparisons") || can(m, kit, "setup") ? await db.all<{ collection: string; perspective: string; name: string }>("SELECT f.collection, f.perspective, p.name FROM forms f JOIN collections c ON c.id = f.collection JOIN people p ON p.project = c.project AND p.id = f.person WHERE c.project = ? AND f.perspective IS NOT NULL UNION SELECT s.collection, s.perspective, p.name FROM seats s JOIN collections c ON c.id = s.collection JOIN people p ON p.project = c.project AND p.id = s.account WHERE c.project = ?", [i.project, i.project]) : [];
-        return rows.map(r => ({ ...r, d: JSON.parse(r.details) })).filter(r => reaches(m, r.d, mine.filter(s => s.collection === r.id))).map(({ d, details: _d, ...r }) => ({ ...r, outside: r.outside === 1, label: d.label, round: d.round ?? null, subject: d.subject ?? null, scope: d.scope ?? null, groups: d.groups ?? [], people: names.filter(n => n.collection === r.id).map(n => ({ side: n.perspective, name: n.name })), release: releases(m, kit) }));
+        return rows.map(r => ({ ...r, d: JSON.parse(r.details) })).filter(r => reaches(m, r.d, mine.filter(s => s.collection === r.id))).map(({ d, details: _d, ...r }) => !detail ? { id: r.id, version: r.version, created: r.created.slice(0, 10), released: r.released, stopped: r.stopped, outside: false, label: two ? null : d.label, round: d.round ?? null, subject: null, scope: null, groups: [], people: [], release: false, sent: null, started: null, seats: 0, asked: 0 } : ({ ...r, outside: r.outside === 1, label: d.label, round: d.round ?? null, subject: d.subject ?? null, scope: d.scope ?? null, groups: d.groups ?? [], people: names.filter(n => n.collection === r.id).map(n => ({ side: n.perspective, name: n.name })), release: releases(m, kit) }));
       },
     }),
     "request.list": action({ part: "requests", who: "Those who may coach these people, once every side is sent", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "coaching"), run: async ({ me, m }, i) => requestsFor(me, m, i.project) }),
@@ -372,17 +420,18 @@ export function openPact(settings: Settings) {
     "pass.start": action({
       who: "Whoever holds a private link nobody has used", input: group({ "key!": words, scope: text }), check: (_, i) => passOf(i.key),
       async run(p, i) {
-        if (p.began || p.closed) refuse("This form is already open on another device.");
+        if (p.began || p.closed || (p.state && p.state !== "draft")) refuse("This form is already open on another device.");
         const c = await records.collection(p.collection), role = c.kit.organization!.perspectives!.find(x => x.id === p.perspective)!.role, key = newKey(), mark = await fingerprint(key), at = await fingerprint(i.key);
+        if (!p.form) mustChoose(c, p.perspective, i.scope);
         const mine = async () => p.form ?? (await db.all<{ id: string }>("SELECT id FROM forms WHERE collection = ? AND perspective = ? AND person = ?", [c.id, p.perspective, p.person]))[0]?.id;
         let form = await mine();
         // Two devices at the very same moment: one starts the form, and only one of them gets to keep it.
         if (!form) try { form = await records.startForm({ collection: c.id, role, perspective: p.perspective, person: p.person, ...(i.scope ? { scope: i.scope } : {}) }); } catch (e) { form = await mine(); if (!form) throw e; }
-        await records.onlyIf("SELECT 1 FROM passes WHERE key = ? AND began IS NULL AND closed = 0", [at], [{ sql: "UPDATE passes SET began = ? WHERE key = ?", values: [time(), at] }, { sql: "UPDATE seats SET form = ? WHERE collection = ? AND perspective = ? AND account = ?", values: [form, c.id, p.perspective, p.person] }, { sql: "UPDATE forms SET key = ? WHERE id = ?", values: [mark, form] }]);
+        await records.onlyIf("SELECT 1 FROM passes WHERE key = ? AND began IS NULL AND closed = 0 AND EXISTS (SELECT 1 FROM forms WHERE id = ? AND state = 'draft' AND key IS NULL)", [at, form], [{ sql: "UPDATE passes SET began = ? WHERE key = ?", values: [time(), at] }, { sql: "UPDATE seats SET form = ? WHERE collection = ? AND perspective = ? AND account = ?", values: [form, c.id, p.perspective, p.person] }, { sql: "UPDATE forms SET key = ? WHERE id = ?", values: [mark, form] }]);
         return { key };
       },
     }),
-    "pass.ask": action({ who: "Whoever holds a private link", input: group({ "key!": words }), check: (_, i) => passOf(i.key), async run(p, i) { if (!p.closed) await db.batch([{ sql: "UPDATE passes SET asked = ? WHERE key = ? AND asked IS NULL", values: [time(), await fingerprint(i.key)] }]); } }),
+    "pass.ask": action({ who: "Whoever holds a private link", input: group({ "key!": words }), check: (_, i) => passOf(i.key), async run(p, i) { if (!p.closed && (!p.state || p.state === "draft")) await db.batch([{ sql: "UPDATE passes SET asked = ? WHERE key = ? AND asked IS NULL", values: [time(), await fingerprint(i.key)] }]); } }),
     // Taking an unfinished form along to another device.
     "form.move": action({
       who: "The device that holds the form", input: group({ "key!": words }), check: myForm,
@@ -416,9 +465,10 @@ export function openPact(settings: Settings) {
         return { me, m, c, seat };
       },
       async run({ me, m, seat }, i) {
-        if (seat.form) return { form: seat.form };
+        if (seat.form) { await db.batch(onlyAccount(seat.form)); return { form: seat.form }; }
+        mustChoose(await records.collection(i.collection), i.perspective, i.scope);
         const form = await records.startForm({ collection: i.collection, role: m.role!, perspective: i.perspective, person: me.id, ...(i.scope ? { scope: i.scope } : {}) });
-        await db.batch([{ sql: "UPDATE seats SET form = ? WHERE collection = ? AND perspective = ? AND account = ?", values: [form, i.collection, i.perspective, me.id] }]);
+        await db.batch([{ sql: "UPDATE seats SET form = ? WHERE collection = ? AND perspective = ? AND account = ?", values: [form, i.collection, i.perspective, me.id] }, ...onlyAccount(form)]);
         return { form };
       },
     }),
@@ -457,15 +507,83 @@ export function openPact(settings: Settings) {
         const others = can(m, kit, "comparisons") && reaches(m, c, seats), own = tookPart(seats) && can(m, kit, "own-comparison");
         if (!c.kit.comparison || !(others || (own && c.released))) throw new NotForYou();
         if (others) twoSteps(me);
-        return { c, early: others && releases(m, kit) };
+        return { c, early: others && releases(m, kit), busy: seats.some(s => !s.sent) };
       },
-      async run({ c, early }) {
+      async run({ c, early, busy }) {
         if (c.released) return comparisonOf(c.id);
         if (!early) return { status: "not released" };
         const r = await comparisonOf(c.id);
-        // Before both are sent, one side's answers stay closed. Only that something urgent waits is said.
-        return r.status === "compared" ? r : { status: r.status, excluded: r.excluded, urgent: r.urgent.some(u => u.tier === 1) };
+        // Before everyone who was asked has sent theirs, the answers stay closed. Only that something urgent waits is said, and not to someone who still has to give their own view.
+        if (await everyoneIn(c.id) && r.status === "compared") return r;
+        return { status: "waiting", excluded: r.excluded.length ? r.excluded : [{ perspective: c.kit.comparison!.direction.minus, reason: "Not sent yet." }], urgent: !busy && (r.status === "compared" ? r.ranked : r.urgent).some(u => u.tier === 1) };
       },
+    }),
+    // Everyone this person is responsible for, one line each. Rounds that aren't complete say only what is missing.
+    "overview.read": action({
+      part: "two-sides", who: "Those who may see comparisons", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "comparisons"),
+      async run({ me, m, kit }, i) {
+        const out = [];
+        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid DESC", [i.project])) {
+          const c = await records.collection(id), seats = await seatsOf(me, id); if (!c.kit.comparison || !reaches(m, c, seats)) continue;
+          const all = c.released !== null || (releases(m, kit) && (await everyoneIn(id))), { collection } = await records.asCollection(id), who = await aboutWhom(c), base = { id, label: c.label, round: c.round ?? null, subject: await nameFor(c.project, who) ?? c.subject ?? c.label, who, groups: c.groups ?? [], released: c.released, version: c.version, release: releases(m, kit) };
+          if (!all) { const r = compare(c.kit, collection), busy = seats.some(s => !s.sent); out.push({ ...base, status: "waiting", missing: r.excluded.map(x => x.perspective), urgent: !busy && (releases(m, kit)) && r.urgent.some(u => u.tier === 1) }); continue; }
+          const s = compareSeveral(c.kit, collection), lead = s.ranked[0] ?? null, first = compare(c.kit, collection); if (first.status !== "compared") { out.push({ ...base, status: "waiting", missing: first.excluded.map(x => x.perspective), urgent: false }); continue; }
+          out.push({ ...base, status: "compared", observers: s.observers.length, lead: lead && { id: lead.id, tier: lead.tier, gap: lead.gap, answers: lead.answers, critical: lead.item.critical === true, title: (lead.item.title as string | undefined) ?? lead.item.text }, coverage: first.coverage, requests: first.rows.reduce((n, r) => n + r.supportRequests.length, 0), points: Object.fromEntries(s.average.map(a => [a.id, [a.own, a.average]])) });
+        }
+        return out;
+      },
+    }),
+    // Observers next to each other. For those who run the reviews, never for the person who was rated.
+    "between.read": action({
+      part: "two-sides", who: "Those who may see comparisons", input: group({ "project!": words, include: list(words) }), check: (me, i) => may(me, i.project, "comparisons"),
+      async run({ me, m, kit }, i) {
+        const seen = [], names: Record<string, string> = {};
+        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid", [i.project])) {
+          const c = await records.collection(id); if (!c.kit.comparison || !kit.comparison || c.kit.comparison.direction.minus !== kit.comparison.direction.minus || !reaches(m, c, await seatsOf(me, id)) || !(c.released !== null || (releases(m, kit) && (await everyoneIn(id))))) continue;
+          const { collection } = await records.asCollection(id), one = seenIn(c.kit, collection, { subject: await aboutWhom(c), ...(c.round === undefined ? {} : { round: c.round }) }), same = new Set((kit.items || []).filter(q => { const old = c.kit.items?.find(o => o.id === q.id); return old && answeredHow(c.kit, old) === answeredHow(kit, q); }).map(q => q.id));
+          seen.push({ ...one, ratings: one.ratings.map(r => ({ ...r, points: Object.fromEntries(Object.entries(r.points).filter(([q]) => same.has(q))) })) });
+          for (const r of one.ratings) names[r.who] ??= (await nameFor(i.project, r.who)) ?? "";
+        }
+        return { ...betweenObservers(kit, seen, i.include), names };
+      },
+    }),
+    // One person over time. The person sees their own released rounds, and those responsible see the people they may see.
+    "history.read": action({
+      part: "two-sides", who: "The person themself after release, and those who may see history", input: group({ "project!": words, person: text }),
+      async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project), kit = await records.template(i.project), others = can(m, kit, "history"), about = i.person ?? me.id; if (!(others || (about === me.id && can(m, kit, "own-history")))) throw new NotForYou(); if (others) twoSteps(me); return { me, m, kit, others, about }; },
+      async run({ me, m, others, about }, i) {
+        const rounds: { c: Round; own: Answers; seen: Answers; one: boolean; points: Record<string, (number | null)[]>; label: string; date: string }[] = [];
+        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NOT NULL ORDER BY rowid", [i.project])) {
+          const c = await records.collection(id); if (!c.kit.comparison || (await aboutWhom(c)) !== about || !(about === me.id || (others && reaches(m, c, await seatsOf(me, id))))) continue;
+          const { collection } = await records.asCollection(id), s = compareSeveral(c.kit, collection), own = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.value), seen = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.minus);
+          rounds.push({ c, own: own?.answers ?? {}, seen: seen?.answers ?? {}, one: s.observers.length === 1, points: Object.fromEntries(s.average.map(a => [a.id, [a.own, a.average]])), label: c.label, date: c.released!.slice(0, 10) });
+        }
+        const setting = (c: { scope?: string }) => (c.scope ? { scope: c.scope } : {});
+        return { name: await nameFor(i.project, about), rounds: rounds.map(r => ({ id: r.c.id, label: r.label, round: r.c.round ?? null, date: r.date, version: r.c.version, points: r.points })),
+          changes: rounds.slice(1).map((r, n) => { const b = rounds[n]!; return { from: b.label, to: r.label, own: changeBetween({ kit: b.c.kit, answers: b.own, setting: setting(b.c) }, { kit: r.c.kit, answers: r.own, setting: setting(r.c) }), seen: b.one && r.one ? changeBetween({ kit: b.c.kit, answers: b.seen, setting: setting(b.c) }, { kit: r.c.kit, answers: r.seen, setting: setting(r.c) }) : null }; }) };
+      },
+    }),
+    // Every round of a scored project in one line: the official result, the weakest section, and what changed since the time before.
+    "scores.list": action({
+      part: "scores", who: "Anyone who may see team reports", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "team-reports"),
+      async run({ me, m }, i) {
+        const out: { id: string; label: string; subject: string | null; round: number | null; groups: { by: string; name: string }[]; released: string | null; version: string; sent: number; official: null | { date: string; overall: number; level: string | null; stage: string | null; weakest: string[]; open: number }; change: null | { from: string; points: number; same: boolean } }[] = [], before = new Map<string, { label: string; overall: number; version: string }>();
+        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid", [i.project])) {
+          const c = await records.collection(id); if (!reaches(m, c, await seatsOf(me, id))) continue;
+          const { kit, responses } = await records.asResponses([id]), o = c.stopped ? null : officialOf(kit, responses), s = o && scoreOne(kit, o.answers, o.stage), subject = c.subject ?? c.label, low = s?.sections.length ? Math.min(...s.sections.map(x => x.score!)) : 100, was = before.get(subject), done = s && s.overall !== null;
+          out.push({ id, label: c.label, subject: c.subject ?? null, round: c.round ?? null, groups: c.groups ?? [], released: c.released, version: c.version, sent: responses.length, official: done ? { date: o.date.slice(0, 10), overall: s.overall!, level: s.level, stage: o.stage ?? null, weakest: low >= 100 - 1e-9 ? [] : s.sections.filter(x => x.score! <= low + 1e-9).map(x => x.name), open: s.fixes.filter(f => f.mustHave).length } : null, change: done && was ? { from: was.label, points: s.overall! - was.overall, same: was.version === c.version } : null });
+          if (done) before.set(subject, { label: c.label, overall: s.overall!, version: c.version });
+        }
+        return out.reverse();
+      },
+    }),
+    // The official form, with its scores and fixes. It speaks for the whole place, so it stands by itself.
+    "official.read": action({ part: "scores", who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), async run({ c }) { if (c.stopped) return null; const { kit, responses } = await records.asResponses([c.id]), o = officialOf(kit, responses); return o ? { role: o.role, date: o.date.slice(0, 10), stage: o.stage ?? null, version: kit.version, ...scoreOne(kit, o.answers, o.stage) } : null; } }),
+    // Counts and averages, for questions without a score. Closed while a round is open, because each new form would show what one person said.
+    "answers.read": action({ who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), run: ({ c }) => answersIn(c) }),
+    "report.list": action({
+      who: "Anyone who may see results. It lists only what they may open", input: group({ "project!": words }), async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project), kit = await records.template(i.project); if (!can(m, kit, "comparisons") && !can(m, kit, "team-reports")) throw new NotForYou(); twoSteps(me); return { me, m, kit }; },
+      async run({ me, m, kit }, i) { const out = []; for (const r of await records.reports(i.project)) { const c = await records.collection(r.collections[0]!); if (can(m, kit, r.kind === "comparison" ? "comparisons" : "team-reports") && reaches(m, c, await seatsOf(me, c.id))) out.push({ ...r, round: c.label }); } return out; },
     }),
     "teams.read": action({ part: "scores", who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), run: ({ c }) => teamsOf(c) }),
     "totals.read": action({
@@ -497,8 +615,13 @@ export function openPact(settings: Settings) {
       },
     }),
     // A frozen report is worked out here, never taken from the person who asks.
-    "report.freeze": action({ who: "Anyone who may see that result", note: "Froze a report", input: group({ "collection!": words, "kind!": oneOf("comparison", "team"), "title!": words }), check: (me, i) => mayFor(me, i.collection, i.kind === "comparison" ? "comparisons" : "team-reports"),
-      async run(ready, i) { if (!ready.c.released) refuse("Release the results first."); if (!partOn(ready.kit, i.kind === "comparison" ? "two-sides" : "scores")) refuse("This part of the project is switched off."); if (i.kind === "comparison" && !ready.c.kit.comparison) refuse("This project doesn't compare two sides."); return { report: await records.freezeReport({ project: ready.c.project, title: i.title, kind: i.kind, collections: [ready.c.id], result: await result(i.kind, i, ready) }) }; } }),
+    "report.freeze": action({ who: "Anyone who may see that result", note: "Froze a report", input: group({ "collection!": words, "kind!": oneOf("comparison", "team", "answers"), "title!": words }), check: (me, i) => mayFor(me, i.collection, i.kind === "comparison" ? "comparisons" : "team-reports"),
+      async run(ready, i) { if (!ready.c.released) refuse("Release the results first."); if (i.kind !== "answers" && !partOn(ready.kit, i.kind === "comparison" ? "two-sides" : "scores")) refuse("This part of the project is switched off."); if (i.kind === "comparison" && !ready.c.kit.comparison) refuse("This project doesn't compare two sides."); return { report: await records.freezeReport({ project: ready.c.project, title: i.title, kind: i.kind, collections: [ready.c.id], result: await result(i.kind, i, ready) }) }; } }),
+    // The words and rules a saved report was made with, so it still reads the same after the project changes.
+    "report.kit": action({
+      who: "Anyone who may see that result", input: group({ "report!": words }), async check(me, i) { signedIn(me); const r = await hush(records.readReport(i.report)); await mayFor(me, r.collections[0]!, r.kind === "comparison" ? "comparisons" : "team-reports"); return r; },
+      async run(r) { const c = await records.collection(r.collections[0]!), { privacy, modules: _m, ...kit } = await records.template(c.project, r.versions[0]); return { kit: { ...kit, privacy: { minGroup: privacy?.minGroup, anonymous: privacy?.anonymous === true } } }; },
+    }),
     "report.read": action({
       who: "Anyone who may see that result", input: group({ "report!": words }),
       async check(me, i) { signedIn(me); const r = await hush(records.readReport(i.report)); await mayFor(me, r.collections[0]!, r.kind === "comparison" ? "comparisons" : "team-reports"); return r; },
@@ -518,6 +641,22 @@ export function openPact(settings: Settings) {
   };
 
   // ---------- Helpers ----------
+  const working = async (project: string) => (await db.all<{ base: string; body: string; revision: number; at: string; name: string | null }>("SELECT w.base, w.body, w.revision, w.at, p.name FROM workings w LEFT JOIN people p ON p.project = w.project AND p.id = w.account WHERE w.project = ?", [project]))[0];
+  const nameFor = async (project: string, id: string) => (await db.all<{ name: string }>("SELECT name FROM people WHERE project = ? AND id = ?", [project, id]))[0]?.name ?? null;
+  const withNames = async (id: string, collection: Awaited<ReturnType<typeof records.asCollection>>["collection"]) => { const { project } = await records.collection(id); return Promise.all((collection.submissions || []).filter(s => s.state !== "draft").map(async s => ({ ...s, name: await nameFor(project, String(s.who)) }))); };
+  async function answersIn(c: { id: string; project: string; released: string | null }) {
+    const { kit: own, responses } = await records.asResponses([c.id]); if (own.organization?.perspectives?.length) refuse("This project compares two sides. Look at the comparison instead.");
+    const kit = await strictest(c, own); return { version: kit.version, sent: responses.length, closed: c.released !== null, facts: c.released ? answerFacts(kit, responses) : null };
+  }
+  const onlyAccount = (form: string): Statement[] => [{ sql: "UPDATE forms SET key = NULL, moving = NULL WHERE id = ?", values: [form] }, { sql: "UPDATE passes SET closed = 1 WHERE EXISTS (SELECT 1 FROM seats s WHERE s.form = ? AND s.collection = passes.collection AND s.perspective = passes.perspective AND s.account = passes.person)", values: [form] }];
+  // Everybody who was asked has sent their form, and nobody is still writing.
+  const everyoneIn = async (collection: string) => !(await db.all("SELECT 1 FROM seats s LEFT JOIN forms f ON f.id = s.form WHERE s.collection = ? AND (f.id IS NULL OR f.state = 'draft') UNION ALL SELECT 1 FROM forms WHERE collection = ? AND state = 'draft' LIMIT 1", [collection, collection])).length;
+  // One side may choose which part everybody rates. That side has to choose, and the other waits for it.
+  function mustChoose(c: Awaited<ReturnType<typeof records.collection>>, side: string, scope: string | undefined) {
+    const chooser = c.kit.collection?.scopeSetBy;
+    if (!chooser || c.scope || !c.kit.collection?.scopes?.length) return;
+    if (chooser === side && !scope) refuse("Choose which part this is about first.");
+  }
   async function passOf(key: string) {
     const [p] = await db.all<{ collection: string; perspective: string; person: string; began: string | null; asked: string | null; closed: number; name: string; form: string | null; state: string | null }>("SELECT x.*, p.name, s.form, f.state FROM passes x JOIN collections c ON c.id = x.collection JOIN people p ON p.project = c.project AND p.id = x.person LEFT JOIN seats s ON s.collection = x.collection AND s.perspective = x.perspective AND s.account = x.person LEFT JOIN forms f ON f.id = s.form WHERE x.key = ?", [await fingerprint(key)]);
     if (!p) throw new NotForYou();
@@ -527,7 +666,7 @@ export function openPact(settings: Settings) {
   async function requestsFor(me: Account, m: Member, project: string) {
     const rows = await db.all<{ id: string; collection: string; details: string; created: string; name: string | null }>("SELECT r.id, f.collection, r.details, r.created, p.name FROM requests r JOIN forms f ON f.id = r.form JOIN collections c ON c.id = f.collection LEFT JOIN people p ON p.project = c.project AND p.id = f.person WHERE c.project = ? AND f.state <> 'draft' ORDER BY r.rowid DESC", [project]), rounds = new Map<string, { c: Awaited<ReturnType<typeof records.collection>>; ready: boolean }>(), out = [];
     for (const r of rows) {
-      if (!rounds.has(r.collection)) { const c = await records.collection(r.collection), ready = c.released !== null || (c.kit.comparison ? (await comparisonOf(c.id)).status === "compared" : true); rounds.set(r.collection, { c, ready: ready && reaches(m, c, await seatsOf(me, c.id)) }); }
+      if (!rounds.has(r.collection)) { const c = await records.collection(r.collection), ready = c.released !== null || (c.kit.comparison ? (await everyoneIn(c.id)) && (await comparisonOf(c.id)).status === "compared" : true); rounds.set(r.collection, { c, ready: ready && reaches(m, c, await seatsOf(me, c.id)) }); }
       const { c, ready } = rounds.get(r.collection)!, d = JSON.parse(r.details);
       if (ready) out.push({ id: r.id, round: c.label, from: r.name, made: r.created, question: c.kit.items?.find(q => q.id === d.item)?.text ?? d.item, ...d, history: await records.history(r.id) });
     }
@@ -549,7 +688,7 @@ export function openPact(settings: Settings) {
   function named(project: string, id: string, name: string, email: string | null, role: string | null = null): Statement { return { sql: "INSERT INTO people (project, id, name, email, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT (project, id) DO UPDATE SET name = excluded.name, email = excluded.email", values: [project, id, name, email, role] }; }
   function takeOver(project: string, old: string, account: string): Statement[] {
     return [{ sql: "UPDATE seats SET account = ? WHERE account = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [account, old, project] }, { sql: "UPDATE passes SET person = ?, closed = 1 WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [account, old, project] }, // An owner holds the invitation, and could have opened it. So a draft is emptied, and a sent form still counts but can't be opened.
-      { sql: "UPDATE forms SET person = ?, moved = CASE WHEN state = 'draft' THEN NULL ELSE 'yes' END, draft = '{\"answers\":{},\"notes\":{}}', revision = revision + 1, key = NULL WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [account, old, project] },
+      { sql: "UPDATE forms SET person = ?, moved = CASE WHEN state = 'draft' THEN NULL ELSE 'yes' END, draft = '{\"answers\":{},\"notes\":{}}', revision = revision + 1, key = NULL, moving = NULL, moving_ends = NULL WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [account, old, project] },
       // In the totals too, or one person would count as two.
       { sql: "UPDATE snapshots SET body = replace(body, ?, ?) WHERE project = ?", values: [`"who":${JSON.stringify(old)}`, `"who":${JSON.stringify(account)}`, project] }];
   }
