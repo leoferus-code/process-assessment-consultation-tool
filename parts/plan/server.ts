@@ -218,7 +218,7 @@ export default {
           const p = planOf(r), tasks = inPlan((await rowsOf(p.id)).map(taskOf)), out = await Promise.all(tasks.map(async t => ({ text: t.text, who: t.owner?.person ? await base.nameFor(project, t.owner.person) : t.owner?.name ?? null, day: dueOf(t, p)?.day ?? null, status: t.status })));
           return { plan: p.id, tasks: out, mark: await base.fingerprint(JSON.stringify(tasks.map((t, n) => [t.id, t.text, out[n]!.who, dueOf(t, p), t.goal ?? null]))) };
         },
-        "plan.waiting": async ({ me, project }: { me: Account; project: string }) => {
+        "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
           if (!(await quietly(base.memberOf(me, project)))) return [];
           const out: object[] = [], seen = new Set<string>(), say = (r: TaskRow, zone: string, opens: string) => { const s = shown(r, zone).state; if (seen.has(r.id) || !["late", "today", "soon"].includes(s)) return; seen.add(r.id); out.push({ about: `task ${r.id}`, title: taskOf(r).text, reason: s === "late" ? "late" : "due-soon", since: s === "late" ? r.due! : addDays(r.due!, -7), opens }); };
           for (const { r, p } of await owned(me.id, project)) say(r, p.zone, "act/my-tasks");
@@ -227,11 +227,11 @@ export default {
         },
         // Who has which tasks, by group. For totals that are protected before anybody sees them. It never goes to a page.
         "plan.work": async ({ project }: { project: string }) => {
-          const out: { task: string; who: string; finished: boolean; groups: Record<string, string> }[] = [], groups = new Map<string, Record<string, string>>();
+          const out: { who: string; groups: Record<string, string>; task: object }[] = [], groups = new Map<string, Record<string, string>>();
           for (const r of await db.all<TaskRow>("SELECT * FROM plan_tasks WHERE project = ? AND removed = 0", [project])) {
             const t = taskOf(r), who = r.owner_person ?? (t.owner?.name ? `name ${t.owner.name.trim().toLowerCase()}` : null); if (!who || t.status === "stopped") continue;
             if (!groups.has(r.plan)) { const p = await planRow(r.plan), c = p?.collection ? await records.collection(p.collection) : null; groups.set(r.plan, Object.fromEntries((c?.groups ?? []).map(g => [g.by, g.name]))); }
-            out.push({ task: r.id, who, finished: t.status === "completed", groups: groups.get(r.plan)! });
+            out.push({ who, groups: groups.get(r.plan)!, task: { id: t.id, text: t.text, status: t.status, goal: t.goal, baseline: t.baseline, measure: t.measure, finished: r.finished } });
           }
           return out;
         },

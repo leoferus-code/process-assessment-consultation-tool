@@ -8,6 +8,7 @@ export const SERVERS = {
   "plan": () => import("./plan/server.ts"),
   "reports": () => import("./reports/server.ts"),
   "requests": () => import("./requests/server.ts"),
+  "review": () => import("./review/server.ts"),
   "scores": () => import("./scores/server.ts"),
   "themes": () => import("./themes/server.ts"),
   "totals": () => import("./totals/server.ts"),

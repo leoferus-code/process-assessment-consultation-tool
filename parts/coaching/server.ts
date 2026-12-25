@@ -75,7 +75,7 @@ export default {
   },
   gives: {
     // Talks that still have to happen, for the reviewer's list.
-    "coaching.waiting": async ({ me, project }: { me: Account; project: string }) => {
+    "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
       const out = [];
       for (const { id, released } of await db.all<{ id: string; released: string }>("SELECT id, released FROM collections WHERE project = ? AND released IS NOT NULL AND stopped IS NULL ORDER BY rowid", [project])) { try { const { c } = await coaching(me, { collection: id }); if (!c.kit.comparison) continue; const t = await talkOf(c, await peopleOf(c)); if (t.people.length < 2) continue; const s = standing(t, (await planFor(me, c))?.mark ?? OFF); if (["not-talked", "waiting", "plan-changed"].includes(s)) out.push({ about: `talk ${id}`, title: c.label, reason: "talk", since: released.slice(0, 10), opens: `act/coaching/${id}` }); } catch (e) { if (!(e instanceof NotForYou) && (e as Error).name !== "NeedsTwoSteps") throw e; } }
       return out;

@@ -33,4 +33,4 @@ function Coaching({ p, arg, link }: PageProps) {
   const list = useAsk<{ id: string; label: string; about: string | null }[]>("coaching.rounds", { project: p.id });
   return <Shown from={list}>{all => { const at = all.find(r => r.id === arg[0]) ?? all[0], name = (r: (typeof all)[number]) => [r.about, r.label].filter(Boolean).join(": "); return at ? <>{all.length > 1 ? <Pick label={K.which} value={at.id} set={v => go(link("act/coaching", v))} options={all.map(r => [r.id, name(r)] as const)} /> : <p className="quiet">{name(at)}</p>}<TalkView key={at.id} id={at.id} link={link} /></> : <Card title={K.none}><p>{K.noneMore}</p></Card>; }}</Shown>;
 }
-export default { pages: [{ id: "act/coaching", order: 5, path: true, open: p => p.may.some(x => ["coaching", "own-coaching"].includes(x)), show: x => <Coaching {...x} /> }], words: { pages } } satisfies PartApp;
+export default { pages: [{ id: "act/coaching", order: 5, path: true, next: () => "act/plan", open: p => p.may.some(x => ["coaching", "own-coaching"].includes(x)), show: x => <Coaching {...x} /> }], words: { pages } } satisfies PartApp;

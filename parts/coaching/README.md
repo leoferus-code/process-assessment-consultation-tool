@@ -5,8 +5,6 @@ The talk about one round. Each person has their own comment, both share one list
 - **Needs:** `two-sides`. The shared plan comes from `plan`, through the base. Without it, the talk still works and the page says the plan isn't there.
 - **Without this part:** the comparison, findings and plans still work.
 
-This folder may get more files when today's coaching code moves in. `talk.ts` stands by itself.
-
 ## Calculations: `talk.ts`
 - `comment`: only your own. There is no way to name somebody else's.
 - `factor`: the shared list. Only the person who added a cause can take it out. All of them are guesses.
@@ -18,18 +16,18 @@ This folder may get more files when today's coaching code moves in. `talk.ts` st
 `guidedQuestions`, `contributingFactors`, `acknowledgment.allowContinuedDisagreement`, `separateComments`, `sharedActionPlan`. The same as today.
 
 ## Server actions
-Who, for all: both people of a released round, and those who may coach them. Today's `coaching.finding` can write before release. **Stage B should close that too.**
-- **coaching.talk** `{collection}`: `{comments, factors, said, standing, questions, factorsToPick, endings}`
-- **coaching.comment** `{collection, text, revision}`, **coaching.factor** `{collection, text, on}`, **coaching.end** `{collection, ending, plan}`. Only the people the round is about. The server takes the person from the sign-in. `plan` is the version on the page: if it moved on, the answer is refused.
+- **coaching.rounds** `{project}`, **coaching.talk** `{collection}`. Who: both people once the results are out, and those who may coach them.
+- **coaching.comment**, **coaching.factor**, **coaching.end**. Who: only the people the round is about. The person comes from the sign-in, never from the page. `coaching.end` sends the `mark` of the plan on the page. If the plan moved on, the answer is refused.
+- **coaching.read**, **coaching.finding**, **coaching.action**: from before Phase 4. Writing now waits for the release too. Reading is as it was: those who may coach still see what was saved earlier.
 
 If a form is opened again, the release is taken back, and the talk closes until the next one. Nothing is deleted.
 
-**Gives other parts:** `coaching.waiting {me, project}`: talks that haven't happened, for the reviewer's list.
+**Someone without an account** can't write or answer here. The page says so, and doesn't call the plan accepted by both.
+
+**Gives other parts:** `review.waiting`: talks that haven't ended.
 
 ## Tables
-- `coaching_comments`: `project, collection, person, revision, text, at`. People: `person`. Every version is a row.
-- `coaching_factors`: `id, project, collection, person, text, at, gone`. People: `person`.
-- `coaching_endings`: `project, collection, person, ending, plan, at`. People: `person`. Every answer is a row, and the newest counts.
+`coaching_comments` and `coaching_endings` only grow. `coaching_factors` marks what was taken out. People: `person`.
 
 ## Screens
-- **Page** `coaching`, under Act, as in the approved prototype: what to start with, both comments, questions to ask, what might explain it, the plan, and how it ended. Main button: "Save my comment".
+- **Page** `act/coaching`: what to start with, both comments, what might explain it, the plan, and how it ended.

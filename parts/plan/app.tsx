@@ -76,6 +76,6 @@ function FromFindingButton({ project, finding }: { project: string; finding: { i
 const Offer = (about: { project: string; finding: { id: string; collection: string | null } }) => { const p = useProject(); return p && makes(p.may) ? <FromFindingButton {...about} /> : null; };
 
 export default {
-  pages: [{ id: "act/plan", order: 10, path: true, open: p => makes(p.may), show: x => <PlanPage key={x.arg.join("/")} {...x} /> }, { id: "act/my-tasks", order: 15, open: () => true, show: x => <MyTasks {...x} /> }],
+  pages: [{ id: "act/plan", order: 10, path: true, next: () => "act/followup", open: p => makes(p.may), show: x => <PlanPage key={x.arg.join("/")} {...x} /> }, { id: "act/my-tasks", order: 15, next: p => (makes(p.may) ? "act/plan" : null), open: () => true, show: x => <MyTasks {...x} /> }],
   slots: { "home.due": DueNow, "finding.actions": Offer }, words: { pages },
 } satisfies PartApp;

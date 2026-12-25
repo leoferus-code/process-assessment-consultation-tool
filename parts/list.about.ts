@@ -9,6 +9,7 @@ export const ABOUTS = {
   "plan": () => import("./plan/about.ts"),
   "reports": () => import("./reports/about.ts"),
   "requests": () => import("./requests/about.ts"),
+  "review": () => import("./review/about.ts"),
   "scores": () => import("./scores/about.ts"),
   "themes": () => import("./themes/about.ts"),
   "totals": () => import("./totals/about.ts"),

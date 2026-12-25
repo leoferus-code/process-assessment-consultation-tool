@@ -67,7 +67,7 @@ export default {
         }),
       },
       gives: {
-        "followup.waiting": async ({ me, project }: { me: Account; project: string }) => { const checks = await checksOf(project), done = await decidedOf(project); return (await tasks(me, project)).flatMap(t => { const c = checks.get(t.id) ?? [], w = waiting(t, c, done.get(t.id) ?? [], t.today); return !w || w === "check-planned" ? [] : [{ about: `task ${t.id}`, title: t.text, reason: w === "decide" ? (followUp(t, c).goal === "missed" ? "goal-missed" : "decide") : "check-due", since: w === "decide" ? newest(c)!.at.slice(0, 10) : t.lookOn ?? t.finished, opens: `act/followup/${t.id}` }]; }); },
+        "review.waiting": async ({ me, project }: { me: Account; project: string }) => { const checks = await checksOf(project), done = await decidedOf(project); return (await tasks(me, project)).flatMap(t => { const c = checks.get(t.id) ?? [], w = waiting(t, c, done.get(t.id) ?? [], t.today); return !w || w === "check-planned" ? [] : [{ about: `task ${t.id}`, title: t.text, reason: w === "decide" ? (followUp(t, c).goal === "missed" ? "goal-missed" : "decide") : "check-due", since: w === "decide" ? newest(c)!.at.slice(0, 10) : t.lookOn ?? t.finished, opens: `act/followup/${t.id}` }]; }); },
         // Which tasks have evidence that something got better. For totals that are protected before anybody sees them. It never goes to a page.
         "followup.improved": async ({ project, tasks: list }: { project: string; tasks: unknown[] }) => { const checks = await checksOf(project); return (Array.isArray(list) ? list : []).map(clean).filter(t => t !== null).filter(t => followUp(t, checks.get(t.id) ?? []).change === "better").map(t => t.id); },
       },

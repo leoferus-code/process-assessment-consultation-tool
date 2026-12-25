@@ -5,7 +5,8 @@ import type { Problem, Template } from "../../engine/src/index.ts";
 
 export interface CoachingSettings { separateComments?: boolean; sharedActionPlan?: boolean; guidedQuestions?: string[]; contributingFactors?: string[]; acknowledgment?: { allowContinuedDisagreement?: boolean; explain?: string } }
 const { text, words, yes, list, group } = Shapes, SETTINGS = group({ separateComments: yes, sharedActionPlan: yes, guidedQuestions: list(words), contributingFactors: list(words), acknowledgment: group({ allowContinuedDisagreement: yes, explain: text }) });
-export function settings(value: unknown): Problem[] { if (value === undefined || value === null) return []; const { unknown, broken } = checkShape(value, SETTINGS); return [...unknown, ...broken]; }
+// A setting it doesn't know is left alone. Projects from before Phase 4 may hold some, because nobody checked them then.
+export function settings(value: unknown): Problem[] { return value === undefined || value === null ? [] : checkShape(value, SETTINGS).broken; }
 export const settingsOf = (kit: Template): CoachingSettings => { const s = kit.modules?.find(m => m.id === "coaching")?.settings; return s && !settings(s).length ? (s as CoachingSettings) : {}; };
 
 // "accept-differ" is a real choice: I accept this plan, and still see it differently. A project can leave it out.

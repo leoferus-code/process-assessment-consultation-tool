@@ -140,7 +140,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
       "report.freeze": [{ ...c, kind: "comparison", title: "T" }, ["lead", "owner"]], "report.read": [{ report }, ["lead", "owner"]], "report.kit": [{ report }, ["lead", "owner"]], "coaching.read": [c, ["climber", "lead", "owner"]], "coaching.finding": [{ ...c, observation: "o", sources: ["s"] }, ["lead", "owner"]], "coaching.action": [{ ...c, finding, text: "t" }, ["climber", "lead", "owner"]],
     };
     // These parts have the same test in their own folder, with onlyThese() from who.ts.
-    const apart = ["findings", "plan", "calendar", "followup", "review"], real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).filter(a => !apart.includes(a.split(".")[0]!)).sort();
+    const apart = ["findings", "plan", "calendar", "followup", "review", "coaching"], real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).filter(a => Object.hasOwn(table, a) || !apart.includes(a.split(".")[0]!)).sort();
     assert.deepEqual(Object.keys(table).sort(), real, "Every action needs a line here that says who may use it");
     for (const [name, [input, allowed]] of Object.entries(table)) for (const [person, cookie] of Object.entries(people)) {
       const r = await site.send(name, input, cookie), past = ![401, 403, 404].includes(r.status), why = `${name} by ${person}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`;

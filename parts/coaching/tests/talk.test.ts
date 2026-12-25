@@ -36,5 +36,5 @@ test("nothing opens before the results are out, or in a stopped round", () => {
 test("every project's coaching settings can be read", () => {
   const kits = new URL("../../../kits/", import.meta.url);
   for (const d of readdirSync(kits)) { let kit; try { kit = JSON.parse(readFileSync(new URL(`${d}/template.json`, kits), "utf8")); } catch { continue; } assert.deepEqual(settings(kit.modules?.find((m: { id: string }) => m.id === "coaching")?.settings), []); }
-  assert.equal(settings({ guidedQuestion: [] }).length, 1);
+  assert.deepEqual([settings({ guidedQuestions: "one" }).length, settings({ something: 1 }).length], [1, 0]);
 });

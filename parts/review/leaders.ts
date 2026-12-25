@@ -30,7 +30,9 @@ export function leadersView(work: PersonWork[], minimum?: number): LeadersView {
 // Tasks are finished one at a time. Someone who looks each day would see whose it was. So the numbers move on only when enough people changed, in every group.
 export type Look = Work[];
 const keep = (w: PersonWork): Omit<Work, "value"> => ({ ...w, key: JSON.stringify([w.who, all(w), some(w), Object.entries(w.groups).sort()]) });
+// A look as it was saved, ready to be compared with a new one.
+export const lookOf = (work: PersonWork[]): Look => work.map(w => ({ ...keep(w), value: 0 }));
 export function nextLook(earlier: Look[], work: PersonWork[], minimum?: number): Look | null {
   const people = work.filter(sound), floor = Math.max(PRIVACY_FLOOR, minimum ?? 0), ok = LOOKS.every(look => { const as = (list: PersonWork[]): Kept[] => list.map(w => ({ ...keep(w), ...look(w) })); return mayFollow(earlier.map(as), as(people), floor); });
-  return ok ? people.map(w => ({ ...keep(w), value: 0 })) : null;
+  return ok ? lookOf(people) : null;
 }

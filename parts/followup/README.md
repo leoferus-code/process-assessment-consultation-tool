@@ -14,24 +14,23 @@ Three questions with three answers: is the task done, was the goal met, is there
 - `decide`: close, adjust or continue, always with a reason. Without enough evidence, it can't be closed.
 
 ## Server actions
-Who, for all: those who may change the plan the task is in. The reviewer of a task may add a check and decide. The owner of the task sees only that a check was done.
-- **followup.read** `{project, task}`: `{answers, checks, decided}`
-- **followup.check** `{project, task, met, of, measure, note?, collection?, finding?}`. Numbers from a round are worked out by the server from protected totals, never typed over. `met` and `of` may both be empty: not enough evidence.
-- **followup.decide** `{project, task, check, decision, reason}`. Refused if a newer check came in meanwhile.
-- **followup.round** `{project, finding, collection}`: links a new round to the finding it goes back to.
+Who: those who may change the plan the task is in, and the one asked to check it. The owner of a task gets nothing from this part.
+- **followup.list** `{project}`, **followup.read** `{project, task}`
+- **followup.check** `{project, task, met?, of?, same?, measure?, collection?, note?, side?}`. Without numbers it means "couldn't tell". `same` says it was the same measure. The words then come from the task, so nobody can type a match. `collection` links the new round, and the finding it goes back to.
+- **followup.decide** `{project, task, check, decision, reason}`. Refused when a newer look came in meanwhile.
+
+**People type the numbers.** Taking them from a round by itself isn't built. If somebody types a number from a small group of people, PACT can't know that.
 
 **Gives other parts**
-- `followup.waiting {me, project}`: checks that are due, and decisions that wait.
-- `followup.improved {project}`: per task, if there is evidence of improvement. Only for the server side of `review`.
+- `review.waiting`: looks that are due, and decisions that wait.
+- `followup.improved {project, tasks}`: which tasks have evidence. Only for `review` on the server.
 
-## Tables. Rows are only added, never changed
-- `followup_checks`: `id, project, task, at, by_person, met, total, measure, collection, finding, note`. People: `by_person`.
-- `followup_decisions`: `id, project, task, check_id, decision, reason, at, by_person`. People: `by_person`.
-- `followup_rounds`: `project, finding, collection, at, by_person`. People: `by_person`.
+## Tables
+`followup_checks` and `followup_decisions`. Both only grow. People: `person`.
 
-Reviews saved before Phase 4 stay in `notes`, and show in the history.
+Reviews saved before Phase 4 stay in `notes`, and can be read with `coaching.read`. They don't show on this page.
 
 ## Screens
-- **Page** `followup`, under Act: "Did it help?" Main button: "Add what you saw".
-- **Place it fills:** `task.actions` on a finished task: "Check if it helped".
-- **Legend:** Met, Missed, Not enough evidence, Not checked yet. Better, Worse, The same, Can't compare.
+- **Page** `act/followup`, and one task at `act/followup/<task>`.
+- **Place it fills:** `task.actions` under a finished task.
+- **Place it offers:** `followup.actions`, about `{ project, task: { id, text } }`. Nobody uses it yet.

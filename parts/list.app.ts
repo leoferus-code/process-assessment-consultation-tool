@@ -9,6 +9,7 @@ export const APPS = {
   "plan": () => import("./plan/app.tsx"),
   "reports": () => import("./reports/app.tsx"),
   "requests": () => import("./requests/app.tsx"),
+  "review": () => import("./review/app.tsx"),
   "scores": () => import("./scores/app.tsx"),
   "themes": () => import("./themes/app.tsx"),
   "totals": () => import("./totals/app.tsx"),

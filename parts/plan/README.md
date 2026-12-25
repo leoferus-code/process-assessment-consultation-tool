@@ -2,7 +2,7 @@
 
 One plan with tasks from four sources: written, from the library, from a file, or an accepted draft. All of it works without AI.
 
-- **Needs:** nothing. It asks `findings`, `calendar`, `followup` and the AI part through the base, and works without each of them.
+- **Needs:** nothing. It asks `findings` through the base, and offers places on its pages to others, and works without each of them.
 - **Without this part:** findings and coaching comments still work. Calendar and follow-up have nothing to show, and say so.
 
 ## Calculations
@@ -18,42 +18,31 @@ One plan with tasks from four sources: written, from the library, from a file, o
 - `fields`: `{id, label, forOwner?}`, the project's own fields. A task's owner sees one only with `forOwner`.
 
 ## Who may do what
-- **New permission wanted in the engine:** `plans`, "Make and change action plans". Until a template names it, only owners of the project have it. It needs two steps. A plan about one round also needs reach to that round, and that the round is released.
-- **Both people in a coaching talk** may read and change the plan of their own released round, with `own-coaching`, as today.
-- **The owner of a task** needs no permission. The task was given to them. They see `forOwner`: no starting number, no finding, no source, no other task.
+- **`plan:manage`**, "Make and change action plans": a permission this part brings. Owners have it. A project file can give it to a role. It needs two-step sign-in.
+- **A plan about one round with two sides** opens after release, for those with `coaching` who reach that round, and for both people with `own-coaching`. They share one plan and may all change it. A plan about another round needs `plan:manage` and reach.
+- **The owner of a task** needs no permission. They see `forOwner`: the words, the date, the goal in words, the note, and fields marked `forOwner`. No starting number, no finding, no other task.
 - **Someone who may only see totals** gets nothing from this part.
 
 ## Server actions
-- **plan.list** `{project}`: plans this person may open, with counts of open and late tasks.
-- **plan.read** `{project, plan}`: `{plan, tasks, library, presets, people, revision}`
-- **plan.start** `{project, name, zone, collection?, finding?}`: `{plan}`
-- **plan.events** `{project, plan, events, zone, revision}`: changes the starts. Every task that counts from them gets a new date and a higher `revision`, so calendars notice.
-- **plan.add** `{project, plan, tasks}` or `{ready, event}`. For advice from a finding: `{finding}`. The server asks `findings.advice`, so advice without a source is refused.
-- **plan.save** `{project, task, base, mine, revision}`: `{task, clashes}`. Different fields of two people both stay. For the same field the saved one stays, and mine comes back. `needs` is checked again after merging.
-- **plan.status** `{project, task, status, note?}`: also for the owner of the task.
-- **plan.move** `{project, task, after}`, **plan.remove** and **plan.restore** `{project, task}`: nothing is deleted.
-- **plan.history** `{project, task}`: every earlier version, whole.
-- **plan.bring** `{project, plan, add, change}`: takes what `take` made. Checked again on the server.
-- **plan.draft** `{project, task, draft, decision}`: a rejected draft changes nothing. An old draft can't replace newer words.
-- **plan.mine** `{project}`: my own tasks, as `forOwner`.
+- For the plan: `plan.list`, `plan.start`, `plan.read`, `plan.events`, `plan.add`, `plan.bring`, `plan.save`, `plan.move`, `plan.history`, `plan.draft`.
+- For the owner of a task: `plan.mine`, `plan.status`. For the first page: `plan.due`. For a task from a finding: `plan.finding`.
+- `plan.save` takes `base`, what the page showed, and `mine`. Different fields of two people both stay. For the same field the saved one stays, and mine comes back in `clashes`.
+- `plan.events` moves every task that counts from a start, and raises its `revision`, so calendars notice.
+- `plan.draft` answers a draft. A rejected one changes nothing. An old one can't replace newer words.
 
 **Gives other parts**
-- `plan.task {me, project, task}`: `{id, text, day, time, zone, revision, changed, status}`, or `null` if this person may not see it. For the calendar and follow-up.
-- `plan.owned {person}`: the same for all dated, open tasks of one person, in projects where they still are a member. For the private calendar link.
-- `plan.followed {me, project, task?}`: goal, starting number, measure, `finished` and `lookOn`. Only for those who may read the plan.
-- `plan.waiting {me, project}`: late tasks and tasks due soon, for the reviewer's list and `home.due`.
-- `plan.work {project}`: per person the number of tasks, finished ones, and groups. Only for the server side of `review`, never for a page.
+- `plan.task`, `plan.owned`: one dated task, and all open ones of a person. For the calendar.
+- `plan.followed`: what following up needs. For those who may change the plan, and the one asked to check a task.
+- `plan.forRound`: the shared plan of a talk in short, with a `mark` that changes when what was agreed changes.
+- `plan.work`: who has which tasks. Only for `review` on the server, never for a page.
+- `review.waiting`: late tasks and tasks due soon.
 
 ## Tables
-- `plan_plans`: `id, project, collection, name, zone, events, revision, made, by_person`. People: `by_person`.
-- `plan_tasks`: `id, project, plan, owner_person, reviewer_person, due, revision, changed, body`. People: `owner_person, reviewer_person`. The ids of people are only in these columns, never in `body`, so moving or erasing a person reaches them. `due` is worked out again at every save.
-- `plan_versions`: `project, task, revision, at, by_person, owner_person, reviewer_person, moved, body`. People: `by_person, owner_person, reviewer_person`. Only added to.
+- `plan_plans`, `plan_tasks`, and `plan_versions`, which only grows. The ids of people are only in their own columns, so moving somebody to a new account reaches them.
 
-Actions saved before Phase 4 stay in `notes` and `history`. `fromSaved` opens them as tasks.
+Actions saved before Phase 4 stay in `notes`. When a talk starts its plan, `fromSaved` copies them in as tasks.
 
 ## Screens
-- **Page** `plan`, under Act: the tasks, with "Add a task" as the main button. Owner, date, goal and status show. The rest is under "More".
-- **Page** `my-tasks`, under Act: what is mine.
-- **Places it fills:** `home.due` (due and late), and `finding.actions` ("Put this in a plan").
-- **Place it offers:** `task.actions`.
-- **Legend:** Late, Today, Soon, Later, Finished, Stopped, Waits for another task.
+- **Pages** `act/plan` and `act/my-tasks`. `act/plan/from/<finding>/<round>` makes a task from a finding, `act/plan/round/<round>` opens the plan of a talk.
+- **Places it fills:** `home.due` and `finding.actions`.
+- **Places it offers:** `task.actions`, and `plan.add` for another way to add tasks, such as a draft from AI. `about`: `{ project, plan, finding, add(tasks) }`.

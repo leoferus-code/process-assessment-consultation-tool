@@ -28,23 +28,20 @@ People write tasks, and calendars are often shared.
 - **Not tried in any real calendar yet.** That is stage 4 of the final test.
 
 ## Server actions
-- **calendar.look** `{project, task}`: `{title, tells, neutral, day, time, zone}`. Who: whoever may see the task (`plan.task`).
-- **calendar.event** `{project, task, service, neutral}`: `{address}`, or `{file, link}` for a file. The link is a door that works for 10 minutes, because an iPhone opens a calendar file best from a real address. The server makes the event from the task. It takes no words from the page.
-- **calendar.link** `{}`: `{address}`, shown once. Who: anyone signed in, for their own tasks. A new link cuts off the old one. Works for the whole copy (`copy: true`).
-- **calendar.cut** `{}`: cuts the link off at once. **calendar.state** `{}`: whether there is one, and when it was last read.
+- **calendar.look** `{project, task}`: every address, with the task's own words and with the neutral title. Who: whoever `plan.task` answers.
+- **calendar.took** `{project, task}` and **calendar.changed** `{project}`: remember which date a person took, to say when it changed.
+- **calendar.state**, **calendar.link**, **calendar.cut**: a person's own private link. Shown once. A new one cuts off the old one.
 
 **Doors**
-- `GET /calendar/<key>.ics`: the private link. Each time, it checks that the link is open and that the person still is in each project. A wrong or cut-off key gets the same "not found".
-- `GET /calendar/one/<key>.ics`: one event, for 10 minutes.
+- `GET /calendar/one/<sealed event>/task.ics`: one event. The address holds the event, sealed, and works for 10 minutes. Nothing is saved for it. It is a real address, because an iPhone is expected to open a calendar file best that way. That isn't tried yet.
+- `GET /calendar/mine/<key>/tasks.ics`: the private link. Each time, it looks up whose it is, which projects they are still in, and if the plan is on there. A wrong or cut-off key gets "not found".
 
-**What a cut-off can't do:** a calendar company keeps what it already read, until it looks again.
+**What a cut-off can't do:** a calendar keeps what it already read, until it looks again.
 
 ## Tables
-- `calendar_links`: `project, person, key, made, read_at, closed`. People: `person`. `leaveOut: "*"`, because a key opens something. Only a fingerprint is kept.
-- `calendar_once`: `project, key, ends, person, body`. People: `person`. `leaveOut: "*"`.
-
-**A question for the base:** a link covers all of a person's projects, and every table needs a project. Proposed: one row for each project, all with the same fingerprint. Then erasing a project takes only its own row.
+- `calendar_links`: only a fingerprint of the key. Never in a backup. `project` is empty, because one link holds tasks from every project. People: `person`.
+- `calendar_added`: which date somebody took. People: `person`.
 
 ## Screens
-- **Place it fills:** `task.actions`, "Add to my calendar". The button for this device is first, and the others stay visible. Under each: what will happen, and that the person presses Save.
-- **Page** `my-calendar`, under Setup: the private link, how to add it, and how to cut it off. On a copy without an address on the internet, it says why it can't work.
+- **Place it fills:** `task.actions`, "Add to my calendar". The button for this device is first.
+- **Page** `#/copy/my-calendar`: the private link, how to add it, and how to cut it off. On an address the internet can't reach, it says so.

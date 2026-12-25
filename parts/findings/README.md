@@ -17,26 +17,22 @@ A finding explains itself: what was seen, how many answered, which rule found it
 `sourceOldAfterMonths`: a whole number of months.
 
 ## Server actions
-`{project}` is part of every input.
-
-- **findings.list** `{collection?, brief?}`. Who: those who may see that kind of result (`comparisons`, `team-reports` or `totals`), each only their own kind, after release. Gives `{findings: Explained[]}`, PACT's own and the saved ones.
-- **findings.save** `{collection?, item?, observation, answered?, guesses, cites, next?}`, or `{from}` for one PACT made. Who: `coaching` for a round of two sides, `team-reports` for others, two steps. The server works a `from` finding out again. It never takes numbers from the page. Gives `{finding}`.
-- **findings.source** `{finding, cite}`. Who: whoever may save. Adds a source to the advice. Gives `{usable}`.
-- **findings.drop** `{finding}`. Who: whoever may save. It is hidden, and stays on file.
+- **findings.list** `{collection}`. Who: those who may see that kind of result (`comparisons` or `coaching`, or `team-reports`), and the people the round is about. Only after release. PACT's own findings are worked out again each time.
+- **findings.save** `{collection, observation, item?, answered?, guess?, next?, source?, where?}`. Who: `coaching` for a round with two sides, `team-reports` for others.
+- **findings.source** `{project, finding, source, where?}` and **findings.drop** `{project, finding}`. Who: the same.
 
 **Gives other parts**
-- `findings.one {me, project, finding}`: the finding, or `null` when this person may not see it.
-- `findings.advice {me, project, finding}`: the next step, only if it has a source. The plan asks this before it takes advice over.
-- `findings.waiting {me, project}`: advice without a source, for the reviewer's list.
+- `findings.one {me, project, finding}`: one finding in short, or `null` when this person may not see it.
+- `findings.keep {me, project, finding}`: the same, and saves one of PACT's own with its numbers. The plan asks this before it takes advice over.
+- `review.waiting {me, project}`: advice without a source.
 
 ## Tables
-- `findings_saved`: `id, project, collection, item, made, by_person, body, dropped`. People: `by_person`. A saved finding keeps its numbers and its version. It can't be changed, only dropped.
-- `findings_cites`: `id, project, finding, body, by_person, at`. People: `by_person`. Only added to.
+- `findings_saved`: can't be changed, only dropped. People: `person`.
+- `findings_cites`: sources added later. Only grows. People: `person`.
 
 Findings saved before Phase 4 stay in the base table `notes`. They show as findings in words.
 
 ## Screens
-- **Page** `findings`, under Discover: "What stands out, and why". Main button: "Make a plan from this", from the place `finding.actions`.
-- **Card** `findings`: the first three, with how many more there are.
+- **Page** `discover/findings`: one card for each question, the three most urgent first. The rule, the version and the source are behind "Why PACT shows this".
+- **Card** `findings`: the first three.
 - **Place it offers:** `finding.actions`.
-- **Legend:** Known, A guess, Something is missing, Check the source.

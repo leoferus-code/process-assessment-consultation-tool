@@ -6,8 +6,9 @@ import { cases as door } from "./door.ts";
 import { cases as later } from "./later.ts";
 import { cases as links } from "./links.ts";
 import { cases as parts } from "./parts.ts";
+import { cases as acting } from "./acting.ts";
 
-const cases = { ...records, ...door, ...later, ...links, ...parts };
+const cases = { ...records, ...door, ...later, ...links, ...parts, ...acting };
 
 export default {
   async fetch(request: Request, env: Record<string, D1>): Promise<Response> {

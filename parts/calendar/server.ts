@@ -25,7 +25,7 @@ export default {
     const { db } = base, taskIn = { "project!": words, "task!": words };
     // Whoever may see the task may put it in their calendar. The part that has the task decides that, every time.
     const taskFor = async (who: Account | null, i: { project: string; task: string }) => { const me = base.signedIn(who); await base.memberOf(me, i.project); const t = await base.ask<Known>("plan.task", { me, project: i.project, task: i.task }); if (!soundTask(t) || t.project !== i.project) throw new NotForYou(); return { me, t }; };
-    const event = (t: Known): Dated | null => (t.day ? { id: t.id, text: t.text, day: t.day, ...(t.time ? { time: t.time } : {}), zone: t.zone, revision: t.revision, changed: t.changed, link: `${base.address}/#/p/${t.project}/act`, ...(t.status === "stopped" ? { stopped: true } : {}) } : null);
+    const event = (t: Known): Dated | null => (t.day ? { id: t.id, text: t.text, day: t.day, ...(t.time ? { time: t.time } : {}), zone: t.zone, revision: t.revision, changed: t.changed, link: `${base.address}/#/p/${t.project}/act/my-tasks`, ...(t.status === "stopped" ? { stopped: true } : {}) } : null);
     const namesIn = async (project: string) => (await db.all<{ name: string }>("SELECT name FROM people WHERE project = ?", [project])).map(p => p.name);
     const safe = (s: string) => s.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "~"), back = (s: string) => s.replaceAll("-", "+").replaceAll("_", "/").replaceAll("~", "=");
     // A phone opens a calendar file best from a real address. This one holds the event itself, sealed, and works for a few minutes.

@@ -41,7 +41,7 @@ const UnderTask = { order: 60, open: ({ task }: { task: { status?: string } }) =
 // Only for those who may follow it up. For the owner of the task, it stays away.
 function FollowLink({ project, task }: { project: string; task: string }) { const list = useAsk<Line[]>("followup.list", { project }), t = list.data?.find(x => x.id === task); return t ? <Moves><Go to={`#/p/${project}/act/followup/${task}`}>{t.closed ? GOAL[t.goal][1] : H.check}</Go></Moves> : null; }
 export default {
-  pages: [{ id: "act/followup", order: 30, open: () => true, // somebody may be asked to check one task, and have no other rights
+  pages: [{ id: "act/followup", order: 30, next: p => (p.may.includes("setup") ? "collect/rounds" : null), open: () => true, // somebody may be asked to check one task, and have no other rights
      show: x => (x.arg[0] ? <OneTask key={x.arg[0]} p={x.p} id={x.arg[0]} link={x.link} /> : <All {...x} />) }],
   slots: { "task.actions": UnderTask }, words: { pages },
 } satisfies PartApp;

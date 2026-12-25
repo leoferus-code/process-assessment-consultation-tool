@@ -50,7 +50,7 @@ function FindingsCard({ round, link }: CardProps) {
 }
 const sees = (may: string[]) => may.some(x => ["comparisons", "coaching", "own-comparison", "own-coaching", "team-reports"].includes(x));
 export default {
-  pages: [{ id: "discover/findings", order: 15, path: true, open: p => sees(p.may), show: x => <Findings {...x} /> }],
+  pages: [{ id: "discover/findings", order: 15, path: true, next: () => "act/plan", open: p => sees(p.may), show: x => <Findings {...x} /> }],
   cards: [{ type: "findings", order: 15, size: "full", open: () => true, show: x => <FindingsCard {...x} /> }],
   words: { pages, cards: { findings: "What stands out" } },
 } satisfies PartApp;

@@ -57,7 +57,7 @@ export default {
     // The sources of the project as it is now, with the questions and rules of the round.
     const both = (c: Round, kit: Template): Template => ({ ...c.kit, sources: kit.sources ?? [], briefs: kit.briefs ?? [] });
     const cite = (kit: Template, source: string | undefined, where: string | undefined): Cite[] => { if (!source) return []; if (!kit.sources?.some(s => s.id === source)) refuse("This project doesn't have that source."); return [{ source, ...(where?.trim() ? { where: where.trim() } : {}) }]; };
-    const store = (project: string, collection: string, person: string, f: Finding) => { const id = base.newId(); return { id, row: { sql: "INSERT INTO findings_saved (id, project, collection, person, made, body) VALUES (?, ?, ?, ?, ?, ?)", values: [id, project, collection, person, base.time(), JSON.stringify(f)] } }; };
+    const lineFor = (project: string, collection: string, person: string, f: Finding) => { const id = base.newId(); return { id, row: { sql: "INSERT INTO findings_saved (id, project, collection, person, made, body) VALUES (?, ?, ?, ?, ?, ?)", values: [id, project, collection, person, base.time(), JSON.stringify(f)] } }; };
     // Finds one by its id: a saved one, or one PACT works out.
     async function one(me: Account, id: string): Promise<{ seen: Seen; f: Finding; row: Saved | null } | null> {
       const [row] = await db.all<Saved>("SELECT * FROM findings_saved WHERE id = ?", [id]), collection = row?.collection ?? id.split(" > ")[0]!;
@@ -86,7 +86,7 @@ export default {
             if (i.item && !seen.c.kit.items?.some(q => q.id === i.item)) refuse("This round has no such question.");
             if (i.answered !== undefined && i.answered < 1) refuse("The number of people must be 1 or more.");
             if (i.answered !== undefined && i.answered < groupMinimum(await base.strictest(seen.c, seen.kit)) && !seen.c.kit.comparison) refuse("This few people could be recognized. Leave the number out, and don't write who they are.");
-            const f = inWords(seen.c.kit, { id: "", observation: i.observation, ...(i.item ? { item: i.item } : {}), ...(i.answered !== undefined ? { answered: i.answered } : {}), guesses: i.guess?.trim() ? [i.guess.trim()] : [], ...(i.next?.trim() ? { next: { text: i.next.trim(), by: "person" as const, cites: cite(seen.kit, i.source, i.where) } } : {}) }, { collection: seen.c.id }), { id, row } = store(seen.c.project, seen.c.id, seen.me.id, f);
+            const f = inWords(seen.c.kit, { id: "", observation: i.observation, ...(i.item ? { item: i.item } : {}), ...(i.answered !== undefined ? { answered: i.answered } : {}), guesses: i.guess?.trim() ? [i.guess.trim()] : [], ...(i.next?.trim() ? { next: { text: i.next.trim(), by: "person" as const, cites: cite(seen.kit, i.source, i.where) } } : {}) }, { collection: seen.c.id }), { id, row } = lineFor(seen.c.project, seen.c.id, seen.me.id, f);
             await db.batch([row]);
             return { finding: id };
           },
@@ -109,10 +109,10 @@ export default {
           const kit = both(got.seen.c, got.seen.kit), says = short(kit, got.f);
           if (got.row || got.f.by !== "pact") return says;
           const [same] = await db.all<{ id: string }>("SELECT id FROM findings_saved WHERE collection = ? AND json_extract(body, '$.id') = ? AND dropped IS NULL", [got.seen.c.id, finding]); if (same) return { ...says, id: same.id };
-          const { id, row } = store(project, got.seen.c.id, me.id, got.f); await db.batch([row]); return { ...says, id };
+          const { id, row } = lineFor(project, got.seen.c.id, me.id, got.f); await db.batch([row]); return { ...says, id };
         },
         // Advice that can't be used yet, for the reviewer's list.
-        "findings.waiting": async ({ me, project }: { me: Account; project: string }) => {
+        "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
           const out = [], more = await cites(project), kit = await records.template(project);
           for (const r of await db.all<Saved>("SELECT * FROM findings_saved WHERE project = ? AND dropped IS NULL ORDER BY rowid", [project])) { const f = read(r, more); if (f.next && !mayUse(kit, f.next) && f.next.by !== "pact" && (await one(me, r.id))?.seen.write) out.push({ about: `finding ${r.id}`, title: sayOf(f), reason: "no-source", since: r.made.slice(0, 10), opens: `discover/findings/${r.collection}` }); }
           return out;
