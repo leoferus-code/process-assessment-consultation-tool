@@ -83,6 +83,17 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+### Phase 4 plan, December 25, 2026
+
+**D47. Ricardo's three answers for Phase 4.** Details: `docs/v3/phase-4/PLAN.md`.
+1. **Reminders:** "Keep it simple." The agent's reading: what is due shows on the screen, with no email and no calendar files.
+2. **Testing AI:** "pretend ai." No real account or key is used.
+3. **Connecting AI:** "build modular. The client adds the AI as they wish either api or subscription. You build the wizard that connects them."
+- **This changes D33.** Both doors of D29 are built in Phase 4. The subscription door no longer waits for the first pilot.
+- **Facts that D29 didn't have** (checked December 25, 2026): OpenAI now lets open-source apps use a person's ChatGPT Plus or Pro plan, as an early version. Claude offers "Linked billing", which needs more than a subscription. Neither is built in Phase 4. There is a place for both.
+- Risk, raised once: what an AI app has read stays in that person's AI account. PACT can't take it back.
+- The build itself has not started. It waits for Ricardo's yes.
+
 ### Phase 3, December 25, 2026
 
 Ricardo, after reading the plan and its four open decisions: "Minimize and/or eliminate my involvement. Optimize for automation of the build." The agent applied that as D46. He then answered the four decisions himself (D45).
@@ -138,7 +149,7 @@ Ricardo: "Yes to all eight decisions." Each was approved as recommended in `docs
 - Real clients use Cloudflare's paid plan, from 5 US dollars a month for each account. The free database gives errors once it passes a daily limit (since September 1, 2026).
 - Before hosting anyone's data: a written agreement, checked by a lawyer (D26).
 
-**D33. AI order: none until Phase 4.** Then AI inside PACT, with Claude first and room for others. Connecting to a client's own AI app comes after the first real pilot. **This changes the order in D29,** which had it right after.
+**D33. AI order: none until Phase 4.** Then AI inside PACT, with Claude first and room for others. Connecting to a client's own AI app comes after the first real pilot. **This changes the order in D29,** which had it right after. Changed again by D47: both are built in Phase 4.
 
 **D34. Technology. This settles D12.** TypeScript for the code, React for the screens, Cloudflare Workers with D1 as the first host, and the same program on Node.js with SQLite for a client's own server. File storage (R2) waits until attachments are needed. Sign-in uses a proven library, never our own. Comparison: `docs/v3/phase-1/SPEC-hosting-and-updates.md`, section 7.
 

@@ -128,6 +128,8 @@ flowchart LR
 
 ## Phase 4: Knowledge, consultation and action planning
 
+**Before it starts:** one yes from Ricardo. **Build order, checks and estimate:** `docs/v3/phase-4/PLAN.md`.
+
 **Goal.** Findings explain themselves. Actions link to outcomes. All of it works without AI. Required for the first pilot.
 
 **Work packages:**
@@ -141,7 +143,8 @@ flowchart LR
 8. [v3] **Tests:** conflicting rules, rejected AI suggestions, and a complete manual workflow. Results are identical with AI off.
 9. [v2] Block unsupported claims, and flag insufficient evidence.
 10. [D29] **Bring your own AI, Door 1:** the AI gate, API keys, a model on the client's own server, spending limits, the preview of what is sent, and the log.
-11. [D29] **Bring your own AI, Door 2:** a read-only connector for the client's own AI app. After Door 1. Check the providers' current rules first.
+11. [D29] **Bring your own AI, Door 2:** a read-only connector for the client's own AI app. After Door 1, in the same phase (D47).
+12. [D47] **The connect wizard:** the client picks an API key, an AI app they already pay for, or a model on their own server. Tested with a pretend AI.
 
 Packages 10 and 11 add a rough 4 to 8 agent days (judgment, not measured), mostly for Door 2.
 

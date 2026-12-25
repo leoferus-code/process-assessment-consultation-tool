@@ -148,6 +148,8 @@ flowchart LR
 
 ## 10. Bring your own AI (D29)
 
+**Updated by D47:** both doors are built in Phase 4, with a wizard that connects them. The AI is a separate part that can be taken out. See `docs/v3/phase-4/PLAN.md`.
+
 PACT does the math. The client's own AI explains it, on the client's own account. AI is optional, and every calculation gives the same result without it.
 
 ```mermaid

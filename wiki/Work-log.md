@@ -2,6 +2,12 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 25, 2026: the Phase 4 plan is written
+- The plan covers findings that explain themselves, action plans, follow-up, coaching, and AI as an optional part.
+- Ricardo chose simple reminders on the screen, and testing with a pretend AI.
+- Clients bring their own AI, with an API key or a subscription. A wizard connects it.
+- Nothing is built yet.
+
 ## December 25, 2026: Phase 3 is built
 - PACT has real screens now: build a project, collect answers on a phone, and see the results.
 - Nobody needs an account to answer. A private link locks to one phone.

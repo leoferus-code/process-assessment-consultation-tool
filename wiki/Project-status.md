@@ -62,6 +62,8 @@
 
 ## Next step
 **Phase 4: advice, action plans and AI.** Results that explain themselves, a shared action plan, and checking whether it helped.
+- The plan is written: `docs/v3/phase-4/PLAN.md`. It has eight steps, and everything works without AI.
+- A client who wants AI adds their own, with a short wizard: an API key, an AI app they already pay for, or a model on their own server.
 - It starts when Ricardo says go.
 - Nothing goes online without Ricardo's yes.
 - The hand-over log for agents is `docs/v3/phase-3/PROGRESS.md`.

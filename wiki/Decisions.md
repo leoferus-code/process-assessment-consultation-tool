@@ -23,6 +23,12 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 - **D28. Client builds always go in the private repository.** This is a standing rule for every client, checked automatically.
 - **D29. Clients bring their own AI.** They can add an API key, or connect the AI app they already pay for. PACT still does all the math, and private answers stay private.
 
+## Decided for Phase 4
+- **D47. Three choices for Phase 4,** answered by Ricardo:
+  - Reminders stay simple. What is due shows on the screen.
+  - AI is tested with a pretend AI, so no real account is used.
+  - Clients add their own AI, with an API key or a subscription. PACT has a wizard that connects it.
+
 ## Decided for Phase 3
 - **D46. Phase 3 builds itself after one yes.** Automatic checks replace Ricardo's reviews on the way. The test with a real person moves to the pilot, which changes D37.
 - **D45. Four choices for the real screens,** answered by Ricardo:
@@ -43,7 +49,7 @@ Ricardo said yes to all eight.
 - **D30. The prototype's screens are the plan** for the real product.
 - **D31. The first version has everything in the prototype except AI.**
 - **D32. Copies run in a cloud account first,** then on a client's own server. Real clients use the paid plan, from 5 dollars a month.
-- **D33. No AI until Phase 4.** Claude comes first, with room for others.
+- **D33. No AI until Phase 4.** Claude comes first, with room for others. Changed by D47.
 - **D34. The technology is chosen:** TypeScript, React and Cloudflare. The same program also runs on a client's own server.
 - **D35. Six privacy rules,** including a new one for groups where everyone gives the same answer.
 - **D36. Five small additions to the shared template,** built in Phase 2.
