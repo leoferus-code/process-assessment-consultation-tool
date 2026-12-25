@@ -12,6 +12,7 @@ import type { Base } from "../src/part.ts";
 import { allParts } from "../src/parts.ts";
 import { baseWorks, broken, FAULTS, HURRY, judge, lookAround, PATIENCE, site, twice, whose, world } from "./breaking.ts";
 import type { Seen, World } from "./breaking.ts";
+import { has, whenHere } from "./needs.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "pact-break-")), db = sqliteDatabase(join(folder, "one.db")), ids = Object.keys(allParts.about), quiet = console.error, said: string[] = [];
 let w: World, sound: Seen, from: Awaited<ReturnType<typeof whose>>;
@@ -21,12 +22,12 @@ const some = (...who: string[]): World => ({ ...w, people: Object.fromEntries(wh
 const none = (wrong: string[], what: string) => assert.deepEqual(wrong.slice(0, 6), [], what);
 
 test("The test itself means something: everybody sees a lot, and it looks the same twice", async () => {
-  const good = [...sound.values()].filter(r => r.status === 200); assert(good.length > 180, String(good.length));
+  const good = [...sound.values()].filter(r => r.status === 200); assert(good.length > sound.size / 5, String(good.length));
   for (const name of new Set(w.reads.map(([n]) => n))) assert([...sound].some(([k, r]) => k.split(" ")[1] === name && r.status === 200), `Nobody can use ${name}, so nothing is tested`);
-  assert(/SECRET words|SECRET theme/.test(JSON.stringify([...sound.values()]))); none(judge(sound, await lookAround(await site(db, w, allParts), w), [], from), "Twice the same");
+  if (has("themes")) assert(/SECRET words|SECRET theme/.test(JSON.stringify([...sound.values()]))); none(judge(sound, await lookAround(await site(db, w, allParts), w), [], from), "Twice the same");
 });
 // The mistakes this test exists for, put in on purpose.
-test("It catches a leak, a door left open and an outage", () => {
+test("It catches a leak, a door left open and an outage", whenHere("two-sides", "scores", "themes"), () => {
   const copy = () => structuredClone(sound), find = (test: (k: string) => boolean) => [...sound.keys()].find(test)!, k = (who: string, name: string, c: string) => find(x => x.startsWith(`${who} ${name} `) && x.includes(c));
   const leak = copy(); leak.set(k("other", "comparison.read", w.done), sound.get(k("lead", "comparison.read", w.done))!); assert(judge(sound, leak, ["two-sides"], from).some(x => x.startsWith("A leak")), "A broken part that shows a private note");
   const open = copy(); open.set(k("climber", "answers.read", w.waiting), { status: 200, body: { sent: 1 } }); assert(judge(sound, open, ["two-sides"], from).some(x => x.startsWith("Somebody got in")));
@@ -34,7 +35,7 @@ test("It catches a leak, a door left open and an outage", () => {
   const other = copy(); other.set(k("owner", "teams.read", ""), { status: 503, body: {} }); assert(judge(sound, other, ["themes"], from).length > 0, "Another part that stops too");
   const more = copy(), key = k("climber", "project.read", w.project), was = sound.get(key)!; more.set(key, { status: 200, body: { ...was.body, may: [...was.body.may, "comparisons"] } }); assert(judge(sound, more, ["themes"], from).some(x => x.startsWith("More than before")));
 });
-test("It catches a real one too: a part that lets everybody in and shows what people wrote", async () => {
+test("It catches a real one too: a part that lets everybody in and shows what people wrote", whenHere("two-sides"), async () => {
   const files = { about: allParts.about, server: { ...allParts.server, "two-sides": async () => ({ default: { open: ({ db }: Base) => ({ actions: { "comparison.read": action({ who: "x", input: Shapes.group({ "collection!": Shapes.words }), check: async (_, i) => ({ project: w.project, i }), run: () => db.all("SELECT * FROM answers") }) } }) } }) } };
   assert(judge(sound, await lookAround(await site(db, w, files), some("other", "chief")), ["two-sides"], from).filter(x => x.startsWith("A leak")).length >= 2);
 });
