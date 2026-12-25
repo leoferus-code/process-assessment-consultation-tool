@@ -1,7 +1,8 @@
 // What a part may use on the server, and what it gives back (docs/v3/PARTS.md). A part imports only this file and engine/src.
-import type { PartAbout, Shape, Template } from "../../engine/src/index.ts";
+import { Shapes } from "../../engine/src/index.ts";
+import type { Shape, Template } from "../../engine/src/index.ts";
 import type { BrokenPart, Files } from "../../engine/src/load.ts";
-import type { Account, Database, Statement } from "./ports.ts";
+import type { Account, Database } from "./ports.ts";
 import type { Changed, openRecords, Refused } from "./records.ts";
 
 export type { PartAbout } from "../../engine/src/index.ts";
@@ -26,6 +27,7 @@ export interface Action<Ready = any> {
   evenOff?: boolean; // still answers after the owner switched the part off, for reading what was saved before
   limit?: number; // seconds it may take, up to 90. Without it, 20.
 }
+export const formInput = { form: Shapes.text, key: Shapes.text }; // for an action about a person's own form, with base.myForm
 export const action = <Ready>(a: Action<Ready>): Action<Ready> => a;
 
 // A page, or an address, that isn't one of PACT's own screens. The part checks by itself who is asking.
@@ -77,7 +79,7 @@ export interface Base {
   aboutWhom(round: Round): Promise<string>; // the person a round is about, or its subject
   everyoneIn(collection: string): Promise<boolean>; // everybody who was asked has sent their form
   strictest(round: { project: string }, kit: Template): Promise<Template>; // with the smallest group that both the round and the project ask for
-  countedRounds(project: string, kit: Template): Promise<{ rows: { id: string }[]; leftOut: boolean; fits: Set<string> }>; // released rounds that can be added together
+  nextFree(project: string, now: string, meaning: boolean): Promise<string>; // a version number nobody used yet, before records.publishVersion
   plainKit(kit: Template): Template; // a project file without the rules about who sees what
 
   // Small tools.
