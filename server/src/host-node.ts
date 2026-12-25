@@ -4,11 +4,13 @@ import type { IncomingMessage, Server } from "node:http";
 import type { LibraryEntry } from "./actions.ts";
 import { sqliteDatabase } from "./database-sqlite.ts";
 import type { Pages } from "./pages.ts";
+import type { PartFiles } from "./part.ts";
+import type { Patience } from "./parts.ts";
 import { signIn } from "./sign-in.ts";
 import { prepare } from "./tables.ts";
 import { openDoor } from "./web.ts";
 
-export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages } // proxyHeader: only when a proxy in front always writes the caller's address there
+export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages; files?: PartFiles; patience?: Patience } // proxyHeader: only when a proxy in front always writes the caller's address there
 const LARGEST = 25_000_000, CALLER = "x-pact-caller";
 
 async function bodyOf(request: IncomingMessage): Promise<Buffer | null> {
@@ -20,7 +22,7 @@ export async function startNode(settings: NodeSettings): Promise<{ server: Serve
   const database = sqliteDatabase(settings.file);
   await prepare(database);
   const identity = await signIn({ raw: database.raw, secret: settings.secret, address: settings.address, callerHeader: CALLER, oneConnection: true });
-  const door = openDoor({ connectors: { database, identity }, address: settings.address, setupKey: settings.setupKey, ...(settings.backupKey ? { backupKey: settings.backupKey } : {}), library: settings.library ?? [], modified: settings.modified === true, ...(settings.pages ? { pages: settings.pages } : {}) });
+  const door = await openDoor({ connectors: { database, identity }, address: settings.address, secret: settings.secret, ...(settings.files ? { files: settings.files } : {}), ...(settings.patience ? { patience: settings.patience } : {}), setupKey: settings.setupKey, ...(settings.backupKey ? { backupKey: settings.backupKey } : {}), library: settings.library ?? [], modified: settings.modified === true, ...(settings.pages ? { pages: settings.pages } : {}) });
   const server = createServer(async (req, res) => {
     try {
       const body = await bodyOf(req);

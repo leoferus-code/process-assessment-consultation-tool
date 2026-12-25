@@ -8,14 +8,15 @@
   },
   "scripts": {
     "check": "node tools/check-all.mjs",
+    "parts": "node tools/list-parts.mjs",
     "validate": "node tools/validate.mjs",
     "simulate": "node tools/simulate.mjs",
     "doctor": "node tools/doctor.mjs",
     "prototype": "node prototype/build.mjs",
     "check:modularity": "node tools/check-modularity.mjs",
     "check:privacy": "node tools/check-privacy.mjs",
-    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json && tsc -p server/tsconfig.json && tsc -p app/tsconfig.json",
-    "test": "node --test \"engine/tests/*.test.ts\" \"server/tests/*.test.ts\" \"kits/*/tests/*.test.ts\" \"app/tests/*.test.ts\"",
+    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json && tsc -p server/tsconfig.json && tsc -p app/tsconfig.json && tsc -p parts/tsconfig.json",
+    "test": "node --test \"engine/tests/*.test.ts\" \"server/tests/*.test.ts\" \"kits/*/tests/*.test.ts\" \"app/tests/*.test.ts\" \"parts/*/tests/*.test.ts\"",
     "demo": "node tools/demo.mjs"
   },
   "type": "module",

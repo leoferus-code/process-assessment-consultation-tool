@@ -3,7 +3,8 @@ import { asksAbout, CAN_LEAD, canBeReached, waitsFor } from "./asking.ts";
 import type { Ask } from "./asking.ts";
 import { isDay } from "./answers.ts";
 import { bringUpToDate } from "./files.ts";
-import { PARTS } from "./parts.ts";
+import { checkParts } from "./parts.ts";
+import type { Parts } from "./parts.ts";
 import { checkShape } from "./shapes.ts";
 import { FORMATS, TEMPLATE } from "./shape.ts";
 import { COUNTABLE } from "./cards.ts";
@@ -13,21 +14,22 @@ import type { Answer, Rule, Template, Test, When } from "./types.ts";
 
 type Entry = { id: string };
 
-export function checkTemplate(input: unknown): Problem[] {
-  try { return checkAll(input); } catch (e) { if (e instanceof RangeError) return [{ at: "the file", message: "This template has settings inside settings, too deep to read." }]; throw e; }
+// "parts": the parts this copy has. Without them, only the file itself is checked.
+export function checkTemplate(input: unknown, parts: Parts = {}): Problem[] {
+  try { return checkAll(input, parts); } catch (e) { if (e instanceof RangeError) return [{ at: "the file", message: "This template has settings inside settings, too deep to read." }]; throw e; }
 }
-function checkAll(input: unknown): Problem[] {
+function checkAll(input: unknown, parts: Parts): Problem[] {
   const { unknown, broken } = checkShape(input, TEMPLATE);
   // Deeper checks need a readable file. They run once the basics are right, so nobody chases a problem that isn't there.
-  return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input as Template)];
+  return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input as Template), ...checkParts(input as Template, parts)];
 }
 export const validateTemplate = (t: unknown): string[] => checkTemplate(t).map(p => p.message);
 
 // For a file somebody hands over. It is used whole, or not at all.
-export function readTemplate(file: string): { template: Template; problems: []; changes: string[] } | { template: null; problems: Problem[] } {
+export function readTemplate(file: string, parts: Parts = {}): { template: Template; problems: []; changes: string[] } | { template: null; problems: Problem[] } {
   let parsed: unknown;
   try { parsed = JSON.parse(file.replace(/^\uFEFF/, "")); } catch { return { template: null, problems: [{ at: "the file", message: "PACT can't read this file. It may be damaged, or not a PACT template." }] }; }
-  const { template, changes } = bringUpToDate(parsed), problems = checkTemplate(template);
+  const { template, changes } = bringUpToDate(parsed), problems = checkTemplate(template, parts);
   return problems.length ? { template: null, problems } : { template: template as Template, problems: [], changes };
 }
 
@@ -204,13 +206,6 @@ function checkMeaning(t: Template): Problem[] {
   };
   for (const r of rules) if (r && typeof r === "object") checkRule(r, "rules", false);
   for (const b of (t.briefs || []) as { id: string; rules?: Rule[] }[]) for (const r of b.rules || []) checkRule(r, `briefs > ${b.id}`, true);
-
-  // Ready-made parts and add-ons
-  for (const m of t.modules || []) {
-    const at = `modules > ${m.id}`, part = Object.hasOwn(PARTS, m.id) ? PARTS[m.id] : undefined;
-    if (!part && m.type !== "add-on" && m.version === undefined) say(at, `PACT has no part called "${m.id}". Use one of: ${Object.keys(PARTS).join(", ")}. An add-on must say that it is one.`);
-    if (part && m.enabled === true && !(part.has(t) && part.parts.every(p => PARTS[p]!.has(t)))) say(at, `"${part.name}" is switched on, but the project doesn't have what it needs: ${part.needs.toLowerCase()}.`);
-  }
 
   // What people see
   const reported = new Map<string, string>();

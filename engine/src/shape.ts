@@ -2,7 +2,7 @@
 // A setting that is not in this list is refused, so a spelling mistake can never quietly change a result.
 // Change it together with docs/v3/phase-1/SPEC-template.md and docs/v3/MODULARITY.md.
 import { COUNTABLE } from "./cards.ts";
-import { PERMISSIONS } from "./permissions.ts";
+import { PERMISSION } from "./permissions.ts";
 import { ANSWER_TYPES, MISSING_REASONS } from "./answers.ts";
 import { Shapes } from "./shapes.ts";
 import type { Shape } from "./shapes.ts";
@@ -38,8 +38,6 @@ export const RULES: Record<string, Shape> = {
   suppress: group({ ...rule, minimum: whole }),
 };
 
-// The cards a dashboard can hold. Each shows a result that is already safe to show.
-export const CARDS = ["summary", "official", "sections", "teams", "fixes", "first", "gaps", "coverage", "totals", "themes", "brief", "rounds", "observers", "requests", "note"];
 export const MEASURE: Shape = group({ "id!": words, label: text, kind: oneOf("weighted", "percent", "over-time"), status: text, over: text, weightsFrom: text, max: number, per: text, items: list(text) });
 const labeled = group({ "id!": words, "label!": words }), steps = list(either(number, text));
 export const TEMPLATE: Shape = group({
@@ -52,7 +50,7 @@ export const TEMPLATE: Shape = group({
   }),
   privacy: group({
     anonymous: yes, matchAcrossRounds: yes, minGroup: number, minGroupStatus: text, notesStayOnDevice: yes, staffTallyMinimum: number, combineLoneStaff: yes, hideLastLoneResponse: yes,
-    access: list(group({ "role!": text, sees: text, "may!": list(oneOf(...Object.keys(PERMISSIONS))), whenAllowed: list(oneOf(...Object.keys(PERMISSIONS))) })),
+    access: list(group({ "role!": text, sees: text, "may!": list(PERMISSION), whenAllowed: list(PERMISSION) })),
   }),
   stages: list(group({ "id!": words, "label!": words, hidesItemsMarkedHidden: yes, usesAltWording: yes, scoredAs: text })),
   scales: list(group({ "id!": words, default: yes, "options!": list(group({ "value!": value, "label!": words, points: number, meaning: text, missing: oneOf(...MISSING_REASONS), countsAs: text })) })),
@@ -83,7 +81,7 @@ export const TEMPLATE: Shape = group({
   })),
   // Where the project's knowledge comes from. Explaining results with it comes later; for now it says what was used.
   sources: list(group({ "id!": words, "title!": words, kind: oneOf("policy", "procedure", "manual", "research", "best-practice", "process-map", "experience", "other"), date: text, status: oneOf("approved", "to-check"), link: text, note: text })),
-  // How a dashboard is arranged. "for" lists the roles it was made for.
-  layouts: list(group({ "id!": words, "label!": words, for: list(text), "cards!": list(group({ "id!": words, "type!": oneOf(...CARDS), size: oneOf("half", "full"), brief: text, by: text, text })) })),
+  // How a dashboard is arranged. "for" lists the roles it was made for. Each part brings its own kinds of cards. One that isn't here says so on the dashboard.
+  layouts: list(group({ "id!": words, "label!": words, for: list(text), "cards!": list(group({ "id!": words, "type!": words, size: oneOf("half", "full"), brief: text, by: text, text, settings: free })) })),
   modules: list(group({ "id!": words, enabled: yes, type: oneOf("add-on"), version: text, settings: free })),
 });

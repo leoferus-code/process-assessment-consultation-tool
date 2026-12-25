@@ -3,9 +3,11 @@ import { Component, StrictMode, useCallback, useEffect, useRef, useState } from 
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ask, useAsk } from "./api.ts";
-import { Card, Go, go, Head, Moves, Oops, Pick, Session, Waiting } from "./parts.tsx";
-import type { Me } from "./parts.tsx";
-import { nextPage, openPages, STEPS } from "./pages.tsx";
+import type { BrokenPart } from "../../engine/src/load.ts";
+import { Card, Go, go, Head, Moves, Oops, Pick, Session, Shown, Status, Waiting } from "./pieces.tsx";
+import type { Me } from "./pieces.tsx";
+import { nextPage, openPages, PAGES, STEPS } from "./pages.tsx";
+import { Here, Net, openParts, partCopyPages, PARTS, Slot } from "./part.tsx";
 import type { Project } from "./pages.tsx";
 import { AccountPage, First, Join, SignIn, TwoSteps } from "./screens/enter.tsx";
 import { ArrivePage, LinkPage, PassPage } from "./screens/form.tsx";
@@ -46,6 +48,16 @@ function ProjectPages({ p, route, again }: { p: Project; route: string[]; again(
     {next && words && next.id !== page.id ? <section className="card next"><h2>{W.help.finished}</h2><p>{words.next?.[1] ?? words.what}</p><p className="moves"><Go main to={`#/p/${p.id}/${next.id}`}>{W.help.next} {words.next?.[0] ?? words.tab}</Go></p></section> : null}</>;
 }
 
+// The whole copy: its parts, and what the parts add for the person it belongs to. #/copy/<page> is one page of a part.
+function CopyPages({ me, route }: { me: Me; route: string[] }) {
+  const [id, ...arg] = route, about = useAsk<{ engine: string; parts?: { id: string; name: string }[]; broken?: BrokenPart[] }>("copy.about", {}), page = id ? partCopyPages(me).find(x => x.id === id) : null, words = W.pages[`copy/${id}`], C = W.copy;
+  if (page && words) return <><Head title={words.tab} lead={words.what} /><Help id={`copy/${id}`} /><Net part={page.part} at={route.join("/")}>{page.show({ me, arg, link: (...more) => `#/copy/${[page.id, ...more].map(encodeURIComponent).join("/")}` })}</Net></>;
+  if (id || !me.keeper) return <NotHere />;
+  const broken = [...(about.data?.broken ?? []), ...PARTS.broken.filter(b => !about.data?.broken?.some(x => x.id === b.id))], fine = (about.data?.parts ?? []).filter(x => !broken.some(b => b.id === x.id));
+  return <><Head title={C.title} lead={C.lead} /><Slot name="setup.copy" about={{}} /><Shown from={about}>{() => <Card title={C.parts}><p className="quiet">{C.partsMore}</p>{broken.length ? <ul className="plain">{broken.map(b => <li className="block" key={b.id}><Status kind="watch">{b.name ?? b.id}: {C.broken}</Status><br /><span className="quiet">{b.why}</span></li>)}</ul> : null}<ul className="plain">{fine.map(x => <li key={x.id}><Status kind="good">{x.name}</Status></li>)}</ul></Card>}</Shown></>;
+}
+const NotHere = () => <><Head title={W.notHere.title} lead={W.notHere.lead} /><Moves><Go to="#/">{W.notHere.home}</Go></Moves></>;
+
 function App() {
   const route = useRoute(), [me, setMe] = useState<Me | null | undefined>(undefined), [claimed, setClaimed] = useState(true), [trouble, setTrouble] = useState<import("./api.ts").Trouble | null>(null), main = useRef<HTMLElement>(null), at = route.join("/"), first = useRef(true);
   const reload = useCallback(async () => {
@@ -71,12 +83,13 @@ function App() {
   else if (!route.length) body = <Home />;
   else if (route[0] === "new" && me.keeper) body = <NewProject />;
   else if (route[0] === "account") body = <AccountPage />;
-  else if (inProject) body = project.trouble ? <><Head title={W.notHere.title} lead={W.notHere.lead} /><Oops trouble={project.trouble.status === 404 ? null : project.trouble} retry={project.again} /><Moves><Go to="#/">{W.notHere.home}</Go></Moves></> : p ? p.needsTwoStep ? <TwoSteps done={() => void project.again()} /> : <ProjectPages p={p} route={route.slice(2)} again={project.again} /> : <Waiting />;
-  else body = <><Head title={W.notHere.title} lead={W.notHere.lead} /><Moves><Go to="#/">{W.notHere.home}</Go></Moves></>;
+  else if (inProject) body = project.trouble ? <><Head title={W.notHere.title} lead={W.notHere.lead} /><Oops trouble={project.trouble.status === 404 ? null : project.trouble} retry={project.again} /><Moves><Go to="#/">{W.notHere.home}</Go></Moves></> : p ? p.needsTwoStep ? <TwoSteps done={() => void project.again()} /> : <Here.Provider value={p}><ProjectPages p={p} route={route.slice(2)} again={project.again} /></Here.Provider> : <Waiting />;
+  else if (route[0] === "copy") body = <CopyPages me={me} route={route.slice(1)} />;
+  else body = <NotHere />;
 
   return <Session.Provider value={{ me: me ?? null, reload }}><a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.querySelector("h1")?.focus(); }}>{W.common.skip}</a>
     <nav aria-label={W.menu.label}><span className="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="3" /></svg>PACT</span>
-      {me && !answering ? <span id="menu"><a href="#/" aria-current={!route.length ? "page" : undefined}>{W.menu.home}</a>{menu.map(s => <a key={s} href={`#/p/${p!.id}/${s}`} aria-current={route[2] === s ? "page" : undefined}>{W.steps[s]!.title}</a>)}<a href="#/account" aria-current={route[0] === "account" ? "page" : undefined}>{W.menu.account}</a></span> : null}</nav>
+      {me && !answering ? <span id="menu"><a href="#/" aria-current={!route.length ? "page" : undefined}>{W.menu.home}</a>{menu.map(s => <a key={s} href={`#/p/${p!.id}/${s}`} aria-current={route[2] === s ? "page" : undefined}>{W.steps[s]!.title}</a>)}{me.keeper ? <a href="#/copy" aria-current={route[0] === "copy" ? "page" : undefined}>{W.menu.copy}</a> : null}<a href="#/account" aria-current={route[0] === "account" ? "page" : undefined}>{W.menu.account}</a></span> : null}</nav>
     {me && p && !answering ? <Bar me={me} p={p} step={route[2]} /> : null}
     <main id="main" ref={main}><Safety at={at}>{body}</Safety></main></Session.Provider>;
 }
@@ -84,4 +97,5 @@ function Bar({ me, p, step }: { me: Me; p: Project; step: string | undefined }) 
   return <div className="bar" role="region" aria-label={W.menu.project}>{p.example ? <span className="madeup">! {W.menu.madeUp}</span> : null}{me.projects.length > 1 ? <div className="who"><Pick label={W.menu.project} value={p.id} set={id => go(`#/p/${id}${step ? `/${step}` : ""}`)} options={me.projects.map(x => [x.id, x.name] as const)} /></div> : null}</div>;
 }
 
-createRoot(document.getElementById("app")!).render(<StrictMode><App /></StrictMode>);
+// The parts start first. That takes a moment, and one that hangs is left out after a few seconds.
+void openParts(undefined, undefined, PAGES.map(x => x.id)).finally(() => createRoot(document.getElementById("app")!).render(<StrictMode><App /></StrictMode>));

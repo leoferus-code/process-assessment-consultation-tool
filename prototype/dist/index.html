@@ -1037,6 +1037,8 @@ function decodeResult(kit          , format            , code        )          
 })();
 (() => {
 // What a role may see, as data (decision D36). The sentence in "sees" is for people. The list in "may" is what counts.
+const { PARTS_OWN } = window.PACT;
+                                         
                                            
 
 const PERMISSIONS = window.PACT.PERMISSIONS                         = {
@@ -1053,11 +1055,14 @@ const PERMISSIONS = window.PACT.PERMISSIONS                         = {
   "setup": "Change the project's settings",
 };
 
+// A part may bring its own, named "<part>:<what>". The file stays valid without that part, and the permission then opens nothing.
+const PERMISSION = window.PACT.PERMISSION        = { is: "one-of", options: Object.keys(PERMISSIONS), parts: true };
+
 // A role with no entry may only fill in its own form. Nothing is ever open because a setting was forgotten.
 // "allowed" lists what the owner has switched on for this role. It works only for what the template marks "whenAllowed".
 window.PACT.mayDo = mayDo;
 function mayDo(kit          , role        , permission        , allowed           = [])          {
-  if (!Object.hasOwn(PERMISSIONS, permission)) throw new Error(`Unknown permission "${permission}"`);
+  if (!Object.hasOwn(PERMISSIONS, permission) && !PARTS_OWN.test(permission)) throw new Error(`Unknown permission "${permission}"`);
   if (!kit.organization?.roles?.some(r => r.id === role)) return false;
   const entry = kit.privacy?.access?.find(a => a.role === role);
   if (!entry) return permission === "fill-form";
@@ -1157,7 +1162,7 @@ function closeForm(kit          , form             , given       , notes        
                                                         
                    
                                                                               
-                                       
+                                                                                                                            
                                             
                             
                                      
@@ -1172,6 +1177,7 @@ function group(fields                       )        {
   return { is: "group", fields: Object.fromEntries(names.map(n => [n.replace("!", ""), fields[n] ])), needs: names.filter(n => n.endsWith("!")).map(n => n.slice(0, -1)) };
 }
 const file        = { is: "file" };
+const PARTS_OWN = window.PACT.PARTS_OWN = /^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$/;
 const Shapes = window.PACT.Shapes = { text, words, file, number, whole, yes, free, oneOf, list, map, either, group };
 
 const ONE                         = { items: "question", rules: "rule", scales: "answer scale", sections: "section", stages: "stage", roles: "role", teams: "team", perspectives: "side", forms: "form", measures: "measure", briefs: "brief", reports: "report", cards: "card", content: "text block", modules: "add-on", options: "choice", scopes: "scope", access: "access line", bands: "score level", tiers: "priority level" };
@@ -1194,7 +1200,7 @@ const fits = (s       , v         )          => {
     case "number": return typeof v === "number" && Number.isFinite(v);
     case "whole": return Number.isInteger(v);
     case "yes-no": return typeof v === "boolean";
-    case "one-of": return typeof v === "string" && s.options.includes(v);
+    case "one-of": return typeof v === "string" && (s.options.includes(v) || (s.parts === true && PARTS_OWN.test(v)));
     case "list": return Array.isArray(v);
     case "either": return s.shapes.some(x => fits(x, v));
     case "free": return true;
@@ -1238,7 +1244,7 @@ function checkShape(value         , shape       , path           = [], place = "
 // A setting that is not in this list is refused, so a spelling mistake can never quietly change a result.
 // Change it together with docs/v3/phase-1/SPEC-template.md and docs/v3/MODULARITY.md.
 const { COUNTABLE } = window.PACT;
-const { PERMISSIONS } = window.PACT;
+const { PERMISSION } = window.PACT;
 const { ANSWER_TYPES, MISSING_REASONS } = window.PACT;
 const { Shapes } = window.PACT;
                                          
@@ -1274,8 +1280,6 @@ const RULES = window.PACT.RULES                        = {
   suppress: group({ ...rule, minimum: whole }),
 };
 
-// The cards a dashboard can hold. Each shows a result that is already safe to show.
-const CARDS = window.PACT.CARDS = ["summary", "official", "sections", "teams", "fixes", "first", "gaps", "coverage", "totals", "themes", "brief", "rounds", "observers", "requests", "note"];
 const MEASURE = window.PACT.MEASURE        = group({ "id!": words, label: text, kind: oneOf("weighted", "percent", "over-time"), status: text, over: text, weightsFrom: text, max: number, per: text, items: list(text) });
 const labeled = group({ "id!": words, "label!": words }), steps = list(either(number, text));
 const TEMPLATE = window.PACT.TEMPLATE        = group({
@@ -1288,7 +1292,7 @@ const TEMPLATE = window.PACT.TEMPLATE        = group({
   }),
   privacy: group({
     anonymous: yes, matchAcrossRounds: yes, minGroup: number, minGroupStatus: text, notesStayOnDevice: yes, staffTallyMinimum: number, combineLoneStaff: yes, hideLastLoneResponse: yes,
-    access: list(group({ "role!": text, sees: text, "may!": list(oneOf(...Object.keys(PERMISSIONS))), whenAllowed: list(oneOf(...Object.keys(PERMISSIONS))) })),
+    access: list(group({ "role!": text, sees: text, "may!": list(PERMISSION), whenAllowed: list(PERMISSION) })),
   }),
   stages: list(group({ "id!": words, "label!": words, hidesItemsMarkedHidden: yes, usesAltWording: yes, scoredAs: text })),
   scales: list(group({ "id!": words, default: yes, "options!": list(group({ "value!": value, "label!": words, points: number, meaning: text, missing: oneOf(...MISSING_REASONS), countsAs: text })) })),
@@ -1319,30 +1323,58 @@ const TEMPLATE = window.PACT.TEMPLATE        = group({
   })),
   // Where the project's knowledge comes from. Explaining results with it comes later; for now it says what was used.
   sources: list(group({ "id!": words, "title!": words, kind: oneOf("policy", "procedure", "manual", "research", "best-practice", "process-map", "experience", "other"), date: text, status: oneOf("approved", "to-check"), link: text, note: text })),
-  // How a dashboard is arranged. "for" lists the roles it was made for.
-  layouts: list(group({ "id!": words, "label!": words, for: list(text), "cards!": list(group({ "id!": words, "type!": oneOf(...CARDS), size: oneOf("half", "full"), brief: text, by: text, text })) })),
+  // How a dashboard is arranged. "for" lists the roles it was made for. Each part brings its own kinds of cards. One that isn't here says so on the dashboard.
+  layouts: list(group({ "id!": words, "label!": words, for: list(text), "cards!": list(group({ "id!": words, "type!": words, size: oneOf("half", "full"), brief: text, by: text, text, settings: free })) })),
   modules: list(group({ "id!": words, enabled: yes, type: oneOf("add-on"), version: text, settings: free })),
 });
 
 })();
 (() => {
-// The ready-made parts, as a list. Each says what it needs before it can be on.
+// What a part of PACT says about itself, as data (docs/v3/PARTS.md). The parts themselves are in parts/. This file knows none of them.
+                                           
                                            
 
-                                                                                                                                 
-const band = (kit          ) => (kit.rules || []).some(r => r.kind === "band" && r.enabled !== false && (r.appliesTo || []).includes("overall"));
-const official = (kit          ) => (kit.rules || []).some(r => r.kind === "select" && r.enabled !== false);
+                            
+                                                                                      
+                                           
+                                               
+                                      
+                                                                             
+                                                                                                                                       
+                                                                                                                                                                                                                           
+ 
+                                              
+const aboutOf = window.PACT.aboutOf = (parts       , id        )                        => (Object.hasOwn(parts, id) ? parts[id] : undefined);
 
-const PARTS = window.PACT.PARTS                       = {
-  "scores": { name: "Scores", needs: "A rule with score levels, and weights on the sections", shows: "Scores, levels, fixes and team reports", may: ["own-result", "team-reports"], parts: [], has: band },
-  "two-sides": { name: "Two sides", needs: "Two sides to compare", shows: "Both views side by side, and what comes first", may: ["comparisons", "own-comparison"], parts: [], has: kit => Boolean(kit.comparison) },
-  "coaching": { name: "Coaching", needs: "Two sides", shows: "Findings and a shared plan", may: ["coaching", "own-coaching"], parts: ["two-sides"], has: () => true },
-  "totals": { name: "Overview and totals", needs: "Two sides, or an official form", shows: "Totals by group, with no names", may: ["totals"], parts: [], has: kit => Boolean(kit.comparison) || (band(kit) && official(kit)) },
-  "themes": { name: "Themes", needs: "A question answered in words", shows: "Grouped comments, with no exact counts", may: ["totals"], parts: [], has: kit => (kit.items || []).some(i => i.type === "text") },
-  "briefs": { name: "Dashboard questions", needs: "At least one brief with a rule", shows: "Two or more decisions from the same numbers", may: ["totals"], parts: [], has: kit => (kit.briefs || []).some(b => b.rules?.length) },
-  "plan": { name: "Action plan", needs: "The actions setting", shows: "Actions from four sources, with dates and owners", may: ["coaching", "own-coaching"], parts: [], has: kit => Boolean(kit.actions) },
-  "requests": { name: "Requests", needs: "Help requests switched on", shows: "Requests for help, with their status", may: ["fill-form"], parts: [], has: kit => kit.collection?.supportRequests?.enabled === true },
-};
+// A part this copy doesn't have, or that is broken, is off. So is one that fails here.
+window.PACT.partOn = partOn;
+function partOn(kit          , id        , parts       , seen           = [])          {
+  const part = aboutOf(parts, id);
+  if (!part || seen.includes(id) || kit.modules?.find(m => m.id === id)?.enabled === false) return false;
+  try { return part.has(kit) === true && part.parts.every(p => partOn(kit, p, parts, [...seen, id])); } catch { return false; }
+}
+// What the owner sees before switching something on or off.
+window.PACT.partList = partList;
+function partList(kit          , parts       ) {
+  const all = Object.entries(parts).sort(([a, x], [b, y]) => x.order - y.order || (a < b ? -1 : 1)), ready = (p           ) => { try { return p.has(kit) === true && p.parts.every(x => partOn(kit, x, parts)); } catch { return false; } };
+  return all.map(([id, p]) => ({ id, name: p.name, on: partOn(kit, id, parts), ready: ready(p), needs: p.needs, shows: p.shows, may: p.may, alsoOff: all.filter(([, o]) => o.parts.includes(id)).map(([o]) => o), undo: "Switch it back on. Nothing is deleted, and old reports still open." }));
+}
+// Parts the project file names, which this copy doesn't have. The file stays valid, and the owner is told.
+const partsMissing = window.PACT.partsMissing = (kit          , parts       )           => (kit.modules || []).filter(m => m.type !== "add-on" && m.version === undefined && !aboutOf(parts, m.id)).map(m => m.id);
+// What is wrong with the parts a project file switches on. A part that fails while it looks says nothing, because it is off anyway.
+window.PACT.checkParts = checkParts;
+function checkParts(kit          , parts       )            {
+  const out            = [];
+  for (const m of kit.modules || []) {
+    const part = aboutOf(parts, m.id), at = `modules > ${m.id}`;
+    if (!part) continue;
+    try {
+      if (m.enabled === true && !(part.has(kit) && part.parts.every(p => aboutOf(parts, p)?.has(kit) !== false))) out.push({ at, message: `"${part.name}" is switched on, but the project doesn't have what it needs: ${part.needs.toLowerCase()}.` });
+      if (m.settings !== undefined && part.settings) for (const p of part.settings(m.settings, kit)) if (typeof p?.message === "string") out.push({ at: `${at} > settings${p.at ? ` > ${p.at}` : ""}`, message: p.message });
+    } catch { /* it is off */ }
+  }
+  return out;
+}
 
 })();
 (() => {
@@ -1400,7 +1432,8 @@ const { asksAbout, CAN_LEAD, canBeReached, waitsFor } = window.PACT;
                                        
 const { isDay } = window.PACT;
 const { bringUpToDate } = window.PACT;
-const { PARTS } = window.PACT;
+const { checkParts } = window.PACT;
+                                        
 const { checkShape } = window.PACT;
 const { FORMATS, TEMPLATE } = window.PACT;
 const { COUNTABLE } = window.PACT;
@@ -1410,23 +1443,24 @@ const { PRIVACY_FLOOR } = window.PACT;
 
                             
 
+// "parts": the parts this copy has. Without them, only the file itself is checked.
 window.PACT.checkTemplate = checkTemplate;
-function checkTemplate(input         )            {
-  try { return checkAll(input); } catch (e) { if (e instanceof RangeError) return [{ at: "the file", message: "This template has settings inside settings, too deep to read." }]; throw e; }
+function checkTemplate(input         , parts        = {})            {
+  try { return checkAll(input, parts); } catch (e) { if (e instanceof RangeError) return [{ at: "the file", message: "This template has settings inside settings, too deep to read." }]; throw e; }
 }
-function checkAll(input         )            {
+function checkAll(input         , parts       )            {
   const { unknown, broken } = checkShape(input, TEMPLATE);
   // Deeper checks need a readable file. They run once the basics are right, so nobody chases a problem that isn't there.
-  return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input            )];
+  return broken.length ? [...unknown, ...broken] : [...unknown, ...checkMeaning(input            ), ...checkParts(input            , parts)];
 }
 const validateTemplate = window.PACT.validateTemplate = (t         )           => checkTemplate(t).map(p => p.message);
 
 // For a file somebody hands over. It is used whole, or not at all.
 window.PACT.readTemplate = readTemplate;
-function readTemplate(file        )                                                                                                    {
+function readTemplate(file        , parts        = {})                                                                                                    {
   let parsed         ;
   try { parsed = JSON.parse(file.replace(/^\uFEFF/, "")); } catch { return { template: null, problems: [{ at: "the file", message: "PACT can't read this file. It may be damaged, or not a PACT template." }] }; }
-  const { template, changes } = bringUpToDate(parsed), problems = checkTemplate(template);
+  const { template, changes } = bringUpToDate(parsed), problems = checkTemplate(template, parts);
   return problems.length ? { template: null, problems } : { template: template            , problems: [], changes };
 }
 
@@ -1603,13 +1637,6 @@ function checkMeaning(t          )            {
   };
   for (const r of rules) if (r && typeof r === "object") checkRule(r, "rules", false);
   for (const b of (t.briefs || [])                                    ) for (const r of b.rules || []) checkRule(r, `briefs > ${b.id}`, true);
-
-  // Ready-made parts and add-ons
-  for (const m of t.modules || []) {
-    const at = `modules > ${m.id}`, part = Object.hasOwn(PARTS, m.id) ? PARTS[m.id] : undefined;
-    if (!part && m.type !== "add-on" && m.version === undefined) say(at, `PACT has no part called "${m.id}". Use one of: ${Object.keys(PARTS).join(", ")}. An add-on must say that it is one.`);
-    if (part && m.enabled === true && !(part.has(t) && part.parts.every(p => PARTS[p] .has(t)))) say(at, `"${part.name}" is switched on, but the project doesn't have what it needs: ${part.needs.toLowerCase()}.`);
-  }
 
   // What people see
   const reported = new Map                ();
@@ -2119,29 +2146,16 @@ function mayLeave(list            , switches          )             {
 
 })();
 (() => {
-// The ready-made parts of a project, and add-ons from somewhere else.
-// A part is on when the project has what it needs. So a project made before a part existed never gets it by surprise.
+// Add-ons from somewhere else.
 const { checkTemplate } = window.PACT;
-const { PARTS } = window.PACT;
+const { aboutOf, partOn } = window.PACT;
+                                        
 const { checkShape, Shapes } = window.PACT;
 const { MEASURE, RULES } = window.PACT;
                                          
                                            
                                                  
 
-window.PACT.partOn = partOn;
-function partOn(kit          , id        )          {
-  const part = Object.hasOwn(PARTS, id) ? PARTS[id] : undefined;
-  if (!part) throw new Error(`Unknown part "${id}"`);
-  return kit.modules?.find(m => m.id === id)?.enabled !== false && part.has(kit) && part.parts.every(p => partOn(kit, p));
-}
-// What the owner sees before switching something on or off.
-window.PACT.partList = partList;
-function partList(kit          ) {
-  return Object.entries(PARTS).map(([id, p]) => ({ id, name: p.name, on: partOn(kit, id), ready: p.has(kit) && p.parts.every(x => partOn(kit, x)), needs: p.needs, shows: p.shows, may: p.may, alsoOff: Object.entries(PARTS).filter(([, o]) => o.parts.includes(id)).map(([o]) => o), undo: "Switch it back on. Nothing is deleted, and old reports still open." }));
-}
-
-// ---------- Add-ons ----------
 // An add-on is only data: more measures, rules, briefs, reports or words. It can't hold a program, so there is nothing in it to run.
 const { text, words, free, list, group } = Shapes;
 const ADD_ON_FORMAT = window.PACT.ADD_ON_FORMAT = "pact-add-on/0.1";
@@ -2159,17 +2173,17 @@ const number = (v        ) => { const [a = 0, b = 0, c = 0] = v.split(".").map(N
 const VERSION = /^\d+\.\d+\.\d+$/;
 
 window.PACT.checkAddOn = checkAddOn;
-function checkAddOn(input         , engine        )            {
+function checkAddOn(input         , engine        , parts       )            {
   const { unknown, broken } = checkShape(input, ADD_ON), out = [...unknown, ...broken];
   if (out.length) return out;
   const a = input         , say = (at        , message        ) => { out.push({ at, message }); };
   if (a.schema !== ADD_ON_FORMAT) say("schema", `This version of PACT reads ${ADD_ON_FORMAT}.`);
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.id) || Object.hasOwn(PARTS, a.id)) say("id", `The add-on can't use the id "${a.id}".`);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.id) || aboutOf(parts, a.id)) say("id", `The add-on can't use the id "${a.id}".`);
   if (![a.version, a.worksWith.from, a.worksWith.before].every(v => VERSION.test(v))) say("version", "Every version must look like 1.0.0.");
   else if (number(engine) < number(a.worksWith.from) || number(engine) >= number(a.worksWith.before)) say("worksWith", `This add-on works with PACT ${a.worksWith.from} up to, but not including, ${a.worksWith.before}. This copy has ${engine}.`);
   if (!a.tests.length) say("tests", "This add-on doesn't say how it was tested.");
   if (!MAY_ADD.some(k => a.adds[k]?.length)) say("adds", "This add-on adds nothing.");
-  for (const p of a.needs || []) if (!Object.hasOwn(PARTS, p)) say("needs", `This add-on needs "${p}", which PACT doesn't have.`);
+  for (const p of a.needs || []) if (!aboutOf(parts, p)) say("needs", `This add-on needs "${p}", which PACT doesn't have.`);
   if (((a.adds.rules || [])          ).some(r => r.kind === "select")) say("adds > rules", "An add-on can't choose whose form is official.");
   return out;
 }
@@ -2178,14 +2192,14 @@ const mine = (id        ) => (x                ) => x.id.startsWith(`${id}:`);
 
 // Gives a new version of the project. Nothing changes until the owner publishes it. Everything the add-on brings carries its name, so it can be taken out whole.
 window.PACT.withAddOn = withAddOn;
-function withAddOn(kit          , input         , engine        )                                              {
-  const problems = checkAddOn(input, engine);
+function withAddOn(kit          , input         , engine        , parts       )                                              {
+  const problems = checkAddOn(input, engine, parts);
   if (problems.length) return { template: kit, problems };
-  const a = input         , base = withoutAddOn(kit, a.id), missing = (a.needs || []).filter(p => !partOn(kit, p));
-  if (missing.length) return { template: kit, problems: missing.map(p => ({ at: "needs", message: `This add-on needs "${PARTS[p] .name}", which is off in this project.` })) };
+  const a = input         , base = withoutAddOn(kit, a.id), missing = (a.needs || []).filter(p => !partOn(kit, p, parts));
+  if (missing.length) return { template: kit, problems: missing.map(p => ({ at: "needs", message: `This add-on needs "${parts[p] .name}", which is off in this project.` })) };
   const template           = { ...base, version: nextMinor(kit.version), modules: [...(base.modules || []), { id: a.id, type: "add-on", version: a.version, enabled: true, ...(a.settings ? { settings: a.settings } : {}) }] };
   for (const k of MAY_ADD) if (a.adds[k]?.length) (template                           )[k] = [...((base[k]                    ) || []), ...a.adds[k] .map(x => ({ ...x, id: `${a.id}:${x?.id}` }))];
-  return { template, problems: checkTemplate(template) };
+  return { template, problems: checkTemplate(template, parts) };
 }
 window.PACT.withoutAddOn = withoutAddOn;
 function withoutAddOn(kit          , id        )           {
