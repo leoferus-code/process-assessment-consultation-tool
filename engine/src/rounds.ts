@@ -11,7 +11,7 @@ export interface ScaleMap { id: string; fromVersion: string; fromScale: string; 
 export interface Compared { id: string; before: number | null; after: number | null; change: number | null; how: "same" | "mapped" | "not-compared"; why: string | null }
 export const WHY_NOT = {
   "one-round": "Only one of the rounds asks this question.",
-  "no-map": "The way this question is answered changed, and nobody has written down how the old choices fit the new ones.",
+  "no-map": "The way this question is answered changed, and there is no complete list of how each old choice fits the new ones.",
   "no-points": "This question has no points to compare.",
 };
 

@@ -29,19 +29,21 @@ function solve(rows: number[][]): { rows: number[][]; settled: number[] } {
   return { rows: m, settled };
 }
 // Could adding and subtracting these totals single out fewer people than the smallest group? If that takes too long to prove, the answer is no, not safe.
+// The same goes for a group up to twice that size in which everyone got the same: its sum alone would show what each of them got (decision D35).
 // People who are in exactly the same totals form one cell, because nobody can tell them apart. "who" joins two results about one person.
 function safeTogether<P extends Counted>(sets: P[][], people: P[], floor: number, who: (p: P) => unknown = p => p): boolean {
-  const cells = new Map<string, { row: number[]; who: Set<unknown> }>(), inside = sets.map(s => new Set(s));
-  for (const p of people) { const row = inside.map(s => (s.has(p) ? 1 : 0)), key = row.join(""); if (!row.some(Boolean)) continue; if (!cells.has(key)) cells.set(key, { row, who: new Set() }); cells.get(key)!.who.add(who(p)); }
+  const cells = new Map<string, { row: number[]; who: Set<unknown>; values: number[] }>(), inside = sets.map(s => new Set(s));
+  for (const p of people) { const row = inside.map(s => (s.has(p) ? 1 : 0)), key = row.join(""); if (!row.some(Boolean)) continue; if (!cells.has(key)) cells.set(key, { row, who: new Set(), values: [] }); cells.get(key)!.who.add(who(p)); cells.get(key)!.values.push(p.value); }
   const list = [...cells.values()], { rows, settled } = solve(sets.map((_, s) => list.map(c => c.row[s]!))), free = list.map((_, i) => i).filter(i => !settled.includes(i));
   // What the totals leave open, for each cell. A few cells can be singled out exactly when their open parts cancel out.
   const open = list.map((_, i) => { const r = settled.indexOf(i); return r < 0 ? free.map(f => (f === i ? 1 : 0)) : free.map(f => (PRIME - rows[r]![f]!) % PRIME); });
   let tries = 0, safe = true;
+  const alike = (chosen: number[]) => { const all = chosen.flatMap(i => list[i]!.values); return all.every(v => Math.abs(v - all[0]!) < HAIR); };
   const look = (from: number, chosen: number[], has: Set<unknown>): void => {
     for (let i = from; i < list.length && safe; i++) {
       const together = new Set([...has, ...list[i]!.who]);
-      if (together.size >= floor) continue;
       const next = [...chosen, i];
+      if (together.size >= 2 * floor || (together.size >= floor && !alike(next))) continue;
       if (++tries > MOST_TRIES || solve(next.map(n => open[n]!)).settled.length < next.length) { safe = false; return; }
       look(i + 1, next, together);
     }

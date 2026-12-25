@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { betweenObservers, canBeReached, canSimulate, changeBetween, checkSample, checkTemplate, closeForm, compare, compareGroups, compareSeveral, questionsNow, reachLevels, scoreOne, seenIn, simulate, teamFacts, totalsBy, WHY_NOT } from "../src/index.ts";
-import { answerFacts, orderOf, urgentTier } from "../src/index.ts";
+import { answerFacts, mayFollow, orderOf, urgentTier } from "../src/index.ts";
 import type { Answers, Collection, Item, Response, Seen, Template } from "../src/index.ts";
 
 const same = (a: unknown, b: unknown, why?: string) => assert.deepEqual(a, b, why), says = (t: unknown, re: RegExp) => assert(checkTemplate(t).some(p => re.test(p.message)), JSON.stringify(checkTemplate(t)));
@@ -148,4 +148,14 @@ test("A scale map still works after a small new version, which never changes wha
 });
 test("A scale map is used only for the choices it was written for", () => {
   const five = { id: "four", default: true, options: ["1", "2", "3", "4", "5"].map(v => ({ value: v, label: v, points: Number(v) })) }, ten = Object.fromEntries(Array.from({ length: 10 }, (_, n) => [String(n + 1), String(Math.ceil((n + 1) / 2))])), go = (values: Record<string, string>) => changeBetween({ kit: choir([{ id: "a" }], { version: "2.0.1" }), answers: { a: "4" } }, { kit: choir([{ id: "a" }], { version: "3.0.0", scales: [five], scaleMaps: [{ id: "m", fromVersion: "2.0.0", fromScale: "four", toScale: "four", values, explain: "x" }] }), answers: { a: "5" } })[0]!; same([go(ten).how, go({ 1: "1", 2: "2", 3: "4", 4: "5" }).change, go({ 1: "1" }).how], ["not-compared", 0, "not-compared"]);
+});
+test("Two looks at the totals never show that a few new people all got the same", () => {
+  const p = (key: string, value: number, room = "x") => ({ key, who: key, value, groups: { room } }), first = [p("a", 1), p("b", 2), p("c", 3)]; same([mayFollow([first], [...first, p("d", 4), p("e", 4)], 2), mayFollow([first], [...first, p("d", 4), p("e", 3)], 2), mayFollow([first], [...first, p("d", 4), p("e", 4), p("f", 4), p("g", 4)], 2)], [false, true, true]);
+  // Also when it takes three looks, or people leaving, to work it out.
+  const second = [...first, p("d", 4), p("e", 3), p("f", 4)]; const fewer = second.filter(x => x.key !== "a" && x.key !== "b"); same([mayFollow([second], fewer, 2), mayFollow([first, second], fewer, 2)], [true, false], "With the first look as well, one person could be worked out"); const alike = [p("a", 1), p("b", 1), p("c", 3), p("d", 2)]; same(mayFollow([alike], alike.slice(2), 2), false);
+});
+test("No pair of looks, in 4000 made-up histories, gives away a small group that agrees", () => {
+  let shown = 0; const next = (seed => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; })(7), floor = 2;
+  for (let n = 0; n < 4000; n++) { const history: { key: string; who: string; value: number; groups: Record<string, string> }[][] = []; let now: (typeof history)[number] = []; for (let step = 0; step < 4; step++) { now = [...now.filter(() => next() < 0.9), ...Array.from({ length: 1 + Math.floor(next() * 4) }, (_, k) => ({ key: `${n} ${step} ${k}`, who: `${n} ${step} ${k}`, value: 1 + Math.floor(next() * 3), groups: { room: next() < 0.5 ? "x" : "y" } }))]; if (!mayFollow(history, now, floor)) continue; const before = history.at(-1); history.push(now); if (!before || !totalsBy(before, ["room"], floor).everyone || !totalsBy(now, ["room"], floor).everyone) continue; shown++; const came = now.filter(p => !before.includes(p)), left = before.filter(p => !now.includes(p)); for (const some of [came, left]) if (some === came ? !left.length : !came.length) assert(!some.length || some.length >= 2 * floor || some.some(p => p.value !== some[0]!.value), JSON.stringify([before, now])); } }
+  assert(shown > 500, String(shown));
 });
