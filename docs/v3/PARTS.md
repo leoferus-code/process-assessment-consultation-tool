@@ -93,7 +93,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 - `pages`: `{ id: "<step>/<name>", order, open(p), show(props), path?, next? }`. Steps: build, collect, discover, act, setup.
   - `path: true`: this page is on the main way through a project. That is build, collect, discover, act, and then the next round.
   - `next(p)`: where "Finished here?" leads. A page id counts if this person can open that page. `null` means no such box. Without it, the main way decides.
-- `copyPages`: pages outside any project, at `#/copy/<id>`. `{ id, order, open(me), show({ me, arg, link }) }`
+- `copyPages`: pages outside any project, at `#/copy/<id>`. `{ id, order, open(me), show({ me, arg, link }), brief? }`. `brief(arg)`: true when the question should come first, with the help as one closed line under it
 - `cards`: `{ type, order, size?, open(kit, on), show(props), kinds? }`. A new type needs nothing else. A card fetches its own numbers. Several cards that ask for the same thing at the same moment cause one request.
 - `slots`: `{ "<place>": component }`, or `{ show, open?(about), order? }`. Pieces shown inside another page.
 - `words`: `{ pages: { "<step>/<name>": PageWords, "copy/<id>": PageWords }, cards: { "<type>": title } }`. Every page and card must have its words here. Keep the part's other sentences in its own file too.

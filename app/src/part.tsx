@@ -24,8 +24,8 @@ export type { PageWords } from "./words.ts";
 export { W } from "./words.ts";
 
 export interface PartPage { id: string; order: number; open(p: Project): boolean; show(props: PageProps): ReactNode; path?: boolean; next?(p: Project): string | null | undefined } // id: "<step>/<name>". Steps: build, collect, discover, act, setup. path: part of the main way through a project. next: the page "Finished here?" leads to, if this person can open it, or null for no such box
-// A page outside any project, at #/copy/<id>. For the person this copy belongs to, or for anyone signed in: "open" decides.
-export interface CopyPage { id: string; order: number; open(me: Me): boolean; show(props: { me: Me; arg: string[]; link(...arg: string[]): string }): ReactNode }
+// A page outside any project, at #/copy/<id>. For the person this copy belongs to, or for anyone signed in: "open" decides. brief: here the question comes first, and the help is one closed line under it.
+export interface CopyPage { id: string; order: number; open(me: Me): boolean; brief?(arg: string[]): boolean; show(props: { me: Me; arg: string[]; link(...arg: string[]): string }): ReactNode }
 export interface CardProps { p: Project; t: Template; card: LayoutCard; round: Round | null; picked: boolean; link: PageProps["link"] } // t: the project as it is now. round: the finished round the reader looks at. picked: they chose it themselves.
 export interface PartCard {
   type: string; order: number; size?: "half" | "full";

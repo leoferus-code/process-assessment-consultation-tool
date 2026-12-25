@@ -2,7 +2,7 @@
 // A new company is one new file here, and one line in list.ts.
 
 // What a company's file needs from the wizard, as data, so the screens never name a company.
-export interface Field { id: "key" | "address"; label: string; hint: string; needed: boolean }
+export interface Field { id: "key" | "address"; label: string; hint: string; needed: boolean; start?: string } // start: already filled in
 export interface Step { say: string; link?: string }
 export interface Connection { key: string | null; address: string | null; model: string }
 export interface Model { id: string; name: string }
@@ -17,6 +17,7 @@ export interface Provider {
   cost: string;
   needs: Field[];
   steps: Step[]; // where to find what it needs
+  example?: { model: string; needs: string; link: string; checked: string }; // one model to begin with. Models change often, so it carries the day somebody looked.
   home: string | null; // the company's own address. Null: the owner gives one.
   room: number; // how many letters of facts fit in one question
   models(c: Omit<Connection, "model">, net: Net): Promise<Model[]>; // asked at the service, never a fixed list

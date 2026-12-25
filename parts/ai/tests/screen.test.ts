@@ -15,17 +15,19 @@ const see = async (name: string) => { await owner.waitForTimeout(300); await loo
 const start = async () => { await owner.goto("/#/copy"); await owner.getByRole("link", { name: "Open AI helper" }).click(); await heading(owner, "AI helper"); };
 
 test("The way with no AI yet: the pretend one shows how it works", async () => {
-  await start(); await title("What do you have?"); await see("have"); await pick(/Nothing yet/); await tap(owner, "Next");
-  await title("What may it see?"); await tap(owner, "Show an example of what would be sent"); await owner.getByText("These answers are made up.").waitFor(); await owner.getByText("average on a scale of 1 to 5: 2.1").waitFor(); await see("see"); await tap(owner, "Next");
-  await title("How much?"); await see("much"); await tap(owner, "Save and go on"); await title("Try it"); await tap(owner, "Try it now"); await owner.getByText(/^✓ Connected\. This is what it wrote/).waitFor(); await owner.getByText("Written by the pretend AI").waitFor(); await see("tried");
+  await start(); await title("What do you have?"); const steps: string[] = [], step = async () => { steps.push((await owner.getByText(/^Step \d of \d/).first().innerText()).slice(0, 11)); }; await see("have"); await pick(/Nothing yet/); await tap(owner, "Next");
+  await title("What may it see?"); await tap(owner, "Show an example of what would be sent"); await owner.getByText("These answers are made up.").waitFor(); await owner.getByText("average on a scale of 1 to 5: 2.1").waitFor(); await see("see"); await step(); await tap(owner, "Next");
+  await title("How much?"); await see("much"); await step(); await tap(owner, "Save and go on"); await title("Try it"); await step(); assert.deepEqual(steps, ["Step 2 of 4", "Step 3 of 4", "Step 4 of 4"]); await tap(owner, "Try it now"); await owner.getByText(/^✓ Connected\. This is what it wrote/).waitFor(); await owner.getByText("Written by the pretend AI").waitFor(); await see("tried");
 });
 test("A model on our own server: each wrong step gives a plain reason, and then it works", async () => {
   await owner.goto("/#/copy/ai/start"); await title("What do you have?"); await pick(/own server/); await tap(owner, "Next"); await title("Which one?"); await see("which"); await pick(/Ollama/); await tap(owner, "Next");
-  await title("What to do: Ollama"); await see("connect"); const address = owner.getByLabel("The address of Ollama");
+  await title("What to do: Ollama"); await see("connect"); const address = owner.getByLabel("The address of Ollama"); assert.equal(await address.inputValue(), "http://localhost:11434"); await owner.getByText("A model to begin with: gemma4:12b").waitFor();
+  // The question comes first on a phone, and the help is one closed line under it.
+  await owner.setViewportSize({ width: 375, height: 812 }); assert.ok((await owner.getByRole("heading", { name: "What to do: Ollama" }).boundingBox())!.y < 260); assert.equal(await owner.getByText("Help with this page").count(), 1); await owner.setViewportSize({ width: 1280, height: 900 });
   await address.fill("http://127.0.0.1:9"); await tap(owner, "Check it"); await owner.getByText(/can't reach an AI service at this address/).waitFor(); await see("wrong-address");
   await address.fill("http://169.254.169.254"); await tap(owner, "Check it"); await owner.getByText("PACT doesn't connect to this address.").waitFor();
   await address.fill(ai.url); await tap(owner, "Check it"); await title("Which model?"); await owner.getByRole("radio", { name: "pretend:8b" }).waitFor(); assert.ok(await owner.getByRole("radio", { name: "pretend:8b" }).isChecked()); await see("model");
-  await tap(owner, "Next"); await title("What may it see?"); await tap(owner, "Next"); await title("How much?"); await owner.getByLabel("Requests a month, for the whole copy").fill("40"); await tap(owner, "Save and go on");
+  await tap(owner, "Next"); await title("What may it see?"); await tap(owner, "Next"); await title("How much?"); await owner.getByLabel("Requests a month, for everyone together").fill("40"); await tap(owner, "Save and go on");
   for (const [mode, why, fix] of [["bad-key", "The AI company doesn't accept this key.", /Copy the key again/], ["no-model", /doesn't have this model/, /Choose another model/]] as const) { ai.set(mode); await title("Try it"); await owner.getByRole("button", { name: /Try/ }).first().click(); await owner.getByText(why).waitFor(); await owner.getByText(fix).waitFor(); }
   await see("fails"); ai.set("good"); await tap(owner, "Try again"); await owner.getByText(/^✓ Connected\. This is what it wrote/).waitFor(); await owner.getByRole("link", { name: "Done" }).click();
   await title("AI inside PACT"); await owner.getByText("Connected to Ollama. Model: pretend:8b.").waitFor(); await see("overview");
@@ -39,7 +41,7 @@ test("A key: the steps say where to find it, and a key that isn't one is refused
 let project = "";
 test("One project: everything starts off, and the owner decides", async () => {
   const entry = kitWith(t => !t.comparison && (t.items ?? []).some(i => i.type === "text")); project = (await okay(owner, "project.example", { name: entry.name })).project; await owner.reload();
-  await owner.goto(`/#/p/${project}/setup/ai`); await title("What AI may do in this project"); for (const box of await owner.locator("main").getByRole("checkbox").all()) assert.equal(await box.isChecked(), false); await see("project");
+  await owner.goto(`/#/p/${project}/setup/ai`); await title("What AI may do in this project"); assert.equal(await owner.getByText("Finished here?").count(), 0); for (const box of await owner.locator("main").getByRole("checkbox").all()) assert.equal(await box.isChecked(), false); await see("project");
   await owner.getByRole("checkbox", { name: /Use AI inside this project/ }).check(); await owner.getByRole("checkbox", { name: /Let AI apps read this project/ }).check(); await tap(owner, "Save"); await owner.getByRole("link", { name: "Suggest themes from comments" }).click(); await owner.getByText("Comments are switched off for AI in this project.").waitFor(); await see("themes-off");
   await owner.goto(`/#/p/${project}/setup/ai`); await owner.getByRole("checkbox", { name: /Comments that people typed/ }).check(); await tap(owner, "Save"); await owner.getByText("✓ Saved.").waitFor();
   await owner.goto(`/#/p/${project}/setup/ai/match`); await owner.getByLabel("The other survey's questions").fill(`${entry.template.items![0]!.text}\nSomething else entirely`); await tap(owner, "Find the matches"); await owner.getByText("Theirs:").first().waitFor(); await see("match");
@@ -49,8 +51,8 @@ test("Themes: the person ticks, and only then is something saved", async () => {
 });
 
 test("An AI app on this computer: the wizard opens the door, the app asks, the person says yes, and the page notices", async () => {
-  await owner.goto("/#/copy/ai/app"); await title("Which one?"); await see("app-which"); await pick(/^Claude Every/); await tap(owner, "Next"); await owner.getByText("This copy of PACT isn't on the internet, so this app can't reach it.").waitFor(); await see("app-offline");
-  await owner.goto("/#/copy/ai/app/claude-code"); await title("Before you open the door"); await see("app-before"); assert.ok(await owner.getByRole("button", { name: "Open the door" }).isDisabled()); await owner.getByRole("checkbox").check(); await tap(owner, "Open the door");
+  await owner.goto("/#/copy/ai/app"); await title("Which one?"); await see("app-which"); await pick(/^Claude Every/); await tap(owner, "Next"); await owner.getByText("This PACT isn't on the internet, so this app can't reach it.").waitFor(); await see("app-offline");
+  await owner.goto("/#/copy/ai/app/claude-code"); await title("Before AI apps can connect"); await see("app-before"); assert.ok(await owner.getByRole("button", { name: "Let AI apps connect" }).isDisabled()); await owner.getByRole("checkbox").check(); await tap(owner, "Let AI apps connect");
   await title("Your command"); await owner.getByText(`claude mcp add --transport http pact ${site.address}/ai/mcp`).waitFor(); await owner.getByText("Waiting for the app to connect.").waitFor(); await see("app-steps");
   // The app: the official client, at the address the wizard gave.
   let info: any, tokens: any, to = "", verifier = "", state: any; const redirect = "http://localhost:43118/callback", provider = { redirectUrl: redirect, clientMetadata: { client_name: "Robot app", redirect_uris: [redirect], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }, clientInformation: () => info, saveClientInformation: (i: unknown) => { info = i; }, tokens: () => tokens, saveTokens: (t: unknown) => { tokens = t; }, redirectToAuthorization: (u: URL) => { to = u.href; }, saveCodeVerifier: (v: string) => { verifier = v; }, codeVerifier: () => verifier, saveDiscoveryState: (s: unknown) => { state = s; }, discoveryState: () => state };
@@ -62,9 +64,9 @@ test("An AI app on this computer: the wizard opens the door, the app asks, the p
   let back = ""; await window.route("http://localhost:43118/**", r => { back = r.request().url(); return r.fulfill({ body: "ok" }); }); await window.getByLabel("The 6-number code from your phone").fill(await phoneCode(secret)); await tap(window, "Yes, let it read"); await window.waitForURL(u => u.port === "43118"); await one.finishAuth(new URL(back).searchParams);
   const c = new Client({ name: "r", version: "1" }); await c.connect(way()); const r = await c.callTool({ name: "list_projects", arguments: {} }); assert.ok(JSON.stringify(r.content).includes(project));
   await owner.getByText(/^✓ Connected: Robot app/).waitFor({ timeout: 15000 }); await see("app-connected"); await owner.getByRole("link", { name: "Done" }).click(); await title("AI apps that read from PACT"); await see("app-overview");
-  await owner.getByText("Cut off", { exact: true }).click(); await tap(owner, "Yes, cut it off"); await owner.getByText("No app is connected yet.").waitFor(); await assert.rejects(c.callTool({ name: "list_projects", arguments: {} })); await c.close().catch(() => {});
+  await owner.getByText("Stop this app", { exact: true }).click(); await tap(owner, "Yes, stop it"); await owner.getByText("No app is connected yet.").waitFor(); await assert.rejects(c.callTool({ name: "list_projects", arguments: {} })); await c.close().catch(() => {});
 });
 test("Disconnecting: the key goes, and PACT is as it was before", async () => {
-  await owner.goto("/#/copy/ai"); await owner.getByText("Disconnect", { exact: true }).click(); await tap(owner, "Yes, disconnect"); await owner.getByText("No AI is connected.").waitFor(); await owner.getByText("Close the door", { exact: true }).click(); await tap(owner, "Yes, cut off all of them"); await title("What do you have?");
-  await owner.goto(`/#/p/${project}/setup/ai`); await owner.getByText("No AI is connected to this copy of PACT.").waitFor();
+  await owner.goto("/#/copy/ai"); await owner.getByText("Disconnect", { exact: true }).click(); await tap(owner, "Yes, disconnect"); await owner.getByText("No AI is connected.").waitFor(); await owner.getByText("Stop all AI apps", { exact: true }).click(); await tap(owner, "Yes, stop all of them"); await title("What do you have?");
+  await owner.goto(`/#/p/${project}/setup/ai`); await owner.getByText("No AI is connected to this PACT.").waitFor();
 });

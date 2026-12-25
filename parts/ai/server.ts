@@ -52,8 +52,8 @@ export default {
     // An AI that fails is never a fault of PACT. It says why, in plain words.
     const plainly = async <T>(work: Promise<T>): Promise<T> => { try { return await work; } catch (e) { if (e instanceof AiTrouble) return refuse(e.message); throw e; } };
     const chosen = async (c: Copy): Promise<Chosen> => {
-      if (!c.provider || !c.model) return refuse("No AI is connected to this copy of PACT.");
-      const key = await keyOf(c); if (c.key && !key) refuse("PACT can't open the saved key any more. The person this copy belongs to has to connect the AI again.");
+      if (!c.provider || !c.model) return refuse("No AI is connected to this PACT.");
+      const key = await keyOf(c); if (c.key && !key) refuse("PACT can't open the saved key any more. The person who runs this PACT has to connect the AI again.");
       return { provider: c.provider, key, address: c.address, model: c.model, own: local };
     };
     const given = (i: Input): { provider: string; key: string | null; address: string | null } => {
@@ -100,7 +100,7 @@ export default {
     const describe = (app: AppIn) => { const known = appOf(app.returnsTo); return { app: app.app, name: known && !app.returnsTo.some(h => LOCAL.includes(h)) ? known.name : null, says: app.name, hosts: app.returnsTo, here: app.returnsTo.every(h => LOCAL.includes(h)), proven: app.proven }; };
     const closed = () => Response.json({ error: "PACT doesn't have this page." }, { status: 404 });
     const door = (method: Door["method"], path: string, open: (r: Request, c: Copy) => Promise<Response>): Door => ({ method, path, async open(r) { const c = await copy(); return c.apps === 1 ? open(r, c) : closed(); } });
-    const RATE = "You have reached the number of requests this copy of PACT allows for one person this month. The person this copy belongs to can raise it.";
+    const RATE = "You have reached the number of requests this PACT allows for one person this month. The person who runs this PACT can raise it.";
 
     function toolsFor(me: Account, app: string, c: Copy) {
       const server = new McpServer({ name: "pact", title: "PACT", version: "1.0.0" }, { instructions: INSTRUCTIONS });
@@ -149,7 +149,7 @@ export default {
         if (!me.twoStep) return Response.json({ error: "Turn on two-step sign-in for your account first.", twoStep: true }, { status: 403 });
         if (typeof i?.question !== "string") return no("PACT couldn't read this request.", 400);
         const a = await apps(), app = await a.look(new URLSearchParams(i.question).get("client_id") ?? ""), sure = i.yes === true;
-        if (!app || (sure && !trusted(c, app))) return no("PACT doesn't know this app. The person this copy belongs to can allow it first.");
+        if (!app || (sure && !trusted(c, app))) return no("PACT doesn't know this app. The person who runs this PACT can allow it first.");
         const done = await a.answer(r, { question: i.question, yes: sure, code: String(i.code ?? "") });
         if ("problem" in done) return no(done.problem === "code" ? "This code isn't right. Use the newest one from your phone." : done.problem === "too many" ? "Too many tries. Wait a minute, then try again." : "This question is too old. Go back to the AI app and connect again.");
         if (sure) await base.note(me, null, "Let an AI app in", app.returnsTo.join(" "));
@@ -171,7 +171,7 @@ export default {
           who: "The person this copy belongs to", copy: true, input: group({}), check: who => keeperOnly(who),
           async run() {
             const c = await copy(), waiting = (JSON.parse(c.waiting) as string[]).filter(h => !extra(c).includes(h));
-            return { ownServer: local, providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps }) => ({ id, way, name, about, cost, needs, steps })), guides: APPS.map(({ hosts: _h, describes: _d, ...a }) => a),
+            return { ownServer: local, providers: PROVIDERS.map(({ id, way, name, about, cost, needs, steps, example }) => ({ id, way, name, about, cost, needs, steps, example: example ?? null })), guides: APPS.map(({ hosts: _h, describes: _d, ...a }) => a),
               now: c.provider ? { provider: c.provider, name: provider(c.provider)?.name ?? c.provider, model: c.model, address: c.address, most: c.most, used: await used("ask") } : null, most: c.most,
               apps: { on: c.apps === 1, each: c.each, address: `${here}${AT}`, online: online(), allowed: extra(c), waiting, in: c.apps === 1 ? (await (await apps()).list()).map(x => ({ ...describe(x), account: x.account, person: x.person, since: x.since })) : [] } };
           },
@@ -203,7 +203,7 @@ export default {
             if (what !== "ask" && c.apps === 1) { const a = await apps(); for (const x of new Set((await a.list()).map(x => x.app))) await a.cutOff(x); }
           },
         }),
-        "ai.appsOn": action({ who: "The person this copy belongs to", copy: true, note: "Opened PACT for AI apps", input: group({ "understood!": yes }), check: who => keeperOnly(who), async run(_, i) { if (!i.understood) refuse("Say first that you have read what this means."); await apps(); await save({ apps: 1 }); } }),
+        "ai.appsOn": action({ who: "The person this copy belongs to", copy: true, note: "Let AI apps connect", input: group({ "understood!": yes }), check: who => keeperOnly(who), async run(_, i) { if (!i.understood) refuse("Say first that you have read what this means."); await apps(); await save({ apps: 1 }); } }),
         "ai.appsHost": action({
           who: "The person this copy belongs to", copy: true, note: "Changed which AI apps may connect", input: group({ "host!": words, "on!": yes }), check: who => keeperOnly(who),
           async run(_, i) { const c = await copy(), host = i.host.trim().toLowerCase(); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) refuse("This isn't the name of a site, such as app.example.com."); await save({ hosts: JSON.stringify(i.on ? [...new Set([...extra(c), host])].slice(0, 20) : extra(c).filter(h => h !== host)), waiting: JSON.stringify((JSON.parse(c.waiting) as string[]).filter(h => h !== host)) }); },
@@ -241,7 +241,7 @@ export default {
             const c = await copy(), { p, a } = await prepared(me, i as unknown as Asked, provider(c.provider ?? "")?.room ?? 9000);
             if (!a.use && i.use !== "map") refuse("The owner of this project hasn't switched AI on."); if (!a.use) refuse("Switch AI on for this project first, under Setup, on the page AI helper.");
             const to = await chosen(c); if (p.empty) nothing(p.use, a);
-            if (!(await count("ask", c.most))) refuse("The number of AI requests for this month is used up. Everything else keeps working. The person this copy belongs to can raise it.");
+            if (!(await count("ask", c.most))) refuse("The number of AI requests for this month is used up. Everything else keeps working. The person who runs this PACT can raise it.");
             const line = logLine(p, to); await base.note(me, project, `Asked AI (${line.provider}, ${line.model}): ${line.use}`, line.kinds.join(" "));
             return { ...(await plainly(ask(p, to, way))), leftOut: p.leftOut, by: { name: provider(c.provider!)!.name, model: c.model, pretend: provider(c.provider!)!.way === "pretend" } };
           },

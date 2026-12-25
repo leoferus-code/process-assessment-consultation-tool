@@ -14,15 +14,17 @@ const good = (h: Heard, key: string | null, asking: boolean): Heard => {
 export default {
   id: "ollama", way: "own", name: "Ollama", about: "A free program that runs AI models on your own computer or server. Nothing leaves your own machines.", cost: "Free. It uses your own computer.",
   needs: [
-    { id: "address", label: "The address of Ollama", hint: "On the same computer as PACT it is http://localhost:11434", needed: true },
+    { id: "address", label: "The address of Ollama", hint: "On the same computer as PACT, this is already right. For another computer, change the word localhost", needed: true, start: "http://localhost:11434" },
     { id: "key", label: "Its key, if you put one in front of it", hint: "Most people don't have one. Leave it empty then.", needed: false },
   ],
   steps: [
     { say: "Install Ollama on the computer that will run the AI, and open it.", link: "https://ollama.com/download" },
-    { say: "Download a model in Ollama. A bigger model writes better, and needs a stronger computer.", link: "https://ollama.com/search" },
+    { say: "Download a model in Ollama. A bigger model often writes better, and needs a stronger computer. One to begin with is named below." },
     { say: "Leave Ollama running." },
     { say: "Does the AI run on another computer than PACT? Then allow Ollama to be reached over your own network.", link: "https://docs.ollama.com/faq" },
   ],
+  // The size is from the page. What the computer needs is an estimate: the model itself, and room to read and write.
+  example: { model: "gemma4:12b", needs: "The download is about 8 GB. Our estimate: a graphics card with 12 GB of memory or more. With less, take gemma4:e4b, or expect long waits.", link: "https://ollama.com/library/gemma4", checked: "2026-12-25" },
   home: null, room: 30_000,
   async models({ key, address }, net) {
     const { body } = good(await send(net, `${home(address)}/api/tags`, { key }), key, false);

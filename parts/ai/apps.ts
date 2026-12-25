@@ -41,8 +41,8 @@ export const APPS: AiApp[] = [
   { id: "other", name: "Another AI app", who: "It must be able to connect to an MCP server with sign-in. MCP is the name of the common way AI apps connect.", online: true, hosts: [], address: "address", steps: [
     { say: "Look in the app's settings for connectors, apps or MCP servers." },
     { say: "Add a new one, and paste the address from this page." },
-    { say: "PACT opens and says that it doesn't know this app. It then shows up here, on this page." },
-    { say: "Allow the app on this page only if you know it, and connect again." },
+    { say: "PACT opens and says that it doesn't know this app. The app then shows up on the page AI helper." },
+    { say: "Allow the app there only if you know it, and connect again." },
   ] },
 ];
 export const KNOWN = [...new Set(APPS.flatMap(a => a.hosts))], DESCRIBES = [...new Set(APPS.filter(a => a.describes && a.online).flatMap(a => a.hosts))];
