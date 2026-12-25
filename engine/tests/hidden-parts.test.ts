@@ -159,3 +159,22 @@ test("No pair of looks, in 4000 made-up histories, gives away a small group that
   for (let n = 0; n < 4000; n++) { const history: { key: string; who: string; value: number; groups: Record<string, string> }[][] = []; let now: (typeof history)[number] = []; for (let step = 0; step < 4; step++) { now = [...now.filter(() => next() < 0.9), ...Array.from({ length: 1 + Math.floor(next() * 4) }, (_, k) => ({ key: `${n} ${step} ${k}`, who: `${n} ${step} ${k}`, value: 1 + Math.floor(next() * 3), groups: { room: next() < 0.5 ? "x" : "y" } }))]; if (!mayFollow(history, now, floor)) continue; const before = history.at(-1); history.push(now); if (!before || !totalsBy(before, ["room"], floor).everyone || !totalsBy(now, ["room"], floor).everyone) continue; shown++; const came = now.filter(p => !before.includes(p)), left = before.filter(p => !now.includes(p)); for (const some of [came, left]) if (some === came ? !left.length : !came.length) assert(!some.length || some.length >= 2 * floor || some.some(p => p.value !== some[0]!.value), JSON.stringify([before, now])); } }
   assert(shown > 500, String(shown));
 });
+test("A sum at an end of the scale gives nobody away", () => {
+  const p = (key: string, value: number, a = "x", b = "p", who = key) => ({ key, who, value, groups: { a, b }, ends: [1, 4] as [number, number] }), four = [p("a", 1), p("b", 1), p("c", 3), p("d", 2)], three = [p("a", 1), p("b", 2), p("c", 3)];
+  same([mayFollow([four], [p("a2", 4, "x", "p", "a"), p("b2", 4, "x", "p", "b"), ...four.slice(2)], 2), mayFollow([three], [p("a2", 4, "x", "p", "a"), ...three.slice(1), p("e", 4)], 2), mayFollow([four], [p("a2", 4, "x", "p", "a"), p("b2", 3, "x", "p", "b"), ...four.slice(2)], 2)], [false, false, true]);
+  // One look, split two ways: the two groups share one person, and the difference is as large as it can be.
+  const t = totalsBy([p("a", 4, "y", "p"), p("s", 2, "y", "q"), p("b", 1, "x", "q"), p("c", 3, "x", "p"), p("d", 2, "x", "p")], ["a", "b"], 2); same(t.splits.map(s => s.shown), [true, false]);
+});
+test("Trying every possible answer against what was shown never gives away a few people", () => {
+  let seed = 7, shown = 0; const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, floor = 2;
+  type One = { key: string; who: string; value: number; groups: Record<string, string>; ends: [number, number] };
+  for (let n = 0; n < 12000; n++) {
+    const seen: One[][] = []; let id = 0, now: One[] = []; const make = (old?: One): One => { const key = `r${id++}`; return { key, who: old?.who ?? key, value: 1 + Math.floor(next() * 3), groups: old?.groups ?? { a: next() < 0.5 ? "x" : "y", b: next() < 0.5 ? "p" : "q" }, ends: [1, 3] }; };
+    for (let step = 0; step < 3 && id < 9; step++) { now = [...now.filter(() => next() < 0.9).map(p => (step && next() < 0.25 ? make(p) : p)), ...Array.from({ length: step ? Math.floor(next() * 3) : 3 + Math.floor(next() * 3) }, () => make())]; if (mayFollow(seen, now, floor)) seen.push(now); }
+    const all = [...new Map(seen.flat().map(p => [p.key, p])).values()], sums: { has: boolean[]; left: number }[] = [], add = (list: One[]) => { const keys = new Set(list.map(p => p.key)); sums.push({ has: all.map(p => keys.has(p.key)), left: list.reduce((t, p) => t + p.value, 0) }); };
+    for (const look of seen) { const b = totalsBy(look, ["a", "b"], floor); if (b.everyone) { add(look); shown++; } for (const s of b.splits) for (const g of s.groups) if ("count" in g) add(look.filter(p => p.groups[s.by] === g.name)); }
+    const could = all.map(() => new Set<number>()), said: number[] = [], go = (i: number): void => { if (i === all.length) { if (sums.every(s => s.left === 0)) said.forEach((v, k) => could[k]!.add(v)); return; } for (let v = 1; v <= 3; v++) { const mine = sums.filter(s => s.has[i]); for (const s of mine) s.left -= v; said[i] = v; if (mine.every(s => s.left >= 0)) go(i + 1); for (const s of mine) s.left += v; } };
+    go(0); const known = all.filter((_, i) => could[i]!.size === 1 && sums.some(s => s.has[i])); assert(!known.length || (new Set(known.map(p => p.who)).size >= 2 * floor && known.every(p => p.value !== 2)), JSON.stringify([known, seen]));
+  }
+  assert(shown > 5000, String(shown));
+});

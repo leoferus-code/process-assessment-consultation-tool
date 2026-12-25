@@ -1,7 +1,7 @@
 // Everything a person can ask PACT to do. Each action says who may do it, and nothing runs before that is checked.
 // An action without a check can't be written: the check gives the action what it works with.
-import { answeredHow, answerFacts, betweenObservers, changeBetween, checkTemplate, compare, compareSeveral, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scoreOne, seenIn, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy, urgentTier } from "../../engine/src/index.ts";
-import type { AddOn, Answers, CodeFormat, Given, Kept, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
+import { answeredHow, answerFacts, betweenObservers, changeBetween, checkTemplate, compare, compareSeveral, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, PERMISSIONS, questionsFor, scaleOf, scoreOne, seenIn, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy, urgentTier } from "../../engine/src/index.ts";
+import type { Item, AddOn, Answers, CodeFormat, Given, Kept, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
 import { countsOf, eraseProject, makeBackup, openBackup, restore } from "./backup.ts";
 import { NotConnected } from "./ports.ts";
 import type { Account, Connectors, Statement } from "./ports.ts";
@@ -731,10 +731,11 @@ export function openPact(settings: Settings) {
     const { rows, fits } = await countedRounds(project, kit), [kept] = await db.all<{ body: string }>("SELECT body FROM snapshots WHERE project = ?", [project]);
     const earlier: Kept[][] = kept ? JSON.parse(kept.body) : [], next = new Map<string, Kept>();
     for (const { id } of rows) {
-      const value = await oneNumber(id);
-      if (value === null) continue;
+      const number = await oneNumber(id);
+      if (!number) continue;
+      const { value, ends } = number;
       const c = await records.collection(id), who = await aboutWhom(c);
-      next.set(who, { key: `${id} ${value}`, who, value, groups: Object.fromEntries((c.groups || []).map(g => [g.by, g.name])) }); // only the newest round of each person
+      next.set(who, { key: `${id} ${value}`, who, value, ends, groups: Object.fromEntries((c.groups || []).map(g => [g.by, g.name])) }); // only the newest round of each person
     }
     // Totals from before the questions or the scale changed would stand on another ruler. They still protect people, but they no longer show.
     const last = earlier.at(-1) || [], stays = last.every(k => fits.has(k.key.split(" ")[0]!)) ? last : [];
@@ -762,11 +763,20 @@ export function openPact(settings: Settings) {
     return own?.person ?? c.subject ?? c.id;
   }
   // One number for one collection: the official score, or the average rating by the side that is compared against.
-  async function oneNumber(id: string): Promise<number | null> {
-    const c = await records.collection(id);
-    if (c.kit.comparison) { const { kit, collection } = await records.asCollection(id), list = compareSeveral(kit, collection).average.map(a => a.average).filter(n => n !== null); return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
-    const { kit, responses } = await records.asResponses([id]), o = officialOf(kit, responses);
-    return o ? scoreOne(kit, o.answers, o.stage).overall : null;
+  // With it come the lowest and the highest it could have been, so the privacy rule knows when a sum gives people away.
+  async function oneNumber(id: string): Promise<{ value: number; ends: [number, number] } | null> {
+    const c = await records.collection(id), mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+    const range = (kit: Template, item: Item) => { const p = (scaleOf(kit, item)?.options || []).flatMap(o => (o.points === undefined ? [] : [o])).sort((a, b) => a.points! - b.points!); return [p[0]!, p.at(-1)!] as const; };
+    if (c.kit.comparison) {
+      const { kit, collection } = await records.asCollection(id), list = compareSeveral(kit, collection).average.filter(a => a.average !== null);
+      return list.length ? { value: mean(list.map(a => a.average!)), ends: [0, 1].map(e => mean(list.map(a => range(kit, a.item)[e]!.points!))) as [number, number] } : null;
+    }
+    const { kit, responses } = await records.asResponses([id]), o = officialOf(kit, responses), value = o ? scoreOne(kit, o.answers, o.stage).overall : null;
+    if (!o || value === null) return null;
+    // The same questions, all with the lowest choice, and all with the highest. A choice without points stays what it is.
+    const items = (kit.items || []).filter(i => o.answers[i.id] !== undefined && o.answers[i.id] !== null).map(({ askWhen: _, ...i }) => i as Item), given = (i: Item) => scaleOf(kit, i)?.options.find(x => x.value === o.answers[i.id])?.points !== undefined;
+    const at = (e: 0 | 1) => scoreOne({ ...kit, items }, { ...o.answers, ...Object.fromEntries(items.filter(given).map(i => [i.id, range(kit, i)[e]!.value])) }, o.stage).overall ?? value;
+    return { value, ends: [at(0), at(1)] };
   }
   type Round = Awaited<ReturnType<typeof records.collection>>;
   async function everyComment(c: Round) {

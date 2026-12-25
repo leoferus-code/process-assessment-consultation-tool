@@ -2,15 +2,21 @@
 // so asking for one split after another never shows more than asking once.
 import { PRIVACY_FLOOR } from "./privacy.ts";
 
-export interface Counted { value: number; groups: Record<string, string> } // one person or place, and the groups it belongs to
+export interface Counted { value: number; groups: Record<string, string>; ends?: [number, number] } // one person or place, the groups it belongs to, and the lowest and highest result it could have had
 export interface Total { name: string; count: number; average: number }
 export interface Breakdown { everyone: Total | null; splits: { by: string; shown: boolean; groups: (Total | { name: string; hidden: true })[] }[] }
 
 const HAIR = 1e-9, MOST_TRIES = 50000, PRIME = 67108859;
 const average = (list: Counted[]) => list.reduce((n, p) => n + p.value, 0) / list.length;
+// At which end of the scale a result is: -1 the lowest, 1 the highest, 0 neither. Without known ends, the lowest and highest result there is count as the ends.
+function endOf<P extends Counted>(people: P[]): (p: P) => number {
+  const low = people.reduce((n, p) => Math.min(n, p.value), Infinity), high = people.reduce((n, p) => Math.max(n, p.value), -Infinity);
+  return p => (p.value <= (p.ends?.[0] ?? low) + HAIR ? -1 : p.value >= (p.ends?.[1] ?? high) - HAIR ? 1 : 0);
+}
+const agree = (list: Counted[]) => list.every(p => Math.abs(p.value - list[0]!.value) < HAIR) || [-1, 1].some(e => list.every(p => p.ends && endOf([p])(p) === e));
 // Too few people, or everyone the same in a group that isn't at least twice the smallest size (decision D35).
 function tellsTooMuch(list: Counted[], floor: number): boolean {
-  return list.length < floor || (list.length < 2 * floor && list.every(p => Math.abs(p.value - list[0]!.value) < HAIR));
+  return list.length < floor || (list.length < 2 * floor && agree(list));
 }
 
 const power = (b: number, e: number) => { let out = 1; for (b %= PRIME; e; e = Math.floor(e / 2)) { if (e % 2) out = (out * b) % PRIME; b = (b * b) % PRIME; } return out; };
@@ -30,26 +36,80 @@ function solve(rows: number[][]): { rows: number[][]; settled: number[] } {
 }
 // Could adding and subtracting these totals single out fewer people than the smallest group? If that takes too long to prove, the answer is no, not safe.
 // The same goes for a group up to twice that size in which everyone got the same: its sum alone would show what each of them got (decision D35).
+// Which cells does a sum give away by being as low or as high as it can get? "ends" says where each cell is: wholly at the lowest (-1) or highest (1), or not (0).
+// Such a sum is a way of adding and subtracting totals that counts only cells at the highest up, and only cells at the lowest down. This finds every cell in any of them,
+// as a linear program (simplex, Bland's rule). If it takes too long, every cell at an end counts as given away, which is the careful answer.
+const MOST_PIVOTS = 4000, TINY = 1e-7;
+function givenAway(rows: number[][], ends: number[]): boolean[] {
+  const no = ends.map(() => false), at = ends.flatMap((e, i) => (e ? [i] : [])), order = [...ends.flatMap((e, i) => (e ? [] : [i])), ...at], inner = ends.length - at.length;
+  if (!at.length) return no;
+  // Take out everything that isn't at an end. What is left are the sums that count only cells at an end.
+  const m = rows.map(r => order.map(i => r[i]!)); let used = 0; const sums: number[][] = [];
+  for (let col = 0; col < order.length && used < m.length; col++) {
+    let best = used; for (let k = used; k < m.length; k++) if (Math.abs(m[k]![col]!) > Math.abs(m[best]![col]!)) best = k;
+    if (Math.abs(m[best]![col]!) < TINY) continue;
+    [m[used], m[best]] = [m[best]!, m[used]!];
+    const lead = m[used]!, by = lead[col]!; for (let k = 0; k < lead.length; k++) lead[k]! /= by;
+    for (let k = 0; k < m.length; k++) { const f = m[k]![col]!; if (k !== used && Math.abs(f) > 1e-12) for (let q = 0; q < lead.length; q++) m[k]![q]! -= f * lead[q]!; }
+    if (col >= inner) sums.push(lead);
+    used++;
+  }
+  if (!sums.length) return no;
+  // Find weights for those sums, up or down, so that as many cells as possible (t, from 0 to 1) count in their own direction and none against it.
+  const n = at.length, d = sums.length, width = n + 2 * d, table: number[][] = [], basis: number[] = [];
+  at.forEach((cell, k) => { const g = sums.map(x => ends[cell]! * x[inner + k]!), row = new Array<number>(width + 2 * n + 1).fill(0); row[k] = 1; g.forEach((v, q) => { row[n + q] = -v; row[n + d + q] = v; }); row[width + k] = 1; basis.push(width + k); table.push(row); });
+  at.forEach((_, k) => { const row = new Array<number>(width + 2 * n + 1).fill(0); row[k] = 1; row[width + n + k] = 1; row[width + 2 * n] = 1; basis.push(width + n + k); table.push(row); });
+  const goal = new Array<number>(width + 2 * n + 1).fill(0); for (let k = 0; k < n; k++) goal[k] = 1;
+  const last = width + 2 * n;
+  for (let pivots = 0; ; pivots++) {
+    if (pivots > MOST_PIVOTS) return ends.map(Boolean);
+    const into = goal.findIndex((v, k) => k < last && v > TINY);
+    if (into < 0) break;
+    let out = -1, least = Infinity;
+    table.forEach((row, k) => { if (row[into]! > TINY) { const q = row[last]! / row[into]!; if (q < least - 1e-12 || (q < least + 1e-12 && basis[k]! < basis[out]!)) { least = q; out = k; } } });
+    if (out < 0) return ends.map(Boolean);
+    const lead = table[out]!, by = lead[into]!; for (let k = 0; k <= last; k++) lead[k]! /= by;
+    for (const row of [...table, goal]) { const f = row[into]!; if (row !== lead && f !== 0) for (let k = 0; k <= last; k++) row[k]! -= f * lead[k]!; }
+    basis[out] = into;
+  }
+  const t = new Array<number>(n).fill(0); basis.forEach((b, k) => { if (b < n) t[b] = table[k]![last]!; });
+  return ends.map((e, i) => e !== 0 && t[at.indexOf(i)]! > TINY);
+}
+// Cells given away that way count as known: a few of them together aren't safe, and neither is anyone who shows once they are taken away.
 // People who are in exactly the same totals form one cell, because nobody can tell them apart. "who" joins two results about one person.
 function safeTogether<P extends Counted>(sets: P[][], people: P[], floor: number, who: (p: P) => unknown = p => p): boolean {
-  const cells = new Map<string, { row: number[]; who: Set<unknown>; values: number[] }>(), inside = sets.map(s => new Set(s));
-  for (const p of people) { const row = inside.map(s => (s.has(p) ? 1 : 0)), key = row.join(""); if (!row.some(Boolean)) continue; if (!cells.has(key)) cells.set(key, { row, who: new Set(), values: [] }); cells.get(key)!.who.add(who(p)); cells.get(key)!.values.push(p.value); }
-  const list = [...cells.values()], { rows, settled } = solve(sets.map((_, s) => list.map(c => c.row[s]!))), free = list.map((_, i) => i).filter(i => !settled.includes(i));
-  // What the totals leave open, for each cell. A few cells can be singled out exactly when their open parts cancel out.
-  const open = list.map((_, i) => { const r = settled.indexOf(i); return r < 0 ? free.map(f => (f === i ? 1 : 0)) : free.map(f => (PRIME - rows[r]![f]!) % PRIME); });
-  let tries = 0, safe = true;
-  const alike = (chosen: number[]) => { const all = chosen.flatMap(i => list[i]!.values); return all.every(v => Math.abs(v - all[0]!) < HAIR); };
-  const look = (from: number, chosen: number[], has: Set<unknown>): void => {
-    for (let i = from; i < list.length && safe; i++) {
-      const together = new Set([...has, ...list[i]!.who]);
-      const next = [...chosen, i];
-      if (together.size >= 2 * floor || (together.size >= floor && !alike(next))) continue;
-      if (++tries > MOST_TRIES || solve(next.map(n => open[n]!)).settled.length < next.length) { safe = false; return; }
-      look(i + 1, next, together);
-    }
+  const cells = new Map<string, { row: number[]; who: Set<unknown>; values: number[]; ends: Set<number> }>(), inside = sets.map(s => new Set(s)), end = endOf(people);
+  for (const p of people) {
+    const row = inside.map(s => (s.has(p) ? 1 : 0)), key = row.join("");
+    if (!row.some(Boolean)) continue;
+    const cell = cells.get(key) || { row, who: new Set(), values: [], ends: new Set() };
+    cells.set(key, cell); cell.who.add(who(p)); cell.values.push(p.value); cell.ends.add(end(p));
+  }
+  const found = [...cells.values()], known = givenAway(sets.map((_, s) => found.map(c => c.row[s]!)), found.map(c => (c.ends.size === 1 ? [...c.ends][0]! : 0)));
+  const all = found.map((c, i) => ({ row: c.row, who: c.who, known: known[i]!, same: c.values.every(v => Math.abs(v - c.values[0]!) < HAIR), value: c.values[0]! }));
+  let tries = 0;
+  const safe = (list: typeof all): boolean => {
+    if (!list.length) return true;
+    const { rows, settled } = solve(sets.map((_, s) => list.map(c => c.row[s]!))), free = list.map((_, i) => i).filter(i => !settled.includes(i));
+    // What the totals leave open, for each cell. A few cells can be singled out exactly when their open parts cancel out.
+    const open = list.map((_, i) => { const r = settled.indexOf(i); return r < 0 ? free.map(f => (f === i ? 1 : 0)) : free.map(f => (PRIME - rows[r]![f]!) % PRIME); });
+    const look = (from: number, chosen: typeof all, has: Set<unknown>, basis: { at: number; line: number[] }[]): boolean => {
+      for (let i = from; i < list.length; i++) {
+        const next = [...chosen, list[i]!], together = new Set([...has, ...list[i]!.who]);
+        if (together.size >= 2 * floor) continue;
+        if (together.size >= floor && !next.every(c => c.known) && !next.every(c => c.same && Math.abs(c.value - next[0]!.value) < HAIR)) continue;
+        let line = open[i]!;
+        for (const b of basis) { const f = line[b.at]!; if (f) line = line.map((v, k) => (v - ((f * b.line[k]!) % PRIME) + PRIME) % PRIME); }
+        const at = line.findIndex(Boolean);
+        if (++tries > MOST_TRIES || at < 0) return false;
+        const inverse = power(line[at]!, PRIME - 2);
+        if (!look(i + 1, next, together, [...basis, { at, line: line.map(v => (v * inverse) % PRIME) }])) return false;
+      }
+      return true;
+    };
+    return look(0, [], new Set(), []);
   };
-  look(0, [], new Set());
-  return safe;
+  return safe(all) && (!all.some(c => c.known) || safe(all.filter(c => !c.known)));
 }
 
 // The groups a reader sees, as lists of people.
