@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { buildApp } from "../app/build.mjs";
 import { checkSample, readTemplate } from "../engine/src/index.ts";
+import { startAbouts } from "../engine/src/load.ts";
+import { ABOUTS } from "../parts/list.about.ts";
 import { ENGINE_VERSION } from "../server/src/records.ts";
 
 const stop = text => { console.error(`\n${text}\n`); process.exit(1); };
@@ -16,10 +18,11 @@ if (!folder || !["node", "cloudflare"].includes(host) || !kits.length) stop("Use
 const out = resolve(folder);
 if (existsSync(out) && readdirSync(out).length) stop(`The folder ${out} already has something in it. Choose a new one, so nothing is overwritten.`);
 
+const { parts } = await startAbouts(ABOUTS, 5000, (id, e) => stop(`The part "${id}" doesn't work: ${e.message}`));
 const library = kits.map(k => {
   const file = join(resolve(k), "template.json");
   if (!existsSync(file)) stop(`There is no template.json in ${k}.`);
-  const r = readTemplate(readFileSync(file, "utf8"));
+  const r = readTemplate(readFileSync(file, "utf8"), parts);
   if (!r.template) stop(`The template in ${k} has problems:\n${r.problems.map(p => `  - ${p.message}`).join("\n")}`);
   for (const c of r.changes) console.log(`Note, ${basename(k)}: ${c}`);
   const made = join(resolve(k), "demo-data.json"), demo = existsSync(made) ? JSON.parse(readFileSync(made, "utf8")) : null;

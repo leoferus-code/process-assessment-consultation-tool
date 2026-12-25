@@ -41,7 +41,7 @@ function ProjectPages({ p, route, again }: { p: Project; route: string[]; again(
   if (!step) return <ProjectHome p={p} />;
   const inside = open.filter(x => x.id.startsWith(`${step}/`)), page = view ? inside.find(x => x.id === `${step}/${view}`) : inside[0];
   if (!page) return <><Head title={W.notHere.title} lead={W.notHere.lead} /><Moves><Go to={`#/p/${p.id}`}>{W.notHere.home}</Go></Moves></>;
-  const next = nextPage(page.id, open), words = next && W.pages[next.id], s = W.steps[step]!, link = (to: string, ...more: string[]) => `#/p/${p.id}/${to}${more.map(m => `/${encodeURIComponent(m)}`).join("")}`;
+  const next = nextPage(page.id, open, p), words = next && W.pages[next.id], s = W.steps[step]!, link = (to: string, ...more: string[]) => `#/p/${p.id}/${to}${more.map(m => `/${encodeURIComponent(m)}`).join("")}`;
   return <><Head title={s.title} lead={s.line} over={p.name} />
     {inside.length > 1 ? <div className="tabs" role="navigation" aria-label={W.menu.pages(s.title)}>{inside.map(x => <a key={x.id} href={`#/p/${p.id}/${x.id}`} aria-current={x === page ? "page" : undefined}>{W.pages[x.id]?.tab ?? x.id}</a>)}</div> : null}
     <Help id={page.id} />{page.show({ p, arg, again, link })}
@@ -89,7 +89,7 @@ function App() {
 
   return <Session.Provider value={{ me: me ?? null, reload }}><a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.querySelector("h1")?.focus(); }}>{W.common.skip}</a>
     <nav aria-label={W.menu.label}><span className="logo"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="3" /></svg>PACT</span>
-      {me && !answering ? <span id="menu"><a href="#/" aria-current={!route.length ? "page" : undefined}>{W.menu.home}</a>{menu.map(s => <a key={s} href={`#/p/${p!.id}/${s}`} aria-current={route[2] === s ? "page" : undefined}>{W.steps[s]!.title}</a>)}{me.keeper ? <a href="#/copy" aria-current={route[0] === "copy" ? "page" : undefined}>{W.menu.copy}</a> : null}<a href="#/account" aria-current={route[0] === "account" ? "page" : undefined}>{W.menu.account}</a></span> : null}</nav>
+      {me && !answering ? <span id="menu"><a href="#/" aria-current={!route.length ? "page" : undefined}>{W.menu.home}</a>{menu.map(s => <a key={s} href={`#/p/${p!.id}/${s}`} aria-current={route[2] === s ? "page" : undefined}>{W.steps[s]!.title}</a>)}<a href="#/account" aria-current={route[0] === "account" ? "page" : undefined}>{W.menu.account}</a></span> : null}</nav>
     {me && p && !answering ? <Bar me={me} p={p} step={route[2]} /> : null}
     <main id="main" ref={main}><Safety at={at}>{body}</Safety></main></Session.Provider>;
 }

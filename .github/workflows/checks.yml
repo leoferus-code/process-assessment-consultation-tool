@@ -19,6 +19,8 @@ jobs:
           node-version: 24
       - name: Modularity check
         run: node tools/check-modularity.mjs
+      - name: Lists of parts
+        run: node tools/list-parts.mjs check
       - name: Privacy check
         run: node tools/check-privacy.mjs
       - name: Install the type checker

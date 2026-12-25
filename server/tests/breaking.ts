@@ -1,0 +1,128 @@
+// Ways to break a part on purpose, and a judge that compares what everybody gets with what they got before (docs/v3/PARTS.md, the break test).
+import type { Template } from "../../engine/src/index.ts";
+import type { PartFiles, PartOpened, PartServer } from "../src/part.ts";
+import { allParts } from "../src/parts.ts";
+import type { Database, Identity } from "../src/ports.ts";
+import { openDoor } from "../src/web.ts";
+import { crewSite, join, shifts } from "./door.ts";
+import { gone } from "./needs.ts";
+
+export const ADDRESS = "https://pact.example.com", BACKUP = "only-for-these-tests-backup-key-0123456789";
+// A part gets plenty of time, so a busy computer never makes a sound one look broken. Only where a part never answers, the wait is short.
+export const PATIENCE = { start: 15_000, run: 15_000, most: 15_000 }, HURRY = { start: 2000, run: 2000, most: 2000 };
+
+// ---------- The faults ----------
+const never = () => new Promise<never>(() => {}), fails = () => { throw new Error("SECRET inside of the part"); };
+type One = { about?: PartFiles["about"][string]; server?: PartFiles["server"][string] };
+const odd: any = { may: "all", kit: null, welcome: 7, requests: "x", revision: -1 }; odd.self = odd;
+// Changes what a part gives, once it is open.
+const opened = (was: One, change: (o: Required<PartOpened>) => PartOpened): One => ({ ...was, ...(was.server ? { server: async () => { const s = (await was.server!()).default as PartServer; return { default: { ...s, open: async (base: Parameters<PartServer["open"]>[0]) => change({ actions: {}, gives: {}, doors: [], ...(await s.open(base)) }) } }; } } : {}) });
+const each = <T>(o: Record<string, T>, f: (x: T, n: number) => T) => Object.fromEntries(Object.entries(o).map(([k, x], n) => [k, f(x, n)]));
+const about = (was: One, change: object): One => ({ ...was, about: async () => ({ default: { ...(await was.about!()).default as object, ...change } }) });
+export const FAULTS: Record<string, (was: One) => One> = {
+  "missing": () => ({}),
+  "failing at the start, in what it says about itself": was => ({ ...was, about: async () => fails() }),
+  "failing at the start, in its own file": was => ({ ...was, server: async () => fails() }),
+  "failing at the start, while it opens": was => ({ ...was, server: async () => ({ default: { open: fails } }) }),
+  "failing at the start, in its tables": was => ({ ...was, server: async () => ({ default: { ...(await was.server?.())?.default as object, tables: { steps: [["CREATE TABLE forms (project TEXT NOT NULL)"]], own: {} }, open: () => ({}) } }) }),
+  "failing on use": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, run: fails })), gives: each(o.gives, () => fails), doors: o.doors.map(d => ({ ...d, open: fails })) })),
+  "failing on use, while it checks who is asking": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, check: async () => { throw null; } })), gives: each(o.gives, () => fails), doors: [] })),
+  "failing on use, when asked about a project": was => about(was, { has: (t: Template) => { if (t.items?.length) fails(); return false; } }),
+  "never finishing its start": was => ({ ...was, server: never }),
+  "never answering": was => opened(was, o => ({ actions: each(o.actions, a => ({ ...a, run: never })), gives: each(o.gives, () => never), doors: o.doors.map(d => ({ ...d, open: never })) })),
+  "answering nonsense": was => about(opened(was, o => ({ actions: each(o.actions, (a, n) => ({ ...a, run: async () => [undefined, () => 1, 10n, odd, "words", null][n % 6] })), gives: each(o.gives, () => () => odd), doors: [] })), { settings: () => "nonsense" }),
+  "answering nonsense about itself": was => about(was, { has: () => "yes", name: 5 }),
+  "opening as nonsense": was => ({ ...was, server: async () => ({ default: { open: () => ({ actions: { "x.y": "nothing" }, doors: 3 }) } }) }),
+};
+const oneOf = (files: PartFiles, id: string): One => ({ ...(files.about[id] ? { about: files.about[id] } : {}), ...(files.server[id] ? { server: files.server[id] } : {}) });
+export function withPart(files: PartFiles, id: string, part: One): PartFiles {
+  const { [id]: _a, ...abouts } = files.about, { [id]: _s, ...servers } = files.server;
+  return { about: { ...abouts, ...(part.about ? { [id]: part.about } : {}) }, server: { ...servers, ...(part.server ? { [id]: part.server } : {}) } };
+}
+export const broken = (files: PartFiles, id: string, fault: string): PartFiles => withPart(files, id, FAULTS[fault]!(oneOf(files, id)));
+// The same folder twice: once with the old id inside, and once with a new id but the old names.
+export const twice = (files: PartFiles, id: string, renamed: boolean): PartFiles => { const was = oneOf(files, id), copy = renamed ? about(was, { id: `${id}-2` }) : was; return { about: { ...files.about, [`${id}-2`]: copy.about! }, server: { ...files.server, ...(copy.server ? { [`${id}-2`]: copy.server } : {}) } }; };
+
+// ---------- A world where everybody has a part ----------
+export type Reply = { status: number; body: any };
+export async function world(db: Database, raw: unknown) {
+  const w = await crewSite(db, raw), { site, project, owner } = w, ok: typeof site.ok = async (path, input, cookie) => (gone(path, input) || (path === "report.freeze" && gone((input as { kind: string }).kind === "team" ? "teams.read" : "comparison.read")) ? {} : site.ok(path, input, cookie)); // without a part, what needs it is left out
+  const now = await ok("template.read", { project }, owner); await ok("template.publish", { project, template: { ...now, version: "2.0.0", modules: [{ id: "coaching", enabled: true, settings: { any: 1 } }], collection: { ...now.collection, supportRequests: { enabled: true, from: ["own"], types: ["gear"] }, severalObservers: { allowed: true } } }, wordingConfirmed: true }, owner);
+  const done = await w.round(); await w.fill(w.lead, done, "seen", "1"); const own = await w.fill(w.climber, done, "own", "4", false); await ok("form.help", { form: own, item: "rope", type: "gear", request: "SECRET request" }, w.climber); await ok("form.send", { form: own, revision: 2 }, w.climber); await ok("collection.release", { collection: done }, w.lead);
+  const { finding } = await ok("coaching.finding", { collection: done, observation: "SECRET finding", sources: ["rope"] }, w.lead); await ok("coaching.action", { collection: done, finding, text: "SECRET plan" }, w.climber);
+  const { report } = await ok("report.freeze", { collection: done, kind: "comparison", title: "SECRET title" }, w.lead), waiting = await w.round(), half = await w.fill(w.lead, waiting, "seen", "1");
+  // And a scored project, with words, one finished round and one that is still open.
+  const { project: scored } = await ok("project.create", { name: "Shifts", template: shifts() }, owner), head = await join(site, owner, scored, "head", { role: "head", reach: "all" });
+  const round = async (people: number) => { const { collection } = await ok("collection.open", { project: scored, label: "SECRET June" }, owner), keys: string[] = []; for (const role of ["hand", "head"]) { const { key: link } = await ok("link.make", { collection, role }, owner); for (let n = 0; n < (role === "head" ? 1 : people); n++) { const { key } = await ok("form.begin", { link }); keys.push(key); await ok("form.send", { key, revision: (await ok("form.save", { key, revision: 1, answers: { x: String(1 + (n % 4)), y: String(4 - (n % 3)), say: `SECRET words ${role} ${n}` } })).revision }); } } return { collection: collection as string, keys }; };
+  const closed = await round(5); await ok("collection.release", { collection: closed.collection }, owner); const open = await round(3), said = await ok("comments.read", { collection: closed.collection }, owner); await ok("themes.save", { collection: closed.collection, themes: [{ label: "SECRET theme", comments: (Array.isArray(said) ? said : []).slice(0, 4).map((s: { id: string }) => s.id) }] }, owner);
+  const { report: team } = await ok("report.freeze", { collection: closed.collection, kind: "team", title: "SECRET team" }, owner); await ok("totals.read", { project }, w.chief); await ok("totals.read", { project: scored }, head);
+  const people: Record<string, string> = { nobody: "", stranger: w.stranger, other: w.other, climber: w.climber, lead: w.lead, farLead: w.farLead, chief: w.chief, clerk: w.clerk, head, owner };
+  // Every way to look at something. Nothing here changes a result.
+  const reads: [string, object][] = [["me", {}], ["copy.state", {}], ["copy.about", {}], ...[project, scored].flatMap(p => ["project.read", "overview.read", "between.read", "history.read", "scores.list", "report.list", "totals.read", "request.list", "form.mine", "collection.list", "people.list", "member.list", "invitation.list", "template.read", "template.share", "draft.read", "version.list", "parts.list", "log.read"].map((n): [string, object] => [n, { project: p }])), ["history.read", { project, person: w.who.climber }],
+    ...[done, waiting, closed.collection, open.collection].flatMap(c => ["comparison.read", "coaching.read", "teams.read", "official.read", "answers.read", "themes.read", "comments.read", "collection.kit", "seat.list", "link.list"].map((n): [string, object] => [n, { collection: c }])), ...[report, team].flatMap(r => ["report.read", "report.kit"].map((n): [string, object] => [n, { report: r }])),
+    ...[own, half].flatMap(form => ["form.read", "result.own"].map((n): [string, object] => [n, { form }])), ...[closed.keys[0], open.keys[0]].flatMap(key => ["form.read", "result.own"].map((n): [string, object] => [n, { key }]))];
+  return { w, people, reads: reads.filter(([n, i]) => !gone(n) && Object.values(i).every(v => v !== undefined)), project, scored, done, waiting, half, own };
+}
+export type World = Awaited<ReturnType<typeof world>>;
+export type Ask = (name: string, input: unknown, cookie?: string) => Promise<Reply>;
+// The same database and the same people, with another set of parts.
+export async function site(db: Database, world: World, files: PartFiles, patience = PATIENCE): Promise<Ask> {
+  // Who somebody is doesn't change here, so it is looked up once.
+  const known = new Map<string, ReturnType<Identity["whoIs"]>>(), real = world.w.site.identity, identity: Identity = { ...real, whoIs: h => { const c = h.get("cookie") ?? ""; if (!known.has(c)) known.set(c, real.whoIs(h)); return known.get(c)!; } };
+  const door = await openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: "", backupKey: BACKUP, secret: "only-for-these-tests-secret-0123456789", files, patience });
+  return async (name, input, cookie = "") => { const r = await door(new Request(`${ADDRESS}/api/${name}`, { method: "POST", headers: { origin: ADDRESS, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(input) })); return { status: r.status, body: await r.json().catch(() => null) }; };
+}
+export type Seen = Map<string, Reply>;
+export const key = (who: string, name: string, input: object) => `${who} ${name} ${JSON.stringify(input)}`;
+export async function lookAround(ask: Ask, world: World, only: (name: string) => boolean = () => true): Promise<Seen> { const out: Seen = new Map(); for (const [who, cookie] of Object.entries(world.people)) for (const [name, input] of world.reads) if (only(name)) out.set(key(who, name, input), await ask(name, input, cookie)); return out; }
+
+// ---------- The judge ----------
+// Which part an action comes from, and which parts can't work without another one.
+export async function whose(files: PartFiles = allParts): Promise<{ of: Map<string, string>; leans: Record<string, string[]> }> {
+  const of = new Map<string, string>(), leans: Record<string, string[]> = {}; const base: any = new Proxy({}, { get: () => () => undefined });
+  for (const [id, load] of Object.entries(files.about)) leans[id] = ((await load()).default as { parts: string[] }).parts;
+  for (const [id, load] of Object.entries(files.server)) for (const name of Object.keys((await ((await load()).default as PartServer).open(base)).actions ?? {})) of.set(name, id);
+  return { of, leans };
+}
+const secretsIn = (v: unknown) => new Set(JSON.stringify(v ?? null).match(/SECRET[\w ]*|North|South/g) ?? []);
+// What may differ: which parts are on, what a person may do with them, and the log.
+function plain(name: string, body: any): unknown {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return body;
+  if (name === "project.read") { const { parts: _p, broken: _b, may: _m, needsTwoStep: _n, ...rest } = body; return rest; }
+  if (name === "copy.about") { const { parts: _p, broken: _b, ...rest } = body; return rest; }
+  if (name === "me") { const { projects: _p, ...rest } = body; return rest; }
+  if (name === "form.read") { const { may: _m, requests: _r, ...rest } = body; return rest; }
+  return body;
+}
+const less = (now: string[] = [], was: string[] = []) => now.every(x => was.includes(x));
+// Says what is wrong, in words. Nothing means: the base and every other part answer exactly as before, and nobody sees more.
+export function judge(before: Seen, now: Seen, bad: string[], { of, leans }: Awaited<ReturnType<typeof whose>>): string[] {
+  const out: string[] = [];
+  for (const [k, is] of now) {
+    const name = k.split(" ")[1]!, was = before.get(k)!, part = of.get(name), here = `${k}: ${is.status} ${JSON.stringify(is.body)?.slice(0, 160)}, before ${was.status}`;
+    if (is.status >= 500 && is.status !== 503) out.push(`An outage. ${here}`);
+    if ([...secretsIn(is.body)].some(s => !secretsIn(was.body).has(s))) out.push(`A leak. ${here}`);
+    if ((bad.includes(part ?? "") ? [401, 403, 404].includes(was.status) : was.status !== 200) && is.status === 200) out.push(`Somebody got in. ${here}`);
+    if (part && (bad.includes(part) || leans[part]?.some(x => bad.includes(x)))) continue; // a broken part may say no, or nonsense. It may never say more.
+    if (["parts.list", "log.read"].includes(name)) { if (is.status !== was.status) out.push(`Another answer. ${here}`); continue; }
+    if (is.status !== was.status || JSON.stringify(plain(name, is.body)) !== JSON.stringify(plain(name, was.body))) out.push(`Another answer. ${here}`);
+    if (name === "project.read" && is.status === 200 && !(less(is.body.may, was.body.may) && Object.entries(is.body.parts).every(([p, on]) => !on || was.body.parts[p] === true || !(p in was.body.parts)))) out.push(`More than before. ${here}`);
+    if (name === "form.read" && is.status === 200 && Object.entries(is.body.may).some(([x, on]) => on === true && was.body.may[x] !== true)) out.push(`More than before. ${here}`);
+  }
+  return out;
+}
+
+// ---------- The base by itself ----------
+// From the first question to the answers, with everything around it. It uses only actions of the base.
+export async function baseWorks(ask: Ask, owner: string, name: string): Promise<string[]> {
+  const ok = async (n: string, input: object, cookie = "") => { const r = await ask(n, input, cookie); if (r.status !== 200) throw new Error(`${n}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+  try {
+    const { project } = await ok("project.create", { name, template: shifts() }, owner), d = await ok("draft.read", { project }, owner), saved = await ok("draft.save", { project, template: { ...d.template, note: "Changed" }, revision: 0, base: d.base }, owner); await ok("draft.publish", { project, revision: saved.revision, version: "1.0.1", wordingConfirmed: true }, owner);
+    await ok("member.invite", { project, email: "somebody@example.com", role: "head" }, owner); const { collection } = await ok("collection.open", { project, label: "One" }, owner), { key: link } = await ok("link.make", { collection, role: "hand" }, owner); await ok("link.look", { link });
+    for (let n = 0; n < 3; n++) { let { key } = await ok("form.begin", { link }); const { revision } = await ok("form.save", { key, revision: 1, answers: { x: String(n + 1), y: "2", say: "Words" } }); if (!n) { const { move } = await ok("form.move", { key }); key = (await ok("form.arrive", { move })).key; } const form = await ok("form.read", { key }); if (form.answers.x !== String(n + 1) || form.questions.length !== 3) return ["The form came back wrong"]; await ok("form.send", { key, revision }); if ((await ok("form.read", { key })).state !== "submitted") return ["The form wasn't sent"]; }
+    await ok("collection.release", { collection }, owner); const answers = await ok("answers.read", { collection }, owner); if (answers.sent !== 3 || answers.facts.count !== 3) return [`The answers are wrong: ${JSON.stringify(answers).slice(0, 200)}`];
+    const { file } = await ok("backup.make", { project }, owner); await ok("project.erase", { project, typeTheName: name }, owner); await ok("backup.restore", { file }, owner);
+    if (JSON.stringify(await ok("answers.read", { collection }, owner)) !== JSON.stringify(answers)) return ["The backup came back different"];
+    await ok("project.erase", { project, typeTheName: name }, owner); return [];
+  } catch (e) { return [`The base stopped. ${e instanceof Error ? e.message : e}`]; }
+}

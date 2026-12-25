@@ -12,12 +12,12 @@ export const W = {
     crash: "This page stopped working. Your saved work is safe.", reload: "Open it again", wrongSignIn: "This email and password don't go together.", wrongCode: "This code isn't right. Codes change every 30 seconds, so try the newest one.",
   },
   cards: {} as Record<string, string>,
-  copy: { title: "This copy of PACT", lead: "What belongs to the whole copy, not to one project. Only you see this page.", parts: "Its parts", partsMore: "Each part works by itself. When one stops working, the others go on.", broken: "not working" },
+  copy: { title: "This PACT", card: "This PACT, for the person who runs it", lead: "Check that everything works, and change settings that count for every project. Only you see this page.", go: "Open the page about this PACT", parts: "What it is made of", partsMore: "Each part works by itself. When one stops working, the others go on.", broken: "not working" },
   part: {
     broken: "This part isn't working right now. Everything else is fine.", noCard: "This card isn't available in this copy of PACT.", offCard: "This card belongs to a part that is switched off, or that isn't working right now.", emptyCard: "No data for this card yet.", unknownCard: "A card PACT doesn't have",
     notWorking: "Not working right now", notWorkingMore: "This part was left out. Everything else is fine. What it saved is still there.", notHere: "Not in this copy of PACT", notHereMore: "This project asks for this part, but this copy doesn't have it. The rest of the project works without it.",
   },
-  menu: { label: "Main", home: "Home", build: "Build", collect: "Collect", discover: "Discover", act: "Act", setup: "Setup", copy: "This copy", account: "Your account", signOut: "Sign out", project: "Project", allProjects: "All projects", madeUp: "Example: every answer is made up", pages: (s: string) => `${s} pages` },
+  menu: { label: "Main", home: "Home", build: "Build", collect: "Collect", discover: "Discover", act: "Act", setup: "Setup", account: "Your account", signOut: "Sign out", project: "Project", allProjects: "All projects", madeUp: "Example: every answer is made up", pages: (s: string) => `${s} pages` },
   steps: {
     build: { title: "Build", line: "Set up the project. You can start from a survey you already use." }, collect: { title: "Collect", line: "Each person answers alone, on their phone." },
     discover: { title: "Discover", line: "See where people agree, where they don't, and what to talk about first." }, act: { title: "Act", line: "Follow up on what people asked for." }, setup: { title: "Setup", line: "Decide who may do what, and keep the project safe." },

@@ -31,7 +31,7 @@ parts/<id>/
 4. Write its tests in `parts/<id>/tests/`, and run `npm run check`.
 
 - **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working.
-- **Take a part out:** delete the folder and run `npm run parts`. What it saved stays in the database. Backups, erasing and moving a person still include it.
+- **Take a part out:** delete the folder and run `npm run parts`. To see first what that does, run `node tools/without.mjs <id>`: it runs every check on a copy without the part. What it saved stays in the database. Backups, erasing and moving a person still include it.
 - **Switch a part off in one project:** the owner does that under Build, on the page Parts.
 
 ## about.ts
@@ -90,7 +90,9 @@ export default {
 ```ts
 export default { pages, copyPages, cards, slots, words } satisfies PartApp;   // everything from app/src/part.tsx
 ```
-- `pages`: `{ id: "<step>/<name>", order, open(p), show(props), path? }`. Steps: build, collect, discover, act, setup.
+- `pages`: `{ id: "<step>/<name>", order, open(p), show(props), path?, next? }`. Steps: build, collect, discover, act, setup.
+  - `path: true`: this page is on the main way through a project. That is build, collect, discover, act, and then the next round.
+  - `next(p)`: where "Finished here?" leads. A page id counts if this person can open that page. `null` means no such box. Without it, the main way decides.
 - `copyPages`: pages outside any project, at `#/copy/<id>`. `{ id, order, open(me), show({ me, arg, link }) }`
 - `cards`: `{ type, order, size?, open(kit, on), show(props), kinds? }`. A new type needs nothing else. A card fetches its own numbers. Several cards that ask for the same thing at the same moment cause one request.
 - `slots`: `{ "<place>": component }`, or `{ show, open?(about), order? }`. Pieces shown inside another page.
@@ -99,28 +101,46 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 
 ## How parts talk
 - **Never by importing each other.** Only from `engine/src`, `server/src/part.ts` and `app/src/part.tsx`.
-- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. With `project` or `collection` in the input, a part that is off there isn't asked.
+- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. Every answer becomes plain data on the way, and may take half as long as an action. With `project` or `collection` in the input, a part that is off there isn't asked.
 - **Screens:** `<Slot name="<place>" about={...} />` shows what every working part put there, and nothing when there is none.
+
+- A page may also ask for another part's action by its name. It must still work when the answer is no.
+
+**What the parts give each other on the server today**
+- `form.read`: more for a person's own form page. Input: `{ round, form }`. Answer: `{ may?: { ... }, ... }`
+- `report.<kind>`: what a saved report holds. Input: `{ project, round }`
 
 **Places on the screens**
 - `home.due`: on a project's first page, what is due or late. `about`: `{ project }`
 - `task.actions`: under a task. `about`: `{ project, task: { id, text, due, dueTime } }`
 - `finding.actions`: under a finding. `about`: `{ project, finding: { id, observation, item, collection } }`
-- `setup.copy`: on the page about the whole copy (`#/copy`), for its owner
-- `account.more`: on the page about your own account, for everybody
+- `setup.copy`: on the page about the whole copy (`#/copy`), for its owner. They get there from their account, and from Setup
+- `account.more`: on a person's own account page. `about`: `{}`
 - `draft.actions`: under a draft that AI wrote. `about`: `{ project, finding, draft: { text, why } }`
+- `build.dashboard`: the step Dashboard while a project is set up. `about`: `{ t, edit }`
+- `form.question` and `form.sent`: under a question, and after sending. These people often have no account. `about`: `{ q, form, access, call }`, and `{ form, access }`. What the server gave for `form.read` is in `form`
+- `result.keep`: on a page with results. `about`: `{ collection, kind, name }`
+- `report.<kind>`: draws a saved report. `about`: `{ t, id, result }`
+- `preview.results`: the results of made-up answers, before a project is published. `about`: `{ t, sample }`
+- `answers.instead`: says that a part shows these answers itself, so the plain page isn't needed. `about`: `{ t }`
 
 ## When a part breaks
 - **It fails to load, to open or to update its tables, or takes more than 5 seconds to start:** it is left out. Its pages, cards and actions are gone. The owner sees which part it is, on the page Parts and on the page about this copy (`broken` in `project.read` and `copy.about`: id, name when known, and a plain reason).
 - **An action or door fails, or takes longer than its limit:** only that request fails (503), with "This part isn't working right now. Everything else is fine."
-- **A page, card or slot fails while drawing:** only that piece shows the same sentence.
+- **A page, card or slot fails while drawing, or never finishes:** only that piece shows the same sentence.
 - **A part closes, never opens.** When a part is broken, unknown or switched off, `partOn` is false. Who may see what, the smallest group and release are always decided by the base.
 - **What went wrong** goes to the console for the person who runs the copy, and one line without details goes to the project's log, at most once an hour.
 
 ## The break test
 Every part is broken in seven ways: missing, failing at the start, failing on use, never answering, answering nonsense, with damaged data, and present twice. Then several at once. Each time the base's own tests still pass, the other parts still answer, and nobody sees more than before.
 
+The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. A new part is in it by itself. If a part saves something, add how to damage it under `DAMAGE`. If it has new actions for looking at something, add them to `reads`.
+
+`server/tests/example/diary` is an example part that uses everything in this contract.
+
 A test gives its own list of parts: `files` for the server (`openDoor`, `startNode`), and `lists` for the screens (`buildApp`).
+
+Tests outside a part that use it are skipped when its folder is gone (`server/tests/needs.ts`).
 
 ## An honest limit
 - All parts run in one program. A part stuck in an endless calculation can hold up a client's own server.

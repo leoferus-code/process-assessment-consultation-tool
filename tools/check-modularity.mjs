@@ -114,7 +114,7 @@ for (const { file, t } of templates) {
 
 // ---- Engine ----
 // Ordinary computer words that happen to hold a topic word. Everything else is matched anywhere, even inside a longer name.
-const ORDINARY = /\b(no-store|restor(e|es|ed|ing)|stored|storing|storage)\b/g;
+const ORDINARY = /\b(no-store|restor(e|es|ed|ing)|stored|storing|storage|isdirectory|director(y|ies))\b/g;
 const words = new Set(BANNED);
 for (const { dir, t } of templates) {
   words.add(dir.toLowerCase());

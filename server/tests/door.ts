@@ -6,6 +6,7 @@ import { ABOUTS } from "../../parts/list.about.ts";
 import { openPact } from "../src/actions.ts";
 import type { Database } from "../src/ports.ts";
 import { signIn } from "../src/sign-in.ts";
+import { gone, PartGone } from "./needs.ts";
 import { prepare } from "../src/tables.ts";
 import { openDoor, webTools } from "../src/web.ts";
 
@@ -29,9 +30,11 @@ export const phones = new Map<string, string>();
 type Reply = { status: number; body: any; cookie: string; headers: Headers };
 export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789", more: Partial<Parameters<typeof openDoor>[0]> = {}) {
   await prepare(db);
-  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), door = await openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], ...more });
+  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), doorFor = (more: Partial<Parameters<typeof openDoor>[0]>) => openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], ...more });
+  const through = (door: Awaited<ReturnType<typeof doorFor>>) => {
   let caller = 0;
   const send = async (path: string, input: unknown = {}, cookie = "", more: Record<string, string> = {}, method = "POST"): Promise<Reply> => {
+    const part = gone(path, input); if (part) throw new PartGone(part);
     const r = await door(new Request(`${ADDRESS}/api/${path}`, { method, headers: { origin: ADDRESS, "content-type": "application/json", "x-caller": `10.0.${caller >> 8}.${caller++ & 255}`, ...(cookie ? { cookie } : {}), ...more }, ...(method === "GET" ? {} : { body: typeof input === "string" ? input : JSON.stringify(input) }) }));
     return { status: r.status, body: await r.json().catch(() => null), cookie: r.headers.getSetCookie().filter(c => !/=;/.test(c)).map(c => c.split(";")[0]).join("; "), headers: r.headers };
   };
@@ -44,6 +47,9 @@ export async function open(db: Database, raw: unknown, backupKey = "only-for-the
     phones.set(r.cookie || cookie, totpURI); return { cookie: r.cookie || cookie, uri: totpURI as string };
   };
   return { send, ok, enter, twoSteps, identity, door };
+  };
+  // "again" is the same place and the same people, with other parts.
+  return { ...through(await doorFor(more)), again: async (more: Partial<Parameters<typeof openDoor>[0]>) => through(await doorFor(more)) };
 }
 export async function phoneCode(uri: string): Promise<string> {
   const secret = new URL(uri).searchParams.get("secret")!, bits = [...secret.replace(/=+$/, "")].map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join(""), key = Uint8Array.from(bits.match(/.{8}/g)!.map(b => parseInt(b, 2)));
@@ -122,13 +128,13 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
   "Every action, tried by everyone: only those named here get in": async (db, raw) => {
     const w = await crewSite(db, raw), { site, project } = w, done = await w.round();
     const form = await w.fill(w.lead, done, "seen", "1"); await w.fill(w.climber, done, "own", "4"); await site.ok("collection.release", { collection: done }, w.lead);
-    const { finding } = await site.ok("coaching.finding", { collection: done, observation: "SECRET", sources: ["rope"] }, w.lead), { report } = await site.ok("report.freeze", { collection: done, kind: "comparison", title: "R" }, w.lead);
+    const { finding } = gone("coaching.finding") ? { finding: "" } : await site.ok("coaching.finding", { collection: done, observation: "SECRET", sources: ["rope"] }, w.lead), { report } = gone("report.freeze") || gone("comparison.read") ? { report: "" } : await site.ok("report.freeze", { collection: done, kind: "comparison", title: "R" }, w.lead);
     const people = { nobody: "", stranger: w.stranger, other: w.other, climber: w.climber, lead: w.lead, farLead: w.farLead, chief: w.chief, clerk: w.clerk, owner: w.owner };
     const all = Object.keys(people), c = { collection: done }, p = { project };
     // For each action: a request, and who may get past the check.
     const table: Record<string, [object, string[]]> = {
       "copy.about": [{}, all.slice(1)], "copy.template": [{ name: "Crew" }, ["owner"]], "backup.make": [p, ["owner"]], "backup.look": [{ file: "x" }, ["owner"]], "backup.restore": [{ file: "x" }, ["owner"]], "project.erase": [{ ...p, typeTheName: "no" }, ["owner"]], "results.bring": [{ ...p, format: {}, text: "x", roundFor: ["x"] }, ["owner"]],
-      "template.check": [{ file: "{}" }, all.slice(1)], "template.share": [p, ["owner", "clerk"]], "parts.list": [p, ["owner", "clerk"]], "parts.switch": [{ ...p, part: "scores", on: true }, ["owner"]], "addon.look": [{ ...p, addOn: {} }, ["owner"]], "addon.install": [{ ...p, addOn: {}, approved: true }, ["owner"]], "addon.remove": [{ ...p, id: "x" }, ["owner"]],
+      "template.check": [{ file: "{}" }, all.slice(1)], "template.share": [p, ["owner", "clerk"]], "parts.list": [p, ["owner", "clerk"]], "parts.switch": [{ ...p, part: Object.keys(ABOUTS)[0], on: true }, ["owner"]], "addon.look": [{ ...p, addOn: {} }, ["owner"]], "addon.install": [{ ...p, addOn: {}, approved: true }, ["owner"]], "addon.remove": [{ ...p, id: "x" }, ["owner"]],
       "copy.claim": [{ setupKey: SETUP, email: "z@example.com", name: "Z", password: PASSWORD }, []], "copy.state": [{}, all], "collection.kit": [c, ["climber", "lead", "chief", "owner"]], "overview.read": [p, ["lead", "farLead", "owner"]], "between.read": [p, ["lead", "farLead", "owner"]], "history.read": [{ ...p, person: w.who.climber }, ["lead", "farLead", "owner"]], "scores.list": [p, ["owner"]], "official.read": [c, ["owner"]], "answers.read": [c, ["owner"]], "report.list": [p, ["lead", "farLead", "owner"]], "draft.read": [p, ["owner", "clerk"]], "draft.save": [{ ...p, template: {}, revision: 0, base: "1.0.0" }, ["owner", "clerk"]], "draft.drop": [p, ["owner", "clerk"]], "draft.publish": [{ ...p, revision: 9, version: "9.0.0" }, ["owner", "clerk"]], "draft.rebase": [{ ...p, revision: 9 }, ["owner", "clerk"]], "version.list": [p, ["owner", "clerk"]], "version.read": [{ ...p, version: "1.0.0" }, ["owner", "clerk"]], "version.use": [{ ...p, version: "9.0.0" }, ["owner"]], "layout.save": [{ ...p, layouts: [], version: "9.0.0" }, ["owner", "clerk"]],
       "link.list": [c, ["owner", "clerk"]], "link.close": [{ ...c, link: "x" }, ["owner", "clerk"]], "pass.make": [{ ...c, perspective: "own", name: "P" }, ["owner", "clerk"]], "pass.renew": [{ ...c, perspective: "own", person: "x" }, ["owner", "clerk"]], "seat.list": [c, ["owner", "clerk"]], "people.list": [p, ["owner", "clerk"]], "form.mine": [p, all.filter(x => x !== "nobody" && x !== "stranger")],
       "collection.list": [p, ["owner", "clerk", "lead", "farLead", "chief"]], "request.list": [p, ["owner", "lead", "farLead"]], "request.status": [{ ...p, request: "x", status: "s" }, ["owner", "lead", "farLead"]], "link.look": [{ link: "nope" }, []], "pass.look": [{ key: "nope" }, []], "pass.start": [{ key: "nope" }, []], "pass.ask": [{ key: "nope" }, []], "form.move": [{ key: "nope" }, []], "form.arrive": [{ move: "nope" }, []], "project.read": [p, all.filter(x => x !== "nobody" && x !== "stranger")], "me": [{}, all.slice(1)], "project.example": [{ name: "Crew" }, ["owner"]], "project.create": [{ name: "N", template: crew() }, ["owner"]],
@@ -138,10 +144,12 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
       "form.reopen": [{ ...c, perspective: "none" }, ["lead", "owner"]], "collection.release": [c, ["lead", "owner"]], "comparison.read": [c, ["climber", "lead", "owner"]], "teams.read": [c, ["owner"]], "totals.read": [p, ["chief", "owner"]], "comments.read": [c, ["owner"]], "themes.save": [{ ...c, themes: [] }, ["owner"]], "themes.read": [c, ["chief", "owner"]],
       "report.freeze": [{ ...c, kind: "comparison", title: "T" }, ["lead", "owner"]], "report.read": [{ report }, ["lead", "owner"]], "report.kit": [{ report }, ["lead", "owner"]], "coaching.read": [c, ["climber", "lead", "owner"]], "coaching.finding": [{ ...c, observation: "o", sources: ["s"] }, ["lead", "owner"]], "coaching.action": [{ ...c, finding, text: "t" }, ["climber", "lead", "owner"]],
     };
+    // Lines about a part that was taken out don't count.
+    for (const name of Object.keys(table)) if (gone(name) || (name.startsWith("report.") && !report)) delete table[name];
     const real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).sort();
     // A part whose actions aren't in this table at all has a table like this in its own tests.
     const start = (a: string) => a.split(".")[0]!, here = new Set(Object.keys(table).map(start));
-    assert.deepEqual(Object.keys(table).sort(), real.filter(a => here.has(start(a)) || !Object.hasOwn(ABOUTS, start(a))), "Every action needs a line here that says who may use it");
+    assert.deepEqual(Object.keys(table).sort(), real.filter(a => (report || !a.startsWith("report.")) && (here.has(start(a)) || !Object.hasOwn(ABOUTS, start(a)))), "Every action needs a line here that says who may use it");
     for (const [name, [input, allowed]] of Object.entries(table)) for (const [person, cookie] of Object.entries(people)) {
       const r = await site.send(name, input, cookie), past = ![401, 403, 404].includes(r.status), why = `${name} by ${person}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`;
       assert(r.status !== 500, why); assert.equal(past, allowed.includes(person), why);
