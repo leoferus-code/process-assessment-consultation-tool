@@ -88,8 +88,12 @@ export const STEPS: string[][] = [[
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.
 export async function prepare(db: Database, upTo = STEPS.length): Promise<number> {
   await db.batch([{ sql: "CREATE TABLE IF NOT EXISTS steps (step INTEGER PRIMARY KEY, at TEXT NOT NULL) STRICT" }]);
-  const [last] = await db.all<{ step: number | null }>("SELECT MAX(step) AS step FROM steps"), done = last?.step ?? 0;
+  const now = async () => (await db.all<{ step: number | null }>("SELECT MAX(step) AS step FROM steps"))[0]?.step ?? 0, done = await now();
   if (done > STEPS.length) throw new Error("This database was made by a newer version of PACT. Update PACT first. Nothing was changed.");
-  for (let i = done; i < upTo; i++) await db.batch([...STEPS[i]!.map((sql): Statement => ({ sql })), { sql: "INSERT INTO steps (step, at) VALUES (?, ?)", values: [i + 1, new Date().toISOString()] }]);
+  for (let i = done, turns = 0; i < upTo; ) {
+    // Two programs can bring one database up to date at the same moment. One of them does the step. The other waits, and goes on from there.
+    try { await db.batch([...STEPS[i]!.map((sql): Statement => ({ sql })), { sql: "INSERT INTO steps (step, at) VALUES (?, ?)", values: [i + 1, new Date().toISOString()] }]); i++; }
+    catch (e) { const there = await now(); if (there <= i && ++turns > 3) throw e; await new Promise(r => setTimeout(r, turns * 50)); i = Math.max(i, there); }
+  }
   return Math.max(done, upTo);
 }

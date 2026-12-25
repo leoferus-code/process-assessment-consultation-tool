@@ -3,6 +3,7 @@ import { Component, StrictMode, useCallback, useEffect, useRef, useState } from 
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { ask, useAsk } from "./api.ts";
+import { handOver } from "../../engine/src/index.ts";
 import type { BrokenPart } from "../../engine/src/load.ts";
 import { Card, Go, go, Head, Moves, Oops, Pick, Session, Shown, Status, Waiting } from "./pieces.tsx";
 import type { Me } from "./pieces.tsx";
@@ -51,7 +52,7 @@ function ProjectPages({ p, route, again }: { p: Project; route: string[]; again(
 // The whole copy: its parts, and what the parts add for the person it belongs to. #/copy/<page> is one page of a part.
 function CopyPages({ me, route }: { me: Me; route: string[] }) {
   const [id, ...arg] = route, about = useAsk<{ engine: string; parts?: { id: string; name: string }[]; broken?: BrokenPart[] }>("copy.about", {}), page = id ? partCopyPages(me).find(x => x.id === id) : null, words = W.pages[`copy/${id}`], C = W.copy;
-  if (page && words) return <><Head title={words.tab} lead={words.what} /><Help id={`copy/${id}`} /><Net part={page.part} at={route.join("/")}>{page.show({ me, arg, link: (...more) => `#/copy/${[page.id, ...more].map(encodeURIComponent).join("/")}` })}</Net></>;
+  if (page && words) return <><Head title={words.tab} lead={words.what} /><Help id={`copy/${id}`} /><Net part={page.part} at={route.join("/")}>{page.show({ me: handOver(me), arg, link: (...more) => `#/copy/${[page.id, ...more].map(encodeURIComponent).join("/")}` })}</Net></>;
   if (id || !me.keeper) return <NotHere />;
   const broken = [...(about.data?.broken ?? []), ...PARTS.broken.filter(b => !about.data?.broken?.some(x => x.id === b.id))], fine = (about.data?.parts ?? []).filter(x => !broken.some(b => b.id === x.id));
   return <><Head title={C.title} lead={C.lead} /><Slot name="setup.copy" about={{}} /><Shown from={about}>{() => <Card title={C.parts}><p className="quiet">{C.partsMore}</p>{broken.length ? <ul className="plain">{broken.map(b => <li className="block" key={b.id}><Status kind="watch">{b.name ?? b.id}: {C.broken}</Status><br /><span className="quiet">{b.why}</span></li>)}</ul> : null}<ul className="plain">{fine.map(x => <li key={x.id}><Status kind="good">{x.name}</Status></li>)}</ul></Card>}</Shown></>;

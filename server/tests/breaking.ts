@@ -40,8 +40,8 @@ export function withPart(files: PartFiles, id: string, part: One): PartFiles {
   return { about: { ...abouts, ...(part.about ? { [id]: part.about } : {}) }, server: { ...servers, ...(part.server ? { [id]: part.server } : {}) } };
 }
 export const broken = (files: PartFiles, id: string, fault: string): PartFiles => withPart(files, id, FAULTS[fault]!(oneOf(files, id)));
-// The same folder twice: once with the old id inside, and once with a new id but the old names.
-export const twice = (files: PartFiles, id: string, renamed: boolean): PartFiles => { const was = oneOf(files, id), copy = renamed ? about(was, { id: `${id}-2` }) : was; return { about: { ...files.about, [`${id}-2`]: copy.about! }, server: { ...files.server, ...(copy.server ? { [`${id}-2`]: copy.server } : {}) } }; };
+// The same folder once more: with the old id inside, or with a new id and the old names. A new part comes last in the list, whatever its name.
+export const twice = (files: PartFiles, id: string, as: string, renamed: boolean): PartFiles => { const was = oneOf(files, id), copy = renamed ? about(was, { id: as, order: -1 }) : was; return { about: { ...files.about, [as]: copy.about! }, server: { ...files.server, ...(copy.server ? { [as]: copy.server } : {}) } }; };
 
 // ---------- A world where everybody has a part ----------
 export type Reply = { status: number; body: any };
@@ -51,6 +51,8 @@ export async function world(db: Database, raw: unknown) {
   const done = await w.round(); await w.fill(w.lead, done, "seen", "1"); const own = await w.fill(w.climber, done, "own", "4", false); await ok("form.help", { form: own, item: "rope", type: "gear", request: "SECRET request" }, w.climber); await ok("form.send", { form: own, revision: 2 }, w.climber); await ok("collection.release", { collection: done }, w.lead);
   const { finding } = await ok("coaching.finding", { collection: done, observation: "SECRET finding", sources: ["rope"] }, w.lead); await ok("coaching.action", { collection: done, finding, text: "SECRET plan" }, w.climber);
   const { report } = await ok("report.freeze", { collection: done, kind: "comparison", title: "SECRET title" }, w.lead), waiting = await w.round(), half = await w.fill(w.lead, waiting, "seen", "1");
+  // One round where the person rated has asked for help and sent their form, while the other side hasn't started. Nothing of it may show yet.
+  const early = await w.round(), first = await w.fill(w.climber, early, "own", "2", false); await ok("form.help", { form: first, item: "radio", type: "gear", request: "SECRET early request" }, w.climber); await ok("form.send", { form: first, revision: 2 }, w.climber);
   // And a scored project, with words, one finished round and one that is still open.
   const { project: scored } = await ok("project.create", { name: "Shifts", template: shifts() }, owner), head = await join(site, owner, scored, "head", { role: "head", reach: "all" });
   const round = async (people: number) => { const { collection } = await ok("collection.open", { project: scored, label: "SECRET June" }, owner), keys: string[] = []; for (const role of ["hand", "head"]) { const { key: link } = await ok("link.make", { collection, role }, owner); for (let n = 0; n < (role === "head" ? 1 : people); n++) { const { key } = await ok("form.begin", { link }); keys.push(key); await ok("form.send", { key, revision: (await ok("form.save", { key, revision: 1, answers: { x: String(1 + (n % 4)), y: String(4 - (n % 3)), say: `SECRET words ${role} ${n}` } })).revision }); } } return { collection: collection as string, keys }; };
@@ -59,9 +61,9 @@ export async function world(db: Database, raw: unknown) {
   const people: Record<string, string> = { nobody: "", stranger: w.stranger, other: w.other, climber: w.climber, lead: w.lead, farLead: w.farLead, chief: w.chief, clerk: w.clerk, head, owner };
   // Every way to look at something. Nothing here changes a result.
   const reads: [string, object][] = [["me", {}], ["copy.state", {}], ["copy.about", {}], ...[project, scored].flatMap(p => ["project.read", "overview.read", "between.read", "history.read", "scores.list", "report.list", "totals.read", "request.list", "form.mine", "collection.list", "people.list", "member.list", "invitation.list", "template.read", "template.share", "draft.read", "version.list", "parts.list", "log.read"].map((n): [string, object] => [n, { project: p }])), ["history.read", { project, person: w.who.climber }],
-    ...[done, waiting, closed.collection, open.collection].flatMap(c => ["comparison.read", "coaching.read", "teams.read", "official.read", "answers.read", "themes.read", "comments.read", "collection.kit", "seat.list", "link.list"].map((n): [string, object] => [n, { collection: c }])), ...[report, team].flatMap(r => ["report.read", "report.kit"].map((n): [string, object] => [n, { report: r }])),
-    ...[own, half].flatMap(form => ["form.read", "result.own"].map((n): [string, object] => [n, { form }])), ...[closed.keys[0], open.keys[0]].flatMap(key => ["form.read", "result.own"].map((n): [string, object] => [n, { key }]))];
-  return { w, people, reads: reads.filter(([n, i]) => !gone(n) && Object.values(i).every(v => v !== undefined)), project, scored, done, waiting, half, own };
+    ...[done, waiting, early, closed.collection, open.collection].flatMap(c => ["comparison.read", "coaching.read", "teams.read", "official.read", "answers.read", "themes.read", "comments.read", "collection.kit", "seat.list", "link.list"].map((n): [string, object] => [n, { collection: c }])), ...[report, team].flatMap(r => ["report.read", "report.kit"].map((n): [string, object] => [n, { report: r }])),
+    ...[own, half, first].flatMap(form => ["form.read", "result.own"].map((n): [string, object] => [n, { form }])), ...[closed.keys[0], open.keys[0]].flatMap(key => ["form.read", "result.own"].map((n): [string, object] => [n, { key }]))];
+  return { w, people, reads: reads.filter(([n, i]) => !gone(n) && Object.values(i).every(v => v !== undefined)), project, scored, done, waiting, early, half, own };
 }
 export type World = Awaited<ReturnType<typeof world>>;
 export type Ask = (name: string, input: unknown, cookie?: string) => Promise<Reply>;
@@ -85,6 +87,10 @@ export async function whose(files: PartFiles = allParts): Promise<{ of: Map<stri
   return { of, leans };
 }
 const secretsIn = (v: unknown) => new Set(JSON.stringify(v ?? null).match(/SECRET[\w ]*|North|South/g) ?? []);
+// Every fact in an answer: a name with its value. One that wasn't in the sound answer is something new, whatever it is.
+const facts = (v: unknown, name = "", out = new Set<string>()): Set<string> => { if (Array.isArray(v)) v.forEach(x => facts(x, name, out)); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) facts(x, k, out); else if (v !== null && v !== undefined) out.add(`${name}: ${JSON.stringify(v)}`); return out; };
+// What the faults themselves answer, a "no", and that there are no requests. None of these says anything.
+const NONSENSE = new Set(['done: true', ': "words"', "result: false", "ask: false", "requests: 0"]), THEIRS = new Set(["parts.list", "log.read", "project.read", "copy.about"]);
 // What may differ: which parts are on, what a person may do with them, and the log.
 function plain(name: string, body: any): unknown {
   if (!body || typeof body !== "object" || Array.isArray(body)) return body;
@@ -102,6 +108,7 @@ export function judge(before: Seen, now: Seen, bad: string[], { of, leans }: Awa
     const name = k.split(" ")[1]!, was = before.get(k)!, part = of.get(name), here = `${k}: ${is.status} ${JSON.stringify(is.body)?.slice(0, 160)}, before ${was.status}`;
     if (is.status >= 500 && is.status !== 503) out.push(`An outage. ${here}`);
     if ([...secretsIn(is.body)].some(s => !secretsIn(was.body).has(s))) out.push(`A leak. ${here}`);
+    if (is.status === 200 && !THEIRS.has(name)) { const own = (b: any) => (name === "me" ? plain(name, b) : b), had = facts(was.status === 200 ? own(was.body) : null), more = [...facts(own(is.body))].filter(f => !had.has(f) && !NONSENSE.has(f)); if (more.length) out.push(`Something new shows: ${more.slice(0, 3).join(", ")}. ${here}`); }
     if ((bad.includes(part ?? "") ? [401, 403, 404].includes(was.status) : was.status !== 200) && is.status === 200) out.push(`Somebody got in. ${here}`);
     if (part && (bad.includes(part) || leans[part]?.some(x => bad.includes(x)))) continue; // a broken part may say no, or nonsense. It may never say more.
     if (["parts.list", "log.read"].includes(name)) { if (is.status !== was.status) out.push(`Another answer. ${here}`); continue; }
