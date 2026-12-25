@@ -2,9 +2,9 @@
 // so asking for one split after another never shows more than asking once.
 import { PRIVACY_FLOOR } from "./privacy.ts";
 
-// One person or place, and the groups it belongs to. "ends" are the lowest and highest result it could have had. "levels" are all the results it could have had, when they are few.
+// One person or place, and the groups it belongs to. "ends" are the lowest and highest result it could have had. "levels" are all the results it could have had, when they are few. Otherwise "step" is how far one different answer moves it.
 // "kind" is for ends that are only an estimate: people of one kind had the same questions, so the lowest and highest result among them count as ends too.
-export interface Counted { value: number; groups: Record<string, string>; ends?: [number, number]; levels?: number[]; kind?: string }
+export interface Counted { value: number; groups: Record<string, string>; ends?: [number, number]; levels?: number[]; step?: number; kind?: string }
 export interface Total { name: string; count: number; average: number }
 export interface Breakdown { everyone: Total | null; splits: { by: string; shown: boolean; groups: (Total | { name: string; hidden: true })[] }[] }
 
@@ -14,7 +14,7 @@ const average = (list: Counted[]) => list.reduce((n, p) => n + p.value, 0) / lis
 const ownEnd = (p: Counted) => (!p.ends ? 0 : p.value <= p.ends[0] + HAIR ? -1 : p.value >= p.ends[1] - HAIR ? 1 : 0);
 function endOf<P extends Counted>(people: P[]): (p: P) => number {
   const seen = new Map<string, [number, number]>(), name = (p: P) => (p.ends ? p.kind : "");
-  for (const p of people) { const k = name(p); if (k !== undefined) { const [a, b] = seen.get(k) || [Infinity, -Infinity]; seen.set(k, [Math.min(a, p.value), Math.max(b, p.value)]); } }
+  for (const p of people) for (const k of new Set([name(p), ""])) { if (k !== undefined) { const [a, b] = seen.get(k) || [Infinity, -Infinity]; seen.set(k, [Math.min(a, p.value), Math.max(b, p.value)]); } }
   return p => { const own = ownEnd(p), k = name(p); if (own || k === undefined) return own; const [low, high] = seen.get(k)!; return p.value <= low + HAIR ? -1 : p.value >= high - HAIR ? 1 : 0; };
 }
 const agree = (list: Counted[]) => list.every(p => Math.abs(p.value - list[0]!.value) < HAIR) || [-1, 1].some(e => list.every(p => ownEnd(p) === e));
@@ -79,38 +79,76 @@ function givenAway(rows: number[][], ends: number[]): boolean[] {
   const t = new Array<number>(n).fill(0); basis.forEach((b, k) => { if (b < n) t[b] = table[k]![last]!; });
   return ends.map((e, i) => e !== 0 && t[at.indexOf(i)]! > TINY);
 }
-// With only a few possible results, such as 1 to 4, there are fewer ways to reach the same totals. So for each person, this looks for another way to reach
-// them all, in which that person got something else. If one person's result changes, somebody else in the same total has to make up for it, and so on.
-// It answers no when it can't find one, which is the careful answer.
-const MOST_STEPS = 3000, MOST_DEEP = 10;
+// Results move in steps, such as 1 to 4, or sixths when six questions are averaged. So there are fewer ways to reach the same totals than the ends alone allow.
+// For each person, this looks for another way to reach them all, in which that person got something else. If one result changes, somebody else in the same total
+// has to make up for it, and so on. It answers no when it can't find one, which is the careful answer.
+const MOST_STEPS = 300, MOST_DEEP = 10, MOST_ORDERS = 24, NEAR = 1e-7;
+// Ways to change cells that leave every total as it is, one for each cell that isn't settled by the others. The order of the cells decides which ways come out.
+function waysAround(rows: number[][], order: number[]): number[][] {
+  const m = rows.map(r => order.map(i => r[i]!)), settled: number[] = [];
+  for (let col = 0; col < order.length && settled.length < m.length; col++) {
+    const at = settled.length; let best = at; for (let k = at; k < m.length; k++) if (Math.abs(m[k]![col]!) > Math.abs(m[best]![col]!)) best = k;
+    if (Math.abs(m[best]![col]!) < NEAR) continue;
+    [m[at], m[best]] = [m[best]!, m[at]!];
+    const lead = m[at]!, by = lead[col]!; for (let k = col; k < lead.length; k++) lead[k]! /= by;
+    for (let k = 0; k < m.length; k++) { const f = m[k]![col]!; if (k !== at && Math.abs(f) > 1e-12) for (let q = col; q < lead.length; q++) m[k]![q]! -= f * lead[q]!; }
+    settled.push(col);
+  }
+  const fixed = new Set(settled);
+  return order.flatMap((_, f) => {
+    if (fixed.has(f)) return [];
+    const way = new Array<number>(order.length).fill(0); way[order[f]!] = 1; settled.forEach((col, k) => { way[order[col]!] = -m[k]![f]!; });
+    const whole = [1, 2, 3].find(n => way.every(v => Math.abs(v * n - Math.round(v * n)) < 1e-6)); // only whole steps
+    return whole ? [way.map(v => Math.round(v * whole))] : [];
+  });
+}
 function everyoneCouldDiffer<P extends Counted>(sets: Set<P>[], people: P[]): boolean {
-  if (!people.some(p => p.levels)) return true;
-  const inSets = new Map(people.map(p => [p, sets.flatMap((s, k) => (s.has(p) ? [k] : []))] as const)), members = sets.map(s => people.filter(p => s.has(p)));
-  const could = (p: P, to: number) => (p.levels ? p.levels.some(v => Math.abs(v - to) < 1e-7) : !p.ends || (to >= p.ends[0] - HAIR && to <= p.ends[1] + HAIR)), done = new Set<P>();
-  for (const first of people) {
-    if (done.has(first) || !inSets.get(first)!.length) continue;
-    const off = sets.map(() => 0), moved = new Map<P, number>(); let steps = 0;
-    const move = (p: P, by: number) => { for (const k of inSets.get(p)!) off[k]! += by; };
+  if (!people.some(p => p.levels || p.step)) return true;
+  const could = (p: P, to: number) => (p.levels ? p.levels.some(v => Math.abs(v - to) < NEAR) : !p.ends || (to >= p.ends[0] - NEAR && to <= p.ends[1] + NEAR));
+  const changes = (p: P) => (p.levels ? p.levels.map(v => v - p.value) : p.step ? [p.step, -p.step] : people.map(q => q.value - p.value)).filter(by => Math.abs(by) > NEAR && could(p, p.value + by)).sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, 40);
+  // People in exactly the same totals make a cell. Totals that say the same twice count once.
+  const cells = new Map<string, { at: number[]; people: P[] }>(), only = [...new Map(sets.map(s => [people.map(p => (s.has(p) ? 1 : 0)).join(""), s] as const)).values()];
+  for (const p of people) { const at = only.flatMap((s, k) => (s.has(p) ? [k] : [])), key = at.join(); if (at.length) { if (!cells.has(key)) cells.set(key, { at, people: [] }); cells.get(key)!.people.push(p); } }
+  const list = [...cells.values()].sort((a, b) => a.people.length - b.people.length), members = only.map((_, k) => list.filter(c => c.at.includes(k))), done = new Set<P>();
+  // Most often, somebody in the same cell can simply make up for it.
+  for (const cell of list) for (const p of cell.people) if (changes(p).some(by => cell.people.some(q => q !== p && could(q, q.value - by)))) done.add(p);
+  // Then ways around through other cells. "spread" moves a cell by so many steps, a step or more for each person.
+  const spread = (cell: P[], count: number, by: number, first?: P): Map<P, number> | null => {
+    const to = new Map<P, number>(), way = Math.sign(count) * by;
+    for (let left = Math.abs(count); left > 0; left--) { const p = (first && !to.size ? [first] : cell).find(p => could(p, p.value + (to.get(p) ?? 0) + way)); if (!p) return null; to.set(p, (to.get(p) ?? 0) + way); }
+    return to;
+  };
+  const rows = only.map((_, k) => list.map(c => (c.at.includes(k) ? 1 : 0))), left = () => list.flatMap((c, i) => c.people.filter(p => !done.has(p)).map(p => ({ i, p })));
+  let mix = 1; const shuffled = (hard: Set<number>) => list.map((_, i) => { mix = (Math.imul(mix, 1103515245) + 12345) >>> 0; return { i, n: mix / 4294967296 + (hard.has(i) ? 1 : 0) }; }).sort((a, b) => a.n - b.n).map(x => x.i);
+  for (let turn = 0, open = left(); open.length && turn < MOST_ORDERS; turn++, open = left()) for (const way of waysAround(rows, shuffled(new Set(open.map(o => o.i))))) {
+    const tried = new Map<string, boolean>(), fits = (i: number, by: number) => { const key = `${i} ${by}`; if (!tried.has(key)) tried.set(key, spread(list[i]!.people, way[i]!, by) !== null); return tried.get(key)!; };
+    for (const { i, p } of open) if (way[i] && !done.has(p)) for (const by of changes(p).slice(0, 6)) if (spread(list[i]!.people, way[i]!, by * Math.sign(way[i]!), p) && way.every((n, k) => !n || k === i || fits(k, by * Math.sign(way[i]!)))) { done.add(p); break; }
+  }
+  for (const cell of list) for (const first of cell.people) {
+    if (done.has(first)) continue;
+    const ways = changes(first);
+    const off = only.map(() => 0), moved = new Map<P, number>(); let steps = 0;
+    const move = (c: { at: number[] }, by: number) => { for (const k of c.at) off[k]! += by; };
     const settle = (deep: number): boolean => {
-      // The total with the fewest people that could make up for it goes first.
-      let options: P[] | null = null, by = 0;
-      for (let k = 0; k < sets.length; k++) if (Math.abs(off[k]!) > 1e-7) { const list = members[k]!.filter(p => !moved.has(p) && could(p, p.value - off[k]!)); if (!options || list.length < options.length) { options = list; by = -off[k]!; } if (!list.length) return false; }
+      // The total with the fewest cells that could make up for it goes first.
+      let options: { c: (typeof list)[number]; p: P }[] | null = null, by = 0;
+      for (let k = 0; k < only.length; k++) if (Math.abs(off[k]!) > NEAR) {
+        const fits = members[k]!.flatMap(c => { const p = c.people.find(p => !moved.has(p) && could(p, p.value - off[k]!)); return p ? [{ c, p }] : []; });
+        if (!fits.length) return false;
+        if (!options || fits.length < options.length) { options = fits; by = -off[k]!; }
+      }
       if (!options) return true;
       if (deep >= MOST_DEEP) return false;
-      // People in the same totals can stand in for each other. Those who put the most totals right go first.
-      const tried = new Set<string>(), rank = (p: P) => inSets.get(p)!.reduce((n, k) => n + (Math.abs(off[k]! + by) < 1e-7 ? 1 : Math.abs(off[k]!) < 1e-7 ? -1 : 0), 0);
-      for (const { p } of options.map(p => ({ p, n: rank(p) })).sort((a, b) => b.n - a.n)) {
-        const same = inSets.get(p)!.join(); if (tried.has(same)) continue; tried.add(same);
+      const rank = (c: { at: number[] }) => c.at.reduce((n, k) => n + (Math.abs(off[k]! + by) < NEAR ? 1 : Math.abs(off[k]!) < NEAR ? -1 : 0), 0);
+      for (const { c, p } of options.map(o => ({ ...o, n: rank(o.c) })).sort((a, b) => b.n - a.n)) {
         if (++steps > MOST_STEPS) return false;
-        moved.set(p, by); move(p, by);
+        moved.set(p, by); move(c, by);
         if (settle(deep + 1)) return true;
-        move(p, -by); moved.delete(p);
+        move(c, -by); moved.delete(p);
       }
       return false;
     };
-    const others = (first.levels || people.map(p => p.value)).filter(v => Math.abs(v - first.value) > 1e-7).sort((a, b) => Math.abs(a - first.value) - Math.abs(b - first.value));
-    const found = others.slice(0, 40).some(to => { steps = 0; off.fill(0); moved.clear(); moved.set(first, to - first.value); move(first, to - first.value); return settle(1); });
-    if (!found) return false;
+    if (!ways.some(by => { off.fill(0); moved.clear(); moved.set(first, by); move(cell, by); return settle(1); })) return false;
     for (const p of moved.keys()) done.add(p); // the same other way shows that these could differ too
   }
   return true;

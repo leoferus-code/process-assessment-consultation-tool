@@ -739,9 +739,12 @@ export function openPact(settings: Settings) {
     }
     // Totals from before the questions or the scale changed would stand on another ruler. They still protect people, but they no longer show.
     const last = earlier.at(-1) || [], stays = last.every(k => fits.has(k.key.split(" ")[0]!)) ? last : [];
+    // Totals from an older version of PACT don't say what each result could have been. The round they came from still does.
+    for (const k of told.values()) if (!k.ends) { const again = await oneNumber(k.key.split(" ")[0]!, tried).catch(() => null); if (again) { const { value: _v, ...rest } = again; Object.assign(k, rest); } }
+    for (const look of earlier) look.forEach((k, n) => { look[n] = told.get(k.key)!; });
     if (!mayFollow(earlier, [...next.values()], groupMinimum(kit))) return stays;
     // What each result could have been is kept once, so many looks stay small.
-    const once = new Set<string>(), body = JSON.stringify([...earlier, [...next.values()]].map(look => look.map(k => { if (once.has(k.key)) { const { ends: _e, levels: _l, kind: _k, ...short } = k; return short; } once.add(k.key); return k; })));
+    const once = new Set<string>(), body = JSON.stringify([...earlier, [...next.values()]].map(look => look.map(k => { if (once.has(k.key)) { const { ends: _e, levels: _l, step: _s, kind: _k, ...short } = k; return short; } once.add(k.key); return k; })));
     // If someone else's look moved the totals at the same moment, start over from theirs.
     try { await records.onlyIf("SELECT 1 WHERE COALESCE((SELECT body FROM snapshots WHERE project = ?), '') = ?", [project, kept?.body ?? ""], [{ sql: "INSERT INTO snapshots (project, taken, body) VALUES (?, ?, ?) ON CONFLICT (project) DO UPDATE SET taken = excluded.taken, body = excluded.body", values: [project, time().slice(0, 10), body] }]); }
     catch (e) { if (e instanceof Changed && tries > 1) return newestTotals(project, kit, tries - 1); throw e; }
@@ -765,21 +768,26 @@ export function openPact(settings: Settings) {
   }
   // One number for one collection: the official score, or the average rating by the side that is compared against.
   // With it comes what it could have been, so the privacy rule knows when a sum gives people away. "tried" remembers that for people with the same questions.
-  async function oneNumber(id: string, tried: Map<string, Possible | null>): Promise<{ value: number; kind?: string } & Possible | null> {
+  async function oneNumber(id: string, tried: Map<string, Possible | null>): Promise<{ value: number; kind?: string; step?: number } & Possible | null> {
     const c = await records.collection(id), mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
     const range = (kit: Template, item: Item) => { const p = (scaleOf(kit, item)?.options || []).flatMap(o => (o.points === undefined ? [] : [o])).sort((a, b) => a.points! - b.points!); return [p[0]!, p.at(-1)!] as const; };
     // Every way to answer, when those are few. Otherwise an estimate, together with what other people with these questions got.
-    const could = (kit: Template, setting: { scope?: string; stage?: string }, raters: number, estimate: () => [number, number]) => { const kind = JSON.stringify([c.version, setting, raters]); if (!tried.has(kind)) tried.set(kind, possibleResults(kit, setting, raters)); return tried.get(kind) ?? { ends: estimate(), kind }; };
+    const could = (kit: Template, setting: { scope?: string; stage?: string }, raters: number, estimate: () => [number, number], step: () => number) => { const kind = JSON.stringify([c.version, setting, raters]); if (!tried.has(kind)) tried.set(kind, possibleResults(kit, setting, raters)); const all = tried.get(kind); return all?.levels ? all : { ...(all ?? { ends: estimate(), kind }), step: step() }; };
+    const widest = (kit: Template, item: Item) => { const p = (scaleOf(kit, item)?.options || []).flatMap(o => (o.points === undefined ? [] : [o.points])).sort((a, b) => a - b); return Math.max(0, ...p.slice(1).map((n, k) => n - p[k]!)); };
     if (c.kit.comparison) {
       const { kit, collection } = await records.asCollection(id), several = compareSeveral(kit, collection), list = several.average.filter(a => a.average !== null);
-      return list.length ? { value: mean(list.map(a => a.average!)), ...could(kit, collection.scope ? { scope: collection.scope } : {}, several.observers.length, () => [0, 1].map(e => mean(list.map(a => range(kit, a.item)[e]!.points!))) as [number, number]) } : null;
+      return list.length ? { value: mean(list.map(a => a.average!)), ...could(kit, collection.scope ? { scope: collection.scope } : {}, several.observers.length, () => [0, 1].map(e => mean(list.map(a => range(kit, a.item)[e]!.points!))) as [number, number], () => Math.max(...list.map(a => widest(kit, a.item) / a.observers)) / list.length) } : null;
     }
     const { kit, responses } = await records.asResponses([id]), o = officialOf(kit, responses), value = o ? scoreOne(kit, o.answers, o.stage).overall : null;
     if (!o || value === null) return null;
     // The same questions, all with the lowest choice, and all with the highest. A choice without points stays what it is.
     const items = (kit.items || []).filter(i => o.answers[i.id] !== undefined && o.answers[i.id] !== null).map(({ askWhen: _, ...i }) => i as Item), given = (i: Item) => scaleOf(kit, i)?.options.find(x => x.value === o.answers[i.id])?.points !== undefined;
     const at = (e: 0 | 1) => scoreOne({ ...kit, items }, { ...o.answers, ...Object.fromEntries(items.filter(given).map(i => [i.id, range(kit, i)[e]!.value])) }, o.stage).overall ?? value;
-    return { value, ...could(kit, o.stage ? { stage: o.stage } : {}, 1, () => [at(0), at(1)]) };
+    return { value, ...could(kit, o.stage ? { stage: o.stage } : {}, 1, () => [at(0), at(1)], () => {
+      // How far one answer moves the score: the widest step of any question.
+      const base = Object.fromEntries(items.filter(given).map(i => [i.id, range(kit, i)[0]!.value])), top = (i: Item) => range(kit, i)[1]!.points! - range(kit, i)[0]!.points!, low = at(0);
+      return Math.max(0, ...items.filter(given).map(i => (top(i) ? (((scoreOne({ ...kit, items }, { ...o.answers, ...base, [i.id]: range(kit, i)[1]!.value }, o.stage).overall ?? low) - low) * widest(kit, i)) / top(i) : 0)));
+    }) };
   }
   type Round = Awaited<ReturnType<typeof records.collection>>;
   async function everyComment(c: Round) {
