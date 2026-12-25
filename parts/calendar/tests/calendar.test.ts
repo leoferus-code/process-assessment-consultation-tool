@@ -56,12 +56,13 @@ test("an event has no room for anything but the words, the date and the link", (
   const more = { ...e({ time: "09:00" }), score: "secret", rated: "secret", goal: "secret" } as Dated;
   for (const out of [asFile(more), asFeed([more], "My tasks"), ...SERVICES.filter(s => s.way === "address").map(s => asAddress(more, s))]) assert.equal(out.includes("secret"), false);
 });
-test("words that name somebody or tell a result are noticed", () => {
+test("words that name somebody or hold a number are noticed, also written out", () => {
   const names = ["Ana María Pérez", "Bo", "李小龍"];
   assert.deepEqual(["Talk with Ana", "Talk with ana maria perez's group", "Ask BO.", "跟李小龍談", "Write to x@example.com"].map(t => tells(t, names)), Array(5).fill(["name"]));
-  assert.deepEqual([tells("Raise it from 43% to 60%", names), tells("Get 3 of 4 right", names), tells("Check the board, then analyse 24 forms", names)], [["result"], ["result"], []]);
-  const a = quiet(e({ text: "Talk with Ana" }), names), feed = asFeed([a], "My tasks"); assert.equal(a.text, NEUTRAL); assert.equal(/ana/i.test(of(feed, "SUMMARY")[0]!), false);
-  assert.equal(quiet(e(), names).text, "Check the queue");
+  for (const t of ["Raise it from 43% to 60%", "Get 3 of 4 right", "Analyse 24 forms", "Raise returns from 43 percent", "Three of four knots were wrong", "The 1/4 rating", "Score 2.5 in safety", "Half of them failed"]) assert.deepEqual(tells(t, names), ["number"], t);
+  assert.deepEqual([tells("Talk to J. about pay", names), tells("Check the board, then analyse the forms", names)], [["name"], []]);
+  // The private link never carries the words of a task, whatever they are.
+  for (const text of ["Talk with Ana", "Check the queue"]) assert.deepEqual(of(asFeed([quiet(e({ text }))], "My tasks"), "SUMMARY"), [NEUTRAL]);
 });
 test("the private link gives a calendar that can be read, also with nothing in it", () => {
   const f = asFeed([e(), e({ id: "2", time: "10:00" })], "My tasks"), lines = read(f).map(l => l.name + l.value); assert.equal(lines.filter(l => l === "BEGINVEVENT").length, 2);

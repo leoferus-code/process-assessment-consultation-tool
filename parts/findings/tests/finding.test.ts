@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { section, tableRows } from "../../../tools/kit-docs.ts";
 import { compare, scoreOne } from "../../../engine/src/index.ts";
 import type { Collection, Figures, Template } from "../../../engine/src/index.ts";
 import { explained, forReport, fromBrief, fromComparison, fromCount, fromScore, inWords, mayUse, sinceThen, sourceWarnings } from "../finding.ts";
@@ -81,4 +82,16 @@ test("an official result gives its fixes in the project's own order", () => {
   assert(list.length > 0);
   assert.deepEqual(list.map(f => f.evidence!.item), s.fixes.map(f => f.id));
   assert(list.every(f => mayUse(kit, f.next!)));
+});
+test("two sides: every line of the example's expected results gives exactly the findings it names", () => {
+  const folder = readdirSync(kits).find(d => read(d, "template.json")?.comparison)!, doc = readFileSync(new URL(`${folder}/expected-results.md`, kits), "utf8").replaceAll("\r\n", "\n"), rows = tableRows(section(doc, "## Event E1: side-by-side comparison")), c = two.demo.collections[0] as Collection, r = compare(two.kit, c), list = fromComparison(two.kit, r, { collection: c.id });
+  assert.equal(rows.length, two.kit.items!.length); const seen = new Set<string>(), hits = new Map<string, number>();
+  // What each phrase in the document means: what the finding is about, its word, and if PACT says that something is so.
+  const PHRASES: [RegExp, string][] = [[/^Aligned strength/, "performance shared-strength found"], [/high-priority investigation/, "agreement high-priority investigation found"], [/^Investigate/, "agreement investigate found"], [/^Discuss/, "agreement discuss found"], [/^Shared development need/, "performance shared-development-need found"], [/^Evidence gap/, "coverage evidence gap too-little"], [/Observation outstanding/, "performance Observation outstanding too-little"], [/^Applicability disagreement/, "coverage applicability disagreement too-little"], [/^Immediate management review/, "performance Immediate management review found"]];
+  for (const [name, , , gap, expected] of rows as string[][]) {
+    const item = name!.split(" ")[0]!, mine = list.filter(f => f.evidence!.item === item), want = PHRASES.filter(([re]) => { const hit = re.test(expected!); if (hit) hits.set(String(re), 1); return hit; }).map(([, w]) => w).sort(); seen.add(item);
+    assert.deepEqual(mine.map(f => `${f.about} ${f.finding} ${f.state}`).sort(), want, `${name}: ${expected}`); if (!want.length) assert.match(expected!, /^Aligned(\.|$)/, `${name} has a phrase this test doesn't know`);
+    for (const f of mine) assert.equal(f.evidence!.gap, gap === "none" ? null : Number(gap!.replace("−", "-")), name);
+  }
+  assert.equal(seen.size, rows.length); assert.equal(hits.size, PHRASES.length, "every phrase is used"); assert(list.every(f => seen.has(f.evidence!.item!)), "and nothing else is found");
 });

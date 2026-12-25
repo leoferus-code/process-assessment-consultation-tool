@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dueState, momentFor, schedule } from "../time.ts";
+import { dueState, instantOf, momentFor, schedule } from "../time.ts";
 import type { PlanEvent, Unit } from "../time.ts";
 
 const NY = "America/New_York", start = (day: string, time?: string): PlanEvent[] => [{ id: "s", label: "The start", day, ...(time ? { time } : {}) }], after = (amount: number, unit: Unit, events: PlanEvent[], zone = NY) => { const m = momentFor({ after: { event: "s", amount, unit } }, events, zone); return "problem" in m ? m.problem : `${m.day}${m.time ? ` ${m.time}` : ""}`; };
@@ -18,6 +18,10 @@ test("days keep the time on the wall when the clock changes. Hours are real hour
   assert.equal(after(24, "hours", start("2026-10-31", "09:00")), "2026-11-01 08:00");
   assert.equal(after(2, "hours", start("2026-12-31", "23:15")), "2027-01-01 01:15");
   assert.equal(after(1, "weeks", start("2026-03-04", "09:00")), "2026-03-11 09:00");
+});
+test("hours over the end of summer time are real hours, also in the hour that comes twice", () => {
+  const events = start("2026-11-01", "00:30"), from = instantOf(events[0]!, NY).getTime();
+  for (const h of [1, 2, 3, 24, 25]) { const m = momentFor({ after: { event: "s", amount: h, unit: "hours" } }, events, NY); assert(!("problem" in m)); assert.equal((instantOf(m, NY).getTime() - from) / 36e5, h); }
 });
 test("what can't be worked out is said in plain words", () => {
   assert.match(after(2, "hours", start("2026-01-01")), /needs a time/);

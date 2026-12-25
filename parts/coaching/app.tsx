@@ -5,7 +5,7 @@ import type { PageProps, PartApp } from "../../app/src/part.tsx";
 import type { Ending, Standing } from "./talk.ts";
 import { ENDING, K, pages, STANDING } from "./words.ts";
 
-interface Talk { round: string; first: { title: string; sides: { side: string; says: string }[] } | null; mine: boolean; people: { name: string; side: string; account: boolean; me: boolean; comment: { text: string; revision: number } | null; ending: Ending | null }[]; factors: { text: string; by: string; me: boolean }[]; pick: string[]; questions: string[]; endings: Ending[]; plan: { id: string | null; tasks: { text: string; who: string | null; day: string | null; status: string }[] } | null; mark: string; standing: Standing }
+interface Talk { round: string; ratings: boolean; first: { title: string; sides: { side: string; says: string }[] } | null; mine: boolean; people: { name: string; side: string; account: boolean; me: boolean; comment: { text: string; revision: number } | null; ending: Ending | null }[]; factors: { text: string; by: string; me: boolean }[]; pick: string[]; questions: string[]; endings: Ending[]; plan: { id: string | null; tasks: { text: string; who: string | null; day: string | null; status: string }[] } | null; mark: string; standing: Standing }
 
 function Mine({ id, was, again }: { id: string; was: Talk["people"][number]; again(): Promise<void> }) {
   const [words, setWords] = useState(was.comment?.text ?? ""), work = useDo(), revision = was.comment?.revision ?? 0;
@@ -22,7 +22,7 @@ function End({ id, d, again }: { id: string; d: Talk; again(): Promise<void> }) 
 function TalkView({ id, link }: { id: string; link: PageProps["link"] }) {
   const data = useAsk<Talk>("coaching.talk", { collection: id });
   return <Shown from={data}>{d => { const me = d.people.find(p => p.me && p.account); return <>
-    <Card title={d.first ? `${K.start}: ${d.first.title}` : K.start}>{d.first ? <p className="seen">{d.first.sides.map(s => `${s.side}: ${s.says}`).join(". ")}.</p> : <p>{K.same}</p>}<p className="quiet">{K.kept}</p>{d.questions.length ? <details><summary>{K.ask}</summary><List items={d.questions} cls="spaced" /></details> : null}</Card>
+    <Card title={d.first ? `${K.start}: ${d.first.title}` : K.start}>{d.first ? <p className="seen">{d.first.sides.map(s => `${s.side}: ${s.says}`).join(". ")}.</p> : <p>{d.ratings ? K.same : K.noRatings}</p>}<p className="quiet">{K.kept}</p>{d.questions.length ? <details><summary>{K.ask}</summary><List items={d.questions} cls="spaced" /></details> : null}</Card>
     {d.mine ? null : <p className="quiet">{K.onlyRead}</p>}{me && d.mine ? <Mine key={me.comment?.revision ?? 0} id={id} was={me} again={data.again} /> : null}
     {d.people.filter(p => !p.me).map((p, n) => <Card key={n} title={K.theirs(p.name)}>{p.comment ? <blockquote>{p.comment.text}</blockquote> : <p className="quiet">{p.account ? K.nothing : K.noAccount(p.name)}</p>}</Card>)}
     <Might id={id} d={d} again={data.again} />

@@ -3,10 +3,10 @@
 import { instantOf } from "../../engine/src/index.ts";
 import type { Service } from "./services.ts";
 
-export interface Dated { id: string; text: string; day: string; time?: string; zone: string; revision: number; changed: string; link: string; stopped?: boolean } // revision goes up whenever the words or the date change. changed: when that was, as an ISO time.
+export interface Dated { id: string; text: string; day: string; time?: string; second?: true; zone: string; revision: number; changed: string; link: string; stopped?: boolean } // revision goes up whenever the words or the date change. changed: when that was, as an ISO time.
 
 const MINUTES = 30, LONGEST = 200, DAY = 864e5;
-export const startOf = (e: Pick<Dated, "day" | "time" | "zone">): Date => instantOf(e, e.zone);
+export const startOf = (e: Pick<Dated, "day" | "time" | "second" | "zone">): Date => instantOf(e, e.zone);
 const basic = (d: Date) => d.toISOString().replace(/[-:]|\.\d{3}/g, ""), nextDay = (day: string) => new Date(Date.parse(day) + DAY).toISOString().slice(0, 10), oneLine = (s: string) => s.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
 // Cut by whole letters, so half a letter or half an emoji never remains.
 export function title(text: string): string { const s = [...oneLine(text)]; return s.length > LONGEST ? `${s.slice(0, LONGEST - 1).join("")}…` : s.join(""); }
@@ -55,18 +55,20 @@ export function asAddress(e: Dated, s: Service): string {
 export const asWebcal = (address: string) => address.replace(/^https:/, "webcal:");
 
 // ---------- What the words may give away ----------
-// People write tasks. A calendar is often shared, so a name or a result in the words must not go along unseen.
-export type Tells = "name" | "result";
+// People write tasks. A calendar is often shared, so a name or a number in the words must not go along unseen.
+export type Tells = "name" | "number";
 const letters = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+// A number may be a result, also when it is written out. "One" is often no number at all, but then the person simply says so.
+const NUMBERS = new Set("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million dozen half halves third thirds quarter quarters fifth fifths tenth tenths percent percentage".split(" "));
 // "names" is everyone in the project, not only those who were rated. Otherwise the warning itself would say who was.
 export function tells(text: string, names: string[]): Tells[] {
-  const said = ` ${letters(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `, out: Tells[] = [];
-  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text) || names.some(n => { const parts = letters(n).split(/[^\p{L}\p{N}]+/u).filter(Boolean); return (parts.length > 0 && said.includes(` ${parts.join(" ")} `)) || (NO_SPACES.test(n) && letters(text).includes(letters(n).replace(/\s+/g, ""))) || parts.some(p => [...p].length >= 2 && !SMALL.has(p) && said.includes(` ${p} `)); })) out.push("name");
-  if (/\d\s*%|\b\d+\s+(?:of|out of)\s+\d+\b/i.test(text)) out.push("result");
+  const parts = letters(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean), said = ` ${parts.join(" ")} `, out: Tells[] = [];
+  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(text) || /(?:^|[\s(])\p{Lu}\.(?=[\s,;:)]|$)/u.test(text) || names.some(n => { const own = letters(n).split(/[^\p{L}\p{N}]+/u).filter(Boolean); return (own.length > 0 && said.includes(` ${own.join(" ")} `)) || (NO_SPACES.test(n) && letters(text).includes(letters(n).replace(/\s+/g, ""))) || own.some(p => [...p].length >= 2 && !SMALL.has(p) && said.includes(` ${p} `)); })) out.push("name");
+  if (/\p{N}/u.test(text) || parts.some(p => NUMBERS.has(p))) out.push("number");
   return out;
 }
 const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u; // written without spaces between the words
 const SMALL = new Set(["de", "la", "le", "da", "di", "do", "du", "el", "al", "van", "von", "der", "den", "the", "and", "mr", "ms", "mrs", "dr", "jr", "sr", "made", "up"]);
 export const NEUTRAL = "A task in PACT";
-// Nobody is there to ask when a calendar looks by itself, so a private link always takes the neutral title when the words tell too much.
-export const quiet = (e: Dated, names: string[]): Dated => (tells(e.text, names).length ? { ...e, text: NEUTRAL } : e);
+// Nobody is there to ask when a calendar looks by itself. No check can be sure what words tell, so a private link never carries the words of a task.
+export const quiet = (e: Dated): Dated => ({ ...e, text: NEUTRAL });

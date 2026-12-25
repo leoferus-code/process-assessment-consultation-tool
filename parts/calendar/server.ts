@@ -1,6 +1,6 @@
 // Puts a task in somebody's own calendar. PACT sends nothing by itself: the person presses, and their calendar asks once more.
 import { Shapes } from "../../engine/src/index.ts";
-import { action, NotForYou } from "../../server/src/part.ts";
+import { action, hasRights, NotForYou } from "../../server/src/part.ts";
 import type { Account, Base, PartServer } from "../../server/src/part.ts";
 import { asAddress, asFeed, asFile, FILE_TYPE, fileName, NEUTRAL, quiet, tells } from "./event.ts";
 import type { Dated } from "./event.ts";
@@ -8,7 +8,7 @@ import { SERVICES } from "./services.ts";
 
 const { words, group } = Shapes, MINUTES = 10, HOUR = 36e5;
 // What another part says about a task with a date.
-interface Known { id: string; project: string; text: string; day: string | null; time: string | null; zone: string; revision: number; changed: string; status: string }
+interface Known { id: string; project: string; text: string; day: string | null; time: string | null; second?: boolean; zone: string; revision: number; changed: string; status: string }
 const soundTask = (t: Known | null): t is Known => Boolean(t) && [t!.id, t!.project, t!.text, t!.zone, t!.changed].every(x => typeof x === "string") && Number.isInteger(t!.revision) && (t!.day === null || /^\d{4}-\d\d-\d\d$/.test(t!.day));
 
 export default {
@@ -22,10 +22,10 @@ export default {
     own: { calendar_links: { people: ["person"], leaveOut: ["*"] }, calendar_added: { people: ["person"] } },
   },
   open(base: Base) {
-    const { db } = base, taskIn = { "project!": words, "task!": words };
+    const { db } = base, inside = async (who: Account | null, project: string) => { const me = base.signedIn(who); if (!hasRights(await base.memberOf(me, project))) throw new NotForYou(); return me; }, taskIn = { "project!": words, "task!": words };
     // Whoever may see the task may put it in their calendar. The part that has the task decides that, every time.
-    const taskFor = async (who: Account | null, i: { project: string; task: string }) => { const me = base.signedIn(who); await base.memberOf(me, i.project); const t = await base.ask<Known>("plan.task", { me, project: i.project, task: i.task }); if (!soundTask(t) || t.project !== i.project) throw new NotForYou(); return { me, t }; };
-    const event = (t: Known): Dated | null => (t.day ? { id: t.id, text: t.text, day: t.day, ...(t.time ? { time: t.time } : {}), zone: t.zone, revision: t.revision, changed: t.changed, link: `${base.address}/#/p/${t.project}/act/my-tasks`, ...(t.status === "stopped" ? { stopped: true } : {}) } : null);
+    const taskFor = async (who: Account | null, i: { project: string; task: string }) => { const me = await inside(who, i.project), t = await base.ask<Known>("plan.task", { me, project: i.project, task: i.task }); if (!soundTask(t) || t.project !== i.project) throw new NotForYou(); return { me, t }; };
+    const event = (t: Known): Dated | null => (t.day ? { id: t.id, text: t.text, day: t.day, ...(t.time ? { time: t.time } : {}), ...(t.second === true ? { second: true as const } : {}), zone: t.zone, revision: t.revision, changed: t.changed, link: `${base.address}/#/p/${t.project}/act/my-tasks`, ...(t.status === "stopped" ? { stopped: true } : {}) } : null);
     const namesIn = async (project: string) => (await db.all<{ name: string }>("SELECT name FROM people WHERE project = ?", [project])).map(p => p.name);
     const safe = (s: string) => s.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "~"), back = (s: string) => s.replaceAll("-", "+").replaceAll("_", "/").replaceAll("~", "=");
     // A phone opens a calendar file best from a real address. This one holds the event itself, sealed, and works for a few minutes.
@@ -47,7 +47,7 @@ export default {
         // Remembers which date this person took, for one reason: to say when it changes.
         "calendar.took": action({ who: "Whoever may see the task", input: group(taskIn), check: taskFor, async run({ me, t }) { if (t.day) await db.batch([{ sql: "INSERT INTO calendar_added (project, task, person, day, time, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (task, person) DO UPDATE SET day = excluded.day, time = excluded.time, at = excluded.at", values: [t.project, t.id, me.id, t.day, t.time, base.time()] }]); } }),
         "calendar.changed": action({
-          who: "Anyone in the project. Only what they put in their own calendar", input: group({ "project!": words }), async check(who, i) { const me = base.signedIn(who); await base.memberOf(me, i.project); return me; },
+          who: "Anyone in the project. Only what they put in their own calendar", input: group({ "project!": words }), check: (who, i) => inside(who, i.project),
           async run(me, i) { const out: { task: string; at: string; stopped: boolean }[] = []; for (const a of await db.all<{ task: string; day: string; time: string | null; at: string }>("SELECT task, day, time, at FROM calendar_added WHERE project = ? AND person = ?", [i.project, me.id])) { const t = await base.ask<Known>("plan.task", { me, project: i.project, task: a.task }); if (!soundTask(t)) continue; const over = t.status === "stopped"; if (over || t.day !== a.day || t.time !== a.time) out.push({ task: a.task, at: a.at, stopped: over }); } return out; },
         }),
         "calendar.state": action({ who: "Anyone signed in, about their own link", copy: true, input: group({}), check: mineOnly, async run(me) { const [l] = await db.all<{ made: string; read_at: string | null }>("SELECT made, read_at FROM calendar_links WHERE person = ? AND closed = 0", [me.id]), host = new URL(base.address).hostname; return { link: l ? { made: l.made, read: l.read_at } : null, home: /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)|\.(local|localhost|lan|internal|test)$/.test(host) || !host.includes(".") }; } }),
@@ -63,8 +63,8 @@ export default {
           async open(request) {
             const key = new URL(request.url).pathname.split("/")[3] ?? "", mark = await base.fingerprint(key), [l] = key ? await db.all<{ person: string; read_at: string | null }>("SELECT person, read_at FROM calendar_links WHERE key = ? AND closed = 0", [mark]) : [];
             if (!l) return gone();
-            const names = new Map<string, string[]>(), out: Dated[] = [];
-            for (const t of (await base.askAll<Known[]>("plan.owned", { person: l.person })).flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; if (!names.has(t.project)) names.set(t.project, await namesIn(t.project)); const e = event(t); if (e) out.push(quiet(e, names.get(t.project)!)); }
+            const out: Dated[] = [];
+            for (const t of (await base.askAll<Known[]>("plan.owned", { person: l.person })).flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; const e = event(t); if (e) out.push(quiet(e)); }
             if (!l.read_at || base.now().getTime() - Date.parse(l.read_at) > HOUR) await db.batch([{ sql: "UPDATE calendar_links SET read_at = ? WHERE key = ?", values: [base.time(), mark] }]);
             return file(asFeed(out, "PACT"));
           },

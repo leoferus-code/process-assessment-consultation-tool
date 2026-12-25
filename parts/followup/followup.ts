@@ -5,12 +5,13 @@ import type { Count } from "../../engine/src/index.ts";
 
 export interface Measure { id: string; text: string; version?: string } // version: how the question was asked. Another way of asking measures something else.
 export interface Goal { text?: string; met?: number; of?: number; better?: "higher" | "lower" }
-export interface Followed { id: string; status: string; goal?: Goal; baseline?: Count; measure?: Measure; finished?: string; lookOn?: string } // finished, lookOn: days. The plan works out lookOn.
-export interface Check { id: string; at: string; met: number | null; of: number | null; measure?: Measure; collection?: string; note?: string; finding?: string } // at: an ISO time. finding: the finding this round goes back to.
+export interface Followed { id: string; status: string; goal?: Goal; baseline?: Count; measure?: Measure; finished?: string; lookOn?: string; startTimes?: string[]; doneAt?: string | null; removed?: boolean } // startTimes: when the start or the measure was written or changed. doneAt: when the work was finished for the first time. finished, lookOn: days. The plan works out lookOn.
+export interface Check { id: string; at: string; met: number | null; of: number | null; measure?: Measure; collection?: string; note?: string; finding?: string; was?: Compared } // was: the start, the goal and the measure this look was compared with, as they were then. at: an ISO time. finding: the finding this round goes back to.
 
+export interface Compared { baseline?: Count; goal?: Goal; measure?: Measure }
 export type GoalAnswer = "not-checked" | "not-enough" | "met" | "missed";
 export type Change = "not-checked" | "not-enough" | "no-start" | "other-measure" | "better" | "worse" | "same";
-export interface Answers { done: boolean; goal: GoalAnswer; change: Change; numbers: { before: Count; after: Count; from: number; to: number; points: number; small: boolean } | null; cause: "not-known"; next: Decision[]; check: Check | null }
+export interface Answers { done: boolean; goal: GoalAnswer; change: Change; numbers: { before: Count; after: Count; from: number; to: number; points: number; small: boolean } | null; cause: "not-known"; next: Decision[]; check: Check | null; changedSince: boolean } // changedSince: the task says something else now than when somebody looked
 export type Decision = "close" | "adjust" | "continue";
 
 const counted = (c: Pick<Check, "met" | "of"> | null | undefined): c is Count => Boolean(c) && Number.isInteger(c!.of) && Number.isInteger(c!.met) && c!.of! > 0 && c!.met! >= 0 && c!.met! <= c!.of!;
@@ -30,8 +31,12 @@ export function goalOf(task: Pick<Followed, "goal" | "status">, check: Check | n
   const unseen = g.of - check.of, all = [fits(check.met, g.of), fits(check.met + unseen, g.of)];
   return all.every(Boolean) ? "met" : all.some(Boolean) ? "not-enough" : "missed";
 }
-export function followUp(task: Followed, checks: Check[]): Answers {
-  const check = newest(checks), goal = goalOf(task, check), done = judge({ status: task.status }).done, base = { done, goal, cause: "not-known" as const, check, numbers: null };
+const comparedWith = (t: Compared): string => JSON.stringify([t.baseline?.met, t.baseline?.of, t.goal?.met, t.goal?.of, t.goal?.better, t.measure?.id, t.measure?.text, t.measure?.version].map(x => x ?? null));
+// A start that was written or changed after the work was finished, or after somebody had looked. It may be an honest correction. It is always said.
+export const corrected = (task: Followed, checks: Check[]): boolean => { const from = [task.doneAt, ...checks.map(c => c.at)].filter((x): x is string => Boolean(x)).sort()[0]; return from !== undefined && (task.startTimes ?? []).some(t => t > from); };
+// A look is judged by the start, the goal and the measure it was made with. Changing them later changes no answer: that takes a new look.
+export function followUp(now: Followed, checks: Check[]): Answers {
+  const check = newest(checks), was = check?.was, task: Followed = was ? { id: now.id, status: now.status, ...(was.baseline ? { baseline: was.baseline } : {}), ...(was.goal ? { goal: was.goal } : {}), ...(was.measure ? { measure: was.measure } : {}) } : now, changedSince = was !== undefined && comparedWith(was) !== comparedWith(now), goal = goalOf(task, check), done = judge({ status: task.status }).done, base = { done, goal, cause: "not-known" as const, check, numbers: null, changedSince };
   // Nothing to decide before somebody looked. Without enough evidence nothing can be closed.
   const next: Decision[] = goal === "not-checked" ? [] : goal === "not-enough" ? ["adjust", "continue"] : ["close", "adjust", "continue"];
   if (!check) return { ...base, change: "not-checked", next };
@@ -57,6 +62,7 @@ export const asReview = (task: string, a: Answers, d: { decision: Decision; reas
 export type Waiting = "check-due" | "check-planned" | "check-undated" | "decide";
 // A finished task nobody looked at again stays on the list. After "adjust" or "continue", it waits for a newer check than the one that was decided on.
 export function waiting(task: Followed, checks: Check[], decided: Decided[], today: string): Waiting | null {
+  if (task.removed) return null;
   const check = newest(checks), last = decided.reduce<Decided | null>((b, d) => (!b || d.at >= b.at ? d : b), null);
   if (last?.decision === "close" || task.status === "stopped") return null;
   if (check && last?.check !== check.id) return "decide";

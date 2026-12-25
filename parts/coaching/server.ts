@@ -1,6 +1,6 @@
 // The talk about one round, for both people after release and those who may coach them. Findings and actions from before Phase 4 stay readable here.
 import { compare, scaleOf, Shapes } from "../../engine/src/index.ts";
-import { action, NotForYou, onlyGrows } from "../../server/src/part.ts";
+import { action, hasRights, NotForYou, onlyGrows, ratingsFor, WITH_RIGHTS } from "../../server/src/part.ts";
 import type { Base, PartServer, Account, Input, Round } from "../../server/src/part.ts";
 import { comment, end, endingsFor, factor, isOpen, settingsOf, standing } from "./talk.ts";
 import type { Ending, Talk } from "./talk.ts";
@@ -27,7 +27,7 @@ export default {
   // The talk itself opens with the results, for everyone.
   const talking = async (who: Account | null, i: Input) => { const ready = await coaching(who, i); if (!isOpen(ready.c)) refuse("This talk opens once the results of the round are out."); return ready; };
   type Person = { id: string; name: string; side: string; account: boolean };
-  const peopleOf = async (c: Round): Promise<Person[]> => (await db.all<{ id: string; name: string | null; side: string; account: number }>("SELECT f.person AS id, p.name, f.perspective AS side, m.account IS NOT NULL AS account FROM forms f LEFT JOIN people p ON p.project = ? AND p.id = f.person LEFT JOIN members m ON m.project = ? AND m.account = f.person WHERE f.collection = ? AND f.perspective IS NOT NULL AND f.person IS NOT NULL AND f.state <> 'draft' ORDER BY f.rowid", [c.project, c.project, c.id])).map(p => ({ id: p.id, name: p.name ?? "", side: p.side, account: p.account === 1 }));
+  const peopleOf = async (c: Round): Promise<Person[]> => (await db.all<{ id: string; name: string | null; side: string; account: number }>(`SELECT f.person AS id, p.name, f.perspective AS side, m.account IS NOT NULL AS account FROM forms f LEFT JOIN people p ON p.project = ? AND p.id = f.person LEFT JOIN members m ON m.project = ? AND m.account = f.person AND ${WITH_RIGHTS} WHERE f.collection = ? AND f.perspective IS NOT NULL AND f.person IS NOT NULL AND f.state <> 'draft' ORDER BY f.rowid`, [c.project, c.project, c.id])).map(p => ({ id: p.id, name: p.name ?? "", side: p.side, account: p.account === 1 }));
   // Whoever has no account can't write or answer here, so nobody waits for them.
   async function talkOf(c: Round, people: Person[]): Promise<Talk> {
     const comments = await db.all<{ who: string; text: string; revision: number }>("SELECT person AS who, text, revision FROM coaching_comments k WHERE collection = ? AND revision = (SELECT MAX(revision) FROM coaching_comments x WHERE x.collection = k.collection AND x.person = k.person) ORDER BY person", [c.id]), said = await db.all<{ who: string; ending: Ending; plan: string }>("SELECT person AS who, ending, plan FROM coaching_endings WHERE collection = ? ORDER BY rowid", [c.id]);
@@ -48,14 +48,15 @@ export default {
       async run({ c }, { collection: _c, ...a }) { if (!(await records.notes(c.project, "finding")).some(f => f.id === a.finding && f.collection === c.id)) throw new NotForYou(); return { action: await records.addAction({ ...(a as { text: string; finding: string }), project: c.project, source: "own" }) }; },
     }),
     "coaching.rounds": action({
-      who: "Anyone in the project. It lists only the talks they may open", input: group({ "project!": words }), async check(who, i) { const me = signedIn(who); await memberOf(me, i.project); return me; },
+      who: "Anyone in the project. It lists only the talks they may open", input: group({ "project!": words }), async check(who, i) { const me = signedIn(who); if (!hasRights(await memberOf(me, i.project))) throw new NotForYou(); return me; },
       async run(me, i) { const out = []; for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NOT NULL AND stopped IS NULL ORDER BY rowid DESC", [i.project])) { try { const { c } = await coaching(me, { collection: id }); if (!c.kit.comparison) continue; const about = await base.aboutWhom(c); out.push({ id, label: c.label, about: (await base.nameFor(c.project, about)) ?? c.subject ?? null }); } catch (e) { if (!(e instanceof NotForYou) && (e as Error).name !== "NeedsTwoSteps") throw e; } } return out; },
     }),
     "coaching.talk": action({
       who: "Both people once the results are out, and those who may coach them", input: group({ "collection!": words }), check: talking,
       async run({ me, c, kit }) {
         const people = await peopleOf(c), t = await talkOf(c, people), plan = await planFor(me, c), s = settingsOf(kit), name = new Map(people.map(p => [p.id, p.name]));
-        return { round: c.label, first: await firstOf(c), mine: t.people.includes(me.id), people: people.map(({ id, ...p }) => ({ ...p, me: id === me.id, comment: t.comments.find(x => x.who === id) ? { text: t.comments.find(x => x.who === id)!.text, revision: t.comments.find(x => x.who === id)!.revision } : null, ending: t.said.find(x => x.who === id)?.ending ?? null })),
+        const ratings = (await ratingsFor(base, me, c)) !== null;
+        return { round: c.label, ratings, first: ratings ? await firstOf(c) : null, mine: t.people.includes(me.id), people: people.map(({ id, ...p }) => ({ ...p, me: id === me.id, comment: t.comments.find(x => x.who === id) ? { text: t.comments.find(x => x.who === id)!.text, revision: t.comments.find(x => x.who === id)!.revision } : null, ending: t.said.find(x => x.who === id)?.ending ?? null })),
           factors: t.factors.map(f => ({ text: f.text, by: name.get(f.who) ?? "", me: f.who === me.id })), pick: s.contributingFactors ?? [], questions: s.guidedQuestions ?? [], endings: endingsFor(s), plan: plan && { id: plan.plan, tasks: plan.tasks }, mark: plan?.mark ?? OFF, standing: standing(t, plan?.mark ?? OFF) };
       },
     }),

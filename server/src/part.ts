@@ -92,6 +92,19 @@ export interface Base {
   askAll<T = any>(name: string, input?: Input): Promise<T[]>;
 }
 
+// ---------- Who counts, and who may see ratings ----------
+// After a restore, or when somebody is taken out, a line may stay with no rights at all. That line is nobody.
+export const hasRights = (m: Pick<Member, "owner" | "role">): boolean => m.owner || m.role !== null;
+export const WITH_RIGHTS = "(m.owner = 1 OR m.role IS NOT NULL)"; // the same, for a question to the database about "members m"
+// May this person open the ratings of a round with two sides? The one rule for every place that shows a rating, a level or a gap of one person.
+// "others": of the people they are responsible for. "own": of their own round, once the results are out.
+export async function ratingsFor(base: Base, me: Account, c: Round): Promise<"others" | "own" | null> {
+  const m = await base.memberOf(me, c.project), kit = await base.records.template(c.project), seats = await base.seatsOf(me, c.id);
+  if (!c.kit.comparison || !hasRights(m)) return null;
+  if (base.can(m, kit, "comparisons") && base.reaches(m, c, seats)) return "others";
+  return base.tookPart(seats) && base.can(m, kit, "own-comparison") && c.released !== null ? "own" : null;
+}
+
 // ---------- Tables ----------
 export const tableStart = (id: string) => `${id.replaceAll("-", "_")}_`;
 // For a table that only grows: these columns can't be changed, and a line only goes when its whole project is erased.
