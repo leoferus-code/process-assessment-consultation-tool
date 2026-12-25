@@ -83,7 +83,7 @@ export const changeQuestion = (t: Template, id: string, change: (i: Item) => Ite
 export function setKind(t: Template, id: string, kind: Kind, scale?: string): Template {
   let next = t, use = scale ?? (t.items || []).find(i => i.id === id)?.scale;
   if (kind === "scale" || kind === "many") { if (!use || !(t.scales || []).some(s => s.id === use)) { const ready = kind === "many" ? null : (t.scales || [])[0]?.id ?? "one-to-four"; [next, use] = ready ? (ready in READY ? useScale(t, ready) : [t, ready]) : newScale(t); } }
-  const was = (t.items || []).find(i => i.id === id)?.scale, done = (x: Template): Template => (was && was !== use && was.startsWith("choices") && !(x.items || []).some(i => i.scale === was) ? { ...x, scales: (x.scales || []).filter(s => s.id !== was) } : x); // a list of choices nobody uses any more only gets in the way
+  const was = (t.items || []).find(i => i.id === id)?.scale, done = (x: Template): Template => (was && was !== use && was.startsWith("choices") && !(x.items || []).some(i => i.scale === was) ? tidyNotes({ ...x, scales: (x.scales || []).filter(s => s.id !== was) }) : x); // a list of choices nobody uses any more only gets in the way
   return done(tidyConditions(changeQuestion(next, id, i => ({ ...without(i, "unit", "min", "max", "scale", "anchors"), type: kind === "scale" ? "rating" : kind, ...(kind === "scale" || kind === "many" ? { scale: use! } : {}) }))));
 }
 export function removeQuestion(t: Template, id: string): Template {
@@ -94,8 +94,10 @@ export function moveQuestion(t: Template, id: string, to: number): Template { co
 // A condition that points at a question or an answer that is gone would close the question for good. So it goes too.
 export function tidyConditions(t: Template): Template {
   const items = new Map((t.items || []).map(i => [i.id, i])), ok = (a: any): boolean => { if (!a) return true; if (a.question) { const lead = items.get(a.question); if (!lead || lead.type === "text" || lead.type === "date") return false; const values = scaleOf(t, lead)?.options.map(o => String(o.value)), used = [a.answer?.eq, a.answer?.not, ...(a.answer?.in || [])].filter(v => v !== undefined); if (values && !used.every(v => values.includes(String(v)))) return false; } return [...(a.all || []), ...(a.any || [])].every(ok); };
-  return { ...t, items: (t.items || []).map(i => (ok(i.askWhen) ? i : without(i, "askWhen"))) };
+  return tidyNotes({ ...t, items: (t.items || []).map(i => (ok(i.askWhen) ? i : without(i, "askWhen"))) });
 }
+// The same for "these answers need a short note": an answer that no longer exists needs none.
+function tidyNotes(t: Template): Template { const values = new Set((t.scales || []).flatMap(s => s.options.map(o => String(o.value)))), now = noteFrom(t), left = now.filter(v => values.has(v)); return left.length === now.length ? t : setNoteFrom(t, left); }
 
 // ---------- Sections and scores ----------
 export function addSection(t: Template, name: string): Template { const list = t.sections || [], id = idFor(name, list.map(s => s.id), "part"), first = !list.length, s = { id, name, order: list.length + 1 } as Section; return evenIfScored({ ...t, sections: [...list, s], ...(first ? { items: (t.items || []).map(i => ({ ...i, section: id })) } : {}) }); }

@@ -2,18 +2,22 @@
 // so asking for one split after another never shows more than asking once.
 import { PRIVACY_FLOOR } from "./privacy.ts";
 
-export interface Counted { value: number; groups: Record<string, string>; ends?: [number, number] } // one person or place, the groups it belongs to, and the lowest and highest result it could have had
+// One person or place, and the groups it belongs to. "ends" are the lowest and highest result it could have had. "levels" are all the results it could have had, when they are few.
+// "kind" is for ends that are only an estimate: people of one kind had the same questions, so the lowest and highest result among them count as ends too.
+export interface Counted { value: number; groups: Record<string, string>; ends?: [number, number]; levels?: number[]; kind?: string }
 export interface Total { name: string; count: number; average: number }
 export interface Breakdown { everyone: Total | null; splits: { by: string; shown: boolean; groups: (Total | { name: string; hidden: true })[] }[] }
 
 const HAIR = 1e-9, MOST_TRIES = 50000, PRIME = 67108859;
 const average = (list: Counted[]) => list.reduce((n, p) => n + p.value, 0) / list.length;
 // At which end of the scale a result is: -1 the lowest, 1 the highest, 0 neither. Without known ends, the lowest and highest result there is count as the ends.
+const ownEnd = (p: Counted) => (!p.ends ? 0 : p.value <= p.ends[0] + HAIR ? -1 : p.value >= p.ends[1] - HAIR ? 1 : 0);
 function endOf<P extends Counted>(people: P[]): (p: P) => number {
-  const low = people.reduce((n, p) => Math.min(n, p.value), Infinity), high = people.reduce((n, p) => Math.max(n, p.value), -Infinity);
-  return p => (p.value <= (p.ends?.[0] ?? low) + HAIR ? -1 : p.value >= (p.ends?.[1] ?? high) - HAIR ? 1 : 0);
+  const seen = new Map<string, [number, number]>(), name = (p: P) => (p.ends ? p.kind : "");
+  for (const p of people) { const k = name(p); if (k !== undefined) { const [a, b] = seen.get(k) || [Infinity, -Infinity]; seen.set(k, [Math.min(a, p.value), Math.max(b, p.value)]); } }
+  return p => { const own = ownEnd(p), k = name(p); if (own || k === undefined) return own; const [low, high] = seen.get(k)!; return p.value <= low + HAIR ? -1 : p.value >= high - HAIR ? 1 : 0; };
 }
-const agree = (list: Counted[]) => list.every(p => Math.abs(p.value - list[0]!.value) < HAIR) || [-1, 1].some(e => list.every(p => p.ends && endOf([p])(p) === e));
+const agree = (list: Counted[]) => list.every(p => Math.abs(p.value - list[0]!.value) < HAIR) || [-1, 1].some(e => list.every(p => ownEnd(p) === e));
 // Too few people, or everyone the same in a group that isn't at least twice the smallest size (decision D35).
 function tellsTooMuch(list: Counted[], floor: number): boolean {
   return list.length < floor || (list.length < 2 * floor && agree(list));
@@ -75,15 +79,51 @@ function givenAway(rows: number[][], ends: number[]): boolean[] {
   const t = new Array<number>(n).fill(0); basis.forEach((b, k) => { if (b < n) t[b] = table[k]![last]!; });
   return ends.map((e, i) => e !== 0 && t[at.indexOf(i)]! > TINY);
 }
+// With only a few possible results, such as 1 to 4, there are fewer ways to reach the same totals. So for each person, this looks for another way to reach
+// them all, in which that person got something else. If one person's result changes, somebody else in the same total has to make up for it, and so on.
+// It answers no when it can't find one, which is the careful answer.
+const MOST_STEPS = 3000, MOST_DEEP = 10;
+function everyoneCouldDiffer<P extends Counted>(sets: Set<P>[], people: P[]): boolean {
+  if (!people.some(p => p.levels)) return true;
+  const inSets = new Map(people.map(p => [p, sets.flatMap((s, k) => (s.has(p) ? [k] : []))] as const)), members = sets.map(s => people.filter(p => s.has(p)));
+  const could = (p: P, to: number) => (p.levels ? p.levels.some(v => Math.abs(v - to) < 1e-7) : !p.ends || (to >= p.ends[0] - HAIR && to <= p.ends[1] + HAIR)), done = new Set<P>();
+  for (const first of people) {
+    if (done.has(first) || !inSets.get(first)!.length) continue;
+    const off = sets.map(() => 0), moved = new Map<P, number>(); let steps = 0;
+    const move = (p: P, by: number) => { for (const k of inSets.get(p)!) off[k]! += by; };
+    const settle = (deep: number): boolean => {
+      // The total with the fewest people that could make up for it goes first.
+      let options: P[] | null = null, by = 0;
+      for (let k = 0; k < sets.length; k++) if (Math.abs(off[k]!) > 1e-7) { const list = members[k]!.filter(p => !moved.has(p) && could(p, p.value - off[k]!)); if (!options || list.length < options.length) { options = list; by = -off[k]!; } if (!list.length) return false; }
+      if (!options) return true;
+      if (deep >= MOST_DEEP) return false;
+      // People in the same totals can stand in for each other. Those who put the most totals right go first.
+      const tried = new Set<string>(), rank = (p: P) => inSets.get(p)!.reduce((n, k) => n + (Math.abs(off[k]! + by) < 1e-7 ? 1 : Math.abs(off[k]!) < 1e-7 ? -1 : 0), 0);
+      for (const { p } of options.map(p => ({ p, n: rank(p) })).sort((a, b) => b.n - a.n)) {
+        const same = inSets.get(p)!.join(); if (tried.has(same)) continue; tried.add(same);
+        if (++steps > MOST_STEPS) return false;
+        moved.set(p, by); move(p, by);
+        if (settle(deep + 1)) return true;
+        move(p, -by); moved.delete(p);
+      }
+      return false;
+    };
+    const others = (first.levels || people.map(p => p.value)).filter(v => Math.abs(v - first.value) > 1e-7).sort((a, b) => Math.abs(a - first.value) - Math.abs(b - first.value));
+    const found = others.slice(0, 40).some(to => { steps = 0; off.fill(0); moved.clear(); moved.set(first, to - first.value); move(first, to - first.value); return settle(1); });
+    if (!found) return false;
+    for (const p of moved.keys()) done.add(p); // the same other way shows that these could differ too
+  }
+  return true;
+}
 // Cells given away that way count as known: a few of them together aren't safe, and neither is anyone who shows once they are taken away.
 // People who are in exactly the same totals form one cell, because nobody can tell them apart. "who" joins two results about one person.
 function safeTogether<P extends Counted>(sets: P[][], people: P[], floor: number, who: (p: P) => unknown = p => p): boolean {
-  const cells = new Map<string, { row: number[]; who: Set<unknown>; values: number[]; ends: Set<number> }>(), inside = sets.map(s => new Set(s)), end = endOf(people);
+  const cells = new Map<string, { row: number[]; who: Set<unknown>; values: number[]; ends: Set<number>; people: P[] }>(), inside = sets.map(s => new Set(s)), end = endOf(people);
   for (const p of people) {
     const row = inside.map(s => (s.has(p) ? 1 : 0)), key = row.join("");
     if (!row.some(Boolean)) continue;
-    const cell = cells.get(key) || { row, who: new Set(), values: [], ends: new Set() };
-    cells.set(key, cell); cell.who.add(who(p)); cell.values.push(p.value); cell.ends.add(end(p));
+    const cell = cells.get(key) || { row, who: new Set(), values: [], ends: new Set(), people: [] };
+    cells.set(key, cell); cell.who.add(who(p)); cell.values.push(p.value); cell.ends.add(end(p)); cell.people.push(p);
   }
   const found = [...cells.values()], known = givenAway(sets.map((_, s) => found.map(c => c.row[s]!)), found.map(c => (c.ends.size === 1 ? [...c.ends][0]! : 0)));
   const all = found.map((c, i) => ({ row: c.row, who: c.who, known: known[i]!, same: c.values.every(v => Math.abs(v - c.values[0]!) < HAIR), value: c.values[0]! }));
@@ -109,7 +149,9 @@ function safeTogether<P extends Counted>(sets: P[][], people: P[], floor: number
     };
     return look(0, [], new Set(), []);
   };
-  return safe(all) && (!all.some(c => c.known) || safe(all.filter(c => !c.known)));
+  if (!safe(all) || (all.some(c => c.known) && !safe(all.filter(c => !c.known)))) return false;
+  const given = new Set(found.flatMap((c, i) => (known[i] ? c.people : [])));
+  return everyoneCouldDiffer(inside.map(s => new Set([...s].filter(p => !given.has(p)))), found.flatMap((c, i) => (known[i] ? [] : c.people)));
 }
 
 // The groups a reader sees, as lists of people.
@@ -128,7 +170,8 @@ export function mayFollow(earlier: Kept[][], next: Kept[], minimum?: number): bo
   const enough = (list: Kept[]) => { const n = new Set(list.map(p => p.who)).size; return n === 0 || n >= floor; };
   if (!moved.length || !enough(moved)) return false;
   for (const by of splits) for (const name of new Set(moved.map(p => p.groups[by]))) if (name !== undefined && !enough(moved.filter(p => p.groups[by] === name))) return false;
-  const all = new Map([...earlier.flat(), ...next].map(p => [p.key, p])), same = (list: Kept[]) => list.map(p => all.get(p.key)!);
+  const all = new Map<string, Kept>(), same = (list: Kept[]) => list.map(p => all.get(p.key)!);
+  for (const p of [...earlier.flat(), ...next]) all.set(p.key, { ...all.get(p.key), ...p });
   return safeTogether([...earlier, next].flatMap(list => shownSets(same(list), splits, floor)), [...all.values()], floor, p => p.who);
 }
 

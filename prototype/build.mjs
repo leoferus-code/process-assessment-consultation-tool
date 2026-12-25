@@ -115,7 +115,7 @@ function reviewFrom(md) {
 // ---------- 4. One self-contained page ----------
 
 // The calculations live in engine/src, in TypeScript. The page gets the same files with the type notes taken out. Order matters: a file comes after the ones it uses.
-const ENGINE = ["conditions", "privacy", "priority", "template", "asking", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "answers", "shapes", "shape", "parts", "files", "check", "samples", "versions", "records", "totals", "themes", "gate", "modules", "observers", "rounds", "simulate", "answered"], engineDir = join(HERE, "../engine/src");
+const ENGINE = ["conditions", "privacy", "priority", "template", "asking", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "answers", "shapes", "shape", "parts", "files", "check", "samples", "versions", "records", "possible", "totals", "themes", "gate", "modules", "observers", "rounds", "simulate", "answered"], engineDir = join(HERE, "../engine/src");
 const unlisted = readdirSync(engineDir).map(f => f.replace(/\.ts$/, "")).filter(f => !["types", "index", ...ENGINE].includes(f));
 if (unlisted.length) { console.error(`\nengine/src has files the page doesn't load yet: ${unlisted.join(", ")}. Add them to ENGINE in prototype/build.mjs.\n`); process.exit(1); }
 const asPlain = (dir, f) => (f.endsWith(".ts") ? stripTypeScriptTypes(text(join(engineDir, f))) : text(join(HERE, dir, f)));

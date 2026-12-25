@@ -5,6 +5,7 @@ export * from "./conditions.ts";
 export * from "./privacy.ts";
 export * from "./priority.ts";
 export * from "./template.ts";
+export * from "./possible.ts";
 export * from "./compare.ts";
 export * from "./actions.ts";
 export * from "./scores.ts";

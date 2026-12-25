@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { betweenObservers, canBeReached, canSimulate, changeBetween, checkSample, checkTemplate, closeForm, compare, compareGroups, compareSeveral, questionsNow, reachLevels, scoreOne, seenIn, simulate, teamFacts, totalsBy, WHY_NOT } from "../src/index.ts";
-import { answerFacts, mayFollow, orderOf, urgentTier } from "../src/index.ts";
+import { dice } from "./dice.ts";
+import { answerFacts, mayFollow, orderOf, possibleResults, urgentTier } from "../src/index.ts";
 import type { Answers, Collection, Item, Response, Seen, Template } from "../src/index.ts";
 
 const same = (a: unknown, b: unknown, why?: string) => assert.deepEqual(a, b, why), says = (t: unknown, re: RegExp) => assert(checkTemplate(t).some(p => re.test(p.message)), JSON.stringify(checkTemplate(t)));
@@ -155,7 +156,7 @@ test("Two looks at the totals never show that a few new people all got the same"
   const second = [...first, p("d", 4), p("e", 3), p("f", 4)]; const fewer = second.filter(x => x.key !== "a" && x.key !== "b"); same([mayFollow([second], fewer, 2), mayFollow([first, second], fewer, 2)], [true, false], "With the first look as well, one person could be worked out"); const alike = [p("a", 1), p("b", 1), p("c", 3), p("d", 2)]; same(mayFollow([alike], alike.slice(2), 2), false);
 });
 test("No pair of looks, in 4000 made-up histories, gives away a small group that agrees", () => {
-  let shown = 0; const next = (seed => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; })(7), floor = 2;
+  let shown = 0; const next = dice(7), floor = 2;
   for (let n = 0; n < 4000; n++) { const history: { key: string; who: string; value: number; groups: Record<string, string> }[][] = []; let now: (typeof history)[number] = []; for (let step = 0; step < 4; step++) { now = [...now.filter(() => next() < 0.9), ...Array.from({ length: 1 + Math.floor(next() * 4) }, (_, k) => ({ key: `${n} ${step} ${k}`, who: `${n} ${step} ${k}`, value: 1 + Math.floor(next() * 3), groups: { room: next() < 0.5 ? "x" : "y" } }))]; if (!mayFollow(history, now, floor)) continue; const before = history.at(-1); history.push(now); if (!before || !totalsBy(before, ["room"], floor).everyone || !totalsBy(now, ["room"], floor).everyone) continue; shown++; const came = now.filter(p => !before.includes(p)), left = before.filter(p => !now.includes(p)); for (const some of [came, left]) if (some === came ? !left.length : !came.length) assert(!some.length || some.length >= 2 * floor || some.some(p => p.value !== some[0]!.value), JSON.stringify([before, now])); } }
   assert(shown > 500, String(shown));
 });
@@ -166,15 +167,24 @@ test("A sum at an end of the scale gives nobody away", () => {
   const t = totalsBy([p("a", 4, "y", "p"), p("s", 2, "y", "q"), p("b", 1, "x", "q"), p("c", 3, "x", "p"), p("d", 2, "x", "p")], ["a", "b"], 2); same(t.splits.map(s => s.shown), [true, false]);
 });
 test("Trying every possible answer against what was shown never gives away a few people", () => {
-  let seed = 7, shown = 0; const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, floor = 2;
-  type One = { key: string; who: string; value: number; groups: Record<string, string>; ends: [number, number] };
-  for (let n = 0; n < 12000; n++) {
-    const seen: One[][] = []; let id = 0, now: One[] = []; const make = (old?: One): One => { const key = `r${id++}`; return { key, who: old?.who ?? key, value: 1 + Math.floor(next() * 3), groups: old?.groups ?? { a: next() < 0.5 ? "x" : "y", b: next() < 0.5 ? "p" : "q" }, ends: [1, 3] }; };
-    for (let step = 0; step < 3 && id < 9; step++) { now = [...now.filter(() => next() < 0.9).map(p => (step && next() < 0.25 ? make(p) : p)), ...Array.from({ length: step ? Math.floor(next() * 3) : 3 + Math.floor(next() * 3) }, () => make())]; if (mayFollow(seen, now, floor)) seen.push(now); }
+  let shown = 0; const next = dice(7), floor = 2;
+  type One = { key: string; who: string; value: number; groups: Record<string, string>; ends: [number, number]; levels: number[] };
+  for (let n = 0; n < 24000; n++) {
+    const top = 3 + (n % 2), seen: One[][] = []; let id = 0, now: One[] = []; const make = (old?: One): One => { const key = `r${id++}`; return { key, who: old?.who ?? key, value: 1 + Math.floor(next() * top), groups: old?.groups ?? { a: next() < 0.5 ? "x" : "y", b: next() < 0.5 ? "p" : "q" }, ends: [1, top], levels: Array.from({ length: top }, (_, k) => k + 1) }; };
+    for (let step = 0; step < 3 && id < 8; step++) { now = [...now.filter(() => next() < 0.9).map(p => (step && next() < 0.25 ? make(p) : p)), ...Array.from({ length: step ? Math.floor(next() * 5) : 2 + Math.floor(next() * 3) }, () => make())]; if (id > 8) break; if (mayFollow(seen, now, floor)) seen.push(now); }
     const all = [...new Map(seen.flat().map(p => [p.key, p])).values()], sums: { has: boolean[]; left: number }[] = [], add = (list: One[]) => { const keys = new Set(list.map(p => p.key)); sums.push({ has: all.map(p => keys.has(p.key)), left: list.reduce((t, p) => t + p.value, 0) }); };
     for (const look of seen) { const b = totalsBy(look, ["a", "b"], floor); if (b.everyone) { add(look); shown++; } for (const s of b.splits) for (const g of s.groups) if ("count" in g) add(look.filter(p => p.groups[s.by] === g.name)); }
-    const could = all.map(() => new Set<number>()), said: number[] = [], go = (i: number): void => { if (i === all.length) { if (sums.every(s => s.left === 0)) said.forEach((v, k) => could[k]!.add(v)); return; } for (let v = 1; v <= 3; v++) { const mine = sums.filter(s => s.has[i]); for (const s of mine) s.left -= v; said[i] = v; if (mine.every(s => s.left >= 0)) go(i + 1); for (const s of mine) s.left += v; } };
-    go(0); const known = all.filter((_, i) => could[i]!.size === 1 && sums.some(s => s.has[i])); assert(!known.length || (new Set(known.map(p => p.who)).size >= 2 * floor && known.every(p => p.value !== 2)), JSON.stringify([known, seen]));
+    const could = all.map(() => new Set<number>()), said: number[] = [], go = (i: number): void => { if (i === all.length) { if (sums.every(s => s.left === 0)) said.forEach((v, k) => could[k]!.add(v)); return; } for (let v = 1; v <= top; v++) { const mine = sums.filter(s => s.has[i]); for (const s of mine) s.left -= v; said[i] = v; if (mine.every(s => s.left >= 0)) go(i + 1); for (const s of mine) s.left += v; } };
+    go(0); const known = all.filter((_, i) => could[i]!.size === 1 && sums.some(s => s.has[i])); assert(!known.length || (new Set(known.map(p => p.who)).size >= 2 * floor && known.every(p => p.value === 1 || p.value === top)), JSON.stringify([known, seen]));
   }
   assert(shown > 5000, String(shown));
+});
+test("With whole numbers there are fewer ways to reach the same totals, and the rule knows it", () => {
+  const p = (key: string, value: number, g: string, levels = [1, 2, 3, 4]) => ({ key, who: key, value, groups: { a: g[0]!, b: g[1]! }, ends: [1, 4] as [number, number], levels }), first = [p("0", 1, "yy"), p("1", 2, "xx")], more = [p("2", 4, "xx"), p("3", 2, "yy"), p("4", 1, "xy"), p("5", 3, "yx")];
+  same(mayFollow([first], [...first, ...more], 2), false); const halves = [1, 1.5, 2, 2.5, 3, 3.5, 4], fine = [...first, ...more].map(x => ({ ...x, levels: halves })); same(mayFollow([fine.slice(0, 2)], fine, 2), true, "With half points there is another way");
+});
+test("What somebody could get at all: follow-ups, several raters, scores and too many questions", () => {
+  const scale = (id: string, from: number, to: number) => ({ id, options: Array.from({ length: to - from + 1 }, (_, n) => ({ value: String(n + from), label: String(n + from), points: n + from })) }), sides = { organization: { perspectives: [{ id: "own", label: "Own" }, { id: "seen", label: "Seen" }] }, comparison: { direction: { value: "own", minus: "seen" } } }, two = choir([{ id: "lead", scale: "a" }, { id: "more", scale: "b", askWhen: { question: "lead", answer: { eq: "1" } } }], { scales: [scale("a", 1, 4), scale("b", 0, 10)], ...sides } as never);
+  const one = possibleResults(two, {})!; same(one.ends, [0.5, 5.5]); assert(one.levels!.includes(4)); const half = possibleResults(choir([{ id: "x", scale: "a" }], { scales: [scale("a", 1, 4)], ...sides } as never), {}, 2)!; same(half.levels, [1, 1.5, 2, 2.5, 3, 3.5, 4]);
+  same(possibleResults(choir(Array.from({ length: 9 }, (_, n) => ({ id: `q${n}`, scale: "a" })), { scales: [scale("a", 1, 4)], ...sides } as never), {}), null);
 });

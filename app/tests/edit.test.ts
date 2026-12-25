@@ -1,4 +1,5 @@
 // The steps that change a project, without a screen. Whatever a person taps, in whatever order, the project stays sound or says plainly what is missing.
+import { dice as numbers } from "../../engine/tests/dice.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canSimulate, checkSample, checkTemplate, simulate, whatChanged } from "../../engine/src/index.ts";
@@ -9,7 +10,7 @@ import { fromRows, fromText, readQuestions, readTable } from "../src/upload.ts";
 import { suggested } from "../src/layouts.ts";
 
 const same = (a: unknown, b: unknown, m?: string) => assert.deepEqual(a, b, m), sound = (t: Template, why = "") => same(checkTemplate(t), [], why);
-function dice(seed: number) { let s = seed; const next = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; return { next, pick: <T,>(l: readonly T[]) => l[Math.floor(next() * l.length)]! }; }
+function dice(seed: number) { const next = numbers(seed); return { next, pick: <T,>(l: readonly T[]) => l[Math.floor(next() * l.length)]! }; }
 
 test("300 made-up people tap 40 things each: every project stays sound", () => {
   let scored = 0, sides = 0, waits = 0;
