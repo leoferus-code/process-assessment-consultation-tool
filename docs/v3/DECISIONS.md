@@ -83,6 +83,21 @@ The original wording of each is kept below for the record.
 
 ## Decided after review
 
+### Phase 3, December 25, 2026
+
+Ricardo, after reading the plan and its four open decisions: "Minimize and/or eliminate my involvement. Optimize for automation of the build." The agent applied that as D46. He then answered the four decisions himself (D45).
+
+**D45. Ricardo's four answers for the Phase 3 screens.** Details: `docs/v3/phase-3/PLAN.md`.
+1. **Answering in a two-sided comparison:** a private link. Ricardo: "I want minimal to no friction points." The agent's design: the link locks to the first device where the person taps start, so a forwarded link opens nothing. An owner can still require sign-in.
+2. **Seeing the released comparison:** "Must sign in."
+3. **Act pages:** "They get their own section, tab, etc." The section exists from Phase 3 with help requests in it. Phase 4 adds the rest.
+4. **Several observers:** "Both must be available. And when there are more than 2 they should be selectable." Separate and average are both there. He also asked for "gaps, insights, trends, etc., between observers." That part moves from Phase 4 to Phase 3, made with fixed rules, not AI.
+
+**D46. Phase 3 builds itself after one yes.** Automatic checks, a test robot and separate reviewing agents replace Ricardo's reviews on the way.
+- **This changes D37.** The first-time owner test is done by newcomer agents in Phase 3. The test with a real person moves to the Phase 5 pilot.
+- Risk, raised once: an agent is not a person, so confusing wording may be found late, when it costs more to change.
+- Ricardo gave the one yes on December 25, 2026: "Yes, build it all." It also covers pushing to a Phase 3 branch and merging into `main` if the gate passes. Nothing goes online under it.
+
 ### Phase 2, December 21, 2026
 
 **D39. Better Auth is the sign-in library.** Ricardo: "Yes, carry on." It sits behind one small connector, so it can be replaced. It answers who a person is. PACT decides what they may see. Comparison, cost and risks: `docs/v3/phase-2/SIGN-IN.md`.
@@ -137,7 +152,7 @@ Ricardo: "Yes to all eight decisions." Each was approved as recommended in `docs
 
 **D36. Five neutral additions to the shared template shape.** What each role may see, as data; a label for each priority level; one shape for sample data; what each task-list card counts; and a welcome note. They follow modularity rule 5: built in Phase 2, and tested against every kit. `kits/` has not changed yet.
 
-**D37. Phase 2 can start before the first-time owner test.** The test must be done before Phase 3 begins. Risk, raised once: confusing wording found late costs more to change.
+**D37. Phase 2 can start before the first-time owner test.** The test must be done before Phase 3 begins. Changed by D46: a real person now does it at the start of the Phase 5 pilot. Risk, raised once: confusing wording found late costs more to change.
 
 **D29. Clients bring their own AI, through two doors.**
 - Decided 2026-12-22. Ricardo: "I want it to be possible for the client to provide API or subscription based access to their preferred AI platform for dashboard and/or any data analysis work that would benefit from AI." He approved the design below ("Add it to both").

@@ -1,12 +1,13 @@
 # Project status
 
-**Last updated:** December 23, 2026.
+**Last updated:** December 25, 2026.
 
 ## Where we are
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
-- **Phase 1 is finished.** **Ricardo approved Phase 1 on December 21, 2026.** One part, a test with a first-time person, is on hold until before Phase 3.
+- **Phase 1 is finished.** **Ricardo approved Phase 1 on December 21, 2026.** One part, a test with a first-time person, moved to the pilot in Phase 5.
 - **Phase 2 is finished.** **Ricardo approved it on December 22, 2026.** Scores match the original VMPI tool. A private test site is online, with made-up data only. It has no screens yet. Those come in Phase 3.
-- **Every decision is made.** None block the work now (see [Decisions](Decisions)).
+- **Phase 3 is being built.** Ricardo said yes on December 25, 2026.
+- **Every decision is made** (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
 
 ## Done so far
@@ -54,10 +55,13 @@
 ## Next step
 **Phase 3: the real screens.** Build a project, collect answers and explore the results, without code.
 - Nothing goes online without Ricardo's yes.
-- The first-time owner test must be done before Phase 3.
+- It builds itself after one yes from Ricardo. Automatic checks and separate reviewing agents replace his reviews on the way.
+- Agents who know nothing about PACT try it first. A real person tries it at the start of the pilot.
+- It has seven steps. The plan is `docs/v3/phase-3/PLAN.md`.
 - The hand-over log for agents is `docs/v3/phase-1/PROGRESS.md`.
 
 ## What needs Ricardo
-- Choose someone for the first-time owner test. It comes before Phase 3.
+- Nothing right now. Phase 3 is being built.
+- Later, for the pilot: choose someone for the first-time owner test.
 - Before the first temporary client site: decide on a separate Cloudflare account and a web address.
 - Before hosting a copy for a client: a written hosting agreement that covers their data.

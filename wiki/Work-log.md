@@ -2,6 +2,14 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 25, 2026: the Phase 3 plan is written
+- The plan for the real screens has seven steps, a time estimate and what "done" means for each step.
+- Ricardo asked for as little involvement as possible, so the plan now builds itself after one yes.
+- Ricardo answered the four open choices. Forms need no account, and a forwarded link opens nothing.
+- He added a page that compares observers with each other.
+- The test with a real person moves to the pilot. Agents who know nothing about PACT do it first.
+- Only plans changed. Nothing was built, and nothing new went online.
+
 ## December 23, 2026: Phase 2 is on main
 - Ricardo said yes to putting Phase 2 on main, the copy GitHub shows first.
 - Nothing new went online.

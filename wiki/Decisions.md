@@ -2,7 +2,7 @@
 
 Ricardo makes every decision. The full record, with his words, is in `docs/v3/DECISIONS.md`.
 
-**Open decisions:** none, as of December 21, 2026, after the Phase 1 review.
+**Open decisions:** none, as of December 25, 2026.
 
 ## The main decisions, in plain words
 - **D1. Version 3 replaces the earlier plans.** Older plans are kept for the record.
@@ -23,6 +23,14 @@ Ricardo makes every decision. The full record, with his words, is in `docs/v3/DE
 - **D28. Client builds always go in the private repository.** This is a standing rule for every client, checked automatically.
 - **D29. Clients bring their own AI.** They can add an API key, or connect the AI app they already pay for. PACT still does all the math, and private answers stay private.
 
+## Decided for Phase 3
+- **D46. Phase 3 builds itself after one yes.** Automatic checks replace Ricardo's reviews on the way. The test with a real person moves to the pilot, which changes D37.
+- **D45. Four choices for the real screens,** answered by Ricardo:
+  - People answer through a private link, with no account. The link locks to the first phone or computer that starts the form, so a forwarded link opens nothing.
+  - Seeing the results always needs sign-in.
+  - Act gets its own section.
+  - With several observers, you can see each one, or the average, and pick which ones. A new page shows the gaps and trends between observers.
+
 ## Decided at the Phase 1 review
 Ricardo said yes to all eight.
 - **D44. Temporary client sites.** Ricardo can host a client's copy for an agreed time, hand over the results, and then remove it. Each client gets a separate site. Decided on December 22, 2026, after the review.
@@ -39,4 +47,4 @@ Ricardo said yes to all eight.
 - **D34. The technology is chosen:** TypeScript, React and Cloudflare. The same program also runs on a client's own server.
 - **D35. Six privacy rules,** including a new one for groups where everyone gives the same answer.
 - **D36. Five small additions to the shared template,** built in Phase 2.
-- **D37. Phase 2 can start before the outside test,** but the test comes before Phase 3.
+- **D37. Phase 2 can start before the outside test,** and D46 later moved that test to the pilot.

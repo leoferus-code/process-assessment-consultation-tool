@@ -1,6 +1,6 @@
 # First-time owner test (package C2)
 
-**Status:** ready, but on hold. On December 21, 2026 Ricardo said nobody outside can test yet.
+**Status:** moved on December 25, 2026 (D46). Newcomer agents do it in Phase 3, and a real person does it at the start of the Phase 5 pilot. Before that it was ready, but on hold. On December 21, 2026 Ricardo said nobody outside can test yet.
 
 **The question it answers:** can someone who has never seen PACT explain why one finding appeared, then change the rule behind it, without help?
 

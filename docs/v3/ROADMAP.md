@@ -96,7 +96,9 @@ flowchart LR
 
 ## Phase 3: Build, collect and explore
 
-**Before it starts:** the first-time owner test from Phase 1 must be done (D37).
+**Before it starts:** one yes from Ricardo. The build then runs on its own (D46). Newcomer agents do the first-time owner test, and the test with a real person moves to Phase 5.
+
+**Build order, automatic checks and estimate:** `docs/v3/phase-3/PLAN.md`.
 
 **Goal.** An owner can build, publish and collect without code. Comparisons work.
 
@@ -113,11 +115,12 @@ flowchart LR
    - Use explicit mappings for changed scales.
    - Keep "unanswered," "not observed" and "not applicable" distinct.
    - Report coverage as two numbers.
+   - Several observers: separate or average, choose which ones, and see the gaps, patterns and trends between them (D45).
 8. [TR] Evidence rules by rating, and support requests as tracked items.
 9. [v2] Round trip through the wizard, agent and GitHub without losing settings. Install and roll back a sample extension.
 10. **Saved examples load as demos** in the engine. Each `expected-results.md` becomes an automated test.
 
-**Gate.** A first-time owner produces a usable project on their own. The Training example passes `expected-results.md`. The round trip loses nothing.
+**Gate.** Newcomer agents each produce a usable project on their own (D46). The Training example passes `expected-results.md`. The round trip loses nothing.
 
 ---
 
@@ -132,7 +135,7 @@ flowchart LR
 4. [v3] **The evidence chain.** Keep apart: action completed, target met, and evidence of improvement. Reassessments link to the finding. Every review decision is kept with its reason.
 5. [TR] **Coaching workspace.** Separate comments, a shared plan, contributing factors, and acknowledgment while still disagreeing. Coaching suggestions are an add-on module.
 6. [TR] **Reviewer work queue,** and leadership views that show totals first.
-7. [TR] **Assessment-quality analytics:** observer patterns, and repeated support requests across places.
+7. [TR] **Assessment-quality analytics:** repeated support requests across places. Observer patterns moved to Phase 3 (D45).
 8. [v3] **Tests:** conflicting rules, rejected AI suggestions, and a complete manual workflow. Results are identical with AI off.
 9. [v2] Block unsupported claims, and flag insufficient evidence.
 10. [D29] **Bring your own AI, Door 1:** the AI gate, API keys, a model on the client's own server, spending limits, the preview of what is sent, and the log.
@@ -155,7 +158,7 @@ Packages 10 and 11 add a rough 4 to 8 agent days (judgment, not measured), mostl
 4. [v1] **Revocable campaign links,** so strangers cannot send fake official results.
 5. [v3] **One-session reuse test:** an independent owner turns a sample from a client into a reviewable project. Log the time, corrections, help given and code changes.
 6. [v3] **Configure every example on the shared engine** with no changes to the engine: VMPI, Wholesale, Training, onboarding, and a blank new subject. Repeat the role checks after export and restore.
-7. [v2] Pilot with an independent owner, and resolve blockers.
+7. [v2] Pilot with an independent owner, and resolve blockers. Start it with the first-time owner test, with a real person on a real phone (moved here by D46).
 7a. [D25] **Updates for copies Ricardo cannot reach.** Numbered releases with plain notes, an "update available" notice on each copy's dashboard, a one-step update with backup and rollback, and an off switch for the check. Test it on a client-owned copy that Ricardo has no access to.
 7b. [D25] **All three hosting modes** from one release package: self-hosted (including offline), hosted by Ricardo, and the client's own cloud account. Move one made-up copy between two modes and check that its results, versions and permissions survive.
 7c. [D44] **Temporary client sites.** One separate copy per client, with an end date. Build what is missing: a results file that opens without PACT, password reset, erasing one person's data, and removal with a checklist. Also needed first: a hosting agreement and an outside security review. Test the whole cycle on made-up data: create, collect, hand over, remove, then return from the sealed backup. Not in the current estimates. Steps: `docs/v3/phase-1/SPEC-hosting-and-updates.md`, section 5a.
