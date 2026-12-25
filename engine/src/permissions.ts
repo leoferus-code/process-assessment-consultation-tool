@@ -1,4 +1,6 @@
 // What a role may see, as data (decision D36). The sentence in "sees" is for people. The list in "may" is what counts.
+import { PARTS_OWN } from "./shapes.ts";
+import type { Shape } from "./shapes.ts";
 import type { Template } from "./types.ts";
 
 export const PERMISSIONS: Record<string, string> = {
@@ -15,10 +17,13 @@ export const PERMISSIONS: Record<string, string> = {
   "setup": "Change the project's settings",
 };
 
+// A part may bring its own, named "<part>:<what>". The file stays valid without that part, and the permission then opens nothing.
+export const PERMISSION: Shape = { is: "one-of", options: Object.keys(PERMISSIONS), parts: true };
+
 // A role with no entry may only fill in its own form. Nothing is ever open because a setting was forgotten.
 // "allowed" lists what the owner has switched on for this role. It works only for what the template marks "whenAllowed".
 export function mayDo(kit: Template, role: string, permission: string, allowed: string[] = []): boolean {
-  if (!Object.hasOwn(PERMISSIONS, permission)) throw new Error(`Unknown permission "${permission}"`);
+  if (!Object.hasOwn(PERMISSIONS, permission) && !PARTS_OWN.test(permission)) throw new Error(`Unknown permission "${permission}"`);
   if (!kit.organization?.roles?.some(r => r.id === role)) return false;
   const entry = kit.privacy?.access?.find(a => a.role === role);
   if (!entry) return permission === "fill-form";

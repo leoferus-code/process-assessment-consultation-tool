@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ask, Trouble, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Copy, Field, go, Head, Moves, Oops, PictureCode, saveFile, Shown, useMe } from "../parts.tsx";
+import { After, Button, Card, Copy, Field, go, Head, Moves, Oops, PictureCode, saveFile, Shown, useMe } from "../pieces.tsx";
 import { W } from "../words.ts";
 
 const E = W.enter;

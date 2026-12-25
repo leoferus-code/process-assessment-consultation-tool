@@ -177,3 +177,5 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 12p
 @media (max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}}
 .sides>div{min-width:0}.preview-form .phone{max-width:none}
 .tiles,.sides .tiles{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
+/* Around every piece that a part draws. The box itself takes no room. */
+.part{display:contents}

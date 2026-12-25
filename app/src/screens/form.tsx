@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { needsFor, questionsNow, scaleOf } from "../../../engine/src/index.ts";
 import type { Item, Template } from "../../../engine/src/index.ts";
 import { ask, Trouble, troubleOf, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Choices, Field, Head, List, Moves, niceDate, Oops, PictureCode, Pick, round, Say, Shown, Status, upper, Waiting } from "../parts.tsx";
+import { After, Button, Card, Choices, Field, Head, List, Moves, niceDate, Oops, PictureCode, Pick, round, Say, Shown, Status, upper, Waiting } from "../pieces.tsx";
 import { W } from "../words.ts";
 
 const F = W.form;

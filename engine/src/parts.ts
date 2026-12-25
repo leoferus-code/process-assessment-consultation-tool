@@ -1,17 +1,42 @@
-// The ready-made parts, as a list. Each says what it needs before it can be on.
+// What a part of PACT says about itself, as data (docs/v3/PARTS.md). The parts themselves are in parts/. This file knows none of them.
+import type { Problem } from "./shapes.ts";
 import type { Template } from "./types.ts";
 
-export interface Part { name: string; needs: string; shows: string; may: string[]; parts: string[]; has(kit: Template): boolean }
-const band = (kit: Template) => (kit.rules || []).some(r => r.kind === "band" && r.enabled !== false && (r.appliesTo || []).includes("overall"));
-const official = (kit: Template) => (kit.rules || []).some(r => r.kind === "select" && r.enabled !== false);
+export interface PartAbout {
+  id: string; name: string; needs: string; shows: string; // plain words for the owner
+  may: string[]; // the permissions it uses
+  parts: string[]; // ids it can't work without
+  order: number; // its place in lists
+  has(kit: Template): boolean; // does this project have what the part needs?
+  settings?(value: unknown, kit: Template): Problem[]; // what is wrong with its settings in the project file, under modules[].settings
+  permissions?: Record<string, { says: string; own?: boolean }>; // permissions it brings, each named "<id>:<what>". "own" is only about the person themself, so an owner doesn't get it, and it needs no two-step sign-in.
+}
+export type Parts = Record<string, PartAbout>;
+export const aboutOf = (parts: Parts, id: string): PartAbout | undefined => (Object.hasOwn(parts, id) ? parts[id] : undefined);
 
-export const PARTS: Record<string, Part> = {
-  "scores": { name: "Scores", needs: "A rule with score levels, and weights on the sections", shows: "Scores, levels, fixes and team reports", may: ["own-result", "team-reports"], parts: [], has: band },
-  "two-sides": { name: "Two sides", needs: "Two sides to compare", shows: "Both views side by side, and what comes first", may: ["comparisons", "own-comparison"], parts: [], has: kit => Boolean(kit.comparison) },
-  "coaching": { name: "Coaching", needs: "Two sides", shows: "Findings and a shared plan", may: ["coaching", "own-coaching"], parts: ["two-sides"], has: () => true },
-  "totals": { name: "Overview and totals", needs: "Two sides, or an official form", shows: "Totals by group, with no names", may: ["totals"], parts: [], has: kit => Boolean(kit.comparison) || (band(kit) && official(kit)) },
-  "themes": { name: "Themes", needs: "A question answered in words", shows: "Grouped comments, with no exact counts", may: ["totals"], parts: [], has: kit => (kit.items || []).some(i => i.type === "text") },
-  "briefs": { name: "Dashboard questions", needs: "At least one brief with a rule", shows: "Two or more decisions from the same numbers", may: ["totals"], parts: [], has: kit => (kit.briefs || []).some(b => b.rules?.length) },
-  "plan": { name: "Action plan", needs: "The actions setting", shows: "Actions from four sources, with dates and owners", may: ["coaching", "own-coaching"], parts: [], has: kit => Boolean(kit.actions) },
-  "requests": { name: "Requests", needs: "Help requests switched on", shows: "Requests for help, with their status", may: ["fill-form"], parts: [], has: kit => kit.collection?.supportRequests?.enabled === true },
-};
+// A part this copy doesn't have, or that is broken, is off. So is one that fails here.
+export function partOn(kit: Template, id: string, parts: Parts, seen: string[] = []): boolean {
+  const part = aboutOf(parts, id);
+  if (!part || seen.includes(id) || kit.modules?.find(m => m.id === id)?.enabled === false) return false;
+  try { return part.has(kit) === true && part.parts.every(p => partOn(kit, p, parts, [...seen, id])); } catch { return false; }
+}
+// What the owner sees before switching something on or off.
+export function partList(kit: Template, parts: Parts) {
+  const all = Object.entries(parts).sort(([a, x], [b, y]) => x.order - y.order || (a < b ? -1 : 1)), ready = (p: PartAbout) => { try { return p.has(kit) === true && p.parts.every(x => partOn(kit, x, parts)); } catch { return false; } };
+  return all.map(([id, p]) => ({ id, name: p.name, on: partOn(kit, id, parts), ready: ready(p), needs: p.needs, shows: p.shows, may: p.may, alsoOff: all.filter(([, o]) => o.parts.includes(id)).map(([o]) => o), undo: "Switch it back on. Nothing is deleted, and old reports still open." }));
+}
+// Parts the project file names, which this copy doesn't have. The file stays valid, and the owner is told.
+export const partsMissing = (kit: Template, parts: Parts): string[] => (kit.modules || []).filter(m => m.type !== "add-on" && m.version === undefined && !aboutOf(parts, m.id)).map(m => m.id);
+// What is wrong with the parts a project file switches on. A part that fails while it looks says nothing, because it is off anyway.
+export function checkParts(kit: Template, parts: Parts): Problem[] {
+  const out: Problem[] = [];
+  for (const m of kit.modules || []) {
+    const part = aboutOf(parts, m.id), at = `modules > ${m.id}`;
+    if (!part) continue;
+    try {
+      if (m.enabled === true && !(part.has(kit) && part.parts.every(p => aboutOf(parts, p)?.has(kit) !== false))) out.push({ at, message: `"${part.name}" is switched on, but the project doesn't have what it needs: ${part.needs.toLowerCase()}.` });
+      if (m.settings !== undefined && part.settings) for (const p of part.settings(m.settings, kit)) if (typeof p?.message === "string") out.push({ at: `${at} > settings${p.at ? ` > ${p.at}` : ""}`, message: p.message });
+    } catch { /* it is off */ }
+  }
+  return out;
+}

@@ -2,12 +2,12 @@
 import { useState } from "react";
 import { PERMISSIONS } from "../../../engine/src/index.ts";
 import { ask, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Choices, Field, List, Moves, niceDate, Pick, Shown, Status, Sure, Tick, useMe } from "../parts.tsx";
+import { After, Button, Card, Choices, Field, List, Moves, niceDate, Pick, Shown, Status, Sure, Tick, useMe } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { W } from "../words.ts";
 import { linkTo, Message } from "./collect.tsx";
-import type { Round } from "./collect.tsx";
+import type { Round } from "../results.tsx";
 
 const P = W.people;
 type Reach = "all" | { by: string; name: string }[];
@@ -37,4 +37,4 @@ function OneMember({ m, p, self, label, groups, access, reload }: { m: Member; p
       <Moves><Button main busy={work.busy} onClick={() => void work.run(async () => { await ask("member.change", { project: p.id, account: m.account, ...(role === "owner" ? { owner: true } : { owner: false, ...(role ? { role } : {}), reach, allowed }) }); await reload(); return P.saved; })}>{W.common.save}</Button></Moves></details>
       <Moves><Sure danger ask={P.removeSure} yes={P.removeYes} busy={work.busy} onYes={() => void work.run(async () => { await ask("member.remove", { project: p.id, account: m.account }); await reload(); })}>{P.remove}</Sure></Moves></>}</Card>;
 }
-PAGES.push({ id: "setup/people", open: p => p.owner, show: x => <PeoplePage {...x} /> });
+PAGES.push({ id: "setup/people", order: 10, open: p => p.owner, show: x => <PeoplePage {...x} /> });

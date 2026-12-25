@@ -4,17 +4,17 @@ import type { ReactNode } from "react";
 import { answerFacts, byUrgency, canScore, compareGroups, compareSeveral, groupMinimum, levelRule, officialOf, orderOf, scaleOf, scoreOne, teamFacts, urgentTier } from "../../../engine/src/index.ts";
 import type { AnswerFacts, Between, Breakdown, Collection, Compared, Item, Ranked, Sample, Score, Submission, Template } from "../../../engine/src/index.ts";
 import { ask, useAsk, useDo } from "../api.ts";
-import { After, Bar, Button, Card, Choices, count, Field, go, Go, List, Moves, niceDate, Pick, round, saveFile, Say, Shown, Status, Sure, Tick, upper, Waiting } from "../parts.tsx";
-import type { Kind } from "../parts.tsx";
+import { After, Bar, Button, Card, Choices, count, Field, go, Go, List, Moves, niceDate, Pick, round, saveFile, Say, Shown, Status, Sure, Tick, upper, Waiting } from "../pieces.tsx";
+import type { Kind } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { W } from "../words.ts";
 import { isTwoSided } from "./collect.tsx";
-import type { Round } from "./collect.tsx";
+import { Empty, Export, nameOf, PickRound, Print, title, useKit, useRound } from "../results.tsx";
+import type { Round } from "../results.tsx";
 
 const D = W.discover, one = (n: number) => String(round(n, 1)), pct = (n: number) => `${round(n)}%`, share = (n: number) => `${round(n * 100)}%`;
 export type Facts = ReturnType<typeof teamFacts>;
-const title = (q: Item | undefined, id = "") => (q?.title as string | undefined) ?? q?.text ?? id;
 // Good, watch or bad for one rating, from the project's own standard. Without one, from its place on the scale.
 export function toneOf(t: Template, q: Item, points: number | null | undefined): Kind {
   if (points === null || points === undefined) return "none";
@@ -26,19 +26,13 @@ export function toneOf(t: Template, q: Item, points: number | null | undefined):
 export const levelKind = (t: Template, level: string | null): Kind => { const rule = levelRule(t), i = rule?.bands.findIndex(b => b.band === level) ?? -1; return !rule || i < 0 ? "none" : i === 0 ? "good" : i === rule.bands.length - 1 ? "bad" : "watch"; };
 const Level = ({ t, level }: { t: Template; level: string | null }) => (level ? <Status kind={levelKind(t, level)}>{upper(level)}</Status> : null);
 const sidesOf = (t: Template) => { const d = t.comparison!.direction, all = t.organization!.perspectives!; return { own: all.find(p => p.id === d.value)!, seen: all.find(p => p.id === d.minus)! }; };
-export const Empty = ({ children }: { children?: ReactNode }) => <Card title={D.none}><p>{children ?? D.noneMore}</p></Card>;
 export function reasonText(r: { answers: Record<string, number | null>; gap: number | null; critical?: boolean }): string { const said = Object.values(r.answers).filter(n => n !== null); const parts = [r.critical ? D.critical(Math.min(...said)) : "", r.gap ? D.gap(round(r.gap, 1)) : ""].filter(Boolean); return upper(parts.join(", ") || (said.length > 1 ? D.both(said[0]!) : D.low(said[0] ?? 0))); }
 const urgency = (r: { gap: number | null }, urgent: boolean): Kind => (urgent ? "bad" : (r.gap ?? 0) >= 2 ? "watch" : "none");
-export const Print = () => <Button onClick={() => { document.querySelectorAll("main details").forEach(d => { (d as HTMLDetailsElement).open = true; }); setTimeout(() => print(), 50); }}>{D.print}</Button>;
-const cell = (v: unknown) => { const s = v === null || v === undefined ? "" : String(v), safe = /^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s; return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe; }; // a spreadsheet must never run a comment as a formula
-export const Export = ({ name, rows }: { name: string; rows: () => unknown[][] }) => <Button onClick={() => saveFile(`${name.replace(/[^\p{L}\p{N}]+/gu, "-")}.csv`, `\uFEFF${rows().map(r => r.map(cell).join(",")).join("\r\n")}\r\n`, "text/csv")}>{D.export}</Button>;
 function Freeze({ collection, kind, name }: { collection: string; kind: string; name: string }) {
   const work = useDo(), [label, setLabel] = useState(name);
   return <details><summary>{D.freeze}</summary><Field label={D.freezeName} value={label} set={setLabel} /><After work={work} /><Moves><Button busy={work.busy} disabled={!label.trim()} onClick={() => void work.run(async () => { await ask("report.freeze", { collection, kind, title: label }); return D.frozen; })}>{D.freeze}</Button></Moves></details>;
 }
 
-// A round keeps the words and rules it was made with. An older one asks for its own.
-export function useKit(p: PageProps["p"], round: { id: string; version: string } | null | undefined): Template | null { const old = round && round.version !== p.kit.version ? round.id : null, got = useAsk<Template>("collection.kit", old ? { collection: old } : null); return !round ? null : old ? got.data : p.kit; }
 
 // ---------- Two sides: the overview ----------
 export interface Row { id: string; label: string; round: number | null; subject: string; who: string; groups: { by: string; name: string }[]; released: string | null; version: string; release: boolean; status: "waiting" | "compared"; missing?: string[]; urgent?: boolean; observers?: number; review?: boolean; lead?: { id: string; tier: number; urgent: boolean; gap: number | null; answers: Record<string, number | null>; critical: boolean; title: string } | null; coverage?: { paired: number; eligible: number }; requests?: number; points?: Record<string, [number | null, number | null]> }
@@ -171,10 +165,6 @@ export function TeamsView({ t, facts }: { t: Template; facts: Facts }) {
   if (!facts.columns.length) return <Card title={D.hidden}><p>{D.hiddenPeople(facts.hidden)}</p></Card>;
   return <>{facts.mixedStages ? <Say kind="watch">{T.mixed}</Say> : null}<Card title={T.differ}><p className="quiet">{T.big}</p><Differences t={t} facts={facts} /></Card><Pick label={T.pick} value={String(at)} set={v => setAt(Number(v))} options={facts.columns.map((c, n) => [String(n), c.names.join(" + ")] as const)} /><TeamReport t={t} facts={facts} at={Math.min(at, facts.columns.length - 1)} /><FullFacts t={t} facts={facts} /></>;
 }
-// A page about one round picks the newest finished one first.
-function useRound(p: PageProps["p"], arg: string[], fits: (r: Round) => boolean) { const rounds = useAsk<Round[]>("collection.list", { project: p.id }), list = (rounds.data ?? []).filter(fits), at = list.find(r => r.id === arg[0]) ?? list[0]; return { rounds, list, at }; }
-export const nameOf = (r: { label: string | null; round: number | null; created?: string }) => r.label ?? `${D.between.round(r.round ?? 1)}, ${niceDate(r.created)}`;
-const PickRound = ({ list, at, to }: { list: Round[]; at: Round; to: (id: string) => string }) => (list.length > 1 ? <Pick label={D.pickRound} value={at.id} set={v => go(to(v))} options={list.map(r => [r.id, nameOf(r)] as const)} /> : <p className="quiet">{nameOf(at)}</p>);
 function TeamsPage({ p, arg, link }: PageProps) {
   const { rounds, list, at } = useRound(p, arg, r => r.released !== null && !r.stopped), data = useAsk<{ facts?: Facts; version: string }>("teams.read", at ? { collection: at.id } : null), kit = useKit(p, at);
   return <Shown from={rounds}>{() => at ? <><PickRound list={list} at={at} to={v => link("discover/teams", v)} /><Shown from={data}>{d => d.facts ? !kit ? <Waiting /> : <><TeamsView t={kit} facts={d.facts} /><Moves><Print /><Export name={nameOf(at)} rows={() => factRows(kit, d.facts!)} /></Moves></> : <Empty />}</Shown></> : <Empty><Go to={link("collect")}>{D.ask}</Go></Empty>}</Shown>;
@@ -203,20 +193,6 @@ export function TotalsView({ totals, max, shown = one }: { totals: Breakdown & {
 export const totalsMax = (t: Template) => (t.comparison ? Math.max(1, ...(t.items ?? []).flatMap(i => (scaleOf(t, i)?.options ?? []).map(o => o.points ?? 0))) : 100);
 function TotalsPage({ p }: PageProps) { const data = useAsk<Breakdown>("totals.read", { project: p.id }); return <Shown from={data}>{d => <><TotalsView totals={d} max={totalsMax(p.kit)} shown={p.kit.comparison ? one : pct} /><Moves><Print /></Moves></>}</Shown>; }
 
-// ---------- Themes ----------
-export interface Themes { themes: { label: string; atLeast: number; quote: string | null }[]; someHidden: boolean }
-export const ThemesView = ({ d }: { d: Themes }) => <>{d.themes.length ? <div className="grid wide">{d.themes.map(x => <Card key={x.label} title={x.label}>{x.quote ? <blockquote>{x.quote}</blockquote> : null}</Card>)}</div> : <p>{D.themes.none}</p>}{d.someHidden ? <p className="quiet">{D.themes.some}</p> : null}</>;
-function ThemesPage({ p, arg, link }: PageProps) {
-  const T = D.themes, { rounds, list, at } = useRound(p, arg, r => r.released !== null && !r.stopped), data = useAsk<Themes>("themes.read", at ? { collection: at.id } : null), [open, setOpen] = useState(false);
-  return <Shown from={rounds}>{() => at ? <><PickRound list={list} at={at} to={v => link("discover/themes", v)} /><p className="lead">{T.lead(groupMinimum(p.kit))}</p><Shown from={data}>{d => <><ThemesView d={d} />{p.owner ? open ? <GroupComments key={at.id} p={p} id={at.id} done={async () => { setOpen(false); await data.again(); }} /> : <Moves><Button main={!d.themes.length} onClick={() => setOpen(true)}>{d.themes.length ? T.change : T.make}</Button><Print /></Moves> : <Moves><Print /></Moves>}</>}</Shown></> : <Empty><Go to={link("collect")}>{D.ask}</Go></Empty>}</Shown>;
-}
-function GroupComments({ p, id, done }: { p: PageProps["p"]; id: string; done(): Promise<void> }) {
-  const T = D.themes, all = useAsk<{ id: string; item: string; text: string }[]>("comments.read", { collection: id }), [picked, setPicked] = useState<string[]>([]), [name, setName] = useState(""), [quote, setQuote] = useState(""), [made, setMade] = useState<{ label: string; comments: string[]; quote?: string }[]>([]), work = useDo();
-  return <Card title={T.read}><p>{T.readMore}</p><Shown from={all}>{list => <>{made.length ? <><h3>{T.list}</h3><ul className="plain">{made.map((m, n) => <li className="block" key={n}><strong>{m.label}</strong>, {T.picked(m.comments.length)} <Button label={`${W.common.remove}: ${m.label}`} onClick={() => setMade(made.filter((_, i) => i !== n))}>{W.common.remove}</Button></li>)}</ul><After work={work} /><Moves><Button main busy={work.busy} onClick={() => void work.run(async () => { await ask("themes.save", { collection: id, themes: made }); await done(); })}>{T.save}</Button></Moves></> : null}
-    {[...new Set(list.map(c => c.item))].map(q => <fieldset className="gap" key={q}><legend>{p.kit.items?.find(i => i.id === q)?.text ?? q}</legend>{list.filter(c => c.item === q).map(c => <Tick key={c.id} on={picked.includes(c.id)} set={v => { setPicked(v ? [...picked, c.id] : picked.filter(x => x !== c.id)); if (!v && quote === c.id) setQuote(""); }}>{c.text}</Tick>)}</fieldset>)}
-    <Field label={T.name} hint={T.picked(picked.length)} value={name} set={setName} />{picked.length ? <Pick label={T.quote} value={quote} set={setQuote} options={[["", T.noQuote], ...picked.map(x => [x, (list.find(c => c.id === x)?.text ?? "").slice(0, 60)] as const)]} /> : null}<Moves><Button disabled={!picked.length || !name.trim()} onClick={() => { setMade([...made, { label: name.trim(), comments: picked, ...(quote ? { quote } : {}) }]); setPicked([]); setName(""); setQuote(""); }}>{T.add}</Button></Moves></>}</Shown></Card>;
-}
-
 // ---------- Saved reports ----------
 interface Saved { id: string; title: string; kind: string; collections: string[]; made: string; versions: string[]; round: string }
 function ReportsPage({ p, arg, link }: PageProps) {
@@ -236,13 +212,12 @@ export function PreviewResults({ t, sample }: { t: Template; sample: Sample; rol
 }
 const two = (p: PageProps["p"]) => isTwoSided(p) && p.parts["two-sides"] === true, may = (p: PageProps["p"], x: string) => p.may.includes(x);
 PAGES.push(
-  { id: "discover/overview", path: true, open: p => two(p) && may(p, "comparisons"), show: x => <OverviewPage {...x} /> },
-  { id: "discover/compare", path: true, open: p => two(p) && (may(p, "comparisons") || may(p, "own-comparison")), show: x => <ComparePage {...x} /> },
-  { id: "discover/between", open: p => two(p) && may(p, "comparisons") && (p.kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed === true, show: x => <BetweenPage {...x} /> },
-  { id: "discover/history", open: p => two(p) && (may(p, "history") || may(p, "own-history")), show: x => <HistoryPage {...x} /> },
-  { id: "discover/results", path: true, open: p => p.parts.scores === true && may(p, "team-reports"), show: x => <ResultsPage {...x} /> },
-  { id: "discover/teams", path: true, open: p => p.parts.scores === true && may(p, "team-reports") && (p.kit.reports ?? []).some(r => r.type === "team-report"), show: x => <TeamsPage {...x} /> },
-  { id: "discover/answers", path: true, open: p => !isTwoSided(p) && may(p, "team-reports") && (!levelRule(p.kit) || (p.kit.items ?? []).some(i => i.type !== "text" && !canScore(p.kit, i))), show: x => <AnswersPage {...x} /> },
-  { id: "discover/totals", open: p => p.parts.totals === true && may(p, "totals"), show: x => <TotalsPage {...x} /> },
-  { id: "discover/themes", path: true, open: p => p.parts.themes === true && may(p, "totals"), show: x => <ThemesPage {...x} /> },
-  { id: "discover/reports", open: p => may(p, "comparisons") || may(p, "team-reports"), show: x => <ReportsPage {...x} /> });
+  { id: "discover/overview", order: 10, path: true, open: p => two(p) && may(p, "comparisons"), show: x => <OverviewPage {...x} /> },
+  { id: "discover/compare", order: 20, path: true, open: p => two(p) && (may(p, "comparisons") || may(p, "own-comparison")), show: x => <ComparePage {...x} /> },
+  { id: "discover/between", order: 80, open: p => two(p) && may(p, "comparisons") && (p.kit.collection?.severalObservers as { allowed?: boolean } | undefined)?.allowed === true, show: x => <BetweenPage {...x} /> },
+  { id: "discover/history", order: 90, open: p => two(p) && (may(p, "history") || may(p, "own-history")), show: x => <HistoryPage {...x} /> },
+  { id: "discover/results", order: 30, path: true, open: p => p.parts.scores === true && may(p, "team-reports"), show: x => <ResultsPage {...x} /> },
+  { id: "discover/teams", order: 40, path: true, open: p => p.parts.scores === true && may(p, "team-reports") && (p.kit.reports ?? []).some(r => r.type === "team-report"), show: x => <TeamsPage {...x} /> },
+  { id: "discover/answers", order: 50, path: true, open: p => !isTwoSided(p) && may(p, "team-reports") && (!levelRule(p.kit) || (p.kit.items ?? []).some(i => i.type !== "text" && !canScore(p.kit, i))), show: x => <AnswersPage {...x} /> },
+  { id: "discover/totals", order: 70, open: p => p.parts.totals === true && may(p, "totals"), show: x => <TotalsPage {...x} /> },
+  { id: "discover/reports", order: 110, open: p => may(p, "comparisons") || may(p, "team-reports"), show: x => <ReportsPage {...x} /> });

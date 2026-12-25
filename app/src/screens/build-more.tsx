@@ -5,7 +5,7 @@ import type { Problem, Situation, Template } from "../../../engine/src/index.ts"
 import { ask, Trouble, useAsk, useDo } from "../api.ts";
 import type { ask as Ask } from "../api.ts";
 import * as E from "../edit.ts";
-import { After, Button, Card, Choices, Field, go, Go, List, Moves, Oops, Pick, saveFile, Say, Shown, Status, Sure, useMe, Waiting } from "../parts.tsx";
+import { After, Button, Card, Choices, Field, go, Go, List, Moves, Oops, Pick, saveFile, Say, Shown, Status, Sure, useMe, Waiting } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { apply, suggest } from "../survey.ts";
@@ -76,4 +76,4 @@ function FilePage({ p, link }: PageProps) {
 }
 
 const setup = (p: PageProps["p"]) => p.may.includes("setup");
-PAGES.push({ id: "build/preview", path: true, open: setup, show: x => <PreviewPage {...x} /> }, { id: "build/survey", open: setup, show: x => <SurveyPage {...x} /> }, { id: "build/parts", open: setup, show: x => <PartsPage {...x} /> }, { id: "build/file", open: setup, show: x => <FilePage {...x} /> });
+PAGES.push({ id: "build/preview", order: 20, path: true, open: setup, show: x => <PreviewPage {...x} /> }, { id: "build/survey", order: 30, open: setup, show: x => <SurveyPage {...x} /> }, { id: "build/parts", order: 40, open: setup, show: x => <PartsPage {...x} /> }, { id: "build/file", order: 50, open: setup, show: x => <FilePage {...x} /> });
