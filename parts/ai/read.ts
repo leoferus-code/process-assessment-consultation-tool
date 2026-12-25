@@ -4,7 +4,7 @@ import { withoutNames, nameFinder, visible } from "./checks.ts";
 
 type Any = Record<string, any>;
 export type Act = <T = any>(name: string, input?: Any) => Promise<T>;
-export interface Rules { names: boolean; comments: boolean; people: string[] }
+export interface Rules { names: boolean; comments: boolean; people: string[]; words: string }
 export interface ToolWay { act: Act; rules: Rules; kit: Any | null; round: { id: string; label: string; released: string | null; personal: boolean } | null }
 export interface Tool { name: string; title: string; about: string; needs: "nothing" | "project" | "round"; kinds: string; run(w: ToolWay): Promise<unknown> }
 
@@ -16,8 +16,8 @@ function only(value: any, spec: Spec): any {
   return value && typeof value === "object" ? Object.fromEntries(Object.entries(spec).filter(([k]) => value[k] !== undefined).map(([k, s]) => [k, only(value[k], s)])) : value;
 }
 // Everything that goes out passes here, whatever the tool did.
-export function clean(value: unknown, { names, people }: Rules): unknown {
-  const find = nameFinder(people), text = (s: string) => (names === true ? visible(s) : withoutNames(visible(s), find));
+export function clean(value: unknown, { names, people, words }: Rules): unknown {
+  const find = nameFinder(people, words), text = (s: string) => (names === true ? visible(s) : withoutNames(visible(s), find));
   const walk = (v: unknown): unknown => (typeof v === "string" ? text(v) : typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v);
   return walk(value);
 }
@@ -35,9 +35,11 @@ export const TOOLS: Tool[] = [
   { name: "read_totals", title: "Read the totals", about: "Use this for the overall picture: averages over all finished rounds, and by group. Groups that are too small are marked hidden. Never try to work them out.", needs: "project", kinds: "totals", async run({ act }) {
     return only(await act("totals.read", {}), { everyone: { name: true, count: true, average: true }, splits: { by: true, shown: true, groups: { name: true, count: true, average: true, hidden: true } }, leftOut: true });
   } },
-  { name: "read_findings", title: "Read the findings", about: "Use this for what stands out in a project, with how many people answered, the rule that found it, and what is only a guess.", needs: "project", kinds: "findings", async run({ act, rules }) {
-    const all = (await act<{ findings: Any[] }>("findings.list", {})).findings.filter(f => rules.names || !(f.evidence?.sides?.length || f.personal));
-    return { findings: all.map(f => only(f, { observation: true, finding: true, about: true, state: true, evidence: { question: true, section: true, value: true, unit: true, met: true, answered: true, needs: true, gap: true, groups: { name: true, value: true }, sides: { side: true, answer: true } }, rule: { explain: true }, guesses: true, missing: true, next: { text: true, by: true }, version: true })) };
+  { name: "read_findings", title: "Read the findings of a round", about: "Use this for what stands out in one released round, with how many people answered, the rule that found it, what is only a guess, and what is missing.", needs: "round", kinds: "findings", async run({ act, round, rules }) {
+    if (!round!.released) return { nothing: NOT_YET };
+    if (round!.personal && !rules.names) return { nothing: NAMES_OFF };
+    const all = (await act<{ findings: Any[] }>("findings.list", {})).findings.filter(f => rules.names || !f.known?.evidence?.sides?.length);
+    return { findings: all.slice(0, 100).map(f => only({ ...f, ...f.known, guesses: f.guesses, missing: f.missing, sources: f.sources, next: f.next }, { title: true, says: true, about: true, state: true, evidence: { section: true, value: true, unit: true, met: true, answered: true, needs: true, gap: true, groups: { name: true, value: true }, sides: { side: true, answer: true } }, rule: { explain: true }, guesses: true, missing: true, sources: { title: true, where: true }, next: { text: true, by: true }, version: true })) };
   } },
   { name: "read_group_results", title: "Read group results of a round", about: "Use this for the results of one released round: each group side by side, and how people answered each question. Small groups are left out.", needs: "round", kinds: "group results", async run({ act, round, kit }) {
     if (!round!.released) return { nothing: NOT_YET };

@@ -8,7 +8,7 @@ import { action, NotForYou } from "../../server/src/part.ts";
 import type { Account, AppIn, Apps, Base, Door, Input, PartServer } from "../../server/src/part.ts";
 import { cleanAddress } from "./address.ts";
 import { APPS, appOf, DESCRIBES, KNOWN, LOCAL } from "./apps.ts";
-import { commentFacts, factsOf, mapFacts, taskFacts } from "./facts.ts";
+import { commentFacts, factsOf, fromList, mapFacts, taskFacts } from "./facts.ts";
 import type { FindingLike } from "./facts.ts";
 import { ask, logLine, models, prepare, preview, SAMPLE, USE_NAMES } from "./gate.ts";
 import type { Chosen, Fact, Prepared, Use } from "./gate.ts";
@@ -46,6 +46,7 @@ export default {
     // Counted before anything is sent, and in one step. So many at once can't go past the limit together.
     async function count(who: string, most: number): Promise<boolean> { const [n] = await db.batch([{ sql: "INSERT INTO ai_count (project, month, who, n) SELECT '', ?, ?, 1 WHERE ? > 0 ON CONFLICT (month, who) DO UPDATE SET n = n + 1 WHERE n < ?", values: [month(), who, most, most] }]); return !!n; }
     const peopleOf = async (project: string) => (await db.all<{ name: string | null; email: string | null }>("SELECT name, email FROM people WHERE project = ? UNION SELECT NULL, email FROM members WHERE project = ?", [project, project])).flatMap(p => [p.name, p.email]).filter((x): x is string => !!x);
+    const ownWords = (kit: Template) => JSON.stringify([kit.items, kit.sections, kit.scales, kit.organization, kit.rules, kit.terms]);
     const keyOf = async (c: Copy) => (c.key && c.provider ? await base.unseal(purposeOf(c.provider, c.address), c.key).catch(() => null) : null);
     const way = { fetch: (to: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(to, init), seconds: 75 };
     // An AI that fails is never a fault of PACT. It says why, in plain words.
@@ -73,15 +74,18 @@ export default {
       if (i.use === "themes") { if (!round) return refuse("Choose a round first."); return { facts: commentFacts(await base.act(me, "comments.read", { collection: round.id }), round.released !== null), kit, smallest: await of(round.kit) }; }
       // A finding: from the part for findings, or one that somebody wrote down in a round. Both ask first if this person may see it.
       if (!i.finding) return refuse("Choose a finding first.");
-      let f = await base.ask<FindingLike>("findings.one", { me, project, finding: i.finding });
+      const short = await base.ask<FindingLike>("findings.one", { me, project, finding: i.finding }), at = short?.collection ?? round?.id;
+      let f = short;
+      // The short form has no numbers. The list does, and it asks again if this person may see it.
+      if (short && at) f = fromList((await maybe(base.act<{ findings: { id: string }[] }>(me, "findings.list", { collection: at })))?.findings?.find(x => x.id === i.finding)) ?? short;
       if (!f && round) f = ((await base.act<{ findings: FindingLike[] }>(me, "coaching.read", { collection: round.id })).findings ?? []).find(x => x.id === i.finding) ?? null;
       if (!f || typeof f !== "object") return notForYou();
-      const from = f.collection ? await hush(records.collection(f.collection)) : round, ready = i.use === "step" ? (((kit.modules ?? []).find(m => m.id === "plan")?.settings as { library?: { id: string; text: string }[] } | undefined)?.library ?? []).slice(0, 40) : [];
+      const from = at ? await hush(records.collection(at)) : null, ready = i.use === "step" ? (((kit.modules ?? []).find(m => m.id === "plan")?.settings as { library?: { id: string; text: string }[] } | undefined)?.library ?? []).slice(0, 40) : [];
       return { facts: [...factsOf(f, from?.kit ?? kit, { personal: !!from?.kit.comparison, released: from ? from.released !== null : true }), ...taskFacts(ready)], kit, smallest: await of(kit) };
     }
     async function prepared(me: Account, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
-      const a = await allowed(i.project), { facts, smallest } = await gather(me, i);
-      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: await peopleOf(i.project), smallest, room }), a };
+      const a = await allowed(i.project), { facts, kit, smallest } = await gather(me, i);
+      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: await peopleOf(i.project), smallest, room, words: ownWords(kit) }), a };
     }
     // Why there is nothing to send, said the same way for everybody.
     const nothing = (use: Use, a: Allowed): never => refuse(use === "themes" && !a.comments ? "The owner of this project hasn't allowed AI to read comments." : a.names ? "There is nothing here that may go to an AI. It isn't released yet, or too few people answered." : "There is nothing here that may go to an AI. It isn't released yet, too few people answered, or it is about one person and names are off.");
@@ -114,7 +118,7 @@ export default {
             // One answer for "it isn't there", "it isn't yours" and "it isn't open to AI apps".
             const project = String(i.project), shut = "PACT can't find this, or you may not open it with an AI app. Use list_projects to see what is open.";
             if (!(await maybe(base.memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
-            const a = await allowed(project), rules: Rules = { names: a.names, comments: a.comments, people: await peopleOf(project) }, read = await base.act<{ kit: Template }>(me, "project.read", { project });
+            const a = await allowed(project), rules: Rules = { names: a.names, comments: a.comments, people: await peopleOf(project), words: ownWords(await records.template(project)) }, read = await base.act<{ kit: Template }>(me, "project.read", { project });
             const r = t.needs === "round" ? await maybe(records.collection(String(i.round))) : null; if (t.needs === "round" && r?.project !== project) return said(shut, true);
             const result = await t.run({ act: (name, more = {}) => base.act(me, name, { ...(t.needs === "round" ? { collection: r!.id } : { project }), ...more }), rules, kit: r ? r.kit : read.kit, round: r ? { id: r.id, label: r.label, released: r.released, personal: !!r.kit.comparison } : null });
             await base.note(me, project, `An AI app read: ${t.kinds}`, app);

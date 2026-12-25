@@ -193,7 +193,7 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     for (const [name, cookie] of Object.entries(who)) { apps[name] = appClient(site); await letIn(site, apps[name]!, person(cookie)); }
     // What each tool stands on. If the app gets something, the person's own screen gets it too.
     const stands: Record<string, [string, "project" | "collection"][]> = { read_totals: [["totals.read", "project"]], read_group_results: [["teams.read", "collection"], ["answers.read", "collection"]], read_official_result: [["official.read", "collection"]], read_comparison: [["comparison.read", "collection"]], read_themes: [["themes.read", "collection"]] };
-    const look = async () => { const out: Record<string, Record<string, string>> = {}; for (const [name, app] of Object.entries(apps)) { out[name] = {}; for (const round of [done, waiting]) for (const t of ["look_at_project", ...Object.keys(stands), "read_findings"]) { const r = await app.tool(t, { project, ...(/look|totals|findings/.test(t) ? {} : { round }) }); out[name]![`${t}${round === done ? "" : " waiting"}`] = r.wrong ? "no" : r.text; } } return out; };
+    const look = async () => { const out: Record<string, Record<string, string>> = {}; for (const [name, app] of Object.entries(apps)) { out[name] = {}; for (const round of [done, waiting]) for (const t of ["look_at_project", ...Object.keys(stands), "read_findings"]) { const r = await app.tool(t, { project, ...(/look|totals/.test(t) ? {} : { round }) }); out[name]![`${t}${round === done ? "" : " waiting"}`] = r.wrong ? "no" : r.text; } } return out; };
     // Closed for AI apps until the project's owner opens it.
     for (const app of Object.values(apps)) same((await app.tool("list_projects")).text.includes(project), false); assert.ok(Object.values(await look()).every(o => Object.values(o).every(x => x === "no")));
     await site.ok("ai.allow", { project, ...OPEN }, owner);
@@ -201,7 +201,7 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     await site.ok("ai.allow", { project, ...OPEN, names: true }, owner); seen = await look();
     for (const [name, o] of Object.entries(seen)) for (const [t, on] of Object.entries(stands)) for (const [round, more] of [[done, ""], [waiting, " waiting"]] as const) if (o[`${t}${more}`] !== "no" && !o[`${t}${more}`]!.includes('"nothing"')) assert.ok((await Promise.all(on.map(([a, k]) => site.send(a, { [k]: k === "project" ? project : round }, who[name])))).some(r => r.status === 200), `${name} ${t}`);
     for (const n of ["owner", "lead", "climber"]) assert.match(seen[n]!.read_comparison!, /Rope work/, n); for (const n of ["farLead", "chief", "clerk", "stranger"]) same(seen[n]!.read_comparison, "no");
-    for (const o of Object.values(seen)) { assert.doesNotMatch(JSON.stringify(o), /SECRET (seen|own)/); for (const [k, v] of Object.entries(o)) if (/ waiting$/.test(k) && !/look|totals|findings/.test(k)) assert.ok(v === "no" || v.includes('"nothing"'), k); }
+    for (const o of Object.values(seen)) { assert.doesNotMatch(JSON.stringify(o), /SECRET (seen|own)/); for (const [k, v] of Object.entries(o)) if (/ waiting$/.test(k) && !/look|totals/.test(k)) assert.ok(v === "no" || v.includes('"nothing"'), k); }
     same((await site.ok("ai.copy", {}, owner)).apps.in.length, 7);
   },
   "Hidden groups stay hidden through an app, also after many questions, and the limit holds for each person": async (db, raw) => {

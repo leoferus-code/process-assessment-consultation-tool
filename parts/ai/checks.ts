@@ -43,13 +43,15 @@ export const wrongNumbers = (text: string, from: { value: number; percent: boole
 const ALSO_WORDS = new Set("will mark grace may rose hope faith joy art bill jack rich frank drew pat sue gene dawn summer april june august ray dean chase grant max miles norm rob rusty sandy skip stone wade young long short brown white black green gray day king page price reed wood hill lane park field ford cook baker carter mason hunter parker taylor turner walker ward bishop major".split(" "));
 const safe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), edge = (s: string) => `(?<![\\p{L}\\p{N}])${s}(?![\\p{L}\\p{N}])`;
 export interface Name { find: RegExp; whole: boolean; capital: boolean } // capital: only counts with a capital letter
-export function nameFinder(people: string[]): Name[] {
+// "own": the project's own words. If a word stands there in small letters, such as "person" or "lead", it is an ordinary word here too.
+export function nameFinder(people: string[], own = ""): Name[] {
+  const ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []);
   const whole = new Set<string>(), parts = new Set<string>(), words = new Set<string>();
   for (const p of people) {
     const name = p.normalize("NFKC").trim(); if (name.length < 2) continue;
     whole.add(safe(name));
     if (name.includes("@")) continue;
-    for (const part of name.split(/[\s,]+/).filter(x => x.replace(/\P{L}/gu, "").length >= 3)) (ALSO_WORDS.has(part.toLowerCase()) ? words : parts).add(safe(part));
+    for (const part of name.split(/[\s,]+/).filter(x => x.replace(/\P{L}/gu, "").length >= 3)) (ALSO_WORDS.has(part.toLowerCase()) || ordinary.has(part.toLowerCase()) ? words : parts).add(safe(part));
   }
   const make = (set: Set<string>, whole: boolean, capital: boolean): Name[] => (set.size ? [{ find: new RegExp(edge(`(?:${[...set].sort((a, b) => b.length - a.length).join("|")})`), "giu"), whole, capital }] : []);
   return [...make(whole, true, false), ...make(parts, false, false), ...make(words, false, true)];
