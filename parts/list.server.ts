@@ -1,5 +1,6 @@
 // Made by "npm run parts" from the folders in parts/. Don't edit it by hand.
 export const SERVERS = {
+  "calendar": () => import("./calendar/server.ts"),
   "coaching": () => import("./coaching/server.ts"),
   "dashboard": () => import("./dashboard/server.ts"),
   "findings": () => import("./findings/server.ts"),
