@@ -9,7 +9,7 @@ const HEAD = "PACT-BACKUP-1", IN_ROUNDS = "collection IN (SELECT id FROM collect
 const TABLES: [table: string, where: string, leaveOut?: string[]][] = [
   ["projects", "id = ?1"], ["versions", "project = ?1"], ["collections", "project = ?1"], ["forms", IN_ROUNDS, ["key", "moving", "moving_ends"]], ["answers", IN_FORMS], ["earlier", IN_FORMS], ["requests", IN_FORMS],
   ["reports", "project = ?1"], ["notes", "project = ?1"], ["history", `about IN (SELECT id FROM notes WHERE project = ?1) OR about IN (SELECT id FROM requests WHERE ${IN_FORMS})`],
-  ["themes", IN_ROUNDS], ["snapshots", "project = ?1"], ["people", "project = ?1"], ["members", "project = ?1"], ["seats", IN_ROUNDS], ["log", "project = ?1"],
+  ["themes", IN_ROUNDS], ["snapshots", "project = ?1"], ["people", "project = ?1"], ["members", "project = ?1"], ["workings", "project = ?1"], ["seats", IN_ROUNDS], ["log", "project = ?1"],
 ];
 type Row = Record<string, Value>;
 interface Inside { engine: string; steps: number; made: string; project: string; tables: Record<string, Row[]> }

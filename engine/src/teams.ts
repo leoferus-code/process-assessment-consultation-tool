@@ -69,6 +69,8 @@ const sameAnswer = (kit: Template, column: Column, sum: Sum): boolean => !column
 
 // How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
 const isHidden = (kit: Template, column: Column, item: Item, sum: Sum | null): boolean => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
+// Everyone gave the same answer. With several choices, one that everybody ticked says as much.
+export const allAlike = (said: unknown[]): boolean => (said.some(Array.isArray) ? (said[0] as unknown[]).some(v => said.every(s => (s as unknown[]).includes(v))) : said.every(v => v === said[0]));
 export function leadIsHidden(kit: Template, column: Column, item: Item): boolean {
   if (!item.askWhen) return false;
   const items = new Map((kit.items || []).map(i => [i.id, i])), chain = [item, ...waitsFor(kit, item.id).map(id => items.get(id)).filter(i => i !== undefined)];
@@ -80,7 +82,7 @@ export function leadIsHidden(kit: Template, column: Column, item: Item): boolean
     if (canScore(kit, lead)) { const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); }
     // A question without points has no counts of its own. What shows is how many went on from it.
     const asked = column.people.filter(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(q => q.id === lead.id) && r.answers[lead.id] !== undefined && r.answers[lead.id] !== null), on = asked.filter(r => opens(i.askWhen!, r.answers)).length;
-    return asked.length < groupMinimum(kit) || (asked.length < 2 * groupMinimum(kit) && (on === 0 || on === asked.length));
+    return asked.length < groupMinimum(kit) || (asked.length < 2 * groupMinimum(kit) && (on === 0 || on === asked.length || allAlike(asked.map(r => r.answers[lead.id]))));
   });
 }
 

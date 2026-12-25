@@ -15,9 +15,11 @@ export const WHY_NOT = {
   "no-points": "This question has no points to compare.",
 };
 
+// The last number of a version never changes what an answer means.
+const sameMeaning = (a: string, b: string) => a.split(".").slice(0, 2).join() === b.split(".").slice(0, 2).join();
 function mapFor(before: Template, after: Template, id: string): ScaleMap | null {
   const from = scaleOf(before, before.items!.find(i => i.id === id)!), to = scaleOf(after, after.items!.find(i => i.id === id)!);
-  return (from && to && ((after.scaleMaps as ScaleMap[] | undefined) || []).find(m => m.fromVersion === before.version && m.fromScale === from.id && m.toScale === to.id)) || null;
+  return (from && to && ((after.scaleMaps as ScaleMap[] | undefined) || []).find(m => sameMeaning(m.fromVersion, before.version) && m.fromScale === from.id && m.toScale === to.id)) || null;
 }
 // "before" and "after" are one person's or one place's answers. The numbers are on the newest scale.
 export function changeBetween(before: { kit: Template; answers: Answers; setting?: Setting }, after: { kit: Template; answers: Answers; setting?: Setting }): Compared[] {

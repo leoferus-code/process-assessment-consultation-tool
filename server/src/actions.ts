@@ -96,7 +96,7 @@ export function openPact(settings: Settings) {
   const identity = () => { if (!connectors.identity) throw new NotConnected("Sign-in"); return connectors.identity; };
   const formInput = { form: text, key: text };
   const result = async (kind: string, input: Input, ready: { kit: Template; c: { id: string; project: string; released: string | null } }) => (kind === "comparison" ? comparisonOf(ready.c.id) : kind === "answers" ? answersIn(ready.c) : teamsOf(ready.c));
-  const comparisonOf = async (id: string) => { const { kit, collection } = await records.asCollection(id), r = compare(kit, collection); return { version: kit.version, ...r, notes: Object.fromEntries([kit.comparison!.direction.minus, kit.comparison!.direction.value].map(id => [id, collection.submissions?.find(s => s.perspective === id)?.evidence ?? {}])),
+  const comparisonOf = async (id: string) => { const { kit, collection } = await records.asCollection(id), r = compare(kit, collection); return { version: kit.version, ...r, notes: Object.fromEntries([kit.comparison!.direction.minus, kit.comparison!.direction.value].map(id => [id, Object.fromEntries(Object.entries((collection.submissions?.find(s => s.perspective === id)?.evidence ?? {}) as Record<string, string>).filter(([q]) => r.rows.some(x => x.id === q)))])),
     // Every form apart, so the reader can pick observers. All of it may be seen by whoever may see the comparison.
     forms: await withNames(id, { ...collection, submissions: sidesOnly(kit, collection.submissions ?? [], new Set(r.rows.map(x => x.id))) }), ...(collection.scope ? { scope: collection.scope } : {}) }; };
   // The smallest group is the larger of what the round promised and what the project asks now.
@@ -184,7 +184,7 @@ export function openPact(settings: Settings) {
           const account = me?.id ?? (await newAccount({ email: v.email, name: i.name, password: i.password }));
           await follow(v.project, v.email, account);
           if (v.person && !(await db.all("SELECT 1 FROM members WHERE project = ? AND account = ?", [v.project, v.person])).length) await db.batch([...takeOver(v.project, v.person, account), { sql: "DELETE FROM people WHERE project = ? AND id = ?", values: [v.project, v.person] }]);
-          await db.batch([named(v.project, account, me?.name ?? i.name, v.email), { sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, ?, ?, '[]', ?) ON CONFLICT (project, account) DO UPDATE SET owner = MAX(owner, excluded.owner), role = COALESCE(excluded.role, role), reach = excluded.reach", values: [v.project, account, v.email, v.owner, v.role, v.reach] }, logRow(account, v.project, "Joined")]);
+          await db.batch([named(v.project, account, me?.name ?? i.name, v.email), { sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, ?, ?, '[]', ?) ON CONFLICT (project, account) DO UPDATE SET owner = MAX(owner, excluded.owner), role = COALESCE(excluded.role, role), reach = CASE WHEN members.reach = '\"all\"' OR excluded.reach = '[]' THEN members.reach ELSE excluded.reach END", values: [v.project, account, v.email, v.owner, v.role, v.reach] }, logRow(account, v.project, "Joined")]);
           return { project: v.project };
         } catch (e) { await db.batch([{ sql: "UPDATE invitations SET used = NULL WHERE key = ?", values: [key] }]); throw e; }
       },
@@ -289,6 +289,7 @@ export function openPact(settings: Settings) {
       async run({ me, m, kit }, i) {
         const t = asRecord(i.template), body = JSON.stringify(t);
         if (body.length > MOST_DRAFT) refuse("This project is too large to save.");
+        let deep = 0, most = 0; for (const ch of body.replace(/"(?:[^"\\]|\\.)*"/g, "")) { if (ch === "{" || ch === "[") most = Math.max(most, ++deep); else if (ch === "}" || ch === "]") deep--; } if (most > 200) refuse("This project has settings inside settings, too deep to save.");
         if (t.id !== kit.id) refuse("This draft belongs to another template.");
         // A page that has been open since before somebody else published must not put its old project on top.
         const now = await working(i.project); if (i.base !== (now?.base ?? kit.version)) throw new Changed();
@@ -559,12 +560,12 @@ export function openPact(settings: Settings) {
     "history.read": action({
       part: "two-sides", who: "The person themself after release, and those who may see history", input: group({ "project!": words, person: text }),
       async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project), kit = await records.template(i.project), others = can(m, kit, "history"), about = i.person ?? me.id; if (!(others || (about === me.id && can(m, kit, "own-history")))) throw new NotForYou(); if (others) twoSteps(me); return { me, m, kit, others, about }; },
-      async run({ me, m, others, about }, i) {
+      async run({ me, m, kit, others, about }, i) {
         const rounds: { c: Round; own: Answers; seen: Answers; one: boolean; points: Record<string, (number | null)[]>; label: string; date: string }[] = [];
         for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NOT NULL ORDER BY rowid", [i.project])) {
           const c = await records.collection(id); if (!c.kit.comparison || (await aboutWhom(c)) !== about || !(about === me.id || (others && reaches(m, c, await seatsOf(me, id))))) continue;
           const { collection } = await records.asCollection(id), s = compareSeveral(c.kit, collection), own = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.value), seen = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.minus);
-          rounds.push({ c, own: own?.answers ?? {}, seen: seen?.answers ?? {}, one: s.observers.length === 1, points: Object.fromEntries(s.average.map(a => [a.id, [a.own, a.average]])), label: c.label, date: c.released!.slice(0, 10) });
+          rounds.push({ c, own: own?.answers ?? {}, seen: seen?.answers ?? {}, one: s.observers.length === 1, points: Object.fromEntries(s.average.filter(a => { const now = kit.items?.find(q => q.id === a.id); return now && answeredHow(kit, now) === answeredHow(c.kit, a.item); }).map(a => [a.id, [a.own, a.average]])), label: c.label, date: c.released!.slice(0, 10) });
         }
         const setting = (c: { scope?: string }) => (c.scope ? { scope: c.scope } : {});
         return { name: rounds.length || about === me.id ? await nameFor(i.project, about) : null, rounds: rounds.map(r => ({ id: r.c.id, label: r.label, round: r.c.round ?? null, date: r.date, version: r.c.version, points: r.points })),
@@ -578,7 +579,7 @@ export function openPact(settings: Settings) {
         const out: { id: string; label: string; subject: string | null; round: number | null; groups: { by: string; name: string }[]; released: string | null; version: string; sent: number; official: null | { date: string; overall: number; level: string | null; stage: string | null; weakest: string[]; open: number }; change: null | { from: string; points: number; same: boolean } }[] = [], before = new Map<string, { label: string; overall: number; version: string }>();
         for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid", [i.project])) {
           const c = await records.collection(id); if (!reaches(m, c, await seatsOf(me, id))) continue;
-          const { kit, responses } = await records.asResponses([id]), o = c.stopped ? null : officialOf(kit, responses), s = o && scoreOne(kit, o.answers, o.stage), subject = c.subject ?? c.label, low = s?.sections.length ? Math.min(...s.sections.map(x => x.score!)) : 100, was = before.get(subject), done = s && s.overall !== null;
+          const { kit, responses } = await records.asResponses([id]), o = c.stopped || kit.organization?.perspectives?.length ? null : officialOf(kit, responses), s = o && scoreOne(kit, o.answers, o.stage), subject = c.subject ?? c.label, low = s?.sections.length ? Math.min(...s.sections.map(x => x.score!)) : 100, was = before.get(subject), done = s && s.overall !== null;
           out.push({ id, label: c.label, subject: c.subject ?? null, round: c.round ?? null, groups: c.groups ?? [], released: c.released, version: c.version, sent: responses.length, official: done ? { date: o.date.slice(0, 10), overall: s.overall!, level: s.level, stage: o.stage ?? null, weakest: low >= 100 - 1e-9 ? [] : s.sections.filter(x => x.score! <= low + 1e-9).map(x => x.name), open: s.fixes.filter(f => f.mustHave).length } : null, change: done && was ? { from: was.label, points: s.overall! - was.overall, same: was.version === c.version } : null });
           if (done) before.set(subject, { label: c.label, overall: s.overall!, version: c.version });
         }
@@ -586,7 +587,7 @@ export function openPact(settings: Settings) {
       },
     }),
     // The official form, with its scores and fixes. It speaks for the whole place, so it stands by itself.
-    "official.read": action({ part: "scores", who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), async run({ c }) { if (c.stopped) return null; const { kit, responses } = await records.asResponses([c.id]), o = officialOf(kit, responses); return o ? { role: o.role, date: o.date.slice(0, 10), stage: o.stage ?? null, version: kit.version, ...scoreOne(kit, o.answers, o.stage) } : null; } }),
+    "official.read": action({ part: "scores", who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), async run({ c }) { if (c.stopped || c.kit.organization?.perspectives?.length) return null; const { kit, responses } = await records.asResponses([c.id]), o = officialOf(kit, responses); return o ? { role: o.role, date: o.date.slice(0, 10), stage: o.stage ?? null, version: kit.version, ...scoreOne(kit, o.answers, o.stage) } : null; } }),
     // Counts and averages, for questions without a score. Closed while a round is open, because each new form would show what one person said.
     "answers.read": action({ who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), run: ({ c }) => answersIn(c) }),
     "report.list": action({
@@ -598,7 +599,7 @@ export function openPact(settings: Settings) {
       part: "totals", who: "Anyone who may see totals", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "totals"),
       async run({ kit }, i) {
         const people = await newestTotals(i.project, kit);
-        return totalsBy(people, [...new Set(people.flatMap(p => Object.keys(p.groups)))].sort(), groupMinimum(kit));
+        return { ...totalsBy(people, [...new Set(people.flatMap(p => Object.keys(p.groups)))].sort(), groupMinimum(kit)), leftOut: (await countedRounds(i.project, kit)).leftOut };
       },
     }),
     "comments.read": action({
@@ -727,7 +728,7 @@ export function openPact(settings: Settings) {
   }
   // What was shown before stays, until the new totals can follow without showing anyone. Every total ever shown is kept, because a reader may have kept them too.
   async function newestTotals(project: string, kit: Template, tries = 3): Promise<Kept[]> {
-    const rows = await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND version = ? AND released IS NOT NULL ORDER BY rowid", [project, kit.version]), [kept] = await db.all<{ body: string }>("SELECT body FROM snapshots WHERE project = ?", [project]);
+    const { rows } = await countedRounds(project, kit), [kept] = await db.all<{ body: string }>("SELECT body FROM snapshots WHERE project = ?", [project]);
     const earlier: Kept[][] = kept ? JSON.parse(kept.body) : [], next = new Map<string, Kept>();
     for (const { id } of rows) {
       const value = await oneNumber(id);
@@ -735,12 +736,20 @@ export function openPact(settings: Settings) {
       const c = await records.collection(id), who = await aboutWhom(c);
       next.set(who, { key: `${id} ${value}`, who, value, groups: Object.fromEntries((c.groups || []).map(g => [g.by, g.name])) }); // only the newest round of each person
     }
-    if (!mayFollow(earlier, [...next.values()], groupMinimum(kit))) return earlier.at(-1) || [];
+    // Totals from before the questions or the scale changed would stand on another ruler. They still protect people, but they no longer show.
+    const last = earlier.at(-1) || [], here = new Set(rows.map(r => r.id)), stays = last.every(k => here.has(k.key.split(" ")[0]!)) ? last : [];
+    if (!mayFollow(earlier, [...next.values()], groupMinimum(kit))) return stays;
     const body = JSON.stringify([...earlier, [...next.values()]]);
     // If someone else's look moved the totals at the same moment, start over from theirs.
     try { await records.onlyIf("SELECT 1 WHERE COALESCE((SELECT body FROM snapshots WHERE project = ?), '') = ?", [project, kept?.body ?? ""], [{ sql: "INSERT INTO snapshots (project, taken, body) VALUES (?, ?, ?) ON CONFLICT (project) DO UPDATE SET taken = excluded.taken, body = excluded.body", values: [project, time().slice(0, 10), body] }]); }
     catch (e) { if (e instanceof Changed && tries > 1) return newestTotals(project, kit, tries - 1); throw e; }
     return [...next.values()];
+  }
+  // The rounds that can be added together: those whose questions and rules still mean the same.
+  async function countedRounds(project: string, kit: Template): Promise<{ rows: { id: string }[]; leftOut: boolean }> {
+    const all = await db.all<{ id: string; version: string }>("SELECT id, version FROM collections WHERE project = ? AND released IS NOT NULL ORDER BY rowid", [project]), same = new Map<string, boolean>();
+    for (const v of new Set(all.map(r => r.version))) same.set(v, v === kit.version || !whatChanged(await records.template(project, v), kit).some(c => c.kind === "meaning"));
+    return { rows: all.filter(r => same.get(r.version)), leftOut: all.some(r => !same.get(r.version)) };
   }
   // With two sides, a round is about the person who gives their own view. Without, it is about its subject, or stands by itself.
   async function aboutWhom(c: Awaited<ReturnType<typeof records.collection>>): Promise<string> {
@@ -750,7 +759,7 @@ export function openPact(settings: Settings) {
   // One number for one collection: the official score, or the average rating by the side that is compared against.
   async function oneNumber(id: string): Promise<number | null> {
     const c = await records.collection(id);
-    if (c.kit.comparison) { const { kit, collection } = await records.asCollection(id), low = c.kit.comparison.direction.minus, list = compare(kit, collection).rows.map(r => r.points[low]).filter(n => typeof n === "number"); return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
+    if (c.kit.comparison) { const { kit, collection } = await records.asCollection(id), list = compareSeveral(kit, collection).average.map(a => a.average).filter(n => n !== null); return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
     const { kit, responses } = await records.asResponses([id]), o = officialOf(kit, responses);
     return o ? scoreOne(kit, o.answers, o.stage).overall : null;
   }

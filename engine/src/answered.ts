@@ -3,7 +3,7 @@ import { questionsNow } from "./asking.ts";
 import { groupMinimum } from "./privacy.ts";
 import { latestOf } from "./scores.ts";
 import { canScore } from "./scores.ts";
-import { leadIsHidden, teamColumns } from "./teams.ts";
+import { allAlike, leadIsHidden, teamColumns } from "./teams.ts";
 import { levelRule, scaleOf } from "./template.ts";
 import type { Column } from "./teams.ts";
 import type { Answer, Item, Response, Template } from "./types.ts";
@@ -36,9 +36,7 @@ function counted(kit: Template, item: Item, said: unknown[]): Counted1 {
 export function answerFacts(kit: Template, responses: Response[]): AnswerFacts {
   const floor = groupMinimum(kit), { columns, hidden } = groupsOf(kit, responses);
   // Everyone in a group that isn't at least twice the smallest size gave the same answer. Showing it would give away each person's (decision D35).
-  // With several choices, one that everybody ticked says as much.
-  const alike = (said: unknown[]) => (said.some(Array.isArray) ? (said[0] as Answer[]).some(v => said.every(s => (s as Answer[]).includes(v))) : said.every(v => v === said[0]));
-  const shows = (c: Column, item: Item, said: unknown[]) => said.length >= floor && !(said.length < 2 * floor && alike(said)) && !leadIsHidden(kit, c, item);
+  const shows = (c: Column, item: Item, said: unknown[]) => said.length >= floor && !(said.length < 2 * floor && allAlike(said)) && !leadIsHidden(kit, c, item);
   return {
     count: columns.reduce((n, c) => n + c.people.length, 0), hidden, columns: columns.map(c => ({ names: c.names, count: c.people.length })),
     // What has points is in the team reports already.

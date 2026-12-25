@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { betweenObservers, canBeReached, canSimulate, changeBetween, checkSample, checkTemplate, closeForm, compare, compareGroups, compareSeveral, questionsNow, reachLevels, scoreOne, seenIn, simulate, teamFacts, totalsBy, WHY_NOT } from "../src/index.ts";
-import { orderOf, urgentTier } from "../src/index.ts";
+import { answerFacts, orderOf, urgentTier } from "../src/index.ts";
 import type { Answers, Collection, Item, Response, Seen, Template } from "../src/index.ts";
 
 const same = (a: unknown, b: unknown, why?: string) => assert.deepEqual(a, b, why), says = (t: unknown, re: RegExp) => assert(checkTemplate(t).some(p => re.test(p.message)), JSON.stringify(checkTemplate(t)));
@@ -139,4 +139,10 @@ test("One odd round marks nobody, a new condition needs no scale map, and a scal
 test("An owner may change what comes first, and an urgent answer still counts as urgent", () => {
   const kit = pairs(), order = orderOf(kit)!; assert.equal(urgentTier(kit), 1); const moved = pairs({ rules: [...kit.rules!, { id: "first", kind: "tier", scope: "item", explain: "x", ties: order.ties, tiers: [order.tiers[2]!, order.tiers[0]!, order.tiers[1]!, order.tiers[3]!, order.tiers[4]!].map((t, i) => ({ ...t, tier: i + 1 })) }] }); same(checkTemplate(moved), []); assert.equal(urgentTier(moved), 2);
   const c = event({ pitch: "1", tempo: "4" }, { pitch: "2", tempo: "1" }); same([compare(kit, c).lead!.id, compare(moved, c).lead!.id], ["pitch", "tempo"]);
+});
+test("A follow-up never shows when the question it waits for is hidden, also with several choices", () => {
+  const kit = choir([{ id: "do", type: "many", scale: "habits" }, { id: "week", type: "number", askWhen: { question: "do", answer: { eq: "drink" } } }], { scales: [four, { id: "habits", options: ["drink", "smoke"].map(v => ({ value: v, label: v })) }], privacy: { minGroup: 2 } }), f = answerFacts(kit, [{ do: ["smoke"] }, { do: ["smoke", "drink"], week: 3 }, { do: ["smoke", "drink"], week: 9 }].map((answers, n): Response => ({ role: "", date: `2026-01-1${n}`, answers: answers as never }))); same(f.items.map(i => i.everyone), [null, null]);
+});
+test("A scale map still works after a small new version, which never changes what an answer means", () => {
+  const before = choir([{ id: "a" }], { version: "1.0.3" }), three = { id: "three", options: ["low", "high"].map((v, n) => ({ value: v, label: v, points: n + 1 })) }, after = choir([{ id: "a", scale: "three" }], { version: "2.0.0", scales: [four, three], scaleMaps: [{ id: "m", fromVersion: "1.0.0", fromScale: "four", toScale: "three", values: { 1: "low", 4: "high" }, explain: "x" }] }), go = (v: string) => changeBetween({ kit: { ...before, version: v }, answers: { a: "1" } }, { kit: after, answers: { a: "high" } })[0]!; same([go("1.0.3").change, go("1.1.0").change], [1, null]);
 });

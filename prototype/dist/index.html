@@ -803,6 +803,8 @@ const sameAnswer = (kit          , column        , sum     )          => !column
 
 // How many people saw a follow-up question tells what they said before it. So it shows only when every question it waits for shows.
 const isHidden = (kit          , column        , item      , sum            )          => sum !== null && (sameAnswer(kit, column, sum) || (!column.official && leadIsHidden(kit, column, item)));
+// Everyone gave the same answer. With several choices, one that everybody ticked says as much.
+const allAlike = window.PACT.allAlike = (said           )          => (said.some(Array.isArray) ? (said[0]             ).some(v => said.every(s => (s             ).includes(v))) : said.every(v => v === said[0]));
 window.PACT.leadIsHidden = leadIsHidden;
 function leadIsHidden(kit          , column        , item      )          {
   if (!item.askWhen) return false;
@@ -815,7 +817,7 @@ function leadIsHidden(kit          , column        , item      )          {
     if (canScore(kit, lead)) { const sum = sumOf(kit, [column], lead); return !sum || sameAnswer(kit, column, sum); }
     // A question without points has no counts of its own. What shows is how many went on from it.
     const asked = column.people.filter(r => questionsNow(kit, r.stage ? { stage: r.stage } : {}, r.answers).some(q => q.id === lead.id) && r.answers[lead.id] !== undefined && r.answers[lead.id] !== null), on = asked.filter(r => opens(i.askWhen , r.answers)).length;
-    return asked.length < groupMinimum(kit) || (asked.length < 2 * groupMinimum(kit) && (on === 0 || on === asked.length));
+    return asked.length < groupMinimum(kit) || (asked.length < 2 * groupMinimum(kit) && (on === 0 || on === asked.length || allAlike(asked.map(r => r.answers[lead.id]))));
   });
 }
 
@@ -2117,9 +2119,11 @@ const WHY_NOT = window.PACT.WHY_NOT = {
   "no-points": "This question has no points to compare.",
 };
 
+// The last number of a version never changes what an answer means.
+const sameMeaning = (a        , b        ) => a.split(".").slice(0, 2).join() === b.split(".").slice(0, 2).join();
 function mapFor(before          , after          , id        )                  {
   const from = scaleOf(before, before.items .find(i => i.id === id) ), to = scaleOf(after, after.items .find(i => i.id === id) );
-  return (from && to && ((after.scaleMaps                          ) || []).find(m => m.fromVersion === before.version && m.fromScale === from.id && m.toScale === to.id)) || null;
+  return (from && to && ((after.scaleMaps                          ) || []).find(m => sameMeaning(m.fromVersion, before.version) && m.fromScale === from.id && m.toScale === to.id)) || null;
 }
 // "before" and "after" are one person's or one place's answers. The numbers are on the newest scale.
 window.PACT.changeBetween = changeBetween;
@@ -2227,7 +2231,7 @@ const { questionsNow } = window.PACT;
 const { groupMinimum } = window.PACT;
 const { latestOf } = window.PACT;
 const { canScore } = window.PACT;
-const { leadIsHidden, teamColumns } = window.PACT;
+const { allAlike, leadIsHidden, teamColumns } = window.PACT;
 const { levelRule, scaleOf } = window.PACT;
                                          
                                                                    
@@ -2261,9 +2265,7 @@ window.PACT.answerFacts = answerFacts;
 function answerFacts(kit          , responses            )              {
   const floor = groupMinimum(kit), { columns, hidden } = groupsOf(kit, responses);
   // Everyone in a group that isn't at least twice the smallest size gave the same answer. Showing it would give away each person's (decision D35).
-  // With several choices, one that everybody ticked says as much.
-  const alike = (said           ) => (said.some(Array.isArray) ? (said[0]            ).some(v => said.every(s => (s            ).includes(v))) : said.every(v => v === said[0]));
-  const shows = (c        , item      , said           ) => said.length >= floor && !(said.length < 2 * floor && alike(said)) && !leadIsHidden(kit, c, item);
+  const shows = (c        , item      , said           ) => said.length >= floor && !(said.length < 2 * floor && allAlike(said)) && !leadIsHidden(kit, c, item);
   return {
     count: columns.reduce((n, c) => n + c.people.length, 0), hidden, columns: columns.map(c => ({ names: c.names, count: c.people.length })),
     // What has points is in the team reports already.

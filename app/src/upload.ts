@@ -71,7 +71,9 @@ function blocks(xml: string, tag: string): { head: string; inside: string }[] {
     out.push({ head: xml.slice(from, end), inside: xml.slice(end + 1, close) }); at = close + tag.length + 3;
   }
 }
-const words = (xml: string) => [...xml.matchAll(/<(?:w:)?t(?:\s[^>]*)?>([^<]*)<\/(?:w:)?t>|<w:(?:tab|br)\b[^>]*\/>/g)].map(m => (m[1] === undefined ? " " : plain(m[1]))).join("");
+const words = (xml: string) => [...xml.matchAll(/<(?:w:)?t(?:\s[^<>]*)?>([^<]*)<\/(?:w:)?t>|<w:(?:tab|br)(?:\s[^<>]*)?\/>/g)].map(m => (m[1] === undefined ? " " : plain(m[1]))).join("");
+// A line ends where a paragraph ends. A text box inside a paragraph is a line of its own, and nothing around it gets lost.
+const lines = (xml: string) => xml.split("</w:p>").map(p => p.split("<w:txbxContent>").map(x => words(x).trim()).filter(Boolean).join("\n")).join("\n");
 async function excelRows(bytes: Uint8Array): Promise<string[][]> {
   const all = await unpack(bytes, /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/), shared = blocks(all["xl/sharedStrings.xml"] || "", "si").map(b => words(b.inside)), number = (s: string) => Number(s.match(/\d+/)![0]), sheets = Object.keys(all).filter(n => /sheet\d/.test(n)).sort((a, b) => number(a) - number(b)), column = (ref: string) => [...ref.replace(/\d/g, "")].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
   if (!sheets.length) throw new Error("not an Excel file");
@@ -88,7 +90,7 @@ export async function readQuestions(name: string, bytes: Uint8Array, already: st
   if (!ACCEPTS.split(",").includes(`.${end}`)) return { problem: B.kind };
   try {
     let found: Lines = { list: [], more: 0 };
-    if (end === "docx") { const doc = (await unpack(bytes, /^word\/document\.xml$/))["word/document.xml"]; if (!doc) throw new Error("not a Word file"); found = fromText(blocks(doc, "w:p").map(b => words(b.inside).trim()).join("\n"), already); }
+    if (end === "docx") { const doc = (await unpack(bytes, /^word\/document\.xml$/))["word/document.xml"]; if (!doc) throw new Error("not a Word file"); found = fromText(lines(doc), already); }
     else if (end === "txt" || end === "md") found = fromText(decode(bytes), already);
     else { const rows = end === "xlsx" ? await excelRows(bytes) : readTable(decode(bytes)); if (rows.length) found = fromRows(rows, already); }
     return found.list.length ? found : { problem: B.empty };
