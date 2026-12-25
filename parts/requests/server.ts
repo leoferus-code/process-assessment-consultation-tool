@@ -1,6 +1,6 @@
 // Requests for help: asked in a form, and answered by whoever handles them.
 import { compare, Shapes } from "../../engine/src/index.ts";
-import { action, formInput, NotForYou } from "../../server/src/part.ts";
+import { action, formInput, NeedsTwoSteps, NotForYou } from "../../server/src/part.ts";
 import type { Base, PartServer, Account, Member, Round } from "../../server/src/part.ts";
 
 const { words, text, group } = Shapes;
@@ -18,6 +18,8 @@ export default { open(base: Base) {
     return out;
   }
   return { gives: {
+    // Requests nobody has finished yet, for the reviewer's list.
+    "review.waiting": async ({ me, project }: { me: Account; project: string }) => { try { const { m } = await may(me, project, "coaching"); return (await requestsFor(me, m, project)).filter(r => !["completed", "declined", "done"].includes(r.history.at(-1)?.status ?? "")).map(r => ({ about: `request ${r.id}`, title: `${r.from ? `${r.from}: ` : ""}${(r as unknown as { request: string }).request}`, reason: "asked-for-help", since: r.made.slice(0, 10), opens: "act/requests" })); } catch (e) { if (e instanceof NotForYou || e instanceof NeedsTwoSteps) return []; throw e; } },
     // What the form page needs: may this person ask for help, and what happened with what they asked before?
     "form.read": async ({ round, form }: { round: Round; form: { id: string; state: string; perspective: string | null } }) => {
       const ask = round.kit.collection?.supportRequests, asked = form.state === "draft" ? [] : await db.all<{ id: string; details: string }>("SELECT id, details FROM requests WHERE form = ? ORDER BY rowid", [form.id]);

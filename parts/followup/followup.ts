@@ -1,0 +1,65 @@
+// Did it help? Three questions, and three answers that never mix: is the task done, was the goal met, and is there evidence that things got better.
+// Why something changed is never claimed.
+import { canClaimChange, judge, sampleChange } from "../../engine/src/index.ts";
+import type { Count } from "../../engine/src/index.ts";
+
+export interface Measure { id: string; text: string; version?: string } // version: how the question was asked. Another way of asking measures something else.
+export interface Goal { text?: string; met?: number; of?: number; better?: "higher" | "lower" }
+export interface Followed { id: string; status: string; goal?: Goal; baseline?: Count; measure?: Measure; finished?: string; lookOn?: string } // finished, lookOn: days. The plan works out lookOn.
+export interface Check { id: string; at: string; met: number | null; of: number | null; measure?: Measure; collection?: string; note?: string; finding?: string } // at: an ISO time. finding: the finding this round goes back to.
+
+export type GoalAnswer = "not-checked" | "not-enough" | "met" | "missed";
+export type Change = "not-checked" | "not-enough" | "no-start" | "other-measure" | "better" | "worse" | "same";
+export interface Answers { done: boolean; goal: GoalAnswer; change: Change; numbers: { before: Count; after: Count; from: number; to: number; points: number; small: boolean } | null; cause: "not-known"; next: Decision[]; check: Check | null }
+export type Decision = "close" | "adjust" | "continue";
+
+const counted = (c: Pick<Check, "met" | "of"> | null | undefined): c is Count => Boolean(c) && Number.isInteger(c!.of) && Number.isInteger(c!.met) && c!.of! > 0 && c!.met! >= 0 && c!.met! <= c!.of!;
+// The newest check counts. Older ones stay on file.
+export const newest = (checks: Check[]): Check | null => checks.reduce<Check | null>((best, c) => (!best || c.at >= best.at ? c : best), null);
+export const sameMeasure = (a?: Measure, b?: Measure): boolean => Boolean(a && b) && a!.id === b!.id && (a!.version ?? "") === (b!.version ?? "");
+
+// Without numbers in the goal, everything that was looked at has to be right. With "3 of 4", that share is enough.
+// When fewer were looked at than the goal names, the answer is given only if the ones nobody saw couldn't change it.
+export function goalOf(task: Pick<Followed, "goal" | "status">, check: Check | null): GoalAnswer {
+  if (!check) return "not-checked";
+  if (!counted(check)) return "not-enough";
+  const g = task.goal, lower = g?.better === "lower";
+  if (g?.met === undefined || !g.of) { if (lower) return check.met === 0 ? "met" : "missed"; const t = judge({ status: task.status }, check).target; return t === "met" || t === "missed" ? t : "not-enough"; }
+  const fits = (met: number, of: number) => (lower ? met * g.of! <= g.met! * of : met * g.of! >= g.met! * of);
+  if (check.of >= g.of) return fits(check.met, check.of) ? "met" : "missed";
+  const unseen = g.of - check.of, all = [fits(check.met, g.of), fits(check.met + unseen, g.of)];
+  return all.every(Boolean) ? "met" : all.some(Boolean) ? "not-enough" : "missed";
+}
+export function followUp(task: Followed, checks: Check[]): Answers {
+  const check = newest(checks), goal = goalOf(task, check), done = judge({ status: task.status }).done, base = { done, goal, cause: "not-known" as const, check, numbers: null };
+  // Nothing to decide before somebody looked. Without enough evidence nothing can be closed.
+  const next: Decision[] = goal === "not-checked" ? [] : goal === "not-enough" ? ["adjust", "continue"] : ["close", "adjust", "continue"];
+  if (!check) return { ...base, change: "not-checked", next };
+  if (!counted(check)) return { ...base, change: "not-enough", next };
+  if (!canClaimChange({ baseline: task.baseline }, check) || !counted(task.baseline)) return { ...base, change: "no-start", next };
+  if (!sameMeasure(task.measure, check.measure)) return { ...base, change: "other-measure", next };
+  const say = (c: Count) => `${c.met} of ${c.of}`, s = sampleChange(say(task.baseline), say(check)), way = Math.sign(check.met * task.baseline.of - task.baseline.met * check.of) * (task.goal?.better === "lower" ? -1 : 1);
+  return { ...base, change: way > 0 ? "better" : way < 0 ? "worse" : "same", numbers: { before: task.baseline, after: { met: check.met, of: check.of }, ...s }, next };
+}
+
+// ---------- Deciding ----------
+export interface Decided { check: string; decision: Decision; reason: string; at: string; by: string }
+export function decide(answers: Answers, decision: string, reason: string): string | null {
+  if (!answers.next.length) return "Nobody has looked again yet, so there is nothing to decide. Add a check first.";
+  if (!(answers.next as string[]).includes(decision)) return answers.goal === "not-enough" && decision === "close" ? "There isn't enough evidence to close this. Adjust the plan, or continue and look again." : `Choose one of: ${answers.next.join(", ")}.`;
+  if (!reason.trim()) return "Say why. The reason is kept with the decision.";
+  return reason.length > 2000 ? "Keep the reason under 2000 letters." : null;
+}
+// The same decision as one of the records the engine knows, so older pages and backups read it too.
+export const asReview = (task: string, a: Answers, d: { decision: Decision; reason: string }) => ({ action: task, decision: d.decision, reason: d.reason.trim(), ...(a.check && counted(a.check) ? { met: a.check.met, of: a.check.of } : {}), ...(a.check?.collection ? { collection: a.check.collection } : {}) });
+
+// ---------- What is waiting ----------
+export type Waiting = "check-due" | "check-planned" | "check-undated" | "decide";
+// A finished task nobody looked at again stays on the list. After "adjust" or "continue", it waits for a newer check than the one that was decided on.
+export function waiting(task: Followed, checks: Check[], decided: Decided[], today: string): Waiting | null {
+  const check = newest(checks), last = decided.reduce<Decided | null>((b, d) => (!b || d.at >= b.at ? d : b), null);
+  if (last?.decision === "close" || task.status === "stopped") return null;
+  if (check && last?.check !== check.id) return "decide";
+  if (task.status !== "completed") return null;
+  return !task.lookOn ? "check-undated" : task.lookOn <= today ? "check-due" : "check-planned";
+}

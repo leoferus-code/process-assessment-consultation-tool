@@ -9,11 +9,12 @@ import { cases as records, start } from "./contract.ts";
 import { cases as door } from "./door.ts";
 import { cases as links } from "./links.ts";
 import { cases as parts } from "./parts.ts";
+import { cases as acting } from "./acting.ts";
 import { cases as later } from "./later.ts";
 import { PartGone } from "./needs.ts";
 import { claim, outside, secret } from "./outside.ts";
 
-const cases = { ...records, ...door, ...later, ...links, ...parts };
+const cases = { ...records, ...door, ...later, ...links, ...parts, ...acting };
 
 describe("Node.js with SQLite", () => {
   for (const [name, run] of Object.entries(cases)) test(name, async t => { const db = sqliteDatabase(":memory:"); try { await run(db, db.raw); } catch (e) { if (e instanceof PartGone) return t.skip(e.message); throw e; } finally { db.close(); } });

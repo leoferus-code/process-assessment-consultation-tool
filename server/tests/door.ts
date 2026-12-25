@@ -146,10 +146,9 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     };
     // Lines about a part that was taken out don't count.
     for (const name of Object.keys(table)) if (gone(name) || (name.startsWith("report.") && !report)) delete table[name];
-    const real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).sort();
-    // A part whose actions aren't in this table at all has a table like this in its own tests.
-    const start = (a: string) => a.split(".")[0]!, here = new Set(Object.keys(table).map(start));
-    assert.deepEqual(Object.keys(table).sort(), real.filter(a => !gone(a) && (report || !a.startsWith("report.")) && (here.has(start(a)) || !Object.hasOwn(ABOUTS, start(a)))), "Every action needs a line here that says who may use it");
+    // These parts have the same test in their own folder, with onlyThese() from who.ts.
+    const apart = ["findings", "plan", "calendar", "followup", "review", "coaching", "ai"], real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).filter(a => Object.hasOwn(table, a) || !apart.includes(a.split(".")[0]!)).sort();
+    assert.deepEqual(Object.keys(table).sort(), real.filter(x => !gone(x) && (report || !x.startsWith("report."))), "Every action needs a line here that says who may use it");
     for (const [name, [input, allowed]] of Object.entries(table)) for (const [person, cookie] of Object.entries(people)) {
       const r = await site.send(name, input, cookie), past = ![401, 403, 404].includes(r.status), why = `${name} by ${person}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`;
       assert(r.status !== 500, why); assert.equal(past, allowed.includes(person), why);
