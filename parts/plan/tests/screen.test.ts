@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { firstOwner, look, nameless, okay, openExample, openRobot, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
+import { whenHere } from "../../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
 before(async () => { site = await startSite(); robot = await openRobot(site.address); owner = await robot.person("phone"); await firstOwner(owner); });
@@ -21,7 +22,7 @@ test("One plan from a hand, a file and a schedule: dates show before they are sa
   await owner.getByRole("button", { name: "It's done: Call two people" }).click(); await owner.getByText("1 of 3 tasks done.").waitFor(); await owner.goto(`/#/p/${project}`); await owner.getByRole("heading", { name: "What is due" }).waitFor(); await see( "plan-due"); await tapLink("Open the plan"); await see( "plan-full");
 });
 async function tapLink(name: string) { await owner.getByRole("link", { name }).click(); await owner.getByRole("heading", { level: 1, name: "Act" }).waitFor(); }
-test("From what stands out to a task, and two people who change it at the same time", async () => {
+test("From what stands out to a task, and two people who change it at the same time", whenHere("findings", "two-sides"), async () => {
   await openExample(owner, twoSided().name); const project = idOf(owner), first = (await okay(owner, "overview.read", { project })).at(-1); await owner.goto(`/#/p/${project}/discover/findings/${first.id}`); await owner.getByRole("link", { name: "Make a task from this" }).first().click(); await owner.getByLabel("What is this plan for?").fill("After the talk"); await tap(owner, "Start a plan");
   await owner.getByText("This task comes from what stood out:").waitFor(); await owner.getByLabel("What needs to happen?").fill("Try it once together"); await owner.locator("label.choice", { hasText: "No date yet" }).click(); await see( "plan-from-finding"); await tap(owner, "Add the task"); await task("Try it once together").waitFor();
   const { plans } = await okay(owner, "plan.list", { project }), read = async () => (await okay(owner, "plan.read", { project, plan: plans[0].id })).tasks[0], t = await read(); assert.equal(t.findings.length, 1);
@@ -29,7 +30,7 @@ test("From what stands out to a task, and two people who change it at the same t
   await owner.getByRole("heading", { name: "Somebody else changed this at the same time" }).waitFor(); await see( "plan-clash"); assert.deepEqual([(await read()).text, (await read()).goal.text], ["Theirs", "Both can do it"]); await tap(owner, "Use mine"); await task("Mine").waitFor(); assert.deepEqual([(await read()).text, (await read()).priority], ["Mine", "high"]);
   await task("Mine").getByText("More", { exact: true }).click(); await tap(owner, "What changed before"); await task("Mine").getByText('"Theirs"').first().waitFor(); await see( "plan-history"); await task("Mine").locator("summary", { hasText: "Take it out" }).click(); await owner.locator("details.sure[open]").getByRole("button", { name: "Take it out" }).click(); await owner.getByText("Taken out (1)").click(); await owner.getByRole("button", { name: "Put back: Mine" }).click(); await task("Mine").waitFor();
 });
-test("My tasks: the one who does it says when it's done, and sees nothing else", async () => {
+test("My tasks: the one who does it says when it's done, and sees nothing else", whenHere("findings", "two-sides"), async () => {
   const project = idOf(owner), { plans } = await okay(owner, "plan.list", { project }), d = await okay(owner, "plan.read", { project, plan: plans[0].id }), me = await okay(owner, "me"), mine = d.people.find((x: { name: string }) => [me.name, me.email].includes(x.name)); await okay(owner, "plan.add", { project, plan: plans[0].id, tasks: [{ text: "Bring the key", status: "open", order: 1, origin: { from: "own" }, owner: { person: mine.id }, when: { day: "2026-01-05" }, goal: { text: "It is there" } }] });
   await owner.goto(`/#/p/${project}/act/my-tasks`); await owner.locator(".status-bad", { hasText: "Late" }).waitFor(); await see( "plan-mine"); await owner.getByRole("button", { name: "It's done: Bring the key" }).click(); await owner.locator(".status-good", { hasText: "Done" }).waitFor(); assert.equal(await owner.locator(".status-bad").count(), 0);
 });

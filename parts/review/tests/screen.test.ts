@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { firstOwner, look, okay, openExample, openRobot, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
+import { whenHere } from "../../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
 before(async () => { site = await startSite(); robot = await openRobot(site.address); owner = await robot.person("phone"); await firstOwner(owner); });
 after(async () => { try { await robot?.close(); } finally { await site?.close(); } });
 const see = async (p: Page, name: string) => { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await look(p, name); };
 
-test("What needs you leads to the right page, and leaders see two numbers and no name", async () => {
+test("What needs you leads to the right page, and leaders see two numbers and no name", whenHere("two-sides", "plan", "followup", "requests"), async () => {
   await openExample(owner, twoSided().name); const project = owner.url().split("/p/")[1]!.split("/")[0]!, { plan } = await okay(owner, "plan.start", { project, name: "Spring", zone: "UTC", day: "2026-03-02" }), people = ["Annika", "Bogdan", "Cyrus", "Dimitri", "Edwina", "Florin"];
   await okay(owner, "plan.add", { project, plan, tasks: people.map((n, k) => ({ text: `Help ${n}`, status: k < 3 ? "completed" : "open", order: k, origin: { from: "own" }, owner: { name: n }, ...(k === 5 ? { when: { day: "2026-01-02" } } : {}) })) });
   await owner.goto(`/#/p/${project}`); await owner.getByRole("link", { name: "See what needs you" }).click(); await owner.locator(".needs li").first().waitFor(); await see(owner, "review-queue"); await owner.getByRole("button", { name: /^Show the other/ }).click().catch(() => {}); await owner.getByRole("link", { name: "Open the task: Help Florin" }).click(); await owner.getByRole("heading", { name: "Spring" }).waitFor();

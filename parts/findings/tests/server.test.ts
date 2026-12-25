@@ -3,12 +3,13 @@ import { test } from "node:test";
 import { sqliteDatabase } from "../../../server/src/database-sqlite.ts";
 import { join, keeper, open, shifts } from "../../../server/tests/door.ts";
 import { onlyThese, withCrew } from "../../../server/tests/who.ts";
+import { whenHere } from "../../../server/tests/needs.ts";
 
 test("only those who may see a result see what stands out in it", () => withCrew(async w => {
   const c = { collection: w.done }, { finding } = await w.site.ok("findings.save", { ...c, observation: "SECRET words" }, w.lead), p = { project: w.project, finding };
   await onlyThese(w, ["findings"], { "findings.list": [c, ["climber", "lead", "owner"]], "findings.save": [{ ...c, observation: "x" }, ["lead", "owner"]], "findings.source": [{ ...p, source: "none" }, ["lead", "owner"]], "findings.drop": [p, ["lead", "owner"]] });
 }));
-test("PACT's own findings come with their numbers, and nothing shows before the results are out", () => withCrew(async w => {
+test("PACT's own findings come with their numbers, and nothing shows before the results are out", whenHere("two-sides"), () => withCrew(async w => {
   const { site } = w, d = await site.ok("findings.list", { collection: w.done }, w.climber); assert.deepEqual([d.out, d.write], [true, false]);
   const open = await w.round(); await w.fill(w.lead, open, "seen", "1"); assert.equal((await site.send("findings.list", { collection: open }, w.climber)).status, 404);
   assert.deepEqual((await site.ok("findings.list", { collection: open }, w.lead)).findings, []); assert.equal((await site.send("findings.save", { collection: open, observation: "x" }, w.lead)).status, 422);
@@ -24,7 +25,7 @@ test("advice waits for a source, and the source must be the project's own", () =
   await site.ok("findings.drop", { project, finding }, w.lead); assert.equal(await read(), undefined);
   await assert.rejects(w.db.batch([{ sql: "UPDATE findings_saved SET body = '{}'" }]), /can not be changed/);
 }));
-test("with scores: fixes and dashboard questions, only for those who may see the team reports", async () => {
+test("with scores: fixes and dashboard questions, only for those who may see the team reports", whenHere("scores"), async () => {
   const db = sqliteDatabase(":memory:");
   try {
     const site = await open(db, db.raw), owner = await keeper(site), t = shifts({ briefs: [{ id: "low", label: "Weakest", nextStep: "Look closer", rules: [{ id: "weak", kind: "flag", scope: "section", explain: "Below half.", when: { all: [{ score: { lt: 50 } }, { validResponses: { gte: 3 } }] }, then: { finding: "weak" } }] }] }), { project } = await site.ok("project.create", { name: "S", template: t }, owner), { collection } = await site.ok("collection.open", { project, label: "June" }, owner), { key: hand } = await site.ok("link.make", { collection, role: "hand" }, owner), { key: head } = await site.ok("link.make", { collection, role: "head" }, owner);

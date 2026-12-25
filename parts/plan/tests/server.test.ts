@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { onlyThese, withCrew } from "../../../server/tests/who.ts";
+import { whenHere } from "../../../server/tests/needs.ts";
 
 const own = (text: string, more = {}) => ({ text, status: "open", order: 1, origin: { from: "own" }, ...more }), fresh = { name: "The plan", zone: "America/New_York", day: "2026-03-02", time: "09:00" };
 test("a plan about one round opens for the people it is about and those who coach them. Any other plan only for those who make plans", () => withCrew(async w => {
@@ -40,7 +41,7 @@ test("a moved start moves every date that counts from it, and says so to a calen
   const b = await read(); assert.deepEqual(b.tasks.map((t: { due: object; revision: number }) => [t.due, t.revision]), [[{ day: "2026-03-07", time: "11:00" }, 2], [{ day: "2026-03-14", time: "09:00" }, 2], [{ day: "2026-06-07", time: "09:00" }, 2], [{ day: "2026-04-01" }, 1]]);
   const no = await site.send("plan.events", { ...change, revision: b.plan.revision, events: [{ id: "start", label: "S", day: "2026-03-07" }] }, w.owner); assert.equal(no.status, 422); assert.match(no.body.error, /needs a time/); assert.match((await site.send("plan.events", { ...change, revision: b.plan.revision, events: [{ id: "x", label: "S", day: "2026-03-07" }] }, w.owner)).body.error, /still counts/);
 }));
-test("advice without a source stays out of a plan. With one, the task remembers the finding", () => withCrew(async w => {
+test("advice without a source stays out of a plan. With one, the task remembers the finding", whenHere("findings"), () => withCrew(async w => {
   const { site, project } = w, p = { project }, kit = await site.ok("template.read", p, w.owner); await site.ok("template.publish", { project, template: { ...kit, version: "1.1.0", sources: [{ id: "book", title: "The book", status: "approved" }] } }, w.owner);
   const { finding } = await site.ok("findings.save", { collection: w.done, observation: "Wet ropes", next: "Dry the ropes!" }, w.lead), { plan } = await site.ok("plan.start", { ...p, ...fresh, collection: w.done }, w.lead), add = (text: string) => site.send("plan.add", { ...p, plan, tasks: [own(text, { findings: [finding] })] }, w.lead);
   assert.match((await add("dry the ropes")).body.error, /no source/); assert.equal((await add("Ask why they are wet")).status, 200); await site.ok("findings.source", { project, finding, source: "book" }, w.lead); assert.equal((await add("Dry the ropes")).status, 200);

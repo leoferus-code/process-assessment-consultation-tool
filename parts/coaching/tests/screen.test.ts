@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { firstOwner, look, newProject, okay, openRobot, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
+import { whenHere } from "../../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
 before(async () => { site = await startSite(); robot = await openRobot(site.address); owner = await robot.person(); await firstOwner(owner); });
 after(async () => { try { await robot?.close(); } finally { await site?.close(); } });
 const see = async (p: Page, name: string) => { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200); await look(p, name); };
 
-test("The talk on a phone: my own comment, a shared list, and accepting a plan while seeing it differently", async () => {
+test("The talk on a phone: my own comment, a shared list, and accepting a plan while seeing it differently", whenHere("two-sides", "plan"), async () => {
   const entry = twoSided(), t = entry.template, { value, minus } = t.comparison!.direction, project = await newProject(owner, entry, "Talks"), side = t.organization!.perspectives!.find(p => p.id === value)!, { collection } = await okay(owner, "collection.open", { project, label: "Spring visit", scope: t.collection!.scopes![0]!.id });
   const { key: invite } = await okay(owner, "member.invite", { project, email: "sam@example.com", role: side.role, reach: [] }), page = await robot.person("phone"); await page.goto(`/#/join/${invite}`); await page.getByLabel("Your name").fill("Sam"); await page.getByLabel("Choose a password").fill("only-for-these-tests"); await tap(page, "Join"); await page.getByRole("heading", { name: "Talks" }).waitFor();
   const sam = (await okay(owner, "member.list", { project })).find((m: { email: string }) => m.email === "sam@example.com").account, answers = (n: number) => Object.fromEntries(t.items!.slice(0, 6).map((i, q) => [i.id, String(q === 2 ? n : 3)])); await okay(owner, "seat.give", { collection, perspective: value, account: sam });

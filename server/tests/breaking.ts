@@ -5,6 +5,7 @@ import { allParts } from "../src/parts.ts";
 import type { Database, Identity } from "../src/ports.ts";
 import { openDoor } from "../src/web.ts";
 import { crewSite, join, shifts } from "./door.ts";
+import { gone } from "./needs.ts";
 
 export const ADDRESS = "https://pact.example.com", BACKUP = "only-for-these-tests-backup-key-0123456789";
 // A part gets plenty of time, so a busy computer never makes a sound one look broken. Only where a part never answers, the wait is short.
@@ -45,7 +46,7 @@ export const twice = (files: PartFiles, id: string, renamed: boolean): PartFiles
 // ---------- A world where everybody has a part ----------
 export type Reply = { status: number; body: any };
 export async function world(db: Database, raw: unknown) {
-  const w = await crewSite(db, raw), { site, project, owner } = w, ok = site.ok;
+  const w = await crewSite(db, raw), { site, project, owner } = w, ok: typeof site.ok = async (path, input, cookie) => (gone(path, input) || (path === "report.freeze" && gone((input as { kind: string }).kind === "team" ? "teams.read" : "comparison.read")) ? {} : site.ok(path, input, cookie)); // without a part, what needs it is left out
   const now = await ok("template.read", { project }, owner); await ok("template.publish", { project, template: { ...now, version: "2.0.0", modules: [{ id: "coaching", enabled: true, settings: { any: 1 } }], collection: { ...now.collection, supportRequests: { enabled: true, from: ["own"], types: ["gear"] }, severalObservers: { allowed: true } } }, wordingConfirmed: true }, owner);
   const done = await w.round(); await w.fill(w.lead, done, "seen", "1"); const own = await w.fill(w.climber, done, "own", "4", false); await ok("form.help", { form: own, item: "rope", type: "gear", request: "SECRET request" }, w.climber); await ok("form.send", { form: own, revision: 2 }, w.climber); await ok("collection.release", { collection: done }, w.lead);
   const { finding } = await ok("coaching.finding", { collection: done, observation: "SECRET finding", sources: ["rope"] }, w.lead); await ok("coaching.action", { collection: done, finding, text: "SECRET plan" }, w.climber);
@@ -53,14 +54,14 @@ export async function world(db: Database, raw: unknown) {
   // And a scored project, with words, one finished round and one that is still open.
   const { project: scored } = await ok("project.create", { name: "Shifts", template: shifts() }, owner), head = await join(site, owner, scored, "head", { role: "head", reach: "all" });
   const round = async (people: number) => { const { collection } = await ok("collection.open", { project: scored, label: "SECRET June" }, owner), keys: string[] = []; for (const role of ["hand", "head"]) { const { key: link } = await ok("link.make", { collection, role }, owner); for (let n = 0; n < (role === "head" ? 1 : people); n++) { const { key } = await ok("form.begin", { link }); keys.push(key); await ok("form.send", { key, revision: (await ok("form.save", { key, revision: 1, answers: { x: String(1 + (n % 4)), y: String(4 - (n % 3)), say: `SECRET words ${role} ${n}` } })).revision }); } } return { collection: collection as string, keys }; };
-  const closed = await round(5); await ok("collection.release", { collection: closed.collection }, owner); const open = await round(3), said = await ok("comments.read", { collection: closed.collection }, owner); await ok("themes.save", { collection: closed.collection, themes: [{ label: "SECRET theme", comments: said.slice(0, 4).map((s: { id: string }) => s.id) }] }, owner);
+  const closed = await round(5); await ok("collection.release", { collection: closed.collection }, owner); const open = await round(3), said = await ok("comments.read", { collection: closed.collection }, owner); await ok("themes.save", { collection: closed.collection, themes: [{ label: "SECRET theme", comments: (Array.isArray(said) ? said : []).slice(0, 4).map((s: { id: string }) => s.id) }] }, owner);
   const { report: team } = await ok("report.freeze", { collection: closed.collection, kind: "team", title: "SECRET team" }, owner); await ok("totals.read", { project }, w.chief); await ok("totals.read", { project: scored }, head);
   const people: Record<string, string> = { nobody: "", stranger: w.stranger, other: w.other, climber: w.climber, lead: w.lead, farLead: w.farLead, chief: w.chief, clerk: w.clerk, head, owner };
   // Every way to look at something. Nothing here changes a result.
   const reads: [string, object][] = [["me", {}], ["copy.state", {}], ["copy.about", {}], ...[project, scored].flatMap(p => ["project.read", "overview.read", "between.read", "history.read", "scores.list", "report.list", "totals.read", "request.list", "form.mine", "collection.list", "people.list", "member.list", "invitation.list", "template.read", "template.share", "draft.read", "version.list", "parts.list", "log.read"].map((n): [string, object] => [n, { project: p }])), ["history.read", { project, person: w.who.climber }],
     ...[done, waiting, closed.collection, open.collection].flatMap(c => ["comparison.read", "coaching.read", "teams.read", "official.read", "answers.read", "themes.read", "comments.read", "collection.kit", "seat.list", "link.list"].map((n): [string, object] => [n, { collection: c }])), ...[report, team].flatMap(r => ["report.read", "report.kit"].map((n): [string, object] => [n, { report: r }])),
     ...[own, half].flatMap(form => ["form.read", "result.own"].map((n): [string, object] => [n, { form }])), ...[closed.keys[0], open.keys[0]].flatMap(key => ["form.read", "result.own"].map((n): [string, object] => [n, { key }]))];
-  return { w, people, reads, project, scored, done, waiting, half, own };
+  return { w, people, reads: reads.filter(([n, i]) => !gone(n) && Object.values(i).every(v => v !== undefined)), project, scored, done, waiting, half, own };
 }
 export type World = Awaited<ReturnType<typeof world>>;
 export type Ask = (name: string, input: unknown, cookie?: string) => Promise<Reply>;

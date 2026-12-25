@@ -24,5 +24,5 @@ export const runPart = (part: number, parts: number) => describe(`Cloudflare's r
     await mf.ready;
   });
   after(() => mf?.dispose());
-  Object.keys(cases).forEach((name, n) => n % parts === part && test(name, async () => { const r = await mf.dispatchFetch(`http://localhost/?n=${n}`); assert.equal(await r.text(), "pass"); }));
+  Object.keys(cases).forEach((name, n) => n % parts === part && test(name, async t => { const said = await (await mf.dispatchFetch(`http://localhost/?n=${n}`)).text(); if (said.startsWith("skip: ")) return t.skip(said.slice(6)); assert.equal(said, "pass"); }));
 });
