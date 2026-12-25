@@ -1,0 +1,10 @@
+// Made by "npm run parts" from the folders in parts/. Don't edit it by hand.
+export const ABOUTS = {
+  "briefs": () => import("./briefs/about.ts"),
+  "coaching": () => import("./coaching/about.ts"),
+  "requests": () => import("./requests/about.ts"),
+  "scores": () => import("./scores/about.ts"),
+  "themes": () => import("./themes/about.ts"),
+  "totals": () => import("./totals/about.ts"),
+  "two-sides": () => import("./two-sides/about.ts"),
+};

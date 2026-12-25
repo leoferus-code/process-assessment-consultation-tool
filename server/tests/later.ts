@@ -1,6 +1,7 @@
 // Steps 9 to 12 of Phase 2, on both hosts: parts and add-ons, sharing, a project without scores, backup, erase and older results.
 import assert from "node:assert/strict";
-import { encodeResult, PARTS } from "../../engine/src/index.ts";
+import { encodeResult } from "../../engine/src/index.ts";
+import { ABOUTS } from "../../parts/list.about.ts";
 import type { CodeFormat, Template } from "../../engine/src/index.ts";
 import type { Database } from "../src/ports.ts";
 import { eraseProject } from "../src/backup.ts";
@@ -32,7 +33,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
   },
   "Parts: off means off for everyone, nothing is lost, and old reports still open": async (db, raw) => {
     const { site, owner, project } = await shiftSite(db, raw), collection = await round(site, owner, project, 5), before = await site.ok("teams.read", { collection }, owner), { report } = await site.ok("report.freeze", { collection, kind: "team", title: "Kept" }, owner);
-    const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(PARTS).sort()); assert.deepEqual(parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id), ["scores", "totals", "themes"]);
+    const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(ABOUTS).sort()); assert.deepEqual(parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id), ["scores", "totals", "themes"]);
     await site.ok("parts.switch", { project, part: "scores", on: false }, owner);
     for (const [name, input] of [["teams.read", { collection }], ["report.freeze", { collection, kind: "team", title: "x" }]] as const) { const r = await site.send(name, input, owner); assert.equal(r.status, 422); assert.match(r.body.error, /switched off/); }
     assert.deepEqual((await site.ok("report.read", { report }, owner)).result, before);
@@ -92,7 +93,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const tables = (await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('projects','versions','collections','forms','answers','earlier','requests','reports','notes','history','themes','snapshots','members','people','seats','links','invitations','log')")).map(t => t.name), all = async () => JSON.stringify(await Promise.all(tables.map(t => db.all(`SELECT * FROM ${t}`)))), before = await site.ok("teams.read", { collection: kept }, owner);
     assert((await all()).includes(project)); await site.ok("project.erase", { project, typeTheName: "Shifts" }, owner); const after = await all(); assert(!after.includes(project) && !after.includes(c)); assert.equal((await db.all("SELECT 1 FROM answers")).length, 12); assert.deepEqual(await db.all("SELECT * FROM erasing"), []);
     assert.deepEqual(await site.ok("teams.read", { collection: kept }, owner), before); assert.equal((await db.all("SELECT 1 FROM log WHERE what = 'Erased a project' AND project IS NULL")).length, 1);
-    await assert.rejects(db.batch([...eraseProject(other), { sql: "INSERT INTO nowhere VALUES (1)" }])); assert.deepEqual(await site.ok("teams.read", { collection: kept }, owner), before);
+    await assert.rejects(db.batch([...(await eraseProject(db, other)), { sql: "INSERT INTO nowhere VALUES (1)" }])); assert.deepEqual(await site.ok("teams.read", { collection: kept }, owner), before);
   },
   "Older results: brought in once, by place, with their version and without names": async (db, raw) => {
     const site = await open(db, raw), owner = await keeper(site), template = shifts({ stages: [{ id: "on", label: "On" }] }), { project } = await site.ok("project.create", { name: "S", template }, owner);

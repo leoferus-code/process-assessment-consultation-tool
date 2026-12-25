@@ -24,9 +24,9 @@ export const shifts = (more: object = {}): Template => ({
 }) as Template;
 
 type Reply = { status: number; body: any; cookie: string; headers: Headers };
-export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789") {
+export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789", more: Partial<Parameters<typeof openDoor>[0]> = {}) {
   await prepare(db);
-  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), door = openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, library: [{ name: "Crew", template: crew() }] });
+  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), door = await openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], ...more });
   let caller = 0;
   const send = async (path: string, input: unknown = {}, cookie = "", more: Record<string, string> = {}, method = "POST"): Promise<Reply> => {
     const r = await door(new Request(`${ADDRESS}/api/${path}`, { method, headers: { origin: ADDRESS, "content-type": "application/json", "x-caller": `10.0.${caller >> 8}.${caller++ & 255}`, ...(cookie ? { cookie } : {}), ...more }, ...(method === "GET" ? {} : { body: typeof input === "string" ? input : JSON.stringify(input) }) }));
@@ -40,7 +40,7 @@ export async function open(db: Database, raw: unknown, backupKey = "only-for-the
     assert.equal(r.status, 200, JSON.stringify(r.body));
     return { cookie: r.cookie || cookie, uri: totpURI as string };
   };
-  return { send, ok, enter, twoSteps, identity };
+  return { send, ok, enter, twoSteps, identity, door };
 }
 async function phoneCode(uri: string): Promise<string> {
   const secret = new URL(uri).searchParams.get("secret")!, bits = [...secret.replace(/=+$/, "")].map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join(""), key = Uint8Array.from(bits.match(/.{8}/g)!.map(b => parseInt(b, 2)));
@@ -135,7 +135,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
       "form.reopen": [{ ...c, perspective: "none" }, ["lead", "owner"]], "collection.release": [c, ["lead", "owner"]], "comparison.read": [c, ["climber", "lead", "owner"]], "teams.read": [c, ["owner"]], "totals.read": [p, ["chief", "owner"]], "comments.read": [c, ["owner"]], "themes.save": [{ ...c, themes: [] }, ["owner"]], "themes.read": [c, ["chief", "owner"]],
       "report.freeze": [{ ...c, kind: "comparison", title: "T" }, ["lead", "owner"]], "report.read": [{ report }, ["lead", "owner"]], "report.kit": [{ report }, ["lead", "owner"]], "coaching.read": [c, ["climber", "lead", "owner"]], "coaching.finding": [{ ...c, observation: "o", sources: ["s"] }, ["lead", "owner"]], "coaching.action": [{ ...c, finding, text: "t" }, ["climber", "lead", "owner"]],
     };
-    const real = Object.keys(openPact({ ...webTools, connectors: { database: db }, setupKey: "" }).actions).sort();
+    const real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).sort();
     assert.deepEqual(Object.keys(table).sort(), real, "Every action needs a line here that says who may use it");
     for (const [name, [input, allowed]] of Object.entries(table)) for (const [person, cookie] of Object.entries(people)) {
       const r = await site.send(name, input, cookie), past = ![401, 403, 404].includes(r.status), why = `${name} by ${person}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`;

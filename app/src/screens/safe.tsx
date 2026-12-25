@@ -1,7 +1,7 @@
 // Keeping a project safe: backups, older results, the log, and erasing.
 import { useRef, useState } from "react";
 import { ask, Trouble, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Field, go, List, Moves, niceDate, saveFile, Shown, Tick, useMe } from "../parts.tsx";
+import { After, Button, Card, Field, go, List, Moves, niceDate, saveFile, Shown, Tick, useMe } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { W } from "../words.ts";
@@ -24,4 +24,4 @@ function LogPage({ p }: PageProps) {
   const log = useAsk<{ at: string; account: string | null; what: string; about: string | null }[]>("log.read", { project: p.id }), members = useAsk<{ account: string; name: string }[]>("member.list", { project: p.id });
   return <Shown from={log}>{list => <Card title={S.log}><p className="quiet">{S.logMore}</p><ul className="results">{list.map((l, n) => <li key={n}><strong>{l.what}</strong><br /><span className="quiet">{niceDate(l.at)}, {l.at.slice(11, 16)} UTC. {members.data?.find(m => m.account === l.account)?.name ?? S.someone}</span></li>)}</ul></Card>}</Shown>;
 }
-PAGES.push({ id: "setup/safe", open: p => p.owner, show: x => <SafePage {...x} /> }, { id: "setup/log", open: p => p.owner, show: x => <LogPage {...x} /> });
+PAGES.push({ id: "setup/safe", order: 20, open: p => p.owner, show: x => <SafePage {...x} /> }, { id: "setup/log", order: 30, open: p => p.owner, show: x => <LogPage {...x} /> });

@@ -4,8 +4,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { COUNTABLE, PARTS, TEMPLATE, betweenObservers, canScore, checkTemplate, closeForm, compare, compareSeveral, groupMinimum, mayDo, questionsFor, questionsNow, scoreOne, seenIn, teamFacts } from "../src/index.ts";
+import { COUNTABLE, TEMPLATE, betweenObservers, canScore, checkTemplate, closeForm, compare, compareSeveral, groupMinimum, mayDo, questionsFor, questionsNow, scoreOne, seenIn, teamFacts } from "../src/index.ts";
 import type { Answers, Collection, Response, Shape, Template } from "../src/index.ts";
+import { ABOUTS } from "../../parts/list.about.ts";
 import { dice, fillIn, makeProject } from "./anything.ts";
 
 const PROJECTS = 1500;
@@ -74,7 +75,7 @@ const PACTS_OWN = new Set(["pact-template/0.3", "overall", "team", "section", "n
   else if (s.is === "group") Object.values(s.fields).forEach(choices);
   else if (s.is === "by-kind") for (const [k, x] of Object.entries(s.kinds)) { PACTS_OWN.add(k); choices(x); }
 })(TEMPLATE);
-Object.keys(PARTS).forEach(s => PACTS_OWN.add(s));
+Object.keys(ABOUTS).forEach(s => PACTS_OWN.add(s));
 Object.values(COUNTABLE).flat().forEach(s => PACTS_OWN.add(s));
 function renamer() {
   const names = new Map<string, string>();

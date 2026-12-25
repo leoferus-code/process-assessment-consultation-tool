@@ -2,15 +2,15 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ask, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Choices, Copy, Field, Go, go, List, Moves, niceDate, Pick, Shown, Status, Sure, upper } from "../parts.tsx";
-import type { Kind } from "../parts.tsx";
+import { After, Button, Card, Choices, Copy, Field, Go, go, List, Moves, niceDate, Pick, Shown, Status, Sure, upper } from "../pieces.tsx";
+import type { Kind } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
+import type { Round } from "../results.tsx";
 import { W } from "../words.ts";
 import { Fill } from "./form.tsx";
 
 const R = W.rounds, NEW = "+";
-export interface Round { id: string; label: string | null; round: number | null; subject: string | null; scope: string | null; groups: { by: string; name: string }[]; version: string; created: string; released: string | null; stopped: string | null; sent: number; started: number; seats: number; asked: number; outside: boolean; people: { side: string; name: string }[]; release: boolean }
 export const isTwoSided = (p: PageProps["p"]) => Boolean(p.kit.organization?.perspectives?.length);
 export const roundState = (r: Round, two: boolean): [Kind, string] => (r.stopped ? ["watch", R.state.stopped] : r.released ? ["good", two ? R.state.released : R.state.closed] : ["none", R.state.open]);
 export const linkTo = (kind: "f" | "me" | "join", key: string) => `${location.origin}/#/${kind}/${key}`;
@@ -98,6 +98,6 @@ function OneRequest({ r, p, reload }: { r: Asked; p: PageProps["p"]; reload(): P
     {r.history.length > 1 ? <details><summary>{Q.history}</summary><List items={r.history.map(h => `${niceDate(h.at)}: ${upper(h.status)}${h.note ? `. ${h.note}` : ""}`)} /></details> : null}</Card>;
 }
 PAGES.push(
-  { id: "collect/rounds", path: true, open: p => p.may.includes("setup"), show: x => <RoundsPage {...x} /> },
-  { id: "collect/mine", path: true, open: p => p.role !== null && p.may.includes("fill-form") && isTwoSided(p), show: x => <MinePage {...x} /> },
-  { id: "act/requests", path: true, open: p => p.parts.requests === true && p.may.includes("coaching"), show: x => <RequestsPage {...x} /> });
+  { id: "collect/rounds", order: 10, path: true, open: p => p.may.includes("setup"), show: x => <RoundsPage {...x} /> },
+  { id: "collect/mine", order: 20, path: true, open: p => p.role !== null && p.may.includes("fill-form") && isTwoSided(p), show: x => <MinePage {...x} /> },
+  { id: "act/requests", order: 10, path: true, open: p => p.parts.requests === true && p.may.includes("coaching"), show: x => <RequestsPage {...x} /> });

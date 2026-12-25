@@ -5,13 +5,14 @@ import { CAN_LEAD, describe, groupMinimum, levelRule, observerMinimum, PERMISSIO
 import type { Answers, Item, Option, Rule, Template } from "../../../engine/src/index.ts";
 import { ask, useAsk, useDo } from "../api.ts";
 import * as E from "../edit.ts";
-import { After, Button, Card, Choices, count, Field, go, Go, Head, List, Moves, niceDate, Oops, Pick, round, Say, Shown, Status, Sure, Tick, upper, useMe, Waiting } from "../parts.tsx";
+import { After, Button, Card, Choices, count, Field, go, Go, Head, List, Moves, niceDate, Oops, Pick, round, Say, Shown, Status, Sure, Tick, upper, useMe, Waiting } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { ACCEPTS, fromText, readQuestions } from "../upload.ts";
 import type { Lines } from "../upload.ts";
 import { W } from "../words.ts";
 import { suggested } from "../layouts.ts";
+import { cardTitle } from "../part.tsx";
 import { Saving, STEP_OF, useDraft } from "./draft.tsx";
 import type { Draft } from "./draft.tsx";
 
@@ -163,11 +164,11 @@ function Briefs({ d }: { d: Draft }) {
 }
 
 // ---------- Dashboard and publishing ----------
-export function DashboardStep({ d }: { d: Draft }) {
+export function DashboardStep({ d, p }: { d: Draft; p: PageProps["p"] }) {
   const D = B.dash, { t, edit } = d, layouts = t.layouts ?? [], roles = t.organization?.roles ?? [];
   return <Card><p>{D.lead}</p><Wrong d={d} at="layouts" />{layouts.map(l => <details className="each" key={l.id}><summary><span className="title">{l.label}</span><span className="quiet">{count(l.cards.length, "card")}</span></summary><Field label={D.label} value={l.label} set={v => edit(x => ({ ...x, layouts: x.layouts!.map(o => (o.id === l.id ? { ...o, label: v } : o)) }))} />
-    {roles.length ? <fieldset><legend>{D.for} <span className="hint">{D.forAll}</span></legend>{roles.map(r => <Tick key={r.id} on={l.for?.includes(r.id) === true} set={v => edit(x => ({ ...x, layouts: x.layouts!.map(o => (o.id === l.id ? { ...o, for: v ? [...(o.for ?? []), r.id] : (o.for ?? []).filter(f => f !== r.id) } : o)) }))}>{r.label}</Tick>)}</fieldset> : null}<List items={l.cards.map(c => D.cards[c.type] ?? c.type)} /><Moves><Button onClick={() => edit(x => ({ ...x, layouts: x.layouts!.filter(o => o.id !== l.id) }))}>{D.remove}</Button></Moves></details>)}
-    <Moves><Button onClick={() => edit(x => ({ ...x, layouts: [...(x.layouts ?? []), suggested(x, E.freshId("dashboard", (x.layouts ?? []).map(l => l.id)))] }))}>{layouts.length ? D.make : D.start}</Button></Moves></Card>;
+    {roles.length ? <fieldset><legend>{D.for} <span className="hint">{D.forAll}</span></legend>{roles.map(r => <Tick key={r.id} on={l.for?.includes(r.id) === true} set={v => edit(x => ({ ...x, layouts: x.layouts!.map(o => (o.id === l.id ? { ...o, for: v ? [...(o.for ?? []), r.id] : (o.for ?? []).filter(f => f !== r.id) } : o)) }))}>{r.label}</Tick>)}</fieldset> : null}<List items={l.cards.map(c => cardTitle(t, c))} /><Moves><Button onClick={() => edit(x => ({ ...x, layouts: x.layouts!.filter(o => o.id !== l.id) }))}>{D.remove}</Button></Moves></details>)}
+    <Moves><Button onClick={() => edit(x => ({ ...x, layouts: [...(x.layouts ?? []), suggested(p, x, E.freshId("dashboard", (x.layouts ?? []).map(l => l.id)))] }))}>{layouts.length ? D.make : D.start}</Button></Moves></Card>;
 }
 function Publish({ d, p, again, link }: StepProps) {
   const U = B.publish, versions = useAsk<{ version: string; added: string; now: number; rounds: number }[]>("version.list", { project: p.id }), work = useDo(), [sure, setSure] = useState(false), [done, setDone] = useState<string | null>(null), changes = whatChanged(d.published, d.t).filter(c => !(c.at.startsWith("items > ") && c.at.endsWith(" > order"))), rebased = d.base !== d.published.version, empty = !d.t.items?.length, next = E.nextVersion(d.published, d.t, (versions.data ?? []).map(v => v.version)), reworded = !next.meaning && changes.some(c => c.at.startsWith("items > ") && /(^| > )(text|title)$|textAt/.test(c.at)), levels = !d.problems.length && levelRule(d.t) ? reachLevels(d.t).filter(l => !l.reached) : [];
@@ -193,4 +194,4 @@ export function Changed({ t, was, changes }: { t: Template; was: Template; chang
   return <><List items={all.slice(0, 25).map(x => <><strong>{x.kind}.</strong> {x.name}</>)} />{all.length > 25 ? <p className="quiet">{U.more(all.length - 25)}</p> : null}</>;
 }
 
-PAGES.push({ id: "build/setup", path: true, open: p => p.may.includes("setup"), show: x => <Wizard {...x} /> });
+PAGES.push({ id: "build/setup", order: 10, path: true, open: p => p.may.includes("setup"), show: x => <Wizard {...x} /> });

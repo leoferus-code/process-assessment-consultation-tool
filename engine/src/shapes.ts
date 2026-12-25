@@ -4,7 +4,7 @@
 export interface Problem { at: string; message: string }
 export type Shape =
   | { is: "text" | "words" | "file" | "number" | "whole" | "yes-no" | "free" }
-  | { is: "one-of"; options: string[] }
+  | { is: "one-of"; options: string[]; parts?: boolean } // parts: a part of PACT may bring more, each named "<part>:<what>"
   | { is: "list"; of: Shape; most?: number }
   | { is: "map"; of: Shape }
   | { is: "either"; shapes: Shape[] }
@@ -19,6 +19,7 @@ function group(fields: Record<string, Shape>): Shape {
   return { is: "group", fields: Object.fromEntries(names.map(n => [n.replace("!", ""), fields[n]!])), needs: names.filter(n => n.endsWith("!")).map(n => n.slice(0, -1)) };
 }
 const file: Shape = { is: "file" };
+export const PARTS_OWN = /^[a-z0-9]+(-[a-z0-9]+)*:[a-z0-9]+(-[a-z0-9]+)*$/;
 export const Shapes = { text, words, file, number, whole, yes, free, oneOf, list, map, either, group };
 
 const ONE: Record<string, string> = { items: "question", rules: "rule", scales: "answer scale", sections: "section", stages: "stage", roles: "role", teams: "team", perspectives: "side", forms: "form", measures: "measure", briefs: "brief", reports: "report", cards: "card", content: "text block", modules: "add-on", options: "choice", scopes: "scope", access: "access line", bands: "score level", tiers: "priority level" };
@@ -41,7 +42,7 @@ const fits = (s: Shape, v: unknown): boolean => {
     case "number": return typeof v === "number" && Number.isFinite(v);
     case "whole": return Number.isInteger(v);
     case "yes-no": return typeof v === "boolean";
-    case "one-of": return typeof v === "string" && s.options.includes(v);
+    case "one-of": return typeof v === "string" && (s.options.includes(v) || (s.parts === true && PARTS_OWN.test(v)));
     case "list": return Array.isArray(v);
     case "either": return s.shapes.some(x => fits(x, v));
     case "free": return true;

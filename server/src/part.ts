@@ -1,0 +1,100 @@
+// What a part may use on the server, and what it gives back (docs/v3/PARTS.md). A part imports only this file and engine/src.
+import type { PartAbout, Shape, Template } from "../../engine/src/index.ts";
+import type { BrokenPart, Files } from "../../engine/src/load.ts";
+import type { Account, Database, Statement } from "./ports.ts";
+import type { Changed, openRecords, Refused } from "./records.ts";
+
+export type { PartAbout } from "../../engine/src/index.ts";
+export type { Account, Database, Statement } from "./ports.ts";
+export { Changed, Refused } from "./records.ts";
+export { NotConnected } from "./ports.ts";
+
+export class NotSignedIn extends Error { constructor() { super("Please sign in first."); this.name = "NotSignedIn"; } }
+// One sentence for "it isn't there" and "you may not see it", so nobody can find out what exists.
+export class NotForYou extends Error { constructor() { super("PACT can't find this, or you may not open it."); this.name = "NotForYou"; } }
+export class NeedsTwoSteps extends Error { constructor() { super("This needs two-step sign-in. Turn it on for your account first."); this.name = "NeedsTwoSteps"; } }
+export class PartBroken extends Error { constructor() { super("This part isn't working right now. Everything else is fine."); this.name = "PartBroken"; } }
+
+export type Input = Record<string, any>;
+export interface Action<Ready = any> {
+  who: string; // in plain words, who may do this
+  input: Shape; // anything else in the request is refused
+  check(me: Account | null, input: Input): Promise<Ready>; // stops with an error when this person may not. What it gives goes to "run".
+  run(ready: Ready, input: Input, me: Account | null): Promise<unknown>;
+  note?: string; // a line in the project's log, for every action that changes something
+  copy?: boolean; // about the whole copy instead of one project. Then "check" asks for base.keeperOnly, or something as strict.
+  evenOff?: boolean; // still answers after the owner switched the part off, for reading what was saved before
+  limit?: number; // seconds it may take, up to 90. Without it, 20.
+}
+export const action = <Ready>(a: Action<Ready>): Action<Ready> => a;
+
+// A page, or an address, that isn't one of PACT's own screens. The part checks by itself who is asking.
+export interface Door { method: "GET" | "POST" | "DELETE" | "OPTIONS"; path: string; open(request: Request): Promise<Response> | Response; limit?: number } // path: "/<id>", "/<id>/..." or "/.well-known/...". A "*" at the end stands for the rest.
+export interface Tables { steps: string[][]; own: Record<string, { people?: string[]; leaveOut?: string[] }> }
+export type Give = (input: any) => unknown;
+export interface PartOpened { actions?: Record<string, Action>; gives?: Record<string, Give>; doors?: Door[] }
+export interface PartServer { tables?: Tables; open(base: Base): PartOpened | Promise<PartOpened> }
+export interface PartFiles { about: Files; server: Files }
+
+export interface Member { owner: boolean; role: string | null; allowed: string[]; reach: "all" | { by: string; name: string }[] }
+export type Seat = { perspective: string; form: string | null; sent: number };
+export type Records = ReturnType<typeof openRecords>;
+export type Round = Awaited<ReturnType<Records["collection"]>>;
+export interface Ready { me: Account; m: Member; kit: Template }
+
+export interface Base {
+  id: string; // the part's own id
+  address: string; // where this copy lives, for a link back to PACT
+  db: Database; records: Records;
+
+  // Who is asking, and what they may do. Each of these stops with an error when the answer is no.
+  signedIn(who: Account | null): Account;
+  may(who: Account | null, project: string, permission: string): Promise<Ready>;
+  mayFor(who: Account | null, collection: string, permission: string): Promise<Ready & { c: Round; seats: Seat[] }>; // about other people, in one round
+  ownerFor(who: Account | null, collection: string): Promise<Ready & { c: Round; seats: Seat[] }>;
+  mayRelease(who: Account | null, collection: string): Promise<Ready & { c: Round }>;
+  myForm(who: Account | null, input: Input): Promise<{ form: string; person: Account | null }>; // only the person whose form it is, by account or by key
+  keeperOnly(who: Account | null): Promise<Account>; // the person this copy belongs to
+  twoSteps(me: Account): void;
+  whoIs(request: Request): Promise<Account | null>; // for a door. Never let a door change something for somebody only because their browser is signed in.
+  // The same questions, answered with yes or no.
+  memberOf(me: Account, project: string): Promise<Member>; // stops when this person isn't in the project
+  can(m: Member, kit: Template, permission: string): boolean;
+  on(project: string, part?: string): Promise<boolean>; // is this part, or another one, working and switched on in this project?
+  partOn(kit: Template, part?: string): boolean;
+  seatsOf(me: Account, collection: string): Promise<Seat[]>;
+  tookPart(seats: Seat[]): boolean;
+  reaches(m: Member, round: { groups?: { by: string; name: string }[] }, seats: Seat[]): boolean;
+  releases(m: Member, kit: Template): boolean;
+
+  // Stopping, in plain words.
+  refuse(message: string): never;
+  notForYou(): never;
+  hush<T>(work: Promise<T>): Promise<T>; // turns "it isn't there" into "not for you"
+
+  // People, rounds and privacy.
+  nameFor(project: string, person: string): Promise<string | null>;
+  aboutWhom(round: Round): Promise<string>; // the person a round is about, or its subject
+  everyoneIn(collection: string): Promise<boolean>; // everybody who was asked has sent their form
+  strictest(round: { project: string }, kit: Template): Promise<Template>; // with the smallest group that both the round and the project ask for
+  countedRounds(project: string, kit: Template): Promise<{ rows: { id: string }[]; leftOut: boolean; fits: Set<string> }>; // released rounds that can be added together
+  plainKit(kit: Template): Template; // a project file without the rules about who sees what
+
+  // Small tools.
+  now(): Date; time(): string; newId(): string; newKey(): string; fingerprint(key: string): Promise<string>;
+  seal(purpose: string, text: string): Promise<string>; unseal(purpose: string, sealed: string): Promise<string>; // for secrets. Only this part of this copy can open them, and only for the same purpose.
+  note(me: Account | null, project: string | null, what: string, about?: string): Promise<void>; // a line in the log. Never put an answer in it.
+
+  // Other parts. "null" when nobody can answer. With "project" or "collection" in the input, a part that is off there isn't asked.
+  ask<T = any>(name: string, input?: Input): Promise<T | null>;
+  askAll<T = any>(name: string, input?: Input): Promise<T[]>;
+}
+
+// ---------- Tables ----------
+export const tableStart = (id: string) => `${id.replaceAll("-", "_")}_`;
+// For a table that only grows: these columns can't be changed, and a line only goes when its whole project is erased.
+// Leave out the columns that hold a person's id, because those must follow a person to a new account.
+export const onlyGrows = (table: string, columns: string[]): string[] => [
+  `CREATE TRIGGER ${table}_no_update BEFORE UPDATE OF ${columns.join(", ")} ON ${table} BEGIN SELECT RAISE(ABORT, '${table} can not be changed'); END`,
+  `CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table} WHEN NOT EXISTS (SELECT 1 FROM erasing) BEGIN SELECT RAISE(ABORT, '${table} can not be changed'); END`];
+export type { BrokenPart, Changed as ChangedError, Refused as RefusedError };

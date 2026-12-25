@@ -8,68 +8,114 @@ Status: contract for Phase 4 (decision D49). `MODULARITY.md` keeps topics out of
 Accounts, sign-in, projects, templates and versions, the project builder, rounds, links, forms, answers without scores, who may see what, privacy, backups, the log, and the loader for the parts. Also `engine/src`: pure calculations that any part may call.
 
 ## What a part is
-A folder. Only the first file is required.
+A folder. Only the first file is required. The folder's name is the part's id: small letters, numbers and single dashes.
 
 ```
 parts/<id>/
   about.ts     what it is, as data
   server.ts    its actions, tables and doors
   app.tsx      its pages, cards and pieces for other pages, with its words
-  style.css    its own styles, if it needs any
-  *.ts         its own calculations
-  tests/       its own tests
+  style.css    its own styles, if it needs any. They reach only its own pieces
+  *.ts         its own words and calculations
+  tests/       its own tests, *.test.ts
 ```
 
 `npm run parts` reads the folders and writes the lists `parts/list.*.ts`. Nobody edits those by hand, and `npm run check` fails when they are old. Adding, copying or deleting a part changes nothing else.
 
+**A small, complete example to copy from:** `parts/themes/`.
+
+### Add a part, step by step
+1. Make the folder `parts/<id>/` and write `about.ts`.
+2. Add `server.ts` if it saves or works out something, and `app.tsx` if it shows something.
+3. Run `npm run parts`. The part is there.
+4. Write its tests in `parts/<id>/tests/`, and run `npm run check`.
+
+- **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working.
+- **Take a part out:** delete the folder and run `npm run parts`. What it saved stays in the database. Backups, erasing and moving a person still include it.
+- **Switch a part off in one project:** the owner does that under Build, on the page Parts.
+
+## about.ts
 ```ts
-// about.ts
-export default { id, name, needs, shows, may, parts, order, has, settings } satisfies PartAbout;
-//  name, needs, shows: plain words for the owner        may: the permissions it uses
-//  parts: ids it can't work without                     has(kit): does this project have what the part needs?
-//  settings(value, kit): problems with its settings, which live in the template under modules[].settings
+export default { id, name, needs, shows, may, parts, order, has, settings, permissions } satisfies PartAbout;   // type in engine/src/index.ts
+```
+- `name`, `needs`, `shows`: plain words for the owner
+- `may`: the permissions it uses
+- `parts`: ids it can't work without
+- `order`: a number. Its place in lists, and who is asked first
+- `has(kit)`: does this project have what the part needs? It must also answer for an empty project
+- `settings(value, kit)`, optional: problems with its settings. They live in the project file under `modules[].settings`
+- `permissions`, optional: new permissions, named `"<id>:<what>": { says, own? }`. An owner gets them all, except those with `own: true`, which are about the person themself. The others ask for two-step sign-in. When the part is off or gone, they open nothing. A project file that names them stays valid.
 
-// server.ts
+## server.ts
+```ts
 export default {
-  tables: { steps: string[][], own: { <table>: { people?: string[], leaveOut?: string[] } } },
-  open(base: Base) { return { actions, gives, doors }; },
-} satisfies PartServer;
-//  steps: like server/src/tables.ts, only ever added at the end. Table names start with the part's id.
-//         Every table has a column "project TEXT NOT NULL". So the base can back it up, restore it, erase it,
-//         and move a person's rows ("people" columns), even while the part is broken or gone.
-//  leaveOut: columns or whole tables ("*") that open something or are secret. They never go into a backup.
-//  actions: { "<id>.<verb>": action } with the same shape as in the base: who, input, check, run, note.
-//         "copy: true" marks an action about the whole copy instead of one project.
-//  gives: { "<name>": function } that other parts may ask for through the base
-//  doors: [{ method, path, open(request) }] for things that aren't PACT's own pages, such as a calendar link.
-//         A door checks by itself who is asking.
-
-// app.tsx
-export default { pages, cards, slots, words } satisfies PartApp;
-//  pages: like PageDef, plus "order"    cards: { type, order, size, open(kit), show(props) }
-//  slots: { "<place>": component }  pieces shown inside another page
+  tables: { steps: string[][], own: { <table>: { people?: string[], leaveOut?: string[] } } },   // optional
+  open(base: Base) { return { actions, gives, doors }; },                                        // each optional
+} satisfies PartServer;   // types in server/src/part.ts
 ```
 
+**Tables**
+- `steps`: like `server/src/tables.ts`, only ever added at the end. Table names start with the part's id and a `_`. A dash in the id becomes a `_` too.
+- `own`: every table must be on this list. Otherwise the part is left out.
+- **Every table has a column `project TEXT NOT NULL`.** So the base can back it up, restore it, erase it, and move a person's lines, even while the part is broken or gone. For something about the whole copy, `project` is an empty text. Those lines are never in a backup.
+- `people`: columns that hold a person's id. When a person gets a new account, those are changed.
+- `leaveOut`: columns or whole tables (`["*"]`) that open something or are secret. They never go into a backup. Such a column must be allowed to stay empty.
+- For a table that only grows, use `onlyGrows(table, columns)`. Leave the `people` columns out of it.
+- A backup that holds lines of a part this copy doesn't have says so. Nothing is brought back until the owner chooses to go on without them.
+
+**Actions:** `"<id>.<verb>": action({ who, input, check, run, note })`, the same shape as in the base.
+- `check` says who may do it, and gives `run` what it works with. It uses `base.may`, `base.mayFor` and the others.
+- The base must know which project it is about, to see if the part is on. It looks for `c.project` or `project` in what `check` gave, then for `project`, `collection` or `form` in the input.
+- `copy: true`: about the whole copy instead of one project. Then `check` asks for `base.keeperOnly`, or something as strict.
+- `evenOff: true`: still answers after the owner switched the part off, for reading what was saved before.
+- `limit`: seconds it may take, up to 90. Without it, 20.
+- The base sees to the shape of the input, the time limit, the log line and the errors.
+
+**Gives:** `{ "<name>": input => answer }`, what other parts may ask for through the base.
+
+**Doors:** `[{ method, path, open(request), limit? }]`, for addresses that aren't PACT's own screens, such as a calendar link or a connection from an AI app.
+- `method`: GET, POST, DELETE or OPTIONS. `path`: `/<id>`, `/<id>/...` or `/.well-known/...`. A `*` at the end stands for the rest.
+- **A door checks by itself who is asking,** with a key, or with `await base.whoIs(request)`. It must never change something only because a browser is signed in, because another site can send that browser there.
+- A door can't sign anybody in. Cookies in its answer are taken out. Without its own headers, the answer is never kept and can't run anything.
+- The whole answer is sent at once, so it can't stay open to send more later.
+
+**What `base` offers** is written out, with comments, in `server/src/part.ts`: the database and records, who may do what, plain refusals, names, the smallest group, time and keys, `seal` and `unseal` for secrets, and `ask`.
+
+## app.tsx
+```ts
+export default { pages, copyPages, cards, slots, words } satisfies PartApp;   // everything from app/src/part.tsx
+```
+- `pages`: `{ id: "<step>/<name>", order, open(p), show(props), path? }`. Steps: build, collect, discover, act, setup.
+- `copyPages`: pages outside any project, at `#/copy/<id>`. `{ id, order, open(me), show({ me, arg, link }) }`
+- `cards`: `{ type, order, size?, open(kit, on), show(props), kinds? }`. A new type needs nothing else. A card fetches its own numbers. Several cards that ask for the same thing at the same moment cause one request.
+- `slots`: `{ "<place>": component }`, or `{ show, open?(about), order? }`. Pieces shown inside another page.
+- `words`: `{ pages: { "<step>/<name>": PageWords, "copy/<id>": PageWords }, cards: { "<type>": title } }`. Every page and card must have its words here. Keep the part's other sentences in its own file too.
+- A dashboard card that no part brings stays in the project, and says that it isn't available here.
+
 ## How parts talk
-- **Never by importing each other.** Only from `engine/src`, and from the base's part contract.
-- **Server:** `await base.ask("<name>", input)` gives the answer, or `null` when nobody can give it. The one who asks must work with `null`.
+- **Never by importing each other.** Only from `engine/src`, `server/src/part.ts` and `app/src/part.tsx`.
+- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. With `project` or `collection` in the input, a part that is off there isn't asked.
 - **Screens:** `<Slot name="<place>" about={...} />` shows what every working part put there, and nothing when there is none.
 
 **Places on the screens**
-- `home.due`: on a project's first page, what is due or late
+- `home.due`: on a project's first page, what is due or late. `about`: `{ project }`
 - `task.actions`: under a task. `about`: `{ project, task: { id, text, due, dueTime } }`
 - `finding.actions`: under a finding. `about`: `{ project, finding: { id, observation, item, collection } }`
-- `setup.copy`: on the page about the whole copy, for its owner
+- `setup.copy`: on the page about the whole copy (`#/copy`), for its owner
 
 ## When a part breaks
-- **It fails to load, to open or to update its tables:** it is left out. Its pages, cards and actions are gone, and the owner sees which part it is.
-- **An action or door fails, or takes longer than its limit (20 seconds, unless the part asks for up to 90):** only that request fails, with "This part isn't working right now. Everything else is fine."
+- **It fails to load, to open or to update its tables, or takes more than 5 seconds to start:** it is left out. Its pages, cards and actions are gone. The owner sees which part it is, on the page Parts and on the page about this copy (`broken` in `project.read` and `copy.about`: id, name when known, and a plain reason).
+- **An action or door fails, or takes longer than its limit:** only that request fails (503), with "This part isn't working right now. Everything else is fine."
 - **A page, card or slot fails while drawing:** only that piece shows the same sentence.
 - **A part closes, never opens.** When a part is broken, unknown or switched off, `partOn` is false. Who may see what, the smallest group and release are always decided by the base.
-- **What went wrong** goes to the console for the person who runs the copy, and one line without details goes to the project's log.
+- **What went wrong** goes to the console for the person who runs the copy, and one line without details goes to the project's log, at most once an hour.
 
 ## The break test
 Every part is broken in seven ways: missing, failing at the start, failing on use, never answering, answering nonsense, with damaged data, and present twice. Then several at once. Each time the base's own tests still pass, the other parts still answer, and nobody sees more than before.
 
+A test gives its own list of parts: `files` for the server (`openDoor`, `startNode`), and `lists` for the screens (`buildApp`).
+
 ## An honest limit
-All parts run in one program. A part stuck in an endless calculation can hold up a client's own server.
+- All parts run in one program. A part stuck in an endless calculation can hold up a client's own server.
+- A part that is stopped for taking too long may still finish its work later. So an action that changes something does it in one `db.batch`, at the end.
+- A part is trusted code: it can reach the whole database. The contract keeps mistakes apart. It doesn't keep out somebody who means harm.

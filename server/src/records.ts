@@ -1,7 +1,7 @@
 // Saving and reading the four building blocks. It decides nothing about who may do what: that is the permission check in front of it (step 7).
 // Every rule about answers, versions and results comes from the engine.
 import { acceptAnswer, LONGEST_TEXT, checkNewVersion, checkRecord, checkSample, checkTemplate, closeForm, questionsFor, sharedQuestions, whatChanged } from "../../engine/src/index.ts";
-import type { AnswerValue, Collection, Given, Problem, Response, Sample, SampleCollection, Submission, Template } from "../../engine/src/index.ts";
+import type { Parts, AnswerValue, Collection, Given, Problem, Response, Sample, SampleCollection, Submission, Template } from "../../engine/src/index.ts";
 import type { Database, Statement } from "./ports.ts";
 
 export const ENGINE_VERSION = "0.3.0";
@@ -9,7 +9,7 @@ const MOST_REQUESTS = 30;
 export class Refused extends Error { problems: Problem[]; constructor(problems: Problem[]) { super(problems.map(p => p.message).join(" ")); this.name = "Refused"; this.problems = problems; } }
 export class Changed extends Error { constructor() { super("Someone changed this a moment ago. Load it again, then try once more. Nothing was saved."); this.name = "Changed"; } }
 
-export interface Tools { now(): Date; newId(): string }
+export interface Tools { now(): Date; newId(): string; parts?(): Parts } // parts: the ones this copy has, for checking a project file
 export interface CollectionDetails { project: string; label: string; round?: number; subject?: string; event?: string; scope?: string; groups?: { by: string; name: string }[] }
 export interface FormDetails { collection: string; role?: string; perspective?: string; person?: string; stage?: string; scope?: string }
 interface FormRow { id: string; collection: string; role: string | null; perspective: string | null; person: string | null; stage: string | null; scope: string | null; state: "draft" | "submitted" | "locked"; revision: number; draft: string; sent: string | null; moved?: string | null }
@@ -40,7 +40,7 @@ export function openRecords(db: Database, tools: Tools) {
   const setting = (f: FormRow) => tidy({ stage: f.stage ?? undefined, scope: f.scope ?? undefined, perspective: f.perspective ?? undefined });
   const answersOf = async (form: string): Promise<Record<string, SavedAnswer>> => Object.fromEntries((await db.all<{ item: string; value: string | null; missing: string | null; note: string | null }>("SELECT item, value, missing, note FROM answers WHERE form = ? ORDER BY rowid", [form])).map(a => [a.item, { value: a.value === null ? null : JSON.parse(a.value), missing: a.missing, note: a.note }]));
   const plainAnswers = (answers: Record<string, SavedAnswer>) => Object.fromEntries(Object.entries(answers).filter(([, a]) => a.value !== null).map(([id, a]) => [id, a.value]));
-  const sound = (template: Template) => { const problems = checkTemplate(template); if (problems.length) throw new Refused(problems); };
+  const sound = (template: Template) => { const problems = checkTemplate(template, tools.parts?.() ?? {}); if (problems.length) throw new Refused(problems); };
   const versionRow = (project: string, t: Template): Statement => ({ sql: "INSERT INTO versions (project, version, template, body, added) VALUES (?, ?, ?, ?, ?)", values: [project, t.version, t.id, JSON.stringify(t), now()] });
   const note = async (kind: "finding" | "action" | "review", about: string | null, project: string, body: object) => { const id = tools.newId(); await db.batch([{ sql: "INSERT INTO notes (id, project, kind, about, body, made) VALUES (?, ?, ?, ?, ?, ?)", values: [id, project, kind, about, JSON.stringify(body), now()] }]); return id; };
   const noteOf = async (kind: string, id: string) => { const row = await one<{ id: string; project: string; about: string | null; body: string }>(`this ${kind}`, "SELECT * FROM notes WHERE id = ? AND kind = ?", id, kind); return { ...row, body: JSON.parse(row.body) }; };
