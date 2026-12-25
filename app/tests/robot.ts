@@ -9,6 +9,8 @@ import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 import { startNode } from "../../server/src/host-node.ts";
 import type { LibraryEntry } from "../../server/src/actions.ts";
+import type { PartFiles } from "../../server/src/part.ts";
+import type { Patience } from "../../server/src/parts.ts";
 import { buildApp } from "../build.mjs";
 
 export const PASSWORD = "only-for-these-tests", SETUP = "robot-setup-key";
@@ -19,16 +21,18 @@ export function kitsLibrary(): LibraryEntry[] {
   return readdirSync(kits).filter(d => existsSync(join(kits, d, "template.json"))).map(d => { const template = json(join(kits, d, "template.json")), made = join(kits, d, "demo-data.json"), demo = existsSync(made) ? json(made) : null; return { name: template.identity?.name ?? d, template, ...(demo?.collections || demo?.responses ? { demo } : {}) }; });
 }
 let pages: ReturnType<typeof buildApp> | null = null;
-export async function startSite() {
+// "lists" and "files" put other parts in place, on the screens and on the server.
+export async function startSite({ lists, files, patience }: { lists?: { about?: string; app?: string }; files?: PartFiles; patience?: Patience } = {}) {
   const port = await freePort(), address = `http://localhost:${port}`, folder = mkdtempSync(join(tmpdir(), "pact-robot-"));
-  const { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret: "robot-secret-0123456789-0123456789-abc", setupKey: SETUP, backupKey: "robot-backup-key-0123456789-0123456789", library: kitsLibrary(), pages: await (pages ??= buildApp()), proxyHeader: "x-robot" });
+  const { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret: "robot-secret-0123456789-0123456789-abc", setupKey: SETUP, backupKey: "robot-backup-key-0123456789-0123456789", library: kitsLibrary(), pages: await (lists ? buildApp({ lists }) : (pages ??= buildApp())), ...(files ? { files } : {}), ...(patience ? { patience } : {}), proxyHeader: "x-robot" });
   await new Promise<void>(done => server.listen(port, "localhost", done));
   return { address, close: async () => { server.closeAllConnections(); await close(); rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
 }
 export const SIZES = { phone: { width: 375, height: 812 }, desk: { width: 1280, height: 900 } };
 export type Size = keyof typeof SIZES;
 
-export async function openRobot(address: string) {
+// "expected": trouble that a test makes on purpose.
+export async function openRobot(address: string, expected?: RegExp) {
   const browser: Browser = await chromium.launch({ channel: process.env.PACT_BROWSER ?? "chrome", headless: true }), wrong: string[] = [];
   let people = 0;
   return {
@@ -38,7 +42,7 @@ export async function openRobot(address: string) {
       const caller = `10.1.${people >> 8}.${++people & 255}`, context: BrowserContext = await browser.newContext({ viewport: SIZES[size], baseURL: address, hasTouch: size === "phone", acceptDownloads: true, extraHTTPHeaders: { "x-robot": caller }, permissions: ["clipboard-read", "clipboard-write"] }), page = await context.newPage();
       page.setDefaultTimeout(8000);
       page.on("pageerror", e => wrong.push(`${page.url()}: ${e.message}`));
-      page.on("console", m => { if (m.type() === "error" && !/status of (4\d\d)/.test(m.text())) wrong.push(`${page.url()}: ${m.text()}`); });
+      page.on("console", m => { if (m.type() === "error" && !/status of (4\d\d)/.test(m.text()) && !expected?.test(m.text())) wrong.push(`${page.url()}: ${m.text()}`); });
       return page;
     },
     async close() { await browser.close(); assert.deepEqual(wrong, [], "Something went wrong inside the browser"); },
