@@ -2,6 +2,7 @@
 // The same list runs on both hosts (see node.test.ts and cloudflare.ts). The subject is made up: a mountain rescue crew.
 import assert from "node:assert/strict";
 import type { Template } from "../../engine/src/index.ts";
+import { ABOUTS } from "../../parts/list.about.ts";
 import { openPact } from "../src/actions.ts";
 import type { Database } from "../src/ports.ts";
 import { signIn } from "../src/sign-in.ts";
@@ -23,6 +24,8 @@ export const shifts = (more: object = {}): Template => ({
   rules: [{ id: "l", kind: "band", appliesTo: ["overall"], explain: "x", bands: [{ band: "a", from: 50 }, { band: "b", below: 50 }] }, { id: "o", kind: "select", from: { role: "head" }, explain: "Newest head." }], ...more,
 }) as Template;
 
+// For a test that needs a fresh code later: what the phone app of each person was given.
+export const phones = new Map<string, string>();
 type Reply = { status: number; body: any; cookie: string; headers: Headers };
 export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789", more: Partial<Parameters<typeof openDoor>[0]> = {}) {
   await prepare(db);
@@ -38,11 +41,11 @@ export async function open(db: Database, raw: unknown, backupKey = "only-for-the
   const twoSteps = async (cookie: string) => {
     const { totpURI } = await ok("auth/two-factor/enable", { password: PASSWORD }, cookie), r = await send("auth/two-factor/verify-totp", { code: await phoneCode(totpURI) }, cookie);
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    return { cookie: r.cookie || cookie, uri: totpURI as string };
+    phones.set(r.cookie || cookie, totpURI); return { cookie: r.cookie || cookie, uri: totpURI as string };
   };
   return { send, ok, enter, twoSteps, identity, door };
 }
-async function phoneCode(uri: string): Promise<string> {
+export async function phoneCode(uri: string): Promise<string> {
   const secret = new URL(uri).searchParams.get("secret")!, bits = [...secret.replace(/=+$/, "")].map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join(""), key = Uint8Array.from(bits.match(/.{8}/g)!.map(b => parseInt(b, 2)));
   const step = new DataView(new ArrayBuffer(8)); step.setBigUint64(0, BigInt(Math.floor(Date.now() / 30000)));
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]), step.buffer)), at = mac[19]! & 15;
@@ -136,7 +139,9 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
       "report.freeze": [{ ...c, kind: "comparison", title: "T" }, ["lead", "owner"]], "report.read": [{ report }, ["lead", "owner"]], "report.kit": [{ report }, ["lead", "owner"]], "coaching.read": [c, ["climber", "lead", "owner"]], "coaching.finding": [{ ...c, observation: "o", sources: ["s"] }, ["lead", "owner"]], "coaching.action": [{ ...c, finding, text: "t" }, ["climber", "lead", "owner"]],
     };
     const real = Object.keys((await openPact({ ...webTools, connectors: { database: db }, setupKey: "" })).actions).sort();
-    assert.deepEqual(Object.keys(table).sort(), real, "Every action needs a line here that says who may use it");
+    // A part whose actions aren't in this table at all has a table like this in its own tests.
+    const start = (a: string) => a.split(".")[0]!, here = new Set(Object.keys(table).map(start));
+    assert.deepEqual(Object.keys(table).sort(), real.filter(a => here.has(start(a)) || !Object.hasOwn(ABOUTS, start(a))), "Every action needs a line here that says who may use it");
     for (const [name, [input, allowed]] of Object.entries(table)) for (const [person, cookie] of Object.entries(people)) {
       const r = await site.send(name, input, cookie), past = ![401, 403, 404].includes(r.status), why = `${name} by ${person}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`;
       assert(r.status !== 500, why); assert.equal(past, allowed.includes(person), why);

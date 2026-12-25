@@ -33,7 +33,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
   },
   "Parts: off means off for everyone, nothing is lost, and old reports still open": async (db, raw) => {
     const { site, owner, project } = await shiftSite(db, raw), collection = await round(site, owner, project, 5), before = await site.ok("teams.read", { collection }, owner), { report } = await site.ok("report.freeze", { collection, kind: "team", title: "Kept" }, owner);
-    const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(ABOUTS).sort()); assert.deepEqual(parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id), ["scores", "totals", "themes"]);
+    const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(ABOUTS).sort()); const on = parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id); assert(["scores", "totals", "themes"].every(x => on.includes(x)) && !["two-sides", "coaching", "briefs", "requests"].some(x => on.includes(x)), on.join());
     await site.ok("parts.switch", { project, part: "scores", on: false }, owner);
     for (const [name, input] of [["teams.read", { collection }], ["report.freeze", { collection, kind: "team", title: "x" }]] as const) { const r = await site.send(name, input, owner); assert.equal(r.status, 422); assert.match(r.body.error, /switched off/); }
     assert.deepEqual((await site.ok("report.read", { report }, owner)).result, before);

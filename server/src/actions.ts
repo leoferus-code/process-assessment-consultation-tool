@@ -9,7 +9,7 @@ import type { Action, Base, Input, Member, PartFiles, Round, Seat } from "./part
 import { allParts, askParts, guarded, limitOf, openParts, partTables, PATIENCE } from "./parts.ts";
 import type { OpenPart, Patience } from "./parts.ts";
 import { NotConnected } from "./ports.ts";
-import type { Account, Connectors, Statement } from "./ports.ts";
+import type { Account, AppsHow, Connectors, Statement } from "./ports.ts";
 import { Changed, ENGINE_VERSION, openRecords, Refused } from "./records.ts";
 import type { Tools } from "./records.ts";
 
@@ -17,7 +17,7 @@ export { NeedsTwoSteps, NotForYou, NotSignedIn, PartBroken };
 
 // The templates this copy came with, and their made-up answers.
 export interface LibraryEntry { name: string; template: Template; demo?: Sample }
-export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; address?: string; secret?: string; files?: PartFiles; patience?: Patience } // files: the parts of this copy. Without it, every part in parts/.
+export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; address?: string; secret?: string; ownServer?: boolean; files?: PartFiles; patience?: Patience } // files: the parts of this copy. Without it, every part in parts/.
 interface MemberRow { owner: number; role: string | null; allowed: string; reach: string }
 type Old<Ready = any> = Action<Ready> & { part?: string };
 
@@ -796,7 +796,7 @@ export async function openPact(settings: Settings) {
   };
   const toText = (b: Uint8Array) => btoa(Array.from(b, x => String.fromCharCode(x)).join("")), toBytes = (t: string) => Uint8Array.from(atob(t), c => c.charCodeAt(0)), bound = (purpose: string) => new TextEncoder().encode(purpose);
   const base = (id: string): Base => Object.freeze({
-    id, address: settings.address ?? "", db: Object.freeze({ all: db.all.bind(db), batch: db.batch.bind(db) }), records: Object.freeze({ ...records }),
+    id, address: settings.address ?? "", ownServer: settings.ownServer === true, db: Object.freeze({ all: db.all.bind(db), batch: db.batch.bind(db) }), records: Object.freeze({ ...records }),
     signedIn, may, mayFor, ownerFor, mayRelease, myForm, keeperOnly, twoSteps, whoIs: async (r: Request) => (await connectors.identity?.whoIs(r.headers)) ?? null,
     memberOf, can, on: async (project: string, part = id) => on(await hush(records.template(project)), part), partOn: (kit: Template, part = id) => on(kit, part), seatsOf, tookPart, reaches, releases,
     refuse, notForYou: (): never => { throw new NotForYou(); }, hush,
@@ -805,6 +805,8 @@ export async function openPact(settings: Settings) {
     async seal(purpose: string, text: string) { const iv = crypto.getRandomValues(new Uint8Array(12)); return `1.${toText(iv)}.${toText(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bound(purpose) }, await sealing(id), new TextEncoder().encode(text))))}`; },
     async unseal(purpose: string, sealed: string) { const [v, iv, body] = sealed.split("."); if (v !== "1" || !iv || !body) throw new Error("This wasn't sealed here."); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: toBytes(iv), additionalData: bound(purpose) }, await sealing(id), toBytes(body))); },
     note: async (me: Account | null, project: string | null, what: string, about?: string) => { await db.batch([logRow(me?.id ?? null, project, what, about ?? null)]); },
+    act: (me: Account | null, name: string, input: Input = {}) => doAs(name, me, input) as Promise<any>,
+    apps: async (how: AppsHow) => { const i = identity(); if (!i.apps) throw new NotConnected("Sign-in for apps"); return i.apps(how); },
     ask, askAll,
   });
   ({ parts, broken, open } = await openParts(settings.files ?? allParts, db, base, Object.keys(actions), patience));
@@ -825,21 +827,23 @@ export async function openPact(settings: Settings) {
   }
   const aboutWhat = (i: Input) => [i.collection, i.perspective, i.account, i.email].filter(x => typeof x === "string" && x).join(" ") || null;
 
+  async function doAs(name: string, me: Account | null, input: unknown): Promise<unknown> {
+    const own = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Old>)[name] : undefined, theirs = own ? undefined : ofParts.get(name), a = own ?? theirs?.a;
+    if (!a) { if (broken.some(b => name.startsWith(`${b.id}.`))) throw new PartBroken(); throw new NotForYou(); }
+    const wrong = checkShape(input, a.input), problems = [...wrong.unknown, ...wrong.broken];
+    if (problems.length) throw new Refused(problems);
+    const i = input as Input; if (theirs) return runPart(name, theirs, me, i);
+    const ready = await a.check(me, i);
+    if (own!.part) { const project = i.project ?? ready.c?.project ?? (await records.collection((await records.form(ready.form)).collection)).project; if (!on(await records.template(project), own!.part)) switchedOff(own!.part); }
+    const out = (await a.run(ready, i, me)) ?? { done: true };
+    if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
+    return out;
+  }
+
   return {
     actions: { ...(actions as unknown as Record<string, Action>), ...Object.fromEntries([...ofParts].map(([name, { a }]) => [name, a])) } as Record<string, Action>,
     parts, broken, doors: open.flatMap(p => p.doors.map(d => ({ part: p.id, ...d }))), patience,
-    async do(name: string, me: Account | null, input: unknown): Promise<unknown> {
-      const own = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Old>)[name] : undefined, theirs = own ? undefined : ofParts.get(name), a = own ?? theirs?.a;
-      if (!a) { if (broken.some(b => name.startsWith(`${b.id}.`))) throw new PartBroken(); throw new NotForYou(); }
-      const wrong = checkShape(input, a.input), problems = [...wrong.unknown, ...wrong.broken];
-      if (problems.length) throw new Refused(problems);
-      const i = input as Input; if (theirs) return runPart(name, theirs, me, i);
-      const ready = await a.check(me, i);
-      if (own!.part) { const project = i.project ?? ready.c?.project ?? (await records.collection((await records.form(ready.form)).collection)).project; if (!on(await records.template(project), own!.part)) switchedOff(own!.part); }
-      const out = (await a.run(ready, i, me)) ?? { done: true };
-      if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
-      return out;
-    },
+    do: doAs,
   };
 }
 const whoSees = (t: Partial<Template> | null | undefined) => [t?.privacy, t?.organization, t?.collection?.release, t?.comparison, t?.reports, t?.modules, (t?.rules || []).filter?.(r => r.kind === "select"), t?.collection?.invitation, t?.collection?.severalObservers, t?.collection?.sequence, t?.collection?.blindUntilRelease, (t?.items || []).filter?.(i => i?.perspectives || i?.shared !== undefined).map(i => [i.id, i.perspectives, i.shared])];
