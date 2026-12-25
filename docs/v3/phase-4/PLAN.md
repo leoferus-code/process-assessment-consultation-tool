@@ -53,7 +53,7 @@ What is due or late shows on Home and in Act. Each task also has **Add to my cal
 - An event holds only the task, the date and a link back to PACT. No results, no ratings, and no names of the people rated.
 - The private link can be cut off at any time. It works only when the copy is online.
 
-**What is uncertain:** Google and Microsoft don't officially describe these links, so they could change. The addresses are kept as data, and the calendar file always works as the backup. Real phones are checked in the final test.
+**What is uncertain:** Microsoft doesn't officially describe its links, and Google describes only one of the two forms in use, so they could change. The addresses are kept as data, and the calendar file always works as the backup. Real phones are checked in the final test.
 
 ### 2. Testing: a pretend AI, then a real one
 **During the build:** a pretend AI, inside PACT's own tests. It costs nothing and sends nothing out. It can also misbehave on purpose: slow, broken, wrong numbers, or trying to break the rules.
