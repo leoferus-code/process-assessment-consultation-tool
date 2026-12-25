@@ -175,7 +175,7 @@ test("Trying every possible answer against what was shown never gives away a few
     const all = [...new Map(seen.flat().map(p => [p.key, p])).values()], sums: { has: boolean[]; left: number }[] = [], add = (list: One[]) => { const keys = new Set(list.map(p => p.key)); sums.push({ has: all.map(p => keys.has(p.key)), left: list.reduce((t, p) => t + p.value, 0) }); };
     for (const look of seen) { const b = totalsBy(look, ["a", "b"], floor); if (b.everyone) { add(look); shown++; } for (const s of b.splits) for (const g of s.groups) if ("count" in g) add(look.filter(p => p.groups[s.by] === g.name)); }
     const could = all.map(() => new Set<number>()), said: number[] = [], go = (i: number): void => { if (i === all.length) { if (sums.every(s => s.left === 0)) said.forEach((v, k) => could[k]!.add(v)); return; } for (let v = 1; v <= top; v++) { if (sums.some(s => s.has[i] && s.left < v)) break; const mine = sums.filter(s => s.has[i]); for (const s of mine) s.left -= v; said[i] = v; if (mine.every(s => s.left >= 0)) go(i + 1); for (const s of mine) s.left += v; } };
-    go(0); const known = all.filter((_, i) => could[i]!.size === 1 && sums.some(s => s.has[i])); assert(!known.length || (new Set(known.map(p => p.who)).size >= 2 * floor && known.every(p => p.value === 1 || p.value === top)), JSON.stringify([known, seen]));
+    go(0); const known = all.filter((_, i) => could[i]!.size === 1 && sums.some(s => s.has[i])); assert(known.every(p => (p.value === 1 || p.value === top) && new Set(known.filter(q => q.value === p.value).map(q => q.who)).size >= 2 * floor), JSON.stringify([known, seen]));
   }
   assert(shown > 5000, String(shown));
 });
@@ -190,6 +190,8 @@ test("What somebody could get at all: follow-ups, several raters, scores and too
 });
 test("Results that move in different steps: a blank question, and one rater or two", () => {
   const p = (key: string, value: number, step: number, who = key) => ({ key, who, value, groups: {}, ends: [1, 4] as [number, number], steps: [step] }), sixth = 1 / 6, fifth = 1 / 5;
+  // Many at the top don't cover one person who came from the bottom.
+  const q = (key: string, value: number, who = key) => ({ key, who, value, groups: {}, ends: [1, 4] as [number, number], levels: [1, 2, 3, 4] }), rest = [q("b", 4), q("c", 2), q("d", 4)]; assert.equal(mayFollow([[q("a", 1), ...rest]], [q("a2", 4, "a"), ...rest, q("e", 4), q("f", 4), q("g", 4)], 2), false);
   // Two people, 3.9 on average: with six answers against five, only 4.0 and 3.8 fit.
   assert.equal(totalsBy([p("a", 4, sixth), p("b", 3.8, fifth)], [], 2).everyone, null); assert.equal(mayFollow([], [p("a", 4, sixth), p("b", 3.8, fifth)], 2), false);
   assert(totalsBy([p("a", 3, sixth), p("b", 2.8, fifth), p("c", 2.5, sixth)], [], 2).everyone); assert(totalsBy([p("a", 3 + sixth, sixth), p("b", 3, sixth)], [], 2).everyone);

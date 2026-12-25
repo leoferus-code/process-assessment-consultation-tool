@@ -206,7 +206,7 @@ function safeTogether<P extends Counted>(sets: P[][], people: P[], floor: number
   };
   if (!safe(all) || (all.some(c => c.known) && !safe(all.filter(c => !c.known)))) return false;
   // A large group may show that it agrees (D35). That is only for people who really are at an end of their own scale, not for those who only might be.
-  const sure = found.flatMap((c, i) => (known[i] ? c.people.filter(p => !p.ends || ownEnd(p)) : [])), given = new Set(new Set(sure.map(who)).size >= 2 * floor ? sure : []);
+  const sure = found.flatMap((c, i) => (known[i] ? c.people.filter(p => !p.ends || ownEnd(p)) : [])), given = new Set([-1, 1].flatMap(e => { const there = sure.filter(p => end(p) === e); return new Set(there.map(who)).size >= 2 * floor ? there : []; })); // each end by itself: one person at the bottom isn't covered by many at the top
   return everyoneCouldDiffer(inside.map(s => new Set([...s].filter(p => !given.has(p)))), found.flatMap(c => c.people.filter(p => !given.has(p))));
 }
 
