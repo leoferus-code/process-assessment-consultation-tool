@@ -5,6 +5,7 @@ import { After, Button, Card, Field, go, List, Moves, niceDate, saveFile, Shown,
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { W } from "../words.ts";
+import { ThisPact } from "./enter.tsx";
 
 const S = W.setup;
 interface Format { fields?: { name: string; type: string; named?: boolean }[] }
@@ -18,6 +19,7 @@ function SafePage({ p }: PageProps) {
   return <>{me?.keeper ? <Card title={S.backup}><p>{S.backupMore}</p><After work={work} /><Moves><Button main busy={work.busy} onClick={() => void work.run(async () => { const { file } = await ask("backup.make", { project: p.id }); saveFile(`${p.name.replace(/[^\p{L}\p{N}]+/gu, "-")}.pact-backup`, file, "text/plain"); return S.made; })}>{S.make}</Button></Moves></Card> : null}
     {!p.kit.organization?.perspectives?.length && !p.kit.privacy?.anonymous ? <Card title={S.bring}><p>{S.bringMore}</p><Moves><Button onClick={() => pick.current?.click()}>{S.format}</Button></Moves><input ref={pick} type="file" hidden accept=".json,application/json" aria-label={S.format} onChange={async e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void bring.run(async () => { try { const x = JSON.parse(await f.text()) as Format; setFormat(x); setBy([]); } catch { throw new Trouble(0, W.build.bring.broken); } }); }} />{words.length ? <fieldset><legend>{S.by}</legend>{words.map(w => <Tick key={w} on={by.includes(w)} set={v => setBy(v ? [...by, w] : by.filter(x => x !== w))}>{w}</Tick>)}</fieldset> : null}<Field label={S.text} long rows={5} value={text} set={setText} /><After work={bring} />
       {got ? <><p>✓ {S.found(got.found, got.rounds.reduce((n, r) => n + r.added, 0))}{got.unreadable.length ? ` ${S.bad(got.unreadable.length)}` : ""}</p>{got.leftOut.length ? <p className="quiet">{S.left} {got.leftOut.join(", ")}</p> : null}</> : null}<Moves><Button busy={bring.busy} disabled={!format || !text.trim() || !by.length} onClick={() => void bring.run(async () => { setGot(await ask("results.bring", { project: p.id, format, text, roundFor: by })); })}>{S.bringGo}</Button></Moves></Card> : null}
+    {me?.keeper ? <ThisPact /> : null}
     <Card title={S.erase}><p>! {S.eraseMore}</p><Field label={S.type} hint={p.name} value={name} set={setName} /><After work={erase} /><Moves><Button danger disabled={name !== p.name} busy={erase.busy} onClick={() => void erase.run(async () => { await ask("project.erase", { project: p.id, typeTheName: name }); await reload(); go("#/"); })}>{S.eraseGo}</Button></Moves></Card></>;
 }
 function LogPage({ p }: PageProps) {

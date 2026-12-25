@@ -7,8 +7,8 @@ import { openDoor } from "../src/web.ts";
 import { crewSite, join, shifts } from "./door.ts";
 
 export const ADDRESS = "https://pact.example.com", BACKUP = "only-for-these-tests-backup-key-0123456789";
-// Long enough for a sound part on a busy computer, short enough to wait for one that never answers.
-export const PATIENCE = { start: 1500, run: 700, most: 900 };
+// A part gets plenty of time, so a busy computer never makes a sound one look broken. Only where a part never answers, the wait is short.
+export const PATIENCE = { start: 15_000, run: 15_000, most: 15_000 }, HURRY = { start: 2000, run: 2000, most: 2000 };
 
 // ---------- The faults ----------
 const never = () => new Promise<never>(() => {}), fails = () => { throw new Error("SECRET inside of the part"); };

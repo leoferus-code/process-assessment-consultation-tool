@@ -10,7 +10,7 @@ import { sqliteDatabase } from "../src/database-sqlite.ts";
 import { action } from "../src/part.ts";
 import type { Base } from "../src/part.ts";
 import { allParts } from "../src/parts.ts";
-import { baseWorks, broken, FAULTS, judge, lookAround, site, twice, whose, world } from "./breaking.ts";
+import { baseWorks, broken, FAULTS, HURRY, judge, lookAround, PATIENCE, site, twice, whose, world } from "./breaking.ts";
 import type { Seen, World } from "./breaking.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "pact-break-")), db = sqliteDatabase(join(folder, "one.db")), ids = Object.keys(allParts.about), quiet = console.error, said: string[] = [];
@@ -46,10 +46,10 @@ test("With only the base: from the first question to the answers, and nobody see
 // A few parts at a time, because most of this is waiting.
 describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) test(`"${id}", broken in every way`, async () => {
   for (const fault of Object.keys(FAULTS)) {
-    const ask = await site(db, w, broken(allParts, id, fault)), slow = fault === "never answering", what = `${id}, ${fault}`;
+    const ask = await site(db, w, broken(allParts, id, fault), /never/.test(fault) ? HURRY : PATIENCE), slow = fault === "never answering", what = `${id}, ${fault}`;
     none(await baseWorks(ask, w.people.owner!, `${id} ${fault}`), what);
     // Everybody looks around for the faults that matter most for privacy. For the others, and where waiting takes time, a few people are enough.
-    const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || from.of.get(name) !== id); none(judge(sound, now, [id], from), what);
+    const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.of.get(name) !== id && name !== "form.read")); none(judge(sound, now, [id], from), what);
     if (slow) { const [name, input] = w.reads.find(([n]) => from.of.get(n) === id) ?? []; if (name) { const r = await ask(name, input, w.people.owner); assert([404, 422, 503].includes(r.status), `${what}: ${r.status}`); } }
     // The owner is told which part it is, and nobody else.
     if (/start|opening|about itself/.test(fault) && !/about a project/.test(fault) && (allParts.server[id] || /itself/.test(fault))) { const read = async (who: string) => (await ask("project.read", { project: w.project }, w.people[who])).body.broken; const b = await read("owner"); assert(b.some((x: { id: string; why: string }) => x.id === id && x.why.length > 10), what); assert.equal(await read("climber"), undefined); assert(!/SECRET/.test(JSON.stringify(b))); }

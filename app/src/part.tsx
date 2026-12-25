@@ -1,6 +1,6 @@
 // What a part may use on the screens, and what it gives back (docs/v3/PARTS.md). A part imports only this file and engine/src.
 // Everything a part draws stands behind its own safety net, so a fault there never takes the page along.
-import { Component, createContext, Suspense, useContext } from "react";
+import { Component, createContext, Suspense, useContext, useEffect, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { partOn, PERMISSIONS } from "../../engine/src/index.ts";
 import type { LayoutCard, Parts, Template } from "../../engine/src/index.ts";
@@ -24,7 +24,7 @@ export type { PageProps, Project } from "./pages.tsx";
 export type { PageWords } from "./words.ts";
 export { W } from "./words.ts";
 
-export interface PartPage { id: string; order: number; open(p: Project): boolean; show(props: PageProps): ReactNode; path?: boolean } // id: "<step>/<name>". Steps: build, collect, discover, act, setup. path: part of the main way through a project
+export interface PartPage { id: string; order: number; open(p: Project): boolean; show(props: PageProps): ReactNode; path?: boolean; next?(p: Project): string | null | undefined } // id: "<step>/<name>". Steps: build, collect, discover, act, setup. path: part of the main way through a project. next: the page "Finished here?" leads to, if this person can open it, or null for no such box
 // A page outside any project, at #/copy/<id>. For the person this copy belongs to, or for anyone signed in: "open" decides.
 export interface CopyPage { id: string; order: number; open(me: Me): boolean; show(props: { me: Me; arg: string[]; link(...arg: string[]): string }): ReactNode }
 export interface CardProps { p: Project; t: Template; card: LayoutCard; round: Round | null; picked: boolean; link: PageProps["link"] } // t: the project as it is now. round: the finished round the reader looks at. picked: they chose it themselves.
@@ -50,7 +50,7 @@ function sound(id: string, a: PartApp): Open {
   return { id, order: 0, pages, copyPages, cards, slots: Object.fromEntries(Object.entries(slots).map(([place, s]) => [place, isPiece(s) ? { show: s } : s])) };
 }
 // Waits for the parts, but not for long. One that fails, or comes too late, is left out.
-export async function openParts(files = { about: ABOUTS as import("../../engine/src/load.ts").Files, app: APPS as import("../../engine/src/load.ts").Files }, wait = 8000, own: string[] = []): Promise<void> {
+export async function openParts(files = { about: ABOUTS as import("../../engine/src/load.ts").Files, app: APPS as import("../../engine/src/load.ts").Files }, wait = 5000, own: string[] = []): Promise<void> {
   const tell = (id: string, e: unknown) => console.error(`Part "${id}" was left out:`, e), { parts, broken } = await startAbouts(files.about, wait, tell), words = new Map<string, PartApp["words"]>();
   const started = await startParts(Object.fromEntries(Object.entries(files.app).filter(([id]) => Object.hasOwn(parts, id))), wait, (id, file: PartApp) => { const o = sound(id, file); words.set(id, file.words); return o; }, tell);
   for (const b of started.broken) { broken.push({ ...b, name: parts[b.id]?.name ?? null }); delete parts[b.id]; }
@@ -84,8 +84,10 @@ class Catch extends Component<{ children: ReactNode; part: string; at: string },
   override render() { return this.state.broke ? <Broken /> : this.props.children; }
 }
 export const Broken = () => <p className="say watch" role="status">! {W.part.broken}</p>;
+// A piece that never finishes drawing counts as broken after a while.
+function Patient() { const [late, setLate] = useState(false); useEffect(() => { const t = setTimeout(() => setLate(true), 20_000); return () => clearTimeout(t); }, []); return late ? <Broken /> : <Waiting />; }
 // "display: contents" keeps the box itself out of the layout. A part's own style.css only reaches inside it.
-export const Net = ({ part, at = "", children }: { part: string; at?: string; children: ReactNode }) => <div className={`part part-${part}`}><Catch part={part} at={at}><Suspense fallback={<Waiting />}>{children}</Suspense></Catch></div>;
+export const Net = ({ part, at = "", children }: { part: string; at?: string; children: ReactNode }) => <div className={`part part-${part}`}><Catch part={part} at={at}><Suspense fallback={<Patient />}>{children}</Suspense></Catch></div>;
 
 // ---------- Pieces inside another page ----------
 export const Here = createContext<Project | null>(null);
