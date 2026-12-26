@@ -11,7 +11,7 @@ import { sqliteDatabase } from "../src/database-sqlite.ts";
 import { prepare, STEPS } from "../src/tables.ts";
 import { openDoor } from "../src/web.ts";
 import { claim } from "./outside.ts";
-import { withDiary } from "./parts.ts";
+import { plus, withDiary } from "./parts.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "pact-faults-")), freePort = () => new Promise<number>(done => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address() as { port: number }; s.close(() => done(port)); }); });
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -31,4 +31,9 @@ test("A fault of the base itself isn't hidden: the program stops and says why", 
 test("Several programs bring one database up to date at the same moment, with a new part: all of them start", async () => {
   const file = join(folder, "many.db"), one = sqliteDatabase(file); await prepare(one, STEPS.length - 1); const many = [one, ...Array.from({ length: 3 }, () => sqliteDatabase(file))];
   try { assert.deepEqual(await Promise.all(many.map(db => prepare(db))), many.map(() => STEPS.length)); await Promise.all(many.map(database => openDoor({ connectors: { database }, address: "https://pact.example.com", setupKey: "", files: withDiary }))); assert.deepEqual((await one.all<{ part: string }>("SELECT part FROM part_steps")).map(x => x.part), ["diary", "diary"]); } finally { many.forEach(db => db.close()); }
+});
+// Here and not in parts.ts, because on Cloudflare several of those tests share one console at the same moment.
+test("A part whose tables are refused gets a plain reason in the console", async () => {
+  const heard: string[] = [], was = console.error, db = sqliteDatabase(":memory:"), T = (sql: string, leaveOut: string[] = []) => ({ tables: { steps: [[sql]], own: { odd_a: { leaveOut } } }, open: () => ({}) }), none = { about: {}, server: {} }; console.error = (...x: unknown[]) => { heard.push(x.join(" ")); };
+  try { await prepare(db); for (const [server, why] of [[T("CREATE TABLE odd_a (id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL)"), /AUTOINCREMENT can't be used/], [T("CREATE TABLE odd_a (project TEXT NOT NULL, s TEXT /* check later */)", ["s"]), /The word "check" can't stand in it/], [T("CREATE TABLE odd_a (project TEXT NOT NULL, p BLOB)"), /must be TEXT, INTEGER or REAL/]] as const) { heard.length = 0; await openDoor({ connectors: { database: db }, address: "https://pact.example.com", setupKey: "", files: plus("odd", server, {}, none) }); assert.match(heard.find(x => x.startsWith('Part "odd":')) ?? "", why); } } finally { console.error = was; db.close(); }
 });
