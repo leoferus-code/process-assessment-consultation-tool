@@ -12,9 +12,9 @@ interface Company { id: string; way: "key" | "own" | "pretend"; name: string; ab
 interface Guide { id: string; name: string; who: string; online: boolean; address: "address" | "command"; steps: OneStep[] }
 interface Who { app: string; name: string | null; says: string; hosts: string[]; here: boolean; proven: boolean }
 interface CopyState { ownServer: boolean; providers: Company[]; guides: Guide[]; most: number; now: { provider: string; name: string; model: string; address: string | null; most: number; used: number } | null; apps: { on: boolean; each: number; address: string; online: boolean; allowed: string[]; waiting: string[]; in: (Who & { account: string; person: string; since: string })[] } }
-interface Flag { is: "number" | "word" | "outside" | "source" | "no-source" | "name" | "link" | "language"; said?: string }
-interface Written { use: string; parts: { text: string; more: string | null; from: string[]; flags: Flag[]; numbers?: { shown: string; name: string }[]; sure?: boolean }[]; usable: boolean; held: number; by?: { name: string; model: string; pretend: boolean } }
-interface Look { instruction: string; data: string; empty: boolean; heldBack: number; leftOut: number }
+interface Flag { is: "number" | "word" | "change" | "outside" | "source" | "no-source" | "name" | "link" | "language"; said?: string }
+interface Written { use: string; parts: { text: string; more: string | null; from: string[]; flags: Flag[]; numbers?: { shown: string; name: string }[]; sure?: boolean }[]; usable: boolean; held: number; letters?: number; by?: { name: string; model: string; pretend: boolean } }
+interface Look { instruction: string; data: string; empty: boolean; heldBack: number; letters: number; leftOut: number }
 type Link = (...arg: string[]) => string;
 
 // ---------- Small pieces ----------
@@ -25,12 +25,12 @@ const By = ({ a }: { a: Written }) => (a.by ? <p className="quiet"><span aria-hi
 // A sentence with a mark can be used only after a person says that they checked it.
 const useChecked = (a: Written | null) => { const [done, set] = useState<number[]>([]); useEffect(() => set([]), [a]); return { done, tick: (n: number, on: boolean) => set(on ? [...done, n] : done.filter(k => k !== n)), ready: !!a && a.parts.length > 0 && a.parts.every((x, n) => !x.flags.length || done.includes(n)) }; };
 function Text({ a, checked, children }: { a: Written; checked?: ReturnType<typeof useChecked>; children?: ReactNode }) {
-  return <div className="ai-text"><By a={a} />{a.usable ? null : <Say kind="watch"><strong>{T.bad}</strong> {T.badMore}</Say>}
+  return <div className="ai-text"><By a={a} />{a.letters ? <p><Status kind="watch">{T.letters(a.letters)}</Status></p> : null}{a.usable ? null : <Say kind="watch"><strong>{T.bad}</strong> {T.badMore}</Say>}
     {a.parts.map((x, n) => <div key={n} className={x.flags.length ? "ai-marked" : undefined}><p>{x.text}</p>{x.more ? <p className="quiet">{T.because} {x.more}</p> : null}{x.numbers?.length ? <p className="quiet">{T.numbers(x.numbers.map(n => `${n.shown} (${n.name})`).join(", "))}</p> : null}<Flags list={x.flags} />{x.flags.length && checked ? <Tick on={checked.done.includes(n)} set={on => checked.tick(n, on)}>{T.sure}</Tick> : null}</div>)}{children}</div>;
 }
 // First what it says, for a reader. Then the message itself, letter for letter.
 interface Fact1 { id: string; what?: string; wrote?: string; numbers?: { name: string; value: string | number | null; unit?: string }[] }
-const Sent = ({ d }: { d: Look }) => d.empty ? <p>{T.nothingSent}</p> : <>{d.heldBack + d.leftOut ? <p className="quiet">{T.leftOut(d.heldBack + d.leftOut)}</p> : null}<p className="quiet">{T.namesHonest}</p><h3>{T.facts}</h3>
+const Sent = ({ d }: { d: Look }) => d.empty ? <><p>{d.letters ? T.letters(d.letters) : T.nothingSent}</p></> : <>{d.letters ? <p><Status kind="watch">{T.letters(d.letters)}</Status></p> : null}{d.heldBack + d.leftOut ? <p className="quiet">{T.leftOut(d.heldBack + d.leftOut)}</p> : null}<p className="quiet">{T.namesHonest}</p><h3>{T.facts}</h3>
   <ul>{(JSON.parse(d.data) as { facts: Fact1[] }).facts.map(f => <li key={f.id}>{f.wrote ?? f.what}{f.numbers?.length ? <ul>{f.numbers.map((n, i) => <li key={i}>{n.name}: {n.value ?? "–"}{n.unit === "%" ? "%" : n.unit ? ` ${n.unit}` : ""}</li>)}</ul> : null}</li>)}</ul>
   <details><summary>{T.exact}</summary><h3>{T.facts}</h3><pre className="ai-sent" tabIndex={0}>{d.data}</pre><h3>{T.rules}</h3><pre className="ai-sent" tabIndex={0}>{d.instruction}</pre></details></>;
 const Asking = ({ on }: { on: boolean }) => (on ? <p role="status">{T.asking}</p> : null);
@@ -138,7 +138,7 @@ function Themes({ p, arg, link, d }: PageProps & { d: Allow }) {
   const { rounds, list, at } = useRound(p, arg.slice(1), r => r.released !== null && !r.stopped), work = useDo(), [r, setR] = useState<Written | null>(null), [keep, setKeep] = useState<number[]>([]), said = useAsk<{ id: string; text: string }[]>("comments.read", r && at ? { collection: at.id } : null), back = <Go to={link("setup/ai")}>{T.back}</Go>;
   if (!d.comments) return <Card title={T.themes}><p>{T.needComments}</p><Moves>{back}</Moves></Card>;
   return <Shown from={rounds}>{() => at ? <Card title={T.themes}><p>{T.themesMore}</p><PickRound list={list} at={at} to={v => link("setup/ai", "themes", v)} /><Asking on={work.busy} /><After work={work} />
-    {r ? <><By a={r} />{r.parts.length ? <p>{T.saveMore}</p> : <p>{T.themesNone}</p>}{r.held ? <p className="quiet">{T.themesHeld}</p> : null}{r.parts.map((x, n) => <section className="block" key={n}><h3>{x.text}</h3><p>{x.more}</p><Flags list={x.flags} /><details><summary>{T.comments(x.from.length)}</summary><ul>{x.from.map(id => <li key={id}>{said.data?.find(c => c.id === id)?.text}</li>)}</ul></details><Tick on={keep.includes(n)} set={v => setKeep(v ? [...keep, n] : keep.filter(k => k !== n))}>{x.flags.length ? T.keepMarked : T.keepTheme}</Tick></section>)}</> : null}
+    {r ? <><By a={r} />{r.letters ? <p><Status kind="watch">{T.letters(r.letters)}</Status></p> : null}{r.parts.length ? <p>{T.saveMore}</p> : <p>{T.themesNone}</p>}{r.held ? <p className="quiet">{T.themesHeld}</p> : null}{r.parts.map((x, n) => <section className="block" key={n}><h3>{x.text}</h3><p>{x.more}</p><Flags list={x.flags} /><details><summary>{T.comments(x.from.length)}</summary><ul>{x.from.map(id => <li key={id}>{said.data?.find(c => c.id === id)?.text}</li>)}</ul></details><Tick on={keep.includes(n)} set={v => setKeep(v ? [...keep, n] : keep.filter(k => k !== n))}>{x.flags.length ? T.keepMarked : T.keepTheme}</Tick></section>)}</> : null}
     <Moves>{r?.parts.length ? <Button main busy={work.busy} disabled={!keep.length} onClick={() => void work.run(async () => { await ask("themes.save", { collection: at.id, themes: keep.map(n => ({ label: r.parts[n]!.text, comments: r.parts[n]!.from })) }); setR(null); setKeep([]); return T.themesSaved; })}>{T.saveThemes}</Button> : null}<Button main={!r?.parts.length} busy={work.busy} onClick={() => void work.run(async () => { setR(null); setKeep([]); setR(await ask("ai.ask", { project: p.id, use: "themes", collection: at.id }, LONG)); })}>{r ? T.tryAgain : T.themesAsk}</Button>{back}</Moves></Card> : <Empty><p>{T.noRound}</p>{back}</Empty>}</Shown>;
 }
 function Match({ p, link }: PageProps) {

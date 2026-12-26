@@ -1,11 +1,11 @@
 // What an AI app may read, for the person who let it in. Every tool asks PACT's own actions as that person, so it never gets more than their screen.
 // Then the gate's rules come on top: only results that are finished and released, and names and comments only where the project's owner allows them.
 import { visible } from "./checks.ts";
-import { nameFinder, withoutNames } from "./names.ts";
+import { nameFinder, otherLetters, withoutNames } from "./names.ts";
 
 type Any = Record<string, any>;
 export type Act = <T = any>(name: string, input?: Any) => Promise<T>;
-export interface Rules { names: boolean; comments: boolean; people: string[]; words: string; own: string[] }
+export interface Rules { names: boolean; comments: boolean; people: string[]; words: string; own: string[]; kit: string[] }
 export interface Round { id: string; label: string; released: string | null; personal: boolean; ratings: boolean } // ratings: this person may see what somebody was rated, by the base's one rule for that
 export interface ToolWay { act: Act; rules: Rules; kit: Any | null; round: Round | null; me: string }
 export interface Tool { name: string; title: string; about: string; needs: "nothing" | "project" | "round"; kinds: string; run(w: ToolWay): Promise<unknown> }
@@ -48,7 +48,7 @@ export async function runTool(t: Tool, w: { act(name: string, input: Any): Promi
     const got = await w.act(name, { ...more, ...(a.of === "round" ? { collection: w.round!.id } : { project: w.project }) });
     return a.of === "plans" ? a.only(got, keep) : got;
   };
-  try { const out = await t.run({ act, rules: w.rules, kit: w.kit, round: w.round, me: w.me }); return clean(out, { ...w.rules, people: [...w.rules.people, ...typed] }); } catch (e) { if (e instanceof Held) return { nothing: e.message }; throw e; }
+  try { const out = await t.run({ act, rules: w.rules, kit: w.kit, round: w.round, me: w.me }); const held = { n: 0 }, sent = clean(out, { ...w.rules, people: [...w.rules.people, ...typed] }, held); return held.n && sent && typeof sent === "object" ? { ...sent, heldBack: `${held.n} ${held.n === 1 ? "text" : "texts"} held back, marked as "${HELD}". PACT can only take names out of text in Latin letters. The project's owner has to allow names to send the rest.` } : sent; } catch (e) { if (e instanceof Held) return { nothing: e.message }; throw e; }
 }
 
 // Keeps only the fields on the list. A field that another part adds later stays behind until somebody puts it here.
@@ -59,8 +59,9 @@ function only(value: any, spec: Spec): any {
   return value && typeof value === "object" ? Object.fromEntries(Object.entries(spec).filter(([k]) => value[k] !== undefined).map(([k, s]) => [k, only(value[k], s)])) : value;
 }
 // Everything that goes out passes here, whatever the tool did.
-export function clean(value: unknown, { names, people, words, own }: Rules): unknown {
-  const find = nameFinder(people, words), text = (s: string) => (names === true ? visible(s) : withoutNames(visible(s), find, own));
+export const HELD = "[text held back]";
+export function clean(value: unknown, { names, people, words, own, kit }: Rules, held: { n: number } = { n: 0 }): unknown {
+  const find = nameFinder(people, words), text = (s: string) => { if (names === true) return visible(s); if (otherLetters(visible(s), kit)) { held.n++; return HELD; } return withoutNames(visible(s), find, own); };
   const walk = (v: unknown): unknown => (typeof v === "string" ? text(v) : typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v);
   return walk(value);
 }

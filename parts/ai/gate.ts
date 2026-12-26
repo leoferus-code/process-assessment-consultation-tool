@@ -3,9 +3,9 @@
 import { mayLeave } from "../../engine/src/gate.ts";
 import type { Sendable, Switches } from "../../engine/src/gate.ts";
 import { PRIVACY_FLOOR } from "../../engine/src/privacy.ts";
-import { amounts, fillIn, hasLink, isEnglish, outside, shown, unproven, visible, withoutQuotes } from "./checks.ts";
+import { amounts, changes, fillIn, hasLink, inEnglish, isEnglish, outside, shown, unproven, visible, withoutQuotes } from "./checks.ts";
 import type { Flag, Value } from "./checks.ts";
-import { hideNames, nameFinder, withoutNames } from "./names.ts";
+import { hideNames, nameFinder, otherLetters, withoutNames } from "./names.ts";
 import type { Name } from "./names.ts";
 import { sureAddress } from "./address.ts";
 import { provider } from "./providers/list.ts";
@@ -22,7 +22,7 @@ export interface Fact extends Sendable {
   facts: { what: string; numbers?: Value[]; wrote?: string; answered?: number | null; each?: (number | null)[] }; // wrote: what a respondent typed, and only a comment has it. answered: how many people a group's number rests on, and null when nobody knows. each: the same for each group that is compared. Neither leaves by itself.
 }
 export type Use = "explain" | "themes" | "ask" | "step" | "map";
-export interface Setting { switches: Switches; people: string[]; smallest: number; room: number; words?: string; own?: string[] } // people: every name and email of this project. words and own: the project's own words and sentences
+export interface Setting { switches: Switches; people: string[]; smallest: number; room: number; words?: string; own?: string[]; kit?: string[] } // kit: every text of the project file. people: every name and email of this project. words and own: the project's own words and sentences
 
 const text = { type: "string" }, from = { type: "array", items: text };
 const list = (name: string, what: Record<string, unknown>) => ({ type: "object", properties: { [name]: { type: "array", items: { type: "object", properties: what, required: Object.keys(what), additionalProperties: false } } }, required: [name], additionalProperties: false });
@@ -33,6 +33,7 @@ Rules:
 - Use only what is in the facts. Don't add knowledge from elsewhere. If the facts don't say it, say that it isn't known.
 - Never write a number yourself, not as digits and not as a word. Each number in the facts has a "mark", such as {n1}. Write that mark, and PACT puts the number in. For example: "{n1} said no." The mark already brings its unit, so don't write percent or people behind it.
 - Don't write words for an amount, such as everyone, most, half, twice or nobody. Never calculate a new number, a difference or a percentage.
+- Put nothing beside a mark that changes it, such as "less than", "about", "-" or another mark. Don't say that something rose, fell or got better, unless a fact says so.
 - In "from", name the ids of the facts a sentence rests on. Never make up an id, a source or a link, and don't lean on guides, studies or rules that aren't in the facts. Don't write ids in the text.
 - Never guess who a person is. Never write a person's name that isn't in the facts.
 - Say what may be behind something as a possibility to look into, never as a fact.
@@ -52,22 +53,25 @@ const USES: Record<Use, { takes: About[]; top: string; task: string; shape: Reco
 };
 export const USE_NAMES = Object.keys(USES) as Use[];
 
-export interface Prepared { use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; leftOut: number; empty: boolean; names: Name[]; smallest: number; marks: Map<number, Value & { from: string }> }
+export interface Prepared { use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; smallest: number; marks: Map<number, Value & { from: string }> }
 
 // Makes what would be sent. The preview and the real request both use this, so they can't differ.
-export function prepare(use: Use, facts: Fact[], { switches, people, smallest, room, words, own }: Setting): Prepared {
+export function prepare(use: Use, facts: Fact[], { switches, people, smallest, room, words, own, kit }: Setting): Prepared {
   const job = USES[use], floor = Math.max(PRIVACY_FLOOR, smallest || 0), names = nameFinder(people, words), tidy = (s: unknown) => { const t = visible(String(s ?? "")).trim(); return switches.names === true ? t : withoutNames(t, names, own); };
   const number = (v: Value): Value => ({ name: tidy(v.name), value: typeof v.value === "string" ? tidy(v.value) : v.value, ...(v.unit ? { unit: tidy(v.unit) } : {}) });
   // First what is hidden, not released or switched off, and then what this use has no business with. A comment is a comment in both ways, or it stays.
   let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")))
     // The gate counts for itself, whatever the fact says about being hidden. A number about a group goes only when it is known to rest on enough people.
     .filter(f => f.kind !== "group" || (f.facts.answered === undefined ? !f.facts.numbers?.length : f.facts.answered === null ? !f.facts.numbers?.length : f.facts.answered >= floor) && (f.facts.each ?? []).every(n => n !== null && n >= floor));
+  // With names off, text in other letters than Latin stays here whole, because a name could be in it in a form PACT doesn't know. The project's own words may go.
+  const safe = (f: Fact) => switches.names === true || f.kind === "official" || ![f.facts.what, f.facts.wrote, ...(f.facts.numbers ?? []).flatMap(n => [n.name, n.value, n.unit])].some(t => typeof t === "string" && otherLetters(t, kit)), all = may.length;
+  may = may.filter(safe); const letters = all - may.length;
   // Too few people wrote something: then even the words alone would point at someone.
   const writers = new Set(may.filter(f => f.about === "comment").map(f => f.who));
   if (writers.size < floor) may = may.filter(f => f.about !== "comment");
-  const heldBack = facts.length - may.length;
+  const heldBack = facts.length - may.length - letters;
   // Comments go in alphabetical order, so the order doesn't say who was first.
-  const wrote = (f: Fact) => tidy(f.facts.wrote).slice(0, 2000), ordered = [...may.filter(f => f.about !== "comment"), ...may.filter(f => f.about === "comment").sort((a, b) => { const x = wrote(a), y = wrote(b); return x < y ? -1 : x > y ? 1 : 0; })];
+  const done = new Map<Fact, string>(), wrote = (f: Fact) => { if (!done.has(f)) done.set(f, tidy(f.facts.wrote).slice(0, 2000)); return done.get(f)!; }, ordered = [...may.filter(f => f.about !== "comment"), ...may.filter(f => f.about === "comment").sort((a, b) => { const x = wrote(a), y = wrote(b); return x < y ? -1 : x > y ? 1 : 0; })];
   const marks: Prepared["marks"] = new Map(), known = new Map<string, Fact>(), sent: Record<string, unknown>[] = [], count: Partial<Record<About, number>> = {}; let size = 0;
   for (const f of ordered) {
     const n = (count[f.about] = (count[f.about] ?? 0) + 1), id = `${f.about}-${n}`;
@@ -78,10 +82,10 @@ export function prepare(use: Use, facts: Fact[], { switches, people, smallest, r
   }
   const has = (a: About) => [...known.values()].some(f => f.about === a);
   const empty = use === "themes" ? !has("comment") : use === "map" ? !has("column") || !has("question") : !has("finding");
-  return { use, question: { instruction: `${RULES}${job.form}\n${job.task}`, data: JSON.stringify({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, leftOut: may.length - known.size, empty, names, smallest: floor, marks };
+  return { use, question: { instruction: `${RULES}${job.form}\n${job.task}`, data: JSON.stringify({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, letters, leftOut: may.length - known.size, empty, names, smallest: floor, marks };
 }
 // Exactly what would be sent, for the owner to read.
-export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; leftOut: number; empty: boolean } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, leftOut: p.leftOut, empty: p.empty });
+export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; letters: number; leftOut: number; empty: boolean } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, letters: p.letters, leftOut: p.leftOut, empty: p.empty });
 
 export type { Flag } from "./checks.ts";
 export interface Part { text: string; more: string | null; from: string[]; flags: Flag[]; numbers?: { shown: string; name: string }[]; sure?: boolean } // numbers: what PACT put in, and what each one is. from: PACT's own ids. For "map": the column, then the question.
@@ -117,12 +121,14 @@ export function check(p: Prepared, answer: string): Answer {
     if (!real.length) flags.push({ is: "no-source" });
     const about = facts.filter(f => f.about !== "comment"), said = [one, more].map(t => (t === null ? null : fillIn(t, p.marks))), used = [...new Set(said.flatMap(x => x?.used ?? []))], from = [...new Set([...real, ...used.map(n => p.marks.get(n)!.from)])];
     for (const x of said.flatMap(x => x?.unknown ?? [])) flags.push({ is: "number", said: x });
+    for (const x of new Set(said.flatMap(x => x?.changed ?? []))) flags.push({ is: "number", said: x });
     // What is left is the AI's own writing. The words of the facts themselves are taken out first, because PACT sent those.
     const quotes = from.map(id => p.known.get(id)!).filter(f => f.about !== "comment").flatMap(f => [f.facts.what, ...(f.facts.numbers ?? []).map(n => n.name)]), own = withoutQuotes(said.map(x => x?.bare ?? "").join("\n"), quotes), values = about.flatMap(f => f.facts.numbers ?? []);
     for (const x of unproven(own, values)) flags.push({ is: "number", said: x });
     for (const x of new Set(amounts(own))) flags.push({ is: "word", said: x });
+    for (const x of changes(own, quotes)) flags.push({ is: "change", said: x });
     for (const x of outside(own, quotes)) flags.push({ is: "outside", said: x });
-    if (!english || ((own.match(/\p{L}+/gu) ?? []).length > 3 && !isEnglish(own))) flags.push({ is: "language" }); // also one sentence in another language between English ones
+    if (!english || !inEnglish(own)) flags.push({ is: "language" }); // also one sentence, or half of one, in another language
     if (hasLink(own)) flags.push({ is: "link" });
     one = said[0]!.text; more = said[1]?.text ?? null;
     const may = p.question.data;

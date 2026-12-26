@@ -4,7 +4,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { groupMinimum, Shapes } from "../../engine/src/index.ts";
 import type { Template } from "../../engine/src/index.ts";
-import { action, Changed, NotForYou, ratingsFor } from "../../server/src/part.ts";
+import { action, Changed, hasRights, NotForYou, ratingsFor } from "../../server/src/part.ts";
 import type { Account, AppIn, Apps, Base, Door, Input, PartServer } from "../../server/src/part.ts";
 import { cleanAddress } from "./address.ts";
 import { APPS, appOf, DESCRIBES, isLocal, mayConnect, samePlace, siteOf } from "./apps.ts";
@@ -15,7 +15,7 @@ import type { Chosen, Fact, Prepared, Use } from "./gate.ts";
 import { cleanKey, purposeOf } from "./key.ts";
 import { AiTrouble, REASONS } from "./providers/shape.ts";
 import { provider, PROVIDERS } from "./providers/list.ts";
-import { ownTexts } from "./names.ts";
+import { kitTexts, ownTexts } from "./names.ts";
 import { clean, INSTRUCTIONS, maybe, runTool, TOOLS } from "./read.ts";
 import type { Rests, Rules } from "./read.ts";
 
@@ -56,6 +56,8 @@ export default {
     const month = () => base.time().slice(0, 7), used = async (who: string) => (await db.all<{ n: number }>("SELECT n FROM ai_count WHERE month = ? AND who = ?", [month(), who]))[0]?.n ?? 0;
     // Counted before anything is sent, and in one step. So many at once can't go past the limit together.
     async function count(who: string, most: number): Promise<boolean> { const [n] = await db.batch([{ sql: "INSERT INTO ai_count (project, month, who, n) SELECT '', ?, ?, 1 WHERE ? > 0 ON CONFLICT (month, who) DO UPDATE SET n = n + 1 WHERE n < ?", values: [month(), who, most, most] }]); return !!n; }
+    // After a restore, somebody may be on the list without any rights. For AI that person is nobody, so not even the project's name shows.
+    const memberOf = async (me: Account, project: string) => { const m = await base.memberOf(me, project); return hasRights(m) ? m : notForYou(); };
     const peopleOf = async (project: string) => (await db.all<{ name: string | null; email: string | null }>("SELECT name, email FROM people WHERE project = ? UNION SELECT NULL, email FROM members WHERE project = ?", [project, project])).flatMap(p => [p.name, p.email]).filter((x): x is string => !!x);
     const ownWords = (kit: Template) => JSON.stringify([kit.items, kit.sections, kit.scales, kit.organization, kit.rules, kit.terms]);
     const keyOf = async (c: Copy) => (c.key && c.provider ? await base.unseal(purposeOf(c.provider, c.address), c.key).catch(() => null) : null);
@@ -104,12 +106,12 @@ export default {
     }
     async function prepared(me: Account, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
       const a = await allowed(i.project), { facts, kit, smallest } = await gather(me, i);
-      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: await peopleOf(i.project), smallest, room, words: ownWords(kit), own: ownTexts(kit) }), a };
+      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: [...await peopleOf(i.project), ...((await restsOf(i.project))?.names ?? [])], smallest, room, words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }), a };
     }
     // Why there is nothing to send, said the same way for everybody.
-    const nothing = (use: Use, a: Allowed): never => refuse(use === "themes" && !a.comments ? "The owner of this project hasn't allowed AI to read comments." : a.names ? "There is nothing here that may go to an AI. It isn't released yet, or too few people answered." : "There is nothing here that may go to an AI. It isn't released yet, too few people answered, or it is about one person and names are off.");
+    const nothing = (use: Use, a: Allowed, letters: number): never => refuse(letters ? `There is not enough left to send. ${letters} ${letters === 1 ? "text was" : "texts were"} held back, because PACT can only take names out of text in Latin letters. The owner of this project has to allow names to send ${letters === 1 ? "it" : "them"}.` : use === "themes" && !a.comments ? "The owner of this project hasn't allowed AI to read comments." : a.names ? "There is nothing here that may go to an AI. It isn't released yet, or too few people answered." : "There is nothing here that may go to an AI. It isn't released yet, too few people answered, or it is about one person and names are off.");
     const question = group({ "project!": words, "use!": oneOf(...USE_NAMES), collection: text, finding: text, columns: list(text) });
-    const inProject = async (who: Account | null, i: Input) => { const me = signedIn(who), m = await base.memberOf(me, i.project); return { me, m, project: i.project as string }; };
+    const inProject = async (who: Account | null, i: Input) => { const me = signedIn(who), m = await memberOf(me, i.project); return { me, m, project: i.project as string }; };
 
     // ---------- AI apps ----------
     let started: Promise<Apps> | null = null;
@@ -140,7 +142,7 @@ export default {
     function toolsFor(me: Account, app: string, c: Copy) {
       const server = new McpServer({ name: "pact", title: "PACT", version: "1.0.0" }, { instructions: INSTRUCTIONS });
       const said = (what: unknown, wrong = false) => ({ content: [{ type: "text" as const, text: typeof what === "string" ? what : JSON.stringify(what) }], ...(wrong ? { isError: true } : {}) });
-      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.names, comments: a.comments, people: await peopleOf(project), words: ownWords(kit), own: ownTexts(kit) }; };
+      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.names, comments: a.comments, people: await peopleOf(project), words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }; };
       const open = async (project: string) => (await base.on(project)) && (await allowed(project)).apps;
       for (const t of TOOLS) {
         const inputSchema = z.object({ ...(t.needs === "nothing" ? {} : { project: z.string().describe("The id of the project, from list_projects") }), ...(t.needs === "round" ? { round: z.string().describe("The id of the round, from look_at_project") } : {}) } as Record<string, z.ZodString>);
@@ -148,12 +150,12 @@ export default {
           try {
             if (!(await count(me.id, c.each))) return said(RATE, true);
             if (t.needs === "nothing") {
-              const out = []; for (const p of (await base.act<{ projects: { id: string; name: string; example: number }[] }>(me, "me", {})).projects) if (await maybe(open(p.id))) out.push({ project: p.id, name: clean(p.name, await rulesOf(p.id)), madeUp: p.example === 1 });
+              const out = []; for (const p of (await base.act<{ projects: { id: string; name: string; example: number }[] }>(me, "me", {})).projects) if ((await maybe(memberOf(me, p.id))) && await maybe(open(p.id))) out.push({ project: p.id, name: clean(p.name, await rulesOf(p.id)), madeUp: p.example === 1 });
               await base.note(me, null, "An AI app read: project names", app); return said(out.length ? { projects: out } : "No project here is open to AI apps. The owner of a project can allow it in PACT, under Setup, on the page AI helper.");
             }
             // One answer for "it isn't there", "it isn't yours" and "it isn't open to AI apps".
             const project = String(i.project), shut = "PACT can't find this, or you may not open it with an AI app. Use list_projects to see what is open.";
-            if (!(await maybe(base.memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
+            if (!(await maybe(memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
             const rules = await rulesOf(project), read = await base.act<{ kit: Template }>(me, "project.read", { project });
             const r = t.needs === "round" ? await maybe(records.collection(String(i.round))) : null; if (t.needs === "round" && r?.project !== project) return said(shut, true);
             const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), find: id => roundOf(me, project, id), rests: () => restsOf(project), me: me.id, project, rules, kit: r ? r.kit : read.kit, round: r ? await shortRound(me, r) : null });
@@ -291,10 +293,10 @@ export default {
           async run({ me, project }, i) {
             const c = await copy(), { p, a } = await prepared(me, i as unknown as Asked, provider(c.provider ?? "")?.room ?? 9000);
             if (!a.use && i.use !== "map") refuse("The owner of this project hasn't switched AI on."); if (!a.use) refuse("Switch AI on for this project first, under Setup, on the page AI helper.");
-            const to = await chosen(c); if (p.empty) nothing(p.use, a);
+            const to = await chosen(c); if (p.empty) nothing(p.use, a, p.letters);
             if (!(await count("ask", c.most))) refuse("The number of AI requests for this month is used up. Everything else keeps working. The person who runs this PACT can raise it.");
             const line = logLine(p, to); await base.note(me, project, `Asked AI (${line.provider}, ${line.model}): ${line.use}`, line.kinds.join(" "));
-            return { ...(await plainly(ask(p, to, { ...way, again: () => count("ask", c.most) }))), leftOut: p.leftOut, by: { name: provider(c.provider!)!.name, model: c.model, pretend: provider(c.provider!)!.way === "pretend" } };
+            return { ...(await plainly(ask(p, to, { ...way, again: () => count("ask", c.most) }))), leftOut: p.leftOut, letters: p.letters, by: { name: provider(c.provider!)!.name, model: c.model, pretend: provider(c.provider!)!.way === "pretend" } };
           },
         }),
       },

@@ -43,18 +43,24 @@ describe("What may leave", () => {
   test("names, emails and phone numbers are taken out of any text while names are off", () => {
     const text = "robin said it. ROBIN EXAMPLE too. Will was there, and it might rain. Muñoz agrees. Mail kim@example.org or other@example.com, call +31 6 1234 5678. Seen on 2026-12-25. R\u200bobin again. Robinson is a book.";
     const { data } = preview(prepare("explain", [{ ...SAMPLE[0]!, facts: { what: text } }], off));
-    assert.match(data, /\[name\] said it\. \[name\] too\. \[name\] was there, and it might rain\. \[name\] agrees\. Mail \[email\] or \[email\], call \[phone number\]\. Seen on 2026-12-25\. \[name\] again\. Robinson is a book/);
+    assert.match(data, /\[name\] said it\. \[name\] too\. \[name\] was there, and it might rain\. \[name\] agrees\. Mail \[email\] or \[email\], call \[phone number\]\. Seen on 2026-12-25\. \[name\] again\. \[name\] is a book/);
   });
   test("names are found in every spelling, short and double ones too, and also when they are common words", () => {
     const people = ["Wei Li", "José Núñez", "Anne-Marie Smith", "Jo Ek", "Robert O'Neil", "Will Grace", "Zoë Müller", "Jörg Weiß", "Søren Ågård", "田中 太郎"], find = nameFinder(people);
-    for (const [said, want] of [["Li is rude", "[name] is rude"], ["LI is rude", "[name] is rude"], ["Jose Nunez shouts", "[name] shouts"], ["Anne never listens, Marie left", "[name] never listens, [name] left"], ["Annemarie and Anne Marie", "[name] and [name]"], ["Ask Jo, jo knows", "Ask [name], [name] knows"], ["O'Neil, O’Neil and ONeil sleep", "[name], [name] and [name] sleep"], ["will was angry", "[name] was angry"], ["Mueller, Muller and Zoe", "[name], [name] and [name]"], ["Joerg Weiss and Jorg", "[name] and [name]"], ["Soren Agard", "[name]"], ["Li's chair", "[name]'s chair"], ["Jose\u0301 is here", "[name] is here"], ["今日は田中さん", "今日は[name]さん"]] as const) assert.equal(withoutNames(said, find), want, said);
-    for (const stays of ["The list is long", "A job for the week", "Goodwill counts", "Smithy"]) assert.equal(withoutNames(stays, find), stays);
+    for (const [said, want] of [["Li is rude", "[name] is rude"], ["LI is rude", "[name] is rude"], ["Jose Nunez shouts", "[name] shouts"], ["Anne never listens, Marie left", "[name] never listens, [name] left"], ["Annemarie and Anne Marie", "[name] and [name]"], ["Ask Jo, jo knows", "Ask [name], [name] knows"], ["O'Neil, O’Neil and ONeil sleep", "[name], [name] and [name] sleep"], ["will was angry", "[name] was angry"], ["Mueller, Muller and Zoe", "[name], [name] and [name]"], ["Joerg Weiss and Jorg", "[name] and [name]"], ["Soren Agard", "[name]"], ["Li's chair", "[name]'s chair"], ["Jose\u0301 is here", "[name] is here"], ["今日は田中さん", "今日は[name]さん"], ["Annes Idee, Smiths too", "[name] Idee, [name] too"], ["An-\nne-Marie", "[name]"], ["Mül-\nler", "[name]"], ["M ü l l e r and S.m.i.t.h", "[name] and [name]"], ["J. Müller, Z. M. and Z.M.", "[name], [name] and [name]"], ["anne_marie_smith", "[name]"]] as const) assert.equal(withoutNames(said, find), want, said);
+    for (const stays of ["The list is long", "A job for the week", "Goodwill counts", "I am, i e, one of us", "at 5 p.m."]) assert.equal(withoutNames(stays, find), stays);
+  });
+  test("with names off, text in other letters than Latin stays here, and PACT says how much", () => {
+    const say = [comment("a", "The queue is long"), comment("b", "Мария опоздала"), comment("c", "민수가 늦었다"), comment("d", "We wait"), comment("e", "Queue"), comment("f", "تحدثت مع لمحمد")], p = prepare("themes", say, on); assert.equal(p.letters, 3); assert.doesNotMatch(p.question.data, /[^\u0000-\u024f]/); assert.equal(preview(p).letters, 3);
+    assert.ok(prepare("themes", say.slice(0, 4), on).empty, "what stays doesn't count for the smallest group"); assert.equal(prepare("themes", say, { ...on, switches: { names: true, comments: true } }).letters, 0);
+    // A project in Greek can still use AI: its own questions may go. What a person wrote may not.
+    const f = (what: string) => prepare("explain", [{ ...SAMPLE[0]!, facts: { ...SAMPLE[0]!.facts, what } }], { ...off, kit: ["Ποιον ρωτάτε;"] }); assert.ok(!f("The question was: Ποιον ρωτάτε;").empty); assert.ok(f("Ποιον ρωτάτε; Τον Παναγιώτη").empty);
   });
   // First proven to catch two mistakes put in on purpose in names.ts: accents not folded, and parts under 3 letters skipped.
   test("random names, written in random ways, never get out", () => {
     const roll = dice(97), pick = <T,>(list: T[]): T => list[Math.floor(roll() * list.length)]!, starts = ["Ma", "Jö", "Zé", "Ü", "Ka", "Li", "Øy", "Ren", "Ñu", "O'"], ends = ["ria", "rg", "ss", "ß", "na", "ël", "b", "mei", "çois", "vind"], name = () => pick(starts) + pick(ends), plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/ø/g, "o").replace(/Ø/g, "O").replace(/ß/g, "ss");
     for (let i = 0; i < 3000; i++) {
-      const first = roll() < 0.3 ? `${name()}-${name()}` : name(), last = name(), find = nameFinder([`${first} ${last}`]), part = pick([first, last, `${first} ${last}`, ...first.split("-")]), written = pick<(t: string) => string>([t => t, plain, t => t.toLowerCase(), t => t.toUpperCase(), t => t.replace(/-/g, " "), t => t.replace(/'/g, "’"), t => t.normalize("NFD"), t => t.replace(/ü/g, "ue").replace(/ö/g, "oe").replace(/Ü/g, "Ue")])(part);
+      const first = roll() < 0.3 ? `${name()}-${name()}` : name(), last = name(), find = nameFinder([`${first} ${last}`]), part = pick([first, last, `${first} ${last}`, ...first.split("-")]), written = pick<(t: string) => string>([t => t, plain, t => t.toLowerCase(), t => t.toUpperCase(), t => t.replace(/-/g, " "), t => t.replace(/'/g, "’"), t => t.normalize("NFD"), t => (t.match(/\p{L}/gu)!.length > 2 ? `${t}s` : t), t => (t.match(/\p{L}/gu)!.length > 2 ? `${t}em` : t), t => (t.match(/\p{L}/gu)!.length > 2 && /^\p{L}+$/u.test(t) ? [...t].join(" ") : t), t => ([...t].length > 3 ? `${t.slice(0, 2)}-\n${t.slice(2)}` : t), t => t.replace(/ü/g, "ue").replace(/ö/g, "oe").replace(/Ü/g, "Ue")])(part);
       assert.equal(withoutNames(`xx ${written} qq`, find).replace(/\[name\]([ -]\[name\])*/g, "[name]"), "xx [name] qq", `${first} ${last}: ${written}`);
     }
   });
@@ -94,6 +100,15 @@ describe("What an AI wrote", () => {
     for (const [said, want] of [["{n3}% said no.", "75% said no."], ["{ n3 } percent said no.", "75% said no."], ["(n3) said no to this.", "75% said no to this."], ["n3 said no to this.", "75% said no to this."]] as const) assert.equal(check(p, explain(["result-1"], said)).parts[0]!.text, want);
     const wrong = check(p, explain(["finding-1"], "{n99} of them said this.")).parts[0]!; assert.equal(wrong.text, "[?] of them said this."); assert.deepEqual(wrong.flags, [{ is: "number", said: "{n99}" }]);
   });
+  test("something beside a mark, or a word that only fits by rounding, is marked", () => {
+    for (const bad of ["{n3}{n4} said no.", "{n3}0 said no.", "1{n4} said no.", "-{n1} is the average.", "{{n3}} said no.", "{n{n3}} said no.", "{n3 said no.", "A hundred {n4} said no.", "Less than {n3} said no.", "They say it is {n3} or more.", "{n4} out of {n2} said no.", "It is {n4} times that.", "It is {n1}.5 for them.", "The average is two.", "The average is two point one.", "It is about {n3}."]) assert.ok(flags(bad).some(f => f.is === "number"), bad);
+    const one = [{ ...SAMPLE[0]!, facts: { what: "x", answered: 8, numbers: [{ name: "said no", value: 6, unit: "people" }, { name: "answered", value: 8, unit: "people" }] } }]; assert.deepEqual(check(prepare("explain", one, off), explain(["finding-1"], "They say that {n1} of {n2} said no.")).parts[0]!.flags, []);
+  });
+  test("vague amounts and changes nobody measured are marked, unless a fact says so", () => {
+    for (const bad of ["Many people don't know.", "Hardly anybody knows who to ask.", "A few people know.", "The larger part of the people don't know."]) assert.ok(flags(bad).some(f => f.is === "word"), bad);
+    for (const bad of ["The result rose to {n1}.", "It went up, and that is what they say.", "It is low since they moved.", "It is the lowest result ever."]) assert.ok(flags(bad).some(f => f.is === "change"), bad);
+    const said = [{ ...SAMPLE[0]!, facts: { ...SAMPLE[0]!.facts, what: "The queue grew." } }]; assert.deepEqual(check(prepare("explain", said, off), explain(["finding-1"], "The people who answered say that it grew.")).parts[0]!.flags, []);
+  });
   test("a small model that writes digits: only the right number of the right kind passes", () => {
     for (const ok of ["The average is 2.1, and it came from 8 people.", "They say it is 75%, or 6 of 8 people.", "It is 75 percent.", "One of the reasons is not known.", "The most important thing is not known.", "It is 2,1 in some countries."]) assert.deepEqual(flags(ok), [], ok);
   });
@@ -101,7 +116,7 @@ describe("What an AI wrote", () => {
     for (const bad of ["9 people said no.", "76% said no.", "75 people answered.", "Seventy-five people said no.", "The average is 75.", "The average is 75%, with 2.1% behind it.", "The score is -2.1", "It was 2.1 % of people", "Eight of six said no", "Half of them said no.", "Everyone said no.", "Nobody knows.", "All of them, nine in ten, said no.", "Most people said no.", "Seven people.", "8% said no.", "Twice as many.", "It doubled.", "It fell fivefold.", "It fell by a third.", "It rose by 3 points.", "٩ people.", "９ people.", "9\u20600 people said no", "1,000 people.", "Two thirds agree.", "Forty-two people.", "Hundreds of people.", "½ of people", "IX people said no"]) assert.ok(flags(bad).some(f => f.is === "number" || f.is === "word"), bad);
   });
   test("a language PACT can't check is said on the draft, also for one sentence between English ones", () => {
-    for (const other of ["Ochenta por ciento dijo que no.", "Achtzig Prozent waren in der Gruppe.", "Tachtig procent zei nee.", "八割の人がいいえと答えた。"]) assert.ok(flags(other).some(f => f.is === "language"), other);
+    for (const other of ["Ochenta por ciento dijo que no.", "Achtzig Prozent waren in der Gruppe.", "Tachtig procent zei nee.", "Zwei Drittel wissen es nicht, and they don't know who to ask.", "They don't know, porque nadie lo dice en las reuniones.", "八割の人がいいえと答えた。"]) assert.ok(flags(other).some(f => f.is === "language"), other);
     const p = prepare("explain", SAMPLE, off), a = check(p, JSON.stringify({ sentences: [{ text: "It is low, and that is not yet known to them.", from: ["finding-1"] }, { text: "Achtzig Prozent waren in der Gruppe.", from: ["finding-1"] }] })); assert.deepEqual(a.parts.map(x => x.flags.length), [0, 1]); assert.equal(a.usable, false);
   });
   test("links in any dress, email addresses, and sources PACT doesn't have are marked", () => {
@@ -113,7 +128,7 @@ describe("What an AI wrote", () => {
   test("a number from a comment is not PACT's number", () => {
     const p = prepare("themes", [comment("a", "99 people said so"), comment("b", "99 again"), comment("c", "99!")], on);
     const [part] = check(p, JSON.stringify({ themes: [{ name: "Many people", about: "This is what 99 people said.", from: ["comment-1", "comment-2", "comment-3"] }] })).parts;
-    assert.deepEqual(part!.flags, [{ is: "number", said: "99" }]);
+    assert.deepEqual(part!.flags, [{ is: "number", said: "99" }, { is: "word", said: "Many" }]);
   });
   test("invented sources, missing sources, links and names are marked, and the draft can't be used", () => {
     assert.deepEqual(flags("It is low.", ["finding-1", "source-99"]), [{ is: "source" }]);
@@ -157,7 +172,7 @@ describe("What an AI wrote", () => {
 });
 
 describe("What an AI app may read", () => {
-  const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], words: "", own: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal, ratings: true });
+  const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], words: "", own: [], kit: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal, ratings: true });
   const run = async (t: Tool, r: Round | null, more: { names?: boolean; off?: string[] } = {}) => { const asked: string[] = [], out = await runTool(t, { act: async name => { asked.push(name); return { facts: null, findings: [], themes: [], rows: [], ranked: [], status: "compared", overall: 7 }; }, on: async p => !more.off?.includes(p), find: async () => null, rests: async () => null, me: "me", project: "p", rules: { ...rules, names: more.names ?? true }, kit, round: r }); return { asked, out: JSON.stringify(out) }; };
   test("every tool that reads a round gets nothing, and asks for nothing, before the round is released", async () => {
     const some = TOOLS.filter(t => t.needs === "round"); assert.ok(some.length >= 5);
