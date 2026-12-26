@@ -1,6 +1,6 @@
 # Phase 4 plan: from findings to action
 
-**Status:** plan written December 25, 2026, and reworked the same day after Ricardo's second answers (D48 to D51). Ricardo gave the one yes on December 25, 2026: "Yes, build it all." Progress: `PROGRESS.md`.
+**Status:** plan written December 25, 2026, and reworked the same day after Ricardo's second answers (D48 to D51). Ricardo gave the one yes on December 25, 2026: "Yes, build it all." The gate passed that day: `REPORT.md`. Progress: `PROGRESS.md`.
 **Source:** `docs/v3/ROADMAP.md`, Phase 4; `PLAN.md`, sections 7 and 9; `docs/v3/ARCHITECTURE.md`, section 10; and decisions D29, D33, D35, and D47 to D51.
 
 ## What Phase 4 makes

@@ -13,6 +13,7 @@
 - **Merge:** copying approved work from a branch into main.
 - **Modular:** built from parts, so one part can change without breaking the others.
 - **Private link:** a link that opens one person's form. It locks to the first phone or computer that starts it.
+- **Part:** one ability of PACT in its own folder, such as the calendar. It can be switched off, or taken out.
 - **Pull request:** a request to merge a branch into main. It shows the changes so they can be reviewed first.
 - **Push:** sending saved changes up to GitHub.
 - **Rater:** someone who rates another person.

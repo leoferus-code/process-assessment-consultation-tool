@@ -130,6 +130,8 @@ flowchart LR
 
 **Before it starts:** one yes from Ricardo. **Build order, checks and estimate:** `docs/v3/phase-4/PLAN.md`.
 
+**Gate: passed on December 25, 2026.** All eight automatic lines pass. What works, what was left out, and the proof: `docs/v3/phase-4/REPORT.md`. The final test with Ricardo, with a real AI, comes next.
+
 **Goal.** Findings explain themselves. Actions link to outcomes. All of it works without AI. Required for the first pilot.
 
 **Work packages:**

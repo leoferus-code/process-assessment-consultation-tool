@@ -2,7 +2,7 @@
 
 This is the agent-side match to `docs/human/SETUP-GUIDE.md`. Follow it with Claude Code, Codex, Antigravity, or any agent that reads `AGENTS.md`. Read `AGENTS.md` and `PLAN.md` first. Those rules come before anything in this playbook.
 
-**Status:** Phase 3 is built: the screens, the forms and the results. AI inside PACT and the action plan are Phase 4. Client sites are Phase 5. Phase numbers follow `docs/v3/ROADMAP.md`. To look around, run `npm run demo`. Use made-up answers only: an outside security review comes before any real ones.
+**Status:** Phase 4 is built: the screens, the results, action plans, follow-up, and AI as an optional part. Everything beyond the base is a part: `docs/v3/PARTS.md`. Client sites are Phase 5. Phase numbers follow `docs/v3/ROADMAP.md`. To look around, run `npm run demo`. Use made-up answers only: an outside security review comes before any real ones.
 
 ---
 

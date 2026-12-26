@@ -2,6 +2,27 @@
 
 Newest first. The next agent starts here, then reads `PLAN.md` in this folder and `docs/v3/PARTS.md`.
 
+## December 25, 2026: the proof, step 9
+
+**The gate:** see `REPORT.md`, with the proof for each line.
+
+**What came after the first review**
+- Every fix was attacked again, and most rounds found something narrower. The last places were who a sum in words gives away (`parts/review/leaders.ts`), and names in texts for an AI.
+- **Names have one list and one way out now:** `parts/ai/names.ts` and `parts/ai/out.ts`. Don't add a second place. A part that saves something must answer `names.known`, and a test checks it.
+- **Newcomers found what no test had:** a results page that broke for a small open round, dates in world time, typed text lost when a box closed.
+- **The break test** collects `parts/<id>/tests/looks.ts` and fails when an action or a door is looked at by nobody.
+
+**A lesson:** exceptions to a privacy rule opened the last holes. When a rule takes away too much, first ask if that can be lived with.
+
+**Not verified**
+- A real AI, a real calendar, a real phone, a real person. The final test with Ricardo covers the first three.
+- Nothing was tried online. The test site still runs Phase 2.
+- How much the strict name rule hurts real AI answers.
+- A project restored in a copy that lacks a part, when the owner chooses to go on without that part's lines, doesn't know the names typed in them.
+- Databases made by builds between Phase 3 and this commit must be thrown away.
+
+**Next:** the final test, `PLAN.md`, "The final test, with Ricardo". Then Phase 5.
+
 ## December 25, 2026: the build, steps 1 to 8
 
 **Ricardo said:** "Yes, build it all." This is the one yes in `PLAN.md`, "Before it starts." It does not cover going online, spending money, a real AI account, real client data, or the live VMPI tool.

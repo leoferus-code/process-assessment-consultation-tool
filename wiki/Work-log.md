@@ -2,6 +2,15 @@
 
 Newest first. One entry for each work session that changed something.
 
+## December 25, 2026: Phase 4 is built
+- PACT now goes from what stands out to a plan, and checks later if it helped.
+- Tasks go into a Google, Apple, Outlook or other calendar.
+- Clients can connect their own AI with a short wizard. Without AI, everything works the same.
+- PACT is now a base with separate parts. A broken part no longer disturbs the rest.
+- Six newcomer agents used it with only the screens. They found mistakes that no test had caught.
+- A separate reviewer attacked every part. Most of what it found was about giving one person away. All of it is fixed.
+- No real AI was used, and nothing new went online. The live VMPI tool was not touched, and its scores still match.
+
 ## December 25, 2026: the Phase 4 plan is written
 - The plan covers findings that explain themselves, action plans, follow-up, coaching, and AI as an optional part.
 - Ricardo chose simple reminders on the screen, and testing with a pretend AI. He then added calendar buttons.

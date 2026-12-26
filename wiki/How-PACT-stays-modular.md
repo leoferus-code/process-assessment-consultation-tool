@@ -13,6 +13,12 @@ That goal breaks slowly, one shortcut at a time. For example, a rule written as 
 4. **The tool never asks which template is running.** If behavior differs, a setting says so. Some protections, such as privacy for small groups, apply to every project and can't be switched off.
 5. **New abilities are added in neutral words,** tested against every saved example, and approved by Ricardo.
 
+## A base and separate parts
+Ricardo's standing order: the base must work alone, and a broken part must never disturb the rest.
+- **The base** has the projects, the questions, the answers, who may see what, and the backups.
+- **Everything else is a part** in its own folder, such as scores, plans, the calendar or AI.
+- **A test breaks every part on purpose,** in seven ways. The rest must keep working, and nobody may see more than before.
+
 ## How we know it's working
 An automatic check reads every template and reports problems in plain words.
 - **December 19, first run:** 53 problems.

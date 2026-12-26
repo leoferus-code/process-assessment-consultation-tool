@@ -7,7 +7,7 @@ The framework stays the same. The topic, organization, roles, questions, and sco
 - **Owner:** Ricardo Gomez.
 - **License:** free for everyone under the [Apache License 2.0](LICENSE). Anyone may use, change, host and share it, keeping the copyright and license notices.
 - **Client information is never public.** It is kept in a separate private repository.
-- **Status:** Phase 3 of 5 is built: you can set up a project, collect answers and see the results. Use made-up answers only for now. To look around, run `npm ci`, then `npm run demo`. See [PLAN.md](PLAN.md) and [docs/v3/DECISIONS.md](docs/v3/DECISIONS.md)
+- **Status:** Phase 4 of 5 is built: you can set up a project, collect answers, see what stands out, make a plan, and check if it helped. AI is optional. Use made-up answers only for now. To look around, run `npm ci`, then `npm run demo`. See [PLAN.md](PLAN.md) and [docs/v3/DECISIONS.md](docs/v3/DECISIONS.md)
 - **GitHub (public):** https://github.com/leoferus-code/process-assessment-consultation-tool
 - **Google Drive copy:** kept in the owner's Google Drive. It is not public.
 - **Started from:** a frozen copy of the VMPI Readiness Check in the private repository `pact-private-archive`, folder `baseline/`. It is reference only.

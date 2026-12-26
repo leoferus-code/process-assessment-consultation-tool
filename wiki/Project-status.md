@@ -6,7 +6,8 @@
 - **Planning for version 3 is finished.** The plan covers the full platform, in five phases.
 - **Phase 1 is finished.** **Ricardo approved Phase 1 on December 21, 2026.** One part, a test with a first-time person, moved to the pilot in Phase 5.
 - **Phase 2 is finished.** **Ricardo approved it on December 22, 2026.** Scores match the original VMPI tool. A private test site is online, with made-up data only. It still runs the Phase 2 version, without screens.
-- **Phase 3 is built.** You can set up a project, collect answers on a phone, and see the results. It is for made-up answers only until an outside security review.
+- **Phase 3 is built.** You can set up a project, collect answers on a phone, and see the results.
+- **Phase 4 is built.** You can make a plan, check if it helped, and connect an AI if you want one. PACT is for made-up answers only until an outside security review.
 - **Every decision is made** (see [Decisions](Decisions)).
 - **The look is approved.** Ricardo reviewed a mockup of the prototype on December 22.
 
@@ -15,7 +16,7 @@
 2. **Version 3 plan.** Brings together every earlier plan, the Training discovery and the v3 brief.
 3. **Saved examples.** Five examples are saved as starting points (see [Saved examples](Saved-examples)).
 4. **Modularity check.** A check that proves the templates don't force the tool to know about one subject. It reports **0 problems** today.
-5. **Everything through Phase 3 is on main,** the copy GitHub shows first.
+5. **Everything through Phase 4 is on main,** the copy GitHub shows first.
 6. **How PACT is shared is decided:** one master, many independent copies, hosted wherever each client wants (D25).
 7. **PACT is free for everyone** under the Apache 2.0 license. Client information is kept in a separate private repository (D26, D27), and that is now a standing rule with an automatic check (D28).
 
@@ -60,18 +61,23 @@
    - **The Kit Builder:** an agent that interviews someone and writes the project for them.
    - Three agents who knew nothing about PACT each built a project alone. Separate agents attacked it in four reviews. The last one was repeated until it found nothing serious.
 
+18. **Phase 4: from findings to action.**
+   - **A base and separate parts.** When one part breaks, the rest keeps working.
+   - **Plans:** make a task from what stands out, paste a list, or set check points. Tasks go into a Google, Apple, Outlook or other calendar.
+   - **Did it help?** PACT keeps three answers apart: the work is done, the goal was met, and something got better.
+   - **AI, if a client wants it:** with an API key, a model on their own computer, or the AI app they already use. PACT works the same without it.
+   - Six agents who knew nothing about PACT tried it with only the screens. A separate reviewer attacked it until it found nothing serious.
+
 ## Next step
-**Phase 4: advice, action plans and AI.** Results that explain themselves, a shared action plan, and checking whether it helped.
-- The plan is written: `docs/v3/phase-4/PLAN.md`. It has nine steps, and everything works without AI.
-- First, PACT gets a solid base with separate parts, so a broken part can't disturb the rest.
-- Tasks can go into a Google, Apple, Outlook or other calendar.
-- A client who wants AI adds their own, with a short wizard: an API key, an AI app they already pay for, or a model on their own server.
-- Ricardo said yes on December 25, 2026. It is being built now.
+**The final test, together with Ricardo.** Everything so far used a pretend AI. Now a real one comes in, with made-up answers only.
+- First a free AI on Ricardo's own computer. Then his own AI subscription. Then the calendar buttons on his phone.
 - Nothing goes online without Ricardo's yes.
-- The hand-over log for agents is `docs/v3/phase-3/PROGRESS.md`.
+- After that comes Phase 5: installing PACT for others, and a first pilot with real people.
+- The hand-over log for agents is `docs/v3/phase-4/PROGRESS.md`.
 
 ## What needs Ricardo
-- Nothing right now. Phase 4 is being built. A final test together comes at the end.
+- About 30 to 60 minutes for the final test, when it suits him.
+- A yes before the free AI program is installed on his computer.
 - If the test site should show the new screens: sign in to Cloudflare once.
 - Later, for the pilot: choose a real person for the first-time owner test. So far only agents have done it.
 - Before the first temporary client site: decide on a separate Cloudflare account and a web address.
