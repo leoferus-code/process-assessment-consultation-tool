@@ -24,6 +24,6 @@ function SafePage({ p }: PageProps) {
 }
 function LogPage({ p }: PageProps) {
   const log = useAsk<{ at: string; account: string | null; what: string; about: string | null }[]>("log.read", { project: p.id }), members = useAsk<{ account: string; name: string }[]>("member.list", { project: p.id });
-  return <Shown from={log}>{list => <Card title={S.log}><p className="quiet">{S.logMore}</p><ul className="results">{list.map((l, n) => <li key={n}><strong>{l.what}</strong><br /><span className="quiet">{niceDate(l.at)}, {l.at.slice(11, 16)} UTC. {members.data?.find(m => m.account === l.account)?.name ?? S.someone}</span></li>)}</ul></Card>}</Shown>;
+  return <Shown from={log}>{list => <Card title={S.log}><p className="quiet">{S.logMore}</p><ul className="results">{list.map((l, n) => <li key={n}><strong>{l.what}</strong><br /><span className="quiet">{niceDate(l.at)}, {new Date(l.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. {members.data?.find(m => m.account === l.account)?.name ?? S.someone}</span></li>)}</ul></Card>}</Shown>;
 }
 PAGES.push({ id: "setup/safe", order: 20, open: p => p.owner, show: x => <SafePage {...x} /> }, { id: "setup/log", order: 30, open: p => p.owner, show: x => <LogPage {...x} /> });

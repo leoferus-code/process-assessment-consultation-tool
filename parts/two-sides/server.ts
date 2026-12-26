@@ -84,7 +84,7 @@ export default { open(base: Base) {
         for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NOT NULL ORDER BY rowid", [i.project])) {
           const c = await records.collection(id); if (!c.kit.comparison || (await aboutWhom(c)) !== about || !(about === me.id || (others && reaches(m, c, await seatsOf(me, id))))) continue;
           const { collection } = await records.asCollection(id), s = compareSeveral(c.kit, collection), own = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.value), seen = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.minus);
-          rounds.push({ c, own: own?.answers ?? {}, seen: seen?.answers ?? {}, one: s.observers.length === 1, points: Object.fromEntries(s.average.filter(a => { const now = kit.items?.find(q => q.id === a.id); return now && answeredHow(kit, now) === answeredHow(c.kit, a.item); }).map(a => [a.id, [a.own, a.average]])), label: c.label, date: c.released!.slice(0, 10) });
+          rounds.push({ c, own: own?.answers ?? {}, seen: seen?.answers ?? {}, one: s.observers.length === 1, points: Object.fromEntries(s.average.filter(a => { const now = kit.items?.find(q => q.id === a.id); return now && answeredHow(kit, now) === answeredHow(c.kit, a.item); }).map(a => [a.id, [a.own, a.average]])), label: c.label, date: c.released! });
         }
         const setting = (c: { scope?: string }) => (c.scope ? { scope: c.scope } : {});
         return { name: rounds.length || about === me.id ? await nameFor(i.project, about) : null, rounds: rounds.map(r => ({ id: r.c.id, label: r.label, round: r.c.round ?? null, date: r.date, version: r.c.version, points: r.points })),

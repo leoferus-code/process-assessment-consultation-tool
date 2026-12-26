@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { groupMinimum, levelRule, questionsFor } from "../../engine/src/index.ts";
 import type { Template } from "../../engine/src/index.ts";
+import { has } from "../../server/tests/needs.ts";
 import * as E from "../src/edit.ts";
 import { firstOwner, look, okay, openRobot, startSite } from "./robot.ts";
 
@@ -40,6 +41,6 @@ for (const [what, t] of states) test(`Every page from the start: ${what}`, async
   await lookAt("before anybody is asked", []); const most = t.organization?.perspectives?.length ? 2 : 6, ids = [await round(project, t, "Nobody yet", 0, false), await round(project, t, "One form", 1, false), await round(project, t, "Two forms", 2, false)]; await lookAt("rounds still open", ids);
   ids.push(await round(project, t, "Closed small", 2, true), await round(project, t, "Closed", most, true)); await lookAt("rounds closed", ids.slice(-2)); assert.deepEqual(wrong, []);
   // Too early for results: the page says how many answers are missing, and leads to the round.
-  if (!levelRule(t)) return; const more = groupMinimum(t) - 2; await owner.goto(`/#/p/${project}/discover/results/${ids[2]}`); await owner.getByRole("heading", { name: more > 0 ? `${more} more ${more === 1 ? "answer" : "answers"} needed` : "This round is still open" }).waitFor(); await look(owner, `early-${what.replace(/\W+/g, "-")}`);
+  if (!levelRule(t) || !has("scores")) return; const more = groupMinimum(t) - 2; await owner.goto(`/#/p/${project}/discover/results/${ids[2]}`); await owner.getByRole("heading", { name: more > 0 ? `${more} more ${more === 1 ? "answer" : "answers"} needed` : "This round is still open" }).waitFor(); await look(owner, `early-${what.replace(/\W+/g, "-")}`);
   await owner.getByRole("link", { name: "Go to the round" }).click(); await owner.getByRole("heading", { name: "Two forms" }).first().waitFor();
 });
