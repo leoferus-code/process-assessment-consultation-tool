@@ -43,11 +43,11 @@ To look around yourself: `npm run demo`, then open the address it shows. The set
 2. **The wholesale plan runs through to its second check: passed.** `parts/plan/tests/kit-through.test.ts`, with that example's own dates.
 3. **The Training cases say met, missed or not enough evidence: passed.** `parts/followup/tests/followup.test.ts` and `kits/training-department/tests/`.
 4. **Results are identical with AI on, off, failing or taken out: passed.** `parts/ai/tests/cases.ts`.
-5. **The base works alone, and the break test passes for every part: PARTS-RESULT**
+5. **The base works alone, and the break test passes for every part: passed.** `server/tests/break-parts.test.ts` and `app/tests/break.test.ts`. All checks also pass with each of the fifteen parts taken out: fourteen on commit 680c5e8, and scores on ad02a06, which changes one test file.
 6. **Newcomers finish their case alone, and one connects the pretend AI both ways: passed.** In the first group, one task was not finished. The second group finished everything. No button was misread by two of them. Small fixes after that were tested by the robot, not by new newcomers.
 7. **VMPI scores match the original: passed.** The private comparison finds no differences.
 8. **The reviewer has no serious finding left: passed.**
 
 ## Time
 - **Ricardo:** one yes.
-- **The build:** CLOCK, against a guess of 4 to 8 hours.
+- **The build:** about 7 and a half hours on the clock, against a guess of 4 to 8 hours. The first full version stood after about 2 and a half hours. The rest was attacking, fixing and trying it out.
