@@ -51,14 +51,18 @@ export async function openApps(base: BetterAuthOptions, address: string, how: Ap
   }
   const guard = requireMcpAuth(auth as never, async (request: Request, claims) => { found.set(request, { sub: String(claims.sub), app: String(claims.azp) }); return new Response(null); }, { resource, issuer: address, requiredScopes: [how.scope] }), found = new WeakMap<Request, { sub: string; app: string }>();
 
+  const papers = new Map<string, string>();
   return {
     handle: (step, request) => inTurn(async () => {
-      if (step === "about") {
-        const r = await auth.handler(new Request(`${address}/.well-known/oauth-authorization-server`)), all = (await r.json()) as Record<string, unknown>, at = (path: string) => `${address}${path}`;
-        const keep = ["issuer", "scopes_supported", "response_types_supported", "response_modes_supported", "token_endpoint_auth_methods_supported", "token_endpoint_auth_signing_alg_values_supported", "code_challenge_methods_supported", "authorization_response_iss_parameter_supported", "client_id_metadata_document_supported"];
-        return Response.json({ ...Object.fromEntries(keep.filter(k => k in all).map(k => [k, all[k]])), grant_types_supported: ["authorization_code", "refresh_token"], authorization_endpoint: at(how.doors.authorize), token_endpoint: at(how.doors.token), registration_endpoint: at(how.doors.register), revocation_endpoint: at(how.doors.revoke) }, { headers: { "access-control-allow-origin": "*" } });
+      // These two never change while PACT runs. So they are made once, and many apps that look at the same moment all get a whole answer.
+      if (step === "about" || step === "address") {
+        if (!papers.has(step)) {
+          const r = await auth.handler(new Request(`${address}/.well-known/oauth-${step === "about" ? "authorization-server" : "protected-resource"}`)); if (!r.ok) return no("temporarily_unavailable", 503);
+          const all = (await r.json()) as Record<string, unknown>, at = (path: string) => `${address}${path}`, keep = ["issuer", "scopes_supported", "response_types_supported", "response_modes_supported", "token_endpoint_auth_methods_supported", "token_endpoint_auth_signing_alg_values_supported", "code_challenge_methods_supported", "authorization_response_iss_parameter_supported", "client_id_metadata_document_supported"];
+          papers.set(step, JSON.stringify(step === "address" ? all : { ...Object.fromEntries(keep.filter(k => k in all).map(k => [k, all[k]])), grant_types_supported: ["authorization_code", "refresh_token"], authorization_endpoint: at(how.doors.authorize), token_endpoint: at(how.doors.token), registration_endpoint: at(how.doors.register), revocation_endpoint: at(how.doors.revoke) }));
+        }
+        return new Response(papers.get(step)!, { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
       }
-      if (step === "address") { const r = await auth.handler(new Request(`${address}/.well-known/oauth-protected-resource`)), out = new Response(r.body, r); out.headers.set("access-control-allow-origin", "*"); return out; }
       if (step === "authorize") {
         // Every time a person is asked. A yes from before never opens the door by itself, because any site can send a browser here.
         const query = new URL(request.url).searchParams; if ([...query.keys()].some(k => query.getAll(k).length > 1 || /[[\]]/.test(k))) return no("invalid_request"); query.set("prompt", "consent");

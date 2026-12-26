@@ -13,7 +13,7 @@ import { openDoor, webTools } from "../src/web.ts";
 
 const ADDRESS = "https://pact.example.com", SETUP = "setup-key-for-tests-only", PASSWORD = "only-for-these-tests";
 const scale = { id: "s", default: true, options: ["1", "2", "3", "4"].map(v => ({ value: v, label: `Level ${v}`, points: Number(v) })) };
-const crew = (): Template => ({
+export const crew = (): Template => ({
   schema: "pact-template/0.3", id: "crew", version: "1.0.0", identity: { name: "Crew check" }, scales: [scale], items: [{ id: "rope", text: "Rope work", type: "rating", critical: true }, { id: "radio", text: "Radio", type: "rating" }],
   organization: { roles: [{ id: "lead", label: "Lead", givesName: true }, { id: "climber", label: "Climber", givesName: true }, { id: "chief", label: "Chief", givesName: true }, { id: "clerk", label: "Clerk", givesName: true }], perspectives: [{ id: "seen", label: "Seen", role: "lead" }, { id: "own", label: "Own", role: "climber" }] },
   privacy: { minGroup: 2, access: [{ role: "lead", may: ["fill-form", "comparisons", "coaching", "history"] }, { role: "climber", may: ["fill-form", "own-comparison", "own-coaching"] }, { role: "chief", may: ["totals"], whenAllowed: ["comparisons"] }, { role: "clerk", may: ["setup"] }] },
@@ -69,8 +69,8 @@ export async function join(site: Site, owner: string, project: string, name: str
 export const accountOf = async (site: Site, cookie: string) => (await site.identity.whoIs(new Headers({ cookie })))!.id;
 
 // A project where everyone has a part, with one round released and one with a single form sent.
-export async function crewSite(db: Database, raw: unknown) {
-  const site = await open(db, raw), owner = await keeper(site), { project } = await site.ok("project.create", { name: "Crew", template: crew() }, owner);
+export async function crewSite(db: Database, raw: unknown, more: Partial<Parameters<typeof openDoor>[0]> = {}) {
+  const site = await open(db, raw, undefined, more), owner = await keeper(site), { project } = await site.ok("project.create", { name: "Crew", template: crew() }, owner);
   const lead = await join(site, owner, project, "lead", { role: "lead", reach: [{ by: "valley", name: "North" }] }), climber = await join(site, owner, project, "climber", { role: "climber" }, false), other = await join(site, owner, project, "other", { role: "climber" }, false);
   const farLead = await join(site, owner, project, "farlead", { role: "lead", reach: [{ by: "valley", name: "South" }] }), chief = await join(site, owner, project, "chief", { role: "chief", reach: "all" }), clerk = await join(site, owner, project, "clerk", { role: "clerk", reach: "all" });
   const { project: elsewhere } = await site.ok("project.create", { name: "Elsewhere", template: crew() }, owner), stranger = await join(site, owner, elsewhere, "stranger", { owner: true });

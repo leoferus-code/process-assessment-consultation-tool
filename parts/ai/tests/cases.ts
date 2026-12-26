@@ -139,6 +139,9 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     await site.ok("ai.appsCut", { app: list[0].app, account: list[0].account }, owner.cookie); await assert.rejects(app.tool("list_projects")); same((await site.ok("ai.copy", {}, owner.cookie)).apps.in, []);
     const log = JSON.stringify(await db.all("SELECT what FROM log")); assert.match(log, /Let an AI app in/); assert.match(log, /An AI app read: project names/);
   },
+  "Many apps that ask at the same moment where to sign in all get the whole answer": async (db, raw) => {
+    const site = await open(db, raw), owner = await keeper(site); await site.ok("ai.appsOn", { understood: true }, owner); for (const [path, field] of [["/.well-known/oauth-authorization-server", "issuer"], ["/.well-known/oauth-protected-resource", "resource"]] as const) { const all = await Promise.all(Array.from({ length: 150 }, async () => { const r = await site.door(new Request(HERE + path, { headers: { "x-caller": "10.7.7.7" } })); return `${r.status} ${typeof (await r.json() as any)[field]}`; })); same([...new Set(all)], ["200 string"]); }
+  },
   "The newest form of the protocol, the one Claude Code uses first, works the same": async (db, raw) => {
     const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, ...OPEN }, owner.cookie);
     const app = appClient(site, { newest: true }); await letIn(site, app, owner); same(await app.use(async c => (await c.listTools()).tools.length), 9); same((await app.tool("list_projects")).body.projects[0].project, project); same((await app.tool("read_totals", { project: "made-up" })).wrong, true);
@@ -404,6 +407,8 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     await site.ok("ai.allow", { project, ...OPEN, names: true }, owner); const open = (await read("owner")).body; same(open.plans.map((x: any) => x.tasks.length).sort(), [1, 3]); assert.match(JSON.stringify(open), /Ask climber and Zed/); assert.match((await read("climber")).text, /PERSONAL knots/); assert.doesNotMatch((await read("chief")).text, /PERSONAL/); assert.ok((await read("clerk")).body.nothing);
     // The round is opened again. Then nothing that rests on it leaves, whatever the switches say.
     await site.ok("form.reopen", { collection: done, perspective: "seen" }, lead); assert.doesNotMatch((await read("owner")).text, /PERSONAL/); assert.doesNotMatch((await read("climber")).text, /PERSONAL/);
+    // Without the follow-up, and with a finding nobody can name: the app hears what is missing.
+    await db.batch([{ sql: "UPDATE plan_tasks SET body = json_set(body, '$.findings', json('[\"gone\"]')) WHERE id = ?", values: [counted] }]); await site.ok("parts.switch", { project, part: "followup", on: false }, owner); const part = (await read("owner")).body; assert.match(part.notShown, /^1 task is left out/); assert.match(part.helped, /can't say here/); assert.doesNotMatch(JSON.stringify(part.plans), /Check the board/);
     await site.ok("parts.switch", { project, part: "plan", on: false }, owner); assert.match((await read("owner")).text, /switched off/);
   },
 };

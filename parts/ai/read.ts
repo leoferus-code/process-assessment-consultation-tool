@@ -17,6 +17,7 @@ export interface Tool { name: string; title: string; about: string; needs: "noth
 // - part: the part it comes from. Off in this project means that it isn't there.
 // - person: it is about one person, so names must be allowed, and this person must be somebody who may see ratings.
 // - of "plans": each plan and each task may rest on a round. "only" leaves out what rests on a round that isn't released, or that is about one person while names are off.
+export const UNKNOWN = "unknown"; // a round nobody can name now, because the part that knows it doesn't answer
 type Keep = { round(id: string | null | undefined): Promise<boolean>; task(id: string): Promise<boolean> };
 const some = async <T>(list: T[], keep: (x: T) => Promise<boolean>): Promise<T[]> => { const yes = await Promise.all(list.map(keep)); return list.filter((_, n) => yes[n]); };
 export const ACTS: Record<string, { of: "round"; part?: string; person?: true } | { of: "project"; safe: string; part?: string } | { of: "plans"; part: string; only(result: any, keep: Keep): Promise<any> }> = {
@@ -31,14 +32,15 @@ export const ACTS: Record<string, { of: "round"; part?: string; person?: true } 
 };
 // What each task rests on, and the names that were typed in plans. Null: nobody can say, and then no task leaves.
 export interface Rests { tasks: Map<string, (string | null)[]>; names: string[] }
+export const NOT_SURE = (n: number) => `${n} ${n === 1 ? "task is" : "tasks are"} left out, because PACT can't tell right now which results ${n === 1 ? "it rests" : "they rest"} on.`, NO_HELPED = "PACT can't say here whether a task helped. That part is switched off or not working.";
 class Held extends Error {}
 const NOT_HERE = "This isn't part of this project, or it is switched off.";
 export async function runTool(t: Tool, w: { act(name: string, input: Any): Promise<any>; on(part: string): Promise<boolean>; find(round: string): Promise<Round | null>; rests(): Promise<Rests | null>; me: string; project: string; rules: Rules; kit: Any | null; round: Round | null }): Promise<unknown> {
   if (t.needs === "round" && !w.round?.released) return { nothing: NOT_YET };
-  let rests: Promise<Rests | null> | null = null, typed: string[] = []; const rounds = new Map<string, Promise<boolean>>(), may = (r: Round | null) => !!r?.released && (!r.personal || w.rules.names === true);
+  let rests: Promise<Rests | null> | null = null, typed: string[] = []; const unsure = new Set<string>(), rounds = new Map<string, Promise<boolean>>(), may = (r: Round | null) => !!r?.released && (!r.personal || w.rules.names === true);
   const keep: Keep = {
     round: async id => { if (id === null) return true; if (typeof id !== "string") return false; if (!rounds.has(id)) rounds.set(id, w.find(id).then(may, () => false)); return rounds.get(id)!; },
-    task: async id => { const on = (await rests)?.tasks.get(id); return !!on && (await Promise.all(on.map(keep.round))).every(Boolean); },
+    task: async id => { const on = (await rests)?.tasks.get(id); if (!on || on.includes(UNKNOWN)) unsure.add(id); return !!on && (await Promise.all(on.map(keep.round))).every(Boolean); },
   };
   const act: Act = async (name, more = {}) => {
     const a = Object.hasOwn(ACTS, name) ? ACTS[name] : undefined; if (!a) throw new Error(`The tool "${t.name}" uses "${name}", which isn't on the list.`);
@@ -48,7 +50,7 @@ export async function runTool(t: Tool, w: { act(name: string, input: Any): Promi
     const got = await w.act(name, { ...more, ...(a.of === "round" ? { collection: w.round!.id } : { project: w.project }) });
     return a.of === "plans" ? a.only(got, keep) : got;
   };
-  try { const out = await t.run({ act, rules: w.rules, kit: w.kit, round: w.round, me: w.me }); const held = { n: 0 }, sent = clean(out, { ...w.rules, people: [...w.rules.people, ...typed] }, held); return held.n && sent && typeof sent === "object" ? { ...sent, heldBack: `${held.n} ${held.n === 1 ? "text" : "texts"} held back, marked as "${HELD}". PACT can only take names out of text in Latin letters. The project's owner has to allow names to send the rest.` } : sent; } catch (e) { if (e instanceof Held) return { nothing: e.message }; throw e; }
+  try { const out = await t.run({ act, rules: w.rules, kit: w.kit, round: w.round, me: w.me }); if (unsure.size && out && typeof out === "object") (out as Any).notShown = NOT_SURE(unsure.size); const held = { n: 0 }, sent = clean(out, { ...w.rules, people: [...w.rules.people, ...typed] }, held); return held.n && sent && typeof sent === "object" ? { ...sent, heldBack: `${held.n} ${held.n === 1 ? "text" : "texts"} held back, marked as "${HELD}". PACT can only take names out of text in Latin letters. The project's owner has to allow names to send the rest.` } : sent; } catch (e) { if (e instanceof Held) return { nothing: e.message }; throw e; }
 }
 
 // Keeps only the fields on the list. A field that another part adds later stays behind until somebody puts it here.
@@ -94,7 +96,7 @@ export const TOOLS: Tool[] = [
       ...(facts ? { groups: only(facts.columns, { names: true, count: true }), questions: facts.items.map((i: Any) => ({ question: question(kit, i.id), everyone: only(i.everyone, COUNTS), groups: i.columns.map((c: Any) => only(c, COUNTS)) })) } : {}) };
   } },
   { name: "read_plans", title: "Read the plans", about: "Use this for what was agreed: each task, who does it, when it is due, how far it is, and whether it helped. It also gives the tasks of the person who is asking.", needs: "project", kinds: "plans and tasks", async run({ act, rules, me }) {
-    const all = (await act<{ plans: Any[] }>("plan.list")).plans, helped = new Map(((await perhaps(act<Any[]>("followup.list"))) ?? []).map(x => [x.id, x])), listed = new Set<string>(), plans: Any[] = [];
+    const all = (await act<{ plans: Any[] }>("plan.list")).plans, looked = await perhaps(act<Any[]>("followup.list")), helped = new Map((looked ?? []).map(x => [x.id, x])), listed = new Set<string>(), plans: Any[] = [];
     const task = (x: Any, who: string | null) => { const h = helped.get(x.id); listed.add(x.id); return { task: x.text, who, ...(x.due ? { due: x.due.day, ...(x.due.time ? { time: x.due.time } : {}) } : { due: "no date" }), ...(DUE[x.state] ? { now: DUE[x.state] } : {}), progress: x.status, ...((typeof x.goal === "string" ? x.goal : x.goal?.text) ? { goal: typeof x.goal === "string" ? x.goal : x.goal.text } : {}), ...(h ? { goalReached: GOAL[h.goal] ?? UNSURE, change: CHANGE[h.change] ?? UNSURE, ...(h.closed ? { closed: true } : {}) } : {}) }; };
     for (const p of all.slice(0, MOST_PLANS)) {
       const r = await perhaps(act("plan.read", { plan: p.id })); if (!r) continue;
@@ -102,7 +104,7 @@ export const TOOLS: Tool[] = [
       plans.push({ plan: r.plan.name, timeZone: r.plan.zone, tasks: r.tasks.slice(0, 100).map((x: Any) => task(x, who(x.owner))) });
     }
     const mine = ((await perhaps(act<Any[]>("plan.mine"))) ?? []).filter(x => !listed.has(x.id)).slice(0, 100).map(x => task(x, "the person who is asking"));
-    return plans.length || mine.length ? { plans, ...(all.length > MOST_PLANS ? { morePlans: all.length - MOST_PLANS } : {}), ...(mine.length ? { otherTasksOfThisPerson: mine } : {}), ...(rules.names === true ? {} : { note: PERSONAL_OUT }) } : { nothing: rules.names === true ? "There is no plan here that this person may see." : `There is no plan here that may go to an AI app. ${PERSONAL_OUT}` };
+    return plans.length || mine.length ? { plans, ...(all.length > MOST_PLANS ? { morePlans: all.length - MOST_PLANS } : {}), ...(mine.length ? { otherTasksOfThisPerson: mine } : {}), ...(looked ? {} : { helped: NO_HELPED }), ...(rules.names === true ? {} : { note: PERSONAL_OUT }) } : { nothing: rules.names === true ? "There is no plan here that this person may see." : `There is no plan here that may go to an AI app. ${PERSONAL_OUT}` };
   } },
   { name: "read_official_result", title: "Read the official result of a round", about: "Use this for the one official form of a round. It speaks for the whole place, not for a person.", needs: "round", kinds: "the official result", async run({ act }) {
     return only(await act("official.read", {}), { date: true, stage: true, version: true, overall: true, level: true, sections: { name: true, score: true }, fixes: { text: true, mustHave: true } }) ?? { nothing: "There is no official result in this round." };

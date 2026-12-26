@@ -16,7 +16,7 @@ import { cleanKey, purposeOf } from "./key.ts";
 import { AiTrouble, REASONS } from "./providers/shape.ts";
 import { provider, PROVIDERS } from "./providers/list.ts";
 import { kitTexts, ownTexts } from "./names.ts";
-import { clean, INSTRUCTIONS, maybe, runTool, TOOLS } from "./read.ts";
+import { clean, INSTRUCTIONS, maybe, runTool, TOOLS, UNKNOWN } from "./read.ts";
 import type { Rests, Rules } from "./read.ts";
 
 const { words, text, yes, whole, list, group, oneOf } = Shapes;
@@ -106,8 +106,10 @@ export default {
       const ready = i.use === "step" ? (((kit.modules ?? []).find(m => m.id === "plan")?.settings as { library?: { id: string; text: string }[] } | undefined)?.library ?? []).slice(0, 40) : [];
       return { facts: [...factsOf(f, from?.kit ?? kit, { personal: !!from?.kit.comparison, released: !!from?.released && !from.stopped }), ...taskFacts(ready)], kit, smallest: await of(kit) };
     }
-    async function prepared(me: Account, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
-      const a = await allowed(i.project), { facts, kit, smallest } = await gather(me, i);
+    // Who may ask is decided before anything else: whoever may see what the question is about.
+    const mayAsk = async (who: Account | null, i: Input) => { const { me, project } = await inProject(who, i); return { me, project, got: await gather(me, i as unknown as Asked) }; };
+    async function prepared({ facts, kit, smallest }: Awaited<ReturnType<typeof gather>>, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
+      const a = await allowed(i.project);
       return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: [...await peopleOf(i.project), ...((await restsOf(i.project))?.names ?? [])], smallest, room, words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }), a };
     }
     // Why there is nothing to send. Whoever gets here may see the result itself, so they may know the reason.
@@ -137,14 +139,14 @@ export default {
       return [...new Set(rows.map(r => { const n = turn.get(r.who) ?? 0; turn.set(r.who, n + 1); return { host: r.host, n }; }).sort((a, b) => a.n - b.n).map(r => r.host))].filter(h => !extra(c).includes(h)).slice(0, SHOWN);
     }
     const closed = () => Response.json({ error: "PACT doesn't have this page." }, { status: 404 });
-    const door = (method: Door["method"], path: string, open: (r: Request, c: Copy) => Promise<Response>): Door => ({ method, path, async open(r) { const c = await copy(); return c.apps === 1 ? open(r, c) : closed(); } });
+    const door = (method: Door["method"], path: string, open: (r: Request, c: Copy) => Promise<Response>, limit?: number): Door => ({ method, path, ...(limit ? { limit } : {}), async open(r) { const c = await copy(); return c.apps === 1 ? open(r, c) : closed(); } });
     const shortRound = async (me: Account, r: Awaited<ReturnType<typeof records.collection>>) => ({ id: r.id, label: r.label, released: r.stopped ? null : r.released, personal: !!r.kit.comparison, ratings: !r.kit.comparison || (await ratingsFor(base, me, r)) !== null });
     const roundOf = async (me: Account, project: string, id: string) => { const r = await records.collection(id); return r.project === project ? shortRound(me, r) : null; };
     // What the tasks of a project rest on: the round of their plan, and the round of each finding they come from. A finding nobody knows counts as a round nobody knows, so its task stays.
     const restsOf = async (project: string): Promise<Rests | null> => {
       const r = await inTime(w => base.ask<{ tasks: { id: string; collection: string | null; findings: string[] }[]; names: string[] }>("plan.rests", { project }, w)); if (!Array.isArray(r?.tasks)) return null;
       const from = new Map((r.tasks.some(t => t.findings.length) ? await inTime(w => base.askAll<{ id: string; collection: string }[]>("findings.rounds", { project }, w)) : []).flatMap(x => (Array.isArray(x) ? x : [])).map(f => [f.id, f.collection]));
-      return { tasks: new Map(r.tasks.map(t => [t.id, [t.collection, ...t.findings.map(f => from.get(f) ?? "unknown")]])), names: Array.isArray(r.names) ? r.names : [] };
+      return { tasks: new Map(r.tasks.map(t => [t.id, [t.collection, ...t.findings.map(f => from.get(f) ?? UNKNOWN)]])), names: Array.isArray(r.names) ? r.names : [] };
     };
     const RATE = "You have reached the number of requests this PACT allows for one person this month. The person who runs this PACT can raise it.";
 
@@ -222,7 +224,7 @@ export default {
         // The whole answer is read before it leaves, so the work stays inside the time limit and the safety net of a door.
         const reply = await createMcpHandler(() => toolsFor(account, a.returnsTo.join(" "), c), { maxSubscriptions: 0, keepAliveMs: 0, maxRequestBodySize: 200_000, onerror: e => console.error('Part "ai", an AI app:', e.message) }).fetch(r), said = await reply.text();
         return new Response(said || null, { status: reply.status, headers: reply.headers });
-      })),
+      }), 80), // longer than any part it asks. So an app hears which answer was too slow, and the door doesn't just shut
     ];
 
     const forgetAsk = { provider: null, address: null, model: null, key: null };
@@ -313,13 +315,13 @@ export default {
           },
         }),
         "ai.look": action({
-          who: "Anyone who may see what the question is about", input: question, check: inProject,
-          async run({ me }, i) { const c = await copy(), { p } = await prepared(me, i as unknown as Asked, provider(c.provider ?? "")?.room ?? 9000); return { ...preview(p), to: provider(c.provider ?? "")?.name ?? null }; },
+          who: "Anyone who may see what the question is about", input: question, check: mayAsk,
+          async run({ got }, i) { const c = await copy(), { p } = await prepared(got, i as unknown as Asked, provider(c.provider ?? "")?.room ?? 9000); return { ...preview(p), to: provider(c.provider ?? "")?.name ?? null }; },
         }),
         "ai.ask": action({
-          who: "Anyone who may see what the question is about, once the project's owner allows AI", limit: LONG, input: question, check: inProject,
-          async run({ me, project }, i) {
-            const c = await copy(), { p, a } = await prepared(me, i as unknown as Asked, provider(c.provider ?? "")?.room ?? 9000);
+          who: "Anyone who may see what the question is about, once the project's owner allows AI", limit: LONG, input: question, check: mayAsk,
+          async run({ me, project, got }, i) {
+            const c = await copy(), { p, a } = await prepared(got, i as unknown as Asked, provider(c.provider ?? "")?.room ?? 9000);
             if (!a.use && i.use !== "map") refuse("The owner of this project hasn't switched AI on."); if (!a.use) refuse("Switch AI on for this project first, under Setup, on the page AI helper.");
             const to = await chosen(c); if (p.empty) nothing(p);
             if (!(await count("ask", c.most))) refuse("The number of AI requests for this month is used up. Everything else keeps working. The person who runs this PACT can raise it.");
