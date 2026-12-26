@@ -130,7 +130,7 @@ export async function openPact(settings: Settings) {
         const entry = (settings.library || []).find(l => l.name === i.name) ?? refuse("This copy has no template with that name."), { template } = entry;
         if (!template.items?.length) refuse("This template has no questions yet, so there is nothing to show.");
         const sample = !i.situation && entry.demo ? entry.demo : simulate(template, (i.situation ?? "good") as Situation), project = newId();
-        await records.createExample(`${entry.name} (example, made up)`, template, sample, [{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"')", values: [project, me.id, me.email] }], project);
+        await records.createExample(`${entry.name} (example, made up)`, template, sample, [{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"')", values: [project, me.id, me.email] }, named(project, me.id, me.name, me.email)], project);
         return { project };
       },
     }),
@@ -211,7 +211,7 @@ export async function openPact(settings: Settings) {
         try { counts = await restore(db, inside); } catch (e) { return refuse(e instanceof Error && /^This (project|backup)/.test(e.message) ? e.message : "The backup couldn't be restored. Nothing was changed."); }
         // In a new place nobody has an account yet. The keeper gets in as an owner, and invites the others again. 
         await follow(inside.project, me.email, me.id);
-        await db.batch([{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"') ON CONFLICT (project, account) DO UPDATE SET owner = 1", values: [inside.project, me.id, me.email] }]);
+        await db.batch([{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"') ON CONFLICT (project, account) DO UPDATE SET owner = 1", values: [inside.project, me.id, me.email] }, named(inside.project, me.id, me.name, me.email)]);
         const others = (inside.tables.members || []).filter(a => a.email !== me.email), known = await identity().known(others.map(a => a.account as string));
         // Nobody else has any rights yet. This list says who had what, so an owner can decide again: by changing the member, or with an invitation.
         return { project: inside.project, counts, without, giveAccessAgain: others.map(a => ({ account: known.includes(a.account as string) ? a.account : null, email: a.email, owner: a.owner === 1, role: a.role, reach: JSON.parse(a.reach as string), allowed: JSON.parse(a.allowed as string) })) };
