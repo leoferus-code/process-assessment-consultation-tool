@@ -1,7 +1,9 @@
 import type { Looks } from "../../../server/tests/looks.ts";
+import { has } from "../../../server/tests/needs.ts";
 
 interface Line { about: string; title: string; reasons: string[]; since: string | null; due: string | null; opens: string }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b), MAKERS = ["findings", "plan", "followup", "coaching", "requests", "two-sides"];
+const REPEATS = has("requests") && has("two-sides");
 export default {
   // Enough people have a task, so the leaders' words are there.
   async fill({ ok, people, project }) {
@@ -12,8 +14,9 @@ export default {
     const { plan } = await ok("plan.start", { project, name: "SECRET plan for everybody", zone: "UTC", day: "2026-03-02" }, people.owner), { people: all = [] } = await ok("plan.read", { project, plan }, people.owner); if (!all.length) return {};
     await ok("plan.add", { project, plan, tasks: all.filter((x: { account: boolean }) => x.account).map((x: { id: string }, n: number) => ({ text: `SECRET work ${n}`, status: n % 2 ? "completed" : "open", order: n + 1, origin: { from: "own" }, owner: { person: x.id } })) }, people.owner); await ok("review.leaders", { project }, people.chief); return {};
   },
-  reads: ({ project, scored }) => ["review.queue", "review.leaders", "review.repeats"].flatMap((n): [string, object][] => [[n, { project }], [n, { project: scored }]]),
-  damage: ["DELETE FROM review_people"],
+  reads: ({ project, scored }) => ["review.queue", "review.leaders", ...(REPEATS ? ["review.repeats"] : [])].flatMap((n): [string, object][] => [[n, { project }], [n, { project: scored }]]),
+  changes: REPEATS ? {} : { "review.repeats": "Without requests nothing can come back, so there is nothing to look at" },
+  ...(has("plan") && has("followup") ? { damage: ["DELETE FROM review_people"] } : {}), // without them nothing is saved here
   differ: {
     // The list is put together from other parts. While some are broken, lines and reasons of theirs may be missing. A line that is left says nothing new, and the order stays.
     "review.queue": (now, was, broken) => {

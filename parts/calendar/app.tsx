@@ -31,4 +31,5 @@ function MyCalendar() {
     <After work={work} /><Moves>{s.link ? <><Sure ask={C.againAsk} yes={C.again} onYes={make}>{C.again}</Sure><Sure ask={C.cutAsk} yes={C.cutYes} danger onYes={cut}>{C.cut}</Sure></> : <Button main busy={work.busy} onClick={make}>{C.make}</Button>}</Moves></Card>
     <Card title={C.where}><dl>{Object.entries(C.steps).map(([id, [name, how]]) => <div key={id}><dt>{name}</dt><dd>{how}</dd></div>)}</dl><p className="quiet">{C.slow}</p></Card></>}</Shown>;
 }
-export default { copyPages: [{ id: "my-calendar", order: 10, open: () => true, show: () => <MyCalendar /> }], slots: { "task.actions": UnderTask }, words: { pages } } satisfies PartApp;
+const KeepUp = () => <Card title={C.keepUp}><p>{C.keepMore}</p><Moves><Go to="#/copy/my-calendar">{C.keepGo}</Go></Moves></Card>;
+export default { copyPages: [{ id: "my-calendar", order: 10, open: () => true, show: () => <MyCalendar /> }], slots: { "task.actions": UnderTask, "mine.more": KeepUp, "account.more": KeepUp }, words: { pages } } satisfies PartApp;
