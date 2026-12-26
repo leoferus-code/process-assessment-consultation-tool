@@ -69,6 +69,8 @@ export function waitsFor(task: { needs?: string[] }, tasks: Task[]): { open: Tas
   return { open: need.filter(t => t.status !== "stopped"), stopped: need.filter(t => t.status === "stopped") };
 }
 export const inPlan = <T extends { order: number; removed?: boolean; id: string }>(tasks: T[]): T[] => tasks.filter(t => !t.removed).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+// How a person reads a plan: by date. Tasks on the same day, and those without a date, keep the order people gave them.
+export const byDate = <T extends { due: Moment | null }>(tasks: T[]): T[] => { const key = (t: T) => (t.due ? `${t.due.day} ${t.due.time ?? ""}${t.due.second ? " 2" : ""}` : "~"); return tasks.map((t, n) => ({ t, n, k: key(t) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.n - b.n)).map(x => x.t); };
 // Moving a task changes only that task, so two people can move different ones. "fresh" is filled only when the numbers have no room left.
 export function placeAfter(tasks: { id: string; order: number }[], moving: string, after: string | null): { order: number; fresh?: Record<string, number> } {
   const rest = tasks.filter(t => t.id !== moving).sort((a, b) => a.order - b.order), at = after === null ? 0 : rest.findIndex(t => t.id === after) + 1, before = rest[at - 1]?.order, next = rest[at]?.order;

@@ -5,7 +5,7 @@ import type { Count } from "../../engine/src/index.ts";
 
 export interface Measure { id: string; text: string; version?: string } // version: how the question was asked. Another way of asking measures something else.
 export interface Goal { text?: string; met?: number; of?: number; better?: "higher" | "lower" }
-export interface Followed { id: string; status: string; goal?: Goal; baseline?: Count; measure?: Measure; finished?: string; lookOn?: string; startTimes?: string[]; doneAt?: string | null; removed?: boolean } // startTimes: when the start or the measure was written or changed. doneAt: when the work was finished for the first time. finished, lookOn: days. The plan works out lookOn.
+export interface Followed { id: string; status: string; goal?: Goal; baseline?: Count; measure?: Measure; finished?: string; lookOn?: string; startTimes?: string[]; doneAt?: string | null; lastDoneAt?: string | null; removed?: boolean } // startTimes: when the start or the measure was written or changed. doneAt, lastDoneAt: when the work was finished for the first and the last time. finished, lookOn: days. The plan works out lookOn.
 export interface Check { id: string; at: string; met: number | null; of: number | null; measure?: Measure; collection?: string; note?: string; finding?: string; was?: Compared } // was: the start, the goal and the measure this look was compared with, as they were then. at: an ISO time. finding: the finding this round goes back to.
 
 export interface Compared { baseline?: Count; goal?: Goal; measure?: Measure }
@@ -48,7 +48,7 @@ export function followUp(now: Followed, checks: Check[]): Answers {
 }
 
 // ---------- Deciding ----------
-export interface Decided { check: string; decision: Decision; reason: string; at: string; by: string }
+export interface Decided { check: string; decision: Decision; reason: string; at: string; by: string; lookOn?: string | null } // lookOn: the day somebody chose to look again
 export function decide(answers: Answers, decision: string, reason: string): string | null {
   if (!answers.next.length) return "Nobody has looked again yet, so there is nothing to decide. Add a check first.";
   if (!(answers.next as string[]).includes(decision)) return answers.goal === "not-enough" && decision === "close" ? "There isn't enough evidence to close this. Adjust the plan, or continue and look again." : `Choose one of: ${answers.next.join(", ")}.`;
@@ -60,12 +60,15 @@ export const asReview = (task: string, a: Answers, d: { decision: Decision; reas
 
 // ---------- What is waiting ----------
 export type Waiting = "check-due" | "check-planned" | "check-undated" | "decide";
-// A finished task nobody looked at again stays on the list. After "adjust" or "continue", it waits for a newer check than the one that was decided on.
+const lastOf = (decided: Decided[]) => decided.reduce<Decided | null>((b, d) => (!b || d.at >= b.at ? d : b), null);
+// The day to look again. Once somebody looked and decided, only a day they chose counts, until the work is finished once more. undefined: nobody has to look.
+export function lookDay(task: Followed, decided: Decided[]): string | null | undefined { const last = lastOf(decided); return !last || (task.lastDoneAt && task.lastDoneAt > last.at) ? task.lookOn ?? null : last.lookOn ?? undefined; }
+// A finished task nobody looked at again stays on the list.
 export function waiting(task: Followed, checks: Check[], decided: Decided[], today: string): Waiting | null {
   if (task.removed) return null;
-  const check = newest(checks), last = decided.reduce<Decided | null>((b, d) => (!b || d.at >= b.at ? d : b), null);
+  const check = newest(checks), last = lastOf(decided), day = lookDay(task, decided);
   if (last?.decision === "close" || task.status === "stopped") return null;
   if (check && last?.check !== check.id) return "decide";
-  if (task.status !== "completed") return null;
-  return !task.lookOn ? "check-undated" : task.lookOn <= today ? "check-due" : "check-planned";
+  if (day === undefined || (task.status !== "completed" && day !== last?.lookOn)) return null;
+  return day === null ? (task.status === "completed" ? "check-undated" : null) : day <= today ? "check-due" : "check-planned";
 }

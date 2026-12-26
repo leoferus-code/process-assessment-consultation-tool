@@ -9,7 +9,8 @@ import { W } from "./words.ts";
 
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const niceDate = (v?: string | null) => (v && /^\d{4}-\d\d-\d\d/.test(v) ? new Date(`${v.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : v || "");
+// A moment shows as the day it was on the reader's own clock. A day without a time stays that day.
+export const niceDate = (v?: string | null) => (v && /^\d{4}-\d\d-\d\d/.test(v) ? new Date(/^.{10}T.*Z$/.test(v) ? v : `${v.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : v || "");
 export const round = (n: number, places = 0) => { const p = 10 ** places; return Math.round((n + 1e-9) * p) / p; };
 export const go = (hash: string) => { location.hash = hash; };
 

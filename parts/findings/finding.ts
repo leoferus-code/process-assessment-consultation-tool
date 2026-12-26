@@ -64,7 +64,7 @@ export function fromComparison(kit: Template, c: Comparison, where: Where = {}):
       if (rule.then && row.findings.some(f => f.finding === rule.then!.finding)) { const f = make(rule, "performance", "found", rule.then.finding, both(rule)); out.push(row.item.fix ? { ...f, next: { text: row.item.fix, by: "pact", cites: [{ rule: rule.id }] } } : f); }
       // Every rating may have a response. It stands out only where something is wrong or missing, and then for the lowest rating.
       const low = Math.min(...Object.values(row.points).filter(p => p !== null)), matter = row.responses.filter(r => row.points[r.perspective] === null || (place.has(row.id) && row.points[r.perspective] === low));
-      for (const response of new Set(matter.filter(r => rule.cases?.some(k => k.then.response === r.response)).map(r => r.response))) { const gave = matter.some(r => r.response === response && row.points[r.perspective] !== null); out.push(make(rule, "performance", gave ? "found" : "too-little", response, "The project says what to do for each rating of a very important question.", gave ? [] : ["other-side"])); }
+      for (const response of new Set(matter.filter(r => rule.cases?.some(k => k.then.response === r.response)).map(r => r.response))) { const gave = matter.some(r => r.response === response && row.points[r.perspective] !== null); out.push(make(rule, "performance", gave ? "found" : "too-little", response, gave ? "This question matters a lot here, and this rating asks for action." : "This question matters a lot here, and one side gave no rating.", gave ? [] : ["other-side"])); }
     }
     return out;
   });

@@ -40,4 +40,6 @@ Findings saved before Phase 4 stay in the base table `notes`. They show as findi
 ## Screens
 - **Page** `discover/findings`: one card for each question, the three most urgent first. The rule, the version and the source are behind "Why PACT shows this".
 - **Card** `findings`: the first three.
-- **Place it offers:** `finding.actions`.
+- **Places it offers:** `finding.actions` under each finding, and `findings.end` once below them all.
+- Without a choice, the round with the most urgent findings opens (`findings.rounds`). Under the choice, the page says how many urgent ones other rounds have.
+- PACT's own sentence says why something is here. The project's word for it, and its full rule, wait under "Why PACT shows this".

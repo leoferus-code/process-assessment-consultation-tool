@@ -81,7 +81,8 @@
           "comparisons",
           "coaching",
           "history",
-          "totals"
+          "totals",
+          "plan:manage"
         ]
       },
       {
@@ -93,7 +94,8 @@
         "whenAllowed": [
           "comparisons",
           "coaching",
-          "history"
+          "history",
+          "plan:manage"
         ]
       },
       {
@@ -105,7 +107,8 @@
         "whenAllowed": [
           "comparisons",
           "coaching",
-          "history"
+          "history",
+          "plan:manage"
         ]
       },
       {

@@ -76,6 +76,7 @@ const PACTS_OWN = new Set(["pact-template/0.3", "overall", "team", "section", "n
   else if (s.is === "by-kind") for (const [k, x] of Object.entries(s.kinds)) { PACTS_OWN.add(k); choices(x); }
 })(TEMPLATE);
 Object.keys(ABOUTS).forEach(s => PACTS_OWN.add(s));
+for (const load of Object.values(ABOUTS)) Object.keys(((await load()) as { default: { permissions?: object } }).default.permissions ?? {}).forEach(s => PACTS_OWN.add(s)); // what a part brings, such as the right to make plans
 Object.values(COUNTABLE).flat().forEach(s => PACTS_OWN.add(s));
 function renamer() {
   const names = new Map<string, string>();

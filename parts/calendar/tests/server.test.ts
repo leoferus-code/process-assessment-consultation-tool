@@ -32,7 +32,7 @@ test("the private link shows only my own open tasks, never names, and can be cut
   await site.ok("member.remove", { ...p, account: id("chief") }, w.owner); assert(!(await open(w, address)).text.includes("VEVENT"));
   const next = (await site.ok("calendar.link", {}, w.chief)).address; assert.deepEqual([(await open(w, address)).status, (await open(w, next)).status], [404, 200]); await site.ok("calendar.cut", {}, w.chief); assert.equal((await open(w, next)).status, 404);
 }));
-test("without the plan there is nothing to show, and the link still answers", whenHere("plan"), () => withCrew(async w => {
+test("without the plan nothing shows, and a calendar keeps the tasks it already has", whenHere("plan"), () => withCrew(async w => {
   const { p, task } = await setup(w, "Check it"), { address } = await w.site.ok("calendar.link", {}, w.chief); await w.site.ok("parts.switch", { ...p, part: "plan", on: false }, w.owner);
-  assert.notEqual((await w.site.send("calendar.look", { ...p, task }, w.chief)).status, 200); const f = await open(w, address); assert.equal(f.status, 200); assert(!f.text.includes("VEVENT"));
+  assert.notEqual((await w.site.send("calendar.look", { ...p, task }, w.chief)).status, 200); const f = await open(w, address); assert.equal(f.status, 503, "an empty calendar would take them away"); assert(!f.text.includes("VEVENT"));
 }));

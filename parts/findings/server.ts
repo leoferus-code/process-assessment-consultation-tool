@@ -1,7 +1,7 @@
 // What stands out in one round. PACT's own findings are worked out again each time, from results that are out. What a person writes is saved.
 import { compare, groupMinimum, officialOf, scoreOne, Shapes, teamFacts } from "../../engine/src/index.ts";
 import type { Figures, Template } from "../../engine/src/index.ts";
-import { action, NotForYou, onlyGrows, ratingsFor, Refused } from "../../server/src/part.ts";
+import { action, hasRights, NeedsTwoSteps, NotForYou, onlyGrows, ratingsFor, Refused } from "../../server/src/part.ts";
 import type { Account, Base, PartServer, Round } from "../../server/src/part.ts";
 import { explained, fromBrief, fromComparison, fromScore, inWords, mayUse } from "./finding.ts";
 import type { Cite, Finding, FindingSettings } from "./finding.ts";
@@ -83,6 +83,15 @@ export default {
             return { out: true, write: seen.write, ratings: seen.ratings, findings: all.map(f => ({ ...explained(kit, f, today(), settings(seen.kit)), id: f.id, title: titleOf(f), says: sayOf(f), saved: own.includes(f), ...(own.includes(f) || !asksFor(kit, f).length ? {} : { checks: asksFor(kit, f).map(id => ({ id, done: said.get(f.id)?.[id] === true })) }) })), sources: (seen.kit.sources ?? []).map(s => ({ id: s.id, title: s.title })) };
           },
         }),
+        // How many urgent things each round holds, so the page can open where it matters most. A round this person may not open isn't named.
+        "findings.rounds": action({
+          who: "Anyone in the project. It names only the rounds whose findings they may open", input: group({ "project!": words }), async check(who, i) { const me = base.signedIn(who); if (!hasRights(await base.memberOf(me, i.project))) throw new NotForYou(); return me; },
+          async run(me, i) {
+            const rounds: { id: string; urgent: number }[] = [];
+            for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NOT NULL AND stopped IS NULL ORDER BY rowid", [i.project])) { try { const seen = await look(me, id), all = (await found(seen)).filter(f => f.state === "found" && f.urgency === "urgent"); rounds.push({ id, urgent: new Set(all.map(f => f.evidence?.item ?? f.evidence?.section ?? f.id)).size }); } catch (e) { if (!(e instanceof NotForYou || e instanceof NeedsTwoSteps)) throw e; } }
+            return { rounds };
+          },
+        }),
         "findings.save": action({
           who: "Those who may coach these people, or see the team reports of this round", note: "Wrote down a finding", input: group({ "collection!": words, "observation!": words, item: text, answered: whole, guess: text, next: text, source: text, where: text }), check: (me, i) => look(me, i.collection),
           async run(seen, i) {
@@ -127,7 +136,7 @@ export default {
         // Advice that can't be used yet, for the reviewer's list.
         "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
           const out = [], more = await cites(project), kit = await records.template(project);
-          for (const r of await db.all<Saved>("SELECT * FROM findings_saved WHERE project = ? AND dropped IS NULL ORDER BY rowid", [project])) { const f = read(r, more); if (f.next && !mayUse(kit, f.next) && f.next.by !== "pact" && (await one(me, r.id))?.seen.write) out.push({ about: `finding ${r.id}`, title: sayOf(f), reason: "no-source", since: r.made.slice(0, 10), opens: `discover/findings/${r.collection}` }); }
+          for (const r of await db.all<Saved>("SELECT * FROM findings_saved WHERE project = ? AND dropped IS NULL ORDER BY rowid", [project])) { const f = read(r, more); if (f.next && !mayUse(kit, f.next) && f.next.by !== "pact" && (await one(me, r.id))?.seen.write) out.push({ about: `finding ${r.id}`, title: sayOf(f), reason: "no-source", since: r.made, opens: `discover/findings/${r.collection}` }); }
           return out;
         },
       },

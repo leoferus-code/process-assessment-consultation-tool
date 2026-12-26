@@ -1,5 +1,8 @@
 # Changelog: Wholesale Parts example
 
+## 1.0.1, 2026-12-25
+- The two roles that read the group reports, the parts director and the wholesale manager, may now also make action plans. Questions, points and rules are unchanged, so older results score the same.
+
 ## 1.0.0, 2026-12-25
 - First version with questions: 26 scored, 2 follow-ups that open only after a low answer, and 2 comments.
 - Added the answer scale, weights, levels, four must-haves, a fix for every scored question, group reports, the access list, and the wording people see.

@@ -3,7 +3,7 @@
   "note": "Everything here is made up. No real operation, person or result. \"figures\" holds fictional dashboard totals from the v2 plan, the v2 visuals and the dashboard reference image. They are totals, not single forms. \"collections\" holds single forms from three made-up operations, and has nothing to do with those totals. 'person' marks one made-up person.",
   "template": {
     "id": "wholesale-parts",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "collections": [
     {

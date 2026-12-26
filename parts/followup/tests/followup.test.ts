@@ -53,6 +53,9 @@ test("a finished task nobody looked at again stays on the list", () => {
   const t = task({ lookOn: "2026-06-10" }), c = check(3, 4);
   assert.deepEqual([waiting(t, [], [], "2026-06-01"), waiting(t, [], [], "2026-06-10"), waiting(task(), [], [], "2026-06-10"), waiting(t, [c], [], "2026-06-10")], ["check-planned", "check-due", "check-undated", "decide"]);
   assert.equal(waiting(t, [c], [{ check: c.id, decision: "close", reason: "x", at: "2026-06-11", by: "a" }], "2026-06-12"), null);
-  assert.equal(waiting(t, [c], [{ check: c.id, decision: "adjust", reason: "x", at: "2026-06-11", by: "a" }], "2026-06-12"), "check-due");
+  assert.equal(waiting(t, [c], [{ check: c.id, decision: "adjust", reason: "x", at: "2026-06-11", by: "a" }], "2026-06-12"), null, "somebody looked and decided, so nothing waits");
+  const again = [{ check: c.id, decision: "continue" as const, reason: "x", at: "2026-06-11T10:00:00.000Z", by: "a", lookOn: "2026-06-20" }]; assert.deepEqual(["2026-06-12", "2026-06-20"].map(day => waiting(t, [c], again, day)), ["check-planned", "check-due"], "the day they chose");
+  // Finished once more after that: it has to be looked at again.
+  assert.deepEqual([waiting(task({ lookOn: "2026-07-01", lastDoneAt: "2026-06-15T10:00:00.000Z" }), [c], again, "2026-06-25"), waiting(task({ lastDoneAt: "2026-06-15T10:00:00.000Z" }), [c], again, "2026-06-25"), waiting(task({ lastDoneAt: "2026-06-05T10:00:00.000Z" }), [c], again, "2026-06-15")], ["check-planned", "check-undated", "check-planned"]);
   assert.equal(waiting(task({ status: "open" }), [], [], "2026-06-12"), null);
 });
