@@ -30,16 +30,17 @@ parts/<id>/
 3. Run `npm run parts`. The part is there.
 4. Write its tests in `parts/<id>/tests/`, and run `npm run check`.
 
-- **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working, whatever the copy is called. The lists keep the parts in the order they came, so a new one is always last. A name that starts with the id of a part belongs to that part.
+- **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working, whatever the copy is called. The lists keep the parts in the order they came, so a new one is always last.
 - **Take a part out:** delete the folder and run `npm run parts`. To see first what that does, run `node tools/without.mjs <id>`: it runs every check on a copy without the part. What it saved stays in the database. Backups, erasing and moving a person still include it.
 - **Switch a part off in one project:** the owner does that under Build, on the page Parts.
 
 ## about.ts
 ```ts
-export default { id, name, needs, shows, may, parts, order, has, settings, permissions } satisfies PartAbout;   // type in engine/src/index.ts
+export default { id, name, needs, shows, may, names, parts, order, has, settings, permissions } satisfies PartAbout;   // type in engine/src/index.ts
 ```
 - `name`, `needs`, `shows`: plain words for the owner
 - `may`: the permissions it uses
+- `names`, optional: the first words of its action names, besides its own id, which is always one. For example, `["comparison", "history"]`. One whole name also works, such as `"form.help"`. **Every name belongs to one part.** The one that was in the list first keeps it, and a newcomer that wants it is left out with a plain reason. The first words of the base can't be taken.
 - `parts`: ids it can't work without
 - `order`: a number. Its place in lists, and who is asked first
 - `has(kit)`: does this project have what the part needs? It must also answer for an empty project
@@ -60,14 +61,16 @@ export default {
 - **Every table has a column `project TEXT NOT NULL`.** So the base can back it up, restore it, erase it, and move a person's lines, even while the part is broken or gone. For something about the whole copy, `project` is an empty text. Those lines are never in a backup.
 - `people`: columns that hold a person's id. When a person gets a new account, those are changed.
 - `leaveOut`: columns or whole tables (`["*"]`) that open something or are secret. They never go into a backup. Such a column must be allowed to stay empty.
-- **What a table may not have,** because it could stop a backup, an erase or a move for everybody:
-  - a column that isn't TEXT, INTEGER or REAL, such as a picture, or one the database works out by itself. No `WITHOUT ROWID`
-  - a pointer (`REFERENCES`) to another table of the base than `projects`, to itself, or to a table that comes later in `own`
-  - a trigger or an index on a table that isn't its own
-  - a trigger that stops deleting without letting an erase through
+- **What a step may be:** `CREATE TABLE`, `CREATE INDEX`, `CREATE UNIQUE INDEX`, `ALTER TABLE`, `DROP TABLE`, `DROP INDEX` or `DROP TRIGGER`, on the part's own tables. Triggers only come from `onlyGrows(table, columns)` and `stays(table, column)`. No step changes lines.
+- **Afterwards PACT looks at what really stands in the database.** Everything that isn't the part's own must be there letter by letter as before. And each own table:
+  - has only TEXT, INTEGER and REAL columns, none that the database works out by itself, and isn't `WITHOUT ROWID`
+  - points (`REFERENCES`) only to `projects`, or to a table that comes earlier in `own`
+  - has no `CHECK` if one of its columns is left out of a backup
 - All new steps, the list and these rules are saved together. If one rule isn't kept, nothing is saved, what the base knew about the part before still counts, and the console says which rule it was.
+- **Before a part is released,** put everything in clean first steps. **After that,** steps are only added at the end.
+- **To rebuild a table later:** make the new one in a new step, under another name, and add both to `own`. Let the part copy the lines itself, for one project at a time, when that project is next used, and let it read from both until then. In a later version, a step with `DROP TABLE` takes the old one away.
 - PACT adds a rule of its own to every table: a line can't be saved for a project that is gone.
-- For a table that only grows, use `onlyGrows(table, columns)`. Leave the `people` columns out of it.
+- For a table that only grows, use `onlyGrows(table, columns)`. For one column that a later step added, `stays(table, column)`. Leave the `people` columns out of it.
 - A backup that holds lines of a part this copy doesn't have says so. Nothing is brought back until the owner chooses to go on without them.
 
 **Actions:** `"<id>.<verb>": action({ who, input, check, run, note })`, the same shape as in the base.
@@ -79,7 +82,7 @@ export default {
 - Work that is stopped for taking too long may still finish. The log then says so. It can't write into a project that was erased in the meantime.
 - The base sees to the shape of the input, the time limit, the log line and the errors.
 
-**Gives:** `{ "<name>": input => answer }`, what other parts may ask for through the base.
+**Gives:** `{ "<name>": input => answer }`, what other parts may ask for through the base. A part that is switched off isn't asked, unless it says `{ evenOff: true, give: input => answer }`, for what was saved before.
 
 **Doors:** `[{ method, path, open(request), limit? }]`, for addresses that aren't PACT's own screens, such as a calendar link or a connection from an AI app.
 - `method`: GET, POST, DELETE or OPTIONS. `path`: `/<id>`, `/<id>/...` or `/.well-known/...`. A `*` at the end stands for the rest.
@@ -107,7 +110,9 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 
 ## How parts talk
 - **Never by importing each other.** Only from `engine/src`, `server/src/part.ts` and `app/src/part.tsx`.
-- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. Every answer becomes plain data on the way, and may take 3 seconds. Ask for more with `base.ask(name, input, { seconds })`. All parts are asked at the same moment. One that didn't answer in time isn't asked for that again for a minute. With `project` or `collection` in the input, a part that is off there isn't asked.
+- **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. Every answer becomes plain data on the way, and may take 3 seconds. Ask for more with `{ seconds }`. All parts are asked at the same moment.
+- **Too slow isn't the same as "nobody knows".** `base.ask(name, input, { late: part => ... })` hears the name of a part whose answer didn't come in time. Then say on the screen what is missing, with "Try again" (`TooSlow` in `app/src/part.tsx`). Never show a smaller or older number without a word.
+- A question that a part didn't answer in time three times in a row, for one project, isn't asked there again for half a minute. It counts as too slow. Everything else goes on.
 - **Screens:** `<Slot name="<place>" about={...} />` shows what every working part put there, and nothing when there is none.
 
 - A page may also ask for another part's action by its name. It must still work when the answer is no.
@@ -131,7 +136,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 
 ## When a part breaks
 - **It fails to load, to open or to update its tables, or takes more than 5 seconds to start:** it is left out. Its pages, cards and actions are gone. The owner sees which part it is, on the page Parts and on the page about this copy (`broken` in `project.read` and `copy.about`: id, name when known, and a plain reason).
-- **An action or door fails, or takes longer than its limit:** only that request fails (503), with "This part isn't working right now. Everything else is fine."
+- **An action or door fails, or takes longer than its limit:** only that request fails (503), with "This part isn't working right now. Everything else is fine." If it was too slow, it says that instead.
 - **A page, card or slot fails while drawing, or never finishes:** only that piece shows the same sentence.
 - **A part closes, never opens.** When a part is broken, unknown or switched off, `partOn` is false. Who may see what, the smallest group and release are always decided by the base.
 - **A mistake outside any request,** such as a forgotten `await` or a timer: on a client's own server, PACT writes it to the console, names the part on the page about this PACT, and goes on. A fault of the base itself still stops the program there, so it is seen. Cloudflare writes such a mistake to its log and goes on by itself.
@@ -140,15 +145,16 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 ## The break test
 Every part is broken in seven ways: missing, failing at the start, failing on use, never answering, answering nonsense, with damaged data, and present twice. Then several at once. Each time the base's own tests still pass, the other parts still answer, and nobody sees more than before.
 
-The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer, for every person, with the answer of a sound PACT. Anything new in it is a leak, also when nobody thought of it.
+The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer to every person, errors and numbers too, letter by letter with the answer of a sound PACT. A part that is broken, or needs a broken one, may only say no, in PACT's own sentence. The few things that may differ are written out in `judge`, with the reason. The test also plants faults on purpose, and shows that it finds them.
 
 **What a new part needs in the tests**
 1. Nothing, to be broken: every part in the list takes part by itself.
 2. Its own tests, in `parts/<id>/tests/`. They say who may use each action, tried by every kind of person.
 3. Its actions in the test "Every action, tried by everyone" in `server/tests/door.ts`, unless its own tests do that for all of them.
 4. Under `reads` in `server/tests/breaking.ts`: its actions that show something. Without this, nobody checks if they leak when another part breaks.
-5. Under `DAMAGE` in `server/tests/break-parts.test.ts`: how to damage what it saves.
-6. If tests outside its folder use it: a line in `server/tests/needs.ts`, so they are skipped when the part is taken out.
+5. A line in every table: `server/tests/rehearse.test.ts` makes one, backs it up, erases it, brings it back and moves a person, for every part in the list by itself. If a made-up line can't fit a table, make the table simpler.
+6. Under `DAMAGE` in `server/tests/break-parts.test.ts`: how to damage what it saves.
+7. If tests outside its folder use it: a line in `server/tests/needs.ts`, so they are skipped when the part is taken out.
 
 `server/tests/example/diary` is an example part that uses everything in this contract.
 

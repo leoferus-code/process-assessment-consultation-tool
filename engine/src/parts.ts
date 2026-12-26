@@ -5,6 +5,7 @@ import type { Template } from "./types.ts";
 export interface PartAbout {
   id: string; name: string; needs: string; shows: string; // plain words for the owner
   may: string[]; // the permissions it uses
+  names?: string[]; // the first words of its action names, besides its own id, which is always one. Or one whole action name. Nobody else can use them.
   parts: string[]; // ids it can't work without
   order: number; // its place in lists
   has(kit: Template): boolean; // does this project have what the part needs?
