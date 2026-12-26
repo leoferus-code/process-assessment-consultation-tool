@@ -53,19 +53,33 @@ const USES: Record<Use, { takes: About[]; top: string; task: string; shape: Reco
 };
 export const USE_NAMES = Object.keys(USES) as Use[];
 
-export interface Prepared { use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; smallest: number; marks: Map<number, Value & { from: string }> }
+// Why something stays here. One reason, the first that counts, so a person knows what to do about it.
+export type Stays = "not-released" | "few" | "no-count" | "names" | "comments" | "letters" | "nothing";
+export const STAYS: Record<Stays, string> = {
+  "not-released": "The results aren't out yet. AI can help once they are released.", few: "Too few people answered, so this stays in PACT.", "no-count": "Nobody knows how many people answered, so this stays in PACT.",
+  names: "This is about one person, and names are off for AI in this project.", comments: "The owner of this project hasn't allowed AI to read comments.",
+  letters: "Some of this is written in other letters than Latin, and names are off for AI in this project. PACT can only take names out of text in Latin letters.", nothing: "There is nothing here to send.",
+};
+export function staysHere(f: Fact, switches: Switches, smallest: number, kit?: string[]): Stays | null {
+  const floor = Math.max(PRIVACY_FLOOR, smallest || 0), { answered, each = [], numbers } = f.facts;
+  if (f.released !== true) return "not-released"; if (f.hidden !== false) return "few";
+  if (f.kind === "person" && switches.names !== true) return "names"; if (f.kind === "comment" && switches.comments !== true) return "comments";
+  // The gate counts for itself, whatever the fact says about being hidden. A number about a group goes only when it is known to rest on enough people.
+  if (f.kind === "group") { if ((typeof answered === "number" && answered < floor) || each.some(n => n !== null && n < floor)) return "few"; if ((typeof answered !== "number" && numbers?.length) || each.includes(null)) return "no-count"; }
+  // With names off, text in other letters than Latin stays here whole, because a name could be in it in a form PACT doesn't know. The project's own words may go.
+  return switches.names !== true && f.kind !== "official" && [f.facts.what, f.facts.wrote, ...(numbers ?? []).flatMap(n => [n.name, n.value, n.unit])].some(t => typeof t === "string" && otherLetters(t, kit)) ? "letters" : null;
+}
+
+export interface Prepared { why: Stays | null; use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; smallest: number; marks: Map<number, Value & { from: string }> }
 
 // Makes what would be sent. The preview and the real request both use this, so they can't differ.
 export function prepare(use: Use, facts: Fact[], { switches, people, smallest, room, words, own, kit }: Setting): Prepared {
   const job = USES[use], floor = Math.max(PRIVACY_FLOOR, smallest || 0), names = nameFinder(people, words), tidy = (s: unknown) => { const t = visible(String(s ?? "")).trim(); return switches.names === true ? t : withoutNames(t, names, own); };
   const number = (v: Value): Value => ({ name: tidy(v.name), value: typeof v.value === "string" ? tidy(v.value) : v.value, ...(v.unit ? { unit: tidy(v.unit) } : {}) });
   // First what is hidden, not released or switched off, and then what this use has no business with. A comment is a comment in both ways, or it stays.
-  let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")))
-    // The gate counts for itself, whatever the fact says about being hidden. A number about a group goes only when it is known to rest on enough people.
-    .filter(f => f.kind !== "group" || (f.facts.answered === undefined ? !f.facts.numbers?.length : f.facts.answered === null ? !f.facts.numbers?.length : f.facts.answered >= floor) && (f.facts.each ?? []).every(n => n !== null && n >= floor));
-  // With names off, text in other letters than Latin stays here whole, because a name could be in it in a form PACT doesn't know. The project's own words may go.
-  const safe = (f: Fact) => switches.names === true || f.kind === "official" || ![f.facts.what, f.facts.wrote, ...(f.facts.numbers ?? []).flatMap(n => [n.name, n.value, n.unit])].some(t => typeof t === "string" && otherLetters(t, kit)), all = may.length;
-  may = may.filter(safe); const letters = all - may.length;
+  let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")));
+  const stays = new Map(may.map(f => [f, staysHere(f, switches, smallest, kit)])); may = may.filter(f => stays.get(f) === null || stays.get(f) === "letters");
+  const heads = (list: Fact[]) => new Set(list.filter(f => f.about === "comment").map(f => f.who)).size, before = may; may = may.filter(f => stays.get(f) === null); const letters = before.length - may.length;
   // Too few people wrote something: then even the words alone would point at someone.
   const writers = new Set(may.filter(f => f.about === "comment").map(f => f.who));
   if (writers.size < floor) may = may.filter(f => f.about !== "comment");
@@ -82,10 +96,13 @@ export function prepare(use: Use, facts: Fact[], { switches, people, smallest, r
   }
   const has = (a: About) => [...known.values()].some(f => f.about === a);
   const empty = use === "themes" ? !has("comment") : use === "map" ? !has("column") || !has("question") : !has("finding");
-  return { use, question: { instruction: `${RULES}${job.form}\n${job.task}`, data: JSON.stringify({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, letters, leftOut: may.length - known.size, empty, names, smallest: floor, marks };
+  // What the question is about decides which reason is said.
+  const main = facts.filter(f => f.about === (use === "themes" ? "comment" : use === "map" ? "column" : "finding")), first = main.map(f => staysHere(f, switches, smallest, kit));
+  const why: Stays | null = !empty ? null : !main.length ? "nothing" : use === "themes" ? (first.every(x => x === "comments" || x === "not-released") ? first[0]! : letters && heads(before) >= floor ? "letters" : "few") : first.find(x => x !== null) ?? "nothing";
+  return { why, use, question: { instruction: `${RULES}${job.form}\n${job.task}`, data: JSON.stringify({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, letters, leftOut: may.length - known.size, empty, names, smallest: floor, marks };
 }
 // Exactly what would be sent, for the owner to read.
-export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; letters: number; leftOut: number; empty: boolean } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, letters: p.letters, leftOut: p.leftOut, empty: p.empty });
+export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; letters: number; leftOut: number; empty: boolean; why: Stays | null; say: string | null } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, letters: p.letters, leftOut: p.leftOut, empty: p.empty, why: p.why, say: p.why && STAYS[p.why] });
 
 export type { Flag } from "./checks.ts";
 export interface Part { text: string; more: string | null; from: string[]; flags: Flag[]; numbers?: { shown: string; name: string }[]; sure?: boolean } // numbers: what PACT put in, and what each one is. from: PACT's own ids. For "map": the column, then the question.

@@ -128,6 +128,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 - `report.<kind>`: what a saved report holds. Input: `{ project, round }`
 
 **Places on the screens**
+- `home.always`: on Home, under what is always true. One quiet line. `about`: `{}`
 - `home.due`: on a project's first page, what is due or late. `about`: `{ project }`
 - `task.actions`: under a task. `about`: `{ project, task: { id, text, due, dueTime } }`
 - `finding.actions`: under a finding. `about`: `{ project, finding: { id, observation, item, collection } }`

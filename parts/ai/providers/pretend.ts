@@ -25,10 +25,11 @@ export function pretendAnswer(data: string): string {
   if (job === "ask") return JSON.stringify({ questions: [{ text: "What happened the last time this came up?", why: "A real example shows more than an opinion.", from: [about] }, { text: "What would make this easier?", why: "The people who do the work often know what is missing.", from: more }] });
   if (job === "step") { const ready = of("task")[0]; return JSON.stringify({ steps: [{ text: ready ? stop(cut(ready.what!)) : "Talk with the people involved about what is behind this, and write down what they say.", why: "The finding says that something is off. It doesn't say why.", from: ready ? [ready.id, about] : [about] }] }); }
   return JSON.stringify({ sentences: [
-    { text: stop(cut(finding!.what!)), from: [about] },
+    { text: `In short: ${stop(cut(finding!.what!))}`, from: [about] },
     ...[finding!, ...(result ? [result] : [])].filter(numbers).map(f => ({ text: `The numbers behind it are ${numbers(f)}.`, from: [f.id] })),
-    ...(source ? [{ text: `It rests on this: ${stop(cut(source.what!))}`, from: [source.id] }] : []),
-    { text: "This shows what was answered. It doesn't show the cause, so that is worth asking about.", from: [about] },
+    ...(source ? [{ text: `This is why it stands out. ${stop(cut(source.what!))}`, from: [source.id] }] : []),
+    { text: "What may be behind it: people don't know that this is expected, they lack the time for it, or they see it in another way. The answers don't say which.", from: [about] },
+    { text: "So ask the people involved what gets in the way, before you change anything.", from: [about] },
   ] });
 }
 

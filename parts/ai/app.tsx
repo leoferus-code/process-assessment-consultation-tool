@@ -1,8 +1,9 @@
 // The screens of the AI part: the wizard, the question an AI app asks, what a project allows, and the buttons at a finding.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { After, ask, Button, Card, Choices, Copy, Empty, Field, go, Go, List, Moves, niceDate, PickRound, Say, Shown, Slot, Status, Sure, Tick, Trouble, useAsk, useDo, useMe, useRound, W } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Choices, Copy, Empty, Field, go, Go, List, Moves, niceDate, PickRound, Say, Shown, Slot, Status, Sure, Tick, Trouble, useAsk, useDo, useMe, useProject, useRound, W } from "../../app/src/part.tsx";
 import type { Me, PageProps, PartApp } from "../../app/src/part.tsx";
+import { dayHere } from "./day.ts";
 import { pages, T } from "./words.ts";
 
 const LONG = { wait: 95 }; // an AI may take longer than the rest of PACT
@@ -11,10 +12,11 @@ interface OneStep { say: string; link?: string }
 interface Company { id: string; way: "key" | "own" | "pretend"; name: string; about: string; cost: string; needs: Need[]; steps: OneStep[]; example: { model: string; needs: string; link: string; checked: string } | null }
 interface Guide { id: string; name: string; who: string; online: boolean; address: "address" | "command"; steps: OneStep[] }
 interface Who { app: string; name: string | null; says: string; hosts: string[]; here: boolean; proven: boolean }
-interface CopyState { ownServer: boolean; providers: Company[]; guides: Guide[]; most: number; now: { provider: string; name: string; model: string; address: string | null; most: number; used: number } | null; apps: { on: boolean; each: number; address: string; online: boolean; allowed: string[]; waiting: string[]; in: (Who & { account: string; person: string; since: string })[] } }
+interface Still { projects: { project: string; name: string; use: boolean; apps: boolean; names: boolean; comments: boolean }[]; others: number }
+interface CopyState { on: Still; ownServer: boolean; providers: Company[]; guides: Guide[]; most: number; now: { provider: string; name: string; model: string; address: string | null; most: number; used: number } | null; apps: { on: boolean; each: number; address: string; online: boolean; allowed: string[]; waiting: string[]; in: (Who & { account: string; person: string; since: string })[] } }
 interface Flag { is: "number" | "word" | "change" | "outside" | "source" | "no-source" | "name" | "link" | "language"; said?: string }
 interface Written { use: string; parts: { text: string; more: string | null; from: string[]; flags: Flag[]; numbers?: { shown: string; name: string }[]; sure?: boolean }[]; usable: boolean; held: number; letters?: number; by?: { name: string; model: string; pretend: boolean } }
-interface Look { instruction: string; data: string; empty: boolean; heldBack: number; letters: number; leftOut: number }
+interface Look { instruction: string; data: string; empty: boolean; heldBack: number; letters: number; leftOut: number; why: string | null; say: string | null }
 type Link = (...arg: string[]) => string;
 
 // ---------- Small pieces ----------
@@ -30,7 +32,13 @@ function Text({ a, checked, children }: { a: Written; checked?: ReturnType<typeo
 }
 // First what it says, for a reader. Then the message itself, letter for letter.
 interface Fact1 { id: string; what?: string; wrote?: string; numbers?: { name: string; value: string | number | null; unit?: string }[] }
-const Sent = ({ d }: { d: Look }) => d.empty ? <><p>{d.letters ? T.letters(d.letters) : T.nothingSent}</p></> : <>{d.letters ? <p><Status kind="watch">{T.letters(d.letters)}</Status></p> : null}{d.heldBack + d.leftOut ? <p className="quiet">{T.leftOut(d.heldBack + d.leftOut)}</p> : null}<p className="quiet">{T.namesHonest}</p><h3>{T.facts}</h3>
+// Why AI can't help here, and where that can be changed. Only the owner of the project has that page.
+const CHANGE = ["names", "comments", "letters"];
+function Reason({ project, why, say }: { project: string | undefined; why: string; say: string }) {
+  const p = useProject(), can = CHANGE.includes(why) && project !== undefined;
+  return <p className="quiet">{T.cant} {say} {!can ? null : p?.owner ? <a href={`#/p/${project}/setup/ai`}>{T.canChange}</a> : T.ownerCan}</p>;
+}
+const Sent = ({ d, project }: { d: Look; project?: string }) => d.empty ? <><p>{d.letters ? T.letters(d.letters) : T.nothingSent}</p>{d.why && d.say ? <Reason project={project} why={d.why} say={d.say} /> : null}</> : <>{d.letters ? <p><Status kind="watch">{T.letters(d.letters)}</Status></p> : null}{d.heldBack + d.leftOut ? <p className="quiet">{T.leftOut(d.heldBack + d.leftOut)}</p> : null}<p className="quiet">{T.namesHonest}</p><h3>{T.facts}</h3>
   <ul>{(JSON.parse(d.data) as { facts: Fact1[] }).facts.map(f => <li key={f.id}>{f.wrote ?? f.what}{f.numbers?.length ? <ul>{f.numbers.map((n, i) => <li key={i}>{n.name}: {n.value ?? "–"}{n.unit === "%" ? "%" : n.unit ? ` ${n.unit}` : ""}</li>)}</ul> : null}</li>)}</ul>
   <details><summary>{T.exact}</summary><h3>{T.facts}</h3><pre className="ai-sent" tabIndex={0}>{d.data}</pre><h3>{T.rules}</h3><pre className="ai-sent" tabIndex={0}>{d.instruction}</pre></details></>;
 const Asking = ({ on }: { on: boolean }) => (on ? <p role="status">{T.asking}</p> : null);
@@ -44,12 +52,18 @@ function Have({ link }: { link: Link }) {
   const [way, setWay] = useState<keyof typeof T.ways | null>(null);
   return <Card title={T.have}><p className="quiet">{T.haveMore}</p><Choices name="way" legend={T.choose} value={way} set={setWay} options={(Object.entries(T.ways) as [keyof typeof T.ways, [string, string]][]).map(([value, [label, more]]) => ({ value, label, more }))} /><Moves><Button main disabled={!way} onClick={() => go(link(way!, ...(way === "pretend" ? ["pretend"] : [])))}>{T.next}</Button><Go to="#/copy">{T.later}</Go></Moves></Card>;
 }
+// Nothing is connected any more, and somewhere a switch is still on. An old yes is easy to forget.
+function StillOn({ s, again }: { s: CopyState; again(): Promise<void> }) {
+  const work = useDo(), { projects, others } = s.on, says = (x: Still["projects"][number]) => (["use", "apps", "names", "comments"] as const).filter(k => x[k]).map(k => T.stillWhat[k]).join(", ");
+  if (!projects.length && !others) return <After work={work} />;
+  return <Card title={T.still} cls="chosen"><p>{T.stillMore}</p><ul>{projects.map(x => <li key={x.project}><a href={`#/p/${x.project}/setup/ai`}>{x.name}</a>: {says(x)}</li>)}{others ? <li>{T.others(others)}</li> : null}</ul><After work={work} /><Moves><Sure ask={T.allOffAsk} yes={T.allOffYes} busy={work.busy} onYes={() => void work.run(async () => { await ask("ai.allOff", {}); await again(); return T.allOffDone; })}>{T.allOff}</Sure></Moves></Card>;
+}
 function Overview({ s, link, again }: { s: CopyState; link: Link; again(): Promise<void> }) {
   const work = useDo(), [most, setMost] = useState(String(s.most)), [each, setEach] = useState(String(s.apps.each)), run = (name: string, input: object) => void work.run(async () => { await ask(name, input); await again(); });
-  if (!s.now && !s.apps.on) return <Have link={link} />;
+  if (!s.now && !s.apps.on) return <><StillOn s={s} again={again} /><Have link={link} /></>;
   return <>
     <Card title={T.inside}>{s.now ? <><p><Status kind="good">{T.insideAt(s.now.name, s.now.model)}</Status></p><p>{T.used(s.now.used, s.now.most)}</p><Moves><Go main to={link("try")}>{T.try}</Go><Go to={link("start")}>{T.change}</Go><Sure danger ask={T.disconnectAsk} yes={T.disconnectYes} busy={work.busy} onYes={() => run("ai.disconnect", { what: "ask" })}>{T.disconnect}</Sure></Moves></> : <><p><Status kind="none">{T.insideNone}</Status></p><Moves><Go to={link("start")}>{T.connectOne}</Go></Moves></>}</Card>
-    <Card title={T.apps}>{s.apps.on ? <><p><Status kind="good">{T.appsOn}</Status></p>{s.apps.in.length ? <ul className="plain">{s.apps.in.map(x => <li className="block" key={`${x.app} ${x.account}`}><strong>{x.name ?? x.says}</strong>, {x.person}, {T.since(niceDate(x.since))}<br /><span className="quiet">{x.here ? `${T.itSays(x.says)} ${T.local}` : T.site(x.hosts.join(", "))}</span><Moves><Sure danger ask={T.cutAsk} yes={T.cutYes} busy={work.busy} onYes={() => run("ai.appsCut", { app: x.app, account: x.account })}>{T.cut}</Sure></Moves></li>)}</ul> : <p>{T.nobody}</p>}</> : <p><Status kind="none">{T.appsOff}</Status></p>}
+    <Card title={T.apps}>{s.apps.on ? <><p><Status kind="good">{T.appsOn}</Status></p>{s.apps.in.length ? <ul className="plain">{s.apps.in.map(x => <li className="block" key={`${x.app} ${x.account}`}><strong>{x.name ?? x.says}</strong>, {x.person}, {T.since(niceDate(dayHere(x.since)))}<br /><span className="quiet">{x.here ? `${T.itSays(x.says)} ${T.local}` : T.site(x.hosts.join(", "))}</span><Moves><Sure danger ask={T.cutAsk} yes={T.cutYes} busy={work.busy} onYes={() => run("ai.appsCut", { app: x.app, account: x.account })}>{T.cut}</Sure></Moves></li>)}</ul> : <p>{T.nobody}</p>}</> : <p><Status kind="none">{T.appsOff}</Status></p>}
       <Moves><Go main={!s.now} to={link("app")}>{T.addApp}</Go>{s.apps.on ? <Sure danger ask={T.closeAsk} yes={T.closeYes} busy={work.busy} onYes={() => run("ai.disconnect", { what: "apps" })}>{T.closeAll}</Sure> : null}</Moves>{s.apps.on ? <p className="quiet gap">{T.closeLine}</p> : null}</Card>
     {s.apps.waiting.length ? <Card title={T.strange}><p>{T.strangeMore}</p><ul className="plain">{s.apps.waiting.map(h => <li className="block" key={h}><Status kind="watch">{h}</Status><Moves><Sure ask={T.allowAsk(h)} yes={T.allowYes} busy={work.busy} onYes={() => run("ai.appsHost", { host: h, on: true })}>{T.allow}</Sure></Moves></li>)}</ul></Card> : null}
     {s.apps.allowed.length ? <Card title={T.allowed}><ul className="plain">{s.apps.allowed.map(h => <li className="block" key={h}>{h} <Button label={`${T.stop}: ${h}`} onClick={() => run("ai.appsHost", { host: h, on: false })}>{T.stop}</Button></li>)}</ul></Card> : null}
@@ -84,6 +98,8 @@ function Try({ s, link, again }: { s: CopyState; link: Link; again(): Promise<vo
     {r && !work.busy ? r.works ? <><Say>{T.works}</Say><Text a={{ ...r.answer!, by: { name: s.now.name, model: s.now.model, pretend: s.now.provider === "pretend" } }} /><p>{T.nextProject}</p></> : <div className="say bad" role="alert"><p><strong>✕ {T.fails}</strong></p><p><strong>{T.why}:</strong> {r.say}</p><p><strong>{T.fix}:</strong> {r.fix}</p>{r.said ? <p className="quiet">{T.theySaid} {r.said}</p> : null}</div> : null}
     <Moves>{r?.works ? <Go main to={link()}>{T.done}</Go> : null}<Button main={!r?.works} busy={work.busy} onClick={() => void work.run(async () => { setR(null); setR(await ask("ai.try", {}, LONG)); await again(); })}>{r ? T.tryAgain : T.tryGo}</Button>{r?.works ? null : <Go to={link("start")}>{T.change}</Go>}</Moves></Card>;
 }
+// Where each app lives, as the page with the question shows it.
+const SITE: Record<string, string> = { claude: "claude.ai", chatgpt: "chatgpt.com", gemini: "oauth-redirect.googleusercontent.com" };
 function AppWay({ s, id, link, again }: { s: CopyState; id: string | undefined; link: Link; again(): Promise<void> }) {
   const g = s.guides.find(x => x.id === id), [pick, setPick] = useState<string | null>(null), [read, setRead] = useState(false), [each, setEach] = useState(String(s.apps.each)), work = useDo(), [total] = useState(s.apps.on ? 3 : 4), [before] = useState(() => new Set(s.apps.in.map(x => `${x.app} ${x.since}`)));
   if (!g) return <Card title={T.which}><p className="quiet">{T.step(2, total)}</p><Choices name="app" legend={T.choose} value={pick} set={setPick} options={s.guides.map(x => ({ value: x.id, label: x.name, more: x.who }))} /><Moves><Button main disabled={!pick} onClick={() => go(link("app", pick!))}>{T.next}</Button><Go to={s.now || s.apps.on ? link() : link("start")}>{T.back}</Go></Moves></Card>;
@@ -92,7 +108,7 @@ function AppWay({ s, id, link, again }: { s: CopyState; id: string | undefined; 
   const fresh = s.apps.in.filter(x => !before.has(`${x.app} ${x.since}`)), command = g.address === "command", text = command ? `claude mcp add --transport http pact ${s.apps.address}` : s.apps.address;
   return <><Card title={command ? T.command : T.address}><p className="quiet">{T.step(total, total)}</p><p className="key">{text}</p><Moves><Copy text={text}>{command ? T.copyCommand : T.copyAddress}</Copy></Moves></Card>
     <Card title={`${T.steps}: ${g.name}`}><p><strong>{T.who}:</strong> {g.who}</p><Steps list={g.steps} /></Card>
-    <Card title={T.connect}>{fresh.length ? <>{fresh.map(x => <Say key={`${x.app} ${x.account}`}>{T.arrived(`${x.name ?? x.says}, ${x.person}`)}</Say>)}<p>{T.nextApps}</p></> : <p role="status">{T.waiting}</p>}<Moves><Go main={fresh.length > 0} to={link()}>{T.done}</Go><Go to={link("app")}>{T.back}</Go></Moves></Card></>;
+    <Card title={T.connect}>{fresh.length ? <>{fresh.map(x => <Say key={`${x.app} ${x.account}`}>{T.arrived(`${x.name ?? x.says}, ${x.person}`)}</Say>)}<p>{T.nextApps}</p></> : <p role="status">{T.waiting}</p>}<p className="quiet">{T.otherName(g.address === "command" ? T.ownComputer : SITE[g.id] ? T.belongs(SITE[g.id]!) : T.otherSite)}</p><Moves><Go main={fresh.length > 0} to={link()}>{T.done}</Go><Go to={link("app")}>{T.back}</Go></Moves></Card></>;
 }
 
 // ---------- One person: the question an AI app asks ----------
@@ -112,18 +128,18 @@ function Question({ me, question }: { me: Me; question: string }) {
   const say = (yes: boolean) => void work.run(async () => { const to = await answerApp(question, yes, typed); if (to === null) return setLeft(T.stayed); setLeft(T.moving); location.assign(to); }), no = <Button busy={work.busy} onClick={() => say(false)}>{T.no}</Button>;
   if (left) return <Say>{left}</Say>;
   return <Shown from={app}>{a => <Card title={T.asksTitle}>
-    {a.name ? <p><Status kind="good">{T.asks.known(a.name, a.hosts.join(", "))}</Status></p> : a.here ? <><p>{T.asks.here} {T.itSays(a.says)}</p><p><Status kind="watch">{T.asks.hereWarn}</Status></p></> : <><p><Status kind="watch">{T.asks.strange(a.hosts.join(", "))}</Status></p><p>{T.itSays(a.says)} {T.asks.strangeWarn}</p></>}
+    {a.name ? <p><Status kind="good">{T.asks.known(a.name, a.hosts.join(", "))}</Status></p> : a.here ? <><p>{T.asks.here} {T.itSays(a.says)}</p><p><Status kind="watch">{T.asks.hereWarn}</Status></p><p className="quiet">{T.asks.hereName}</p></> : <><p><Status kind="watch">{T.asks.strange(a.hosts.join(", "))}</Status></p><p>{T.itSays(a.says)} {T.asks.strangeWarn}</p></>}
     {!a.ok ? <><p>{T.asks.strangeStop}</p><After work={work} /><Moves><Button main busy={work.busy} onClick={() => say(false)}>{T.no}</Button></Moves></>
       : !me.twoStep ? <><Say kind="watch">{T.noTwo}</Say><After work={work} /><Moves><Go main to="#/account">{T.noTwoGo}</Go>{no}</Moves></>
       : <form onSubmit={e => { e.preventDefault(); say(true); }}><h3>{T.mayTitle}</h3><List items={T.may} /><Field label={T.code} hint={T.codeHint} value={code} set={setCode} mode="numeric" auto="one-time-code" /><After work={work} /><Moves><Button main submit busy={work.busy} disabled={typed.length < 6}>{T.yes}</Button>{no}</Moves></form>}</Card>}</Shown>;
 }
 function Mine() {
-  const mine = useAsk<{ apps: (Who & { since: string })[] }>("ai.mine", {}), work = useDo();
-  return <Card title={T.mine}><Shown from={mine}>{d => d.apps.length ? <ul className="plain">{d.apps.map(x => <li className="block" key={x.app}><strong>{x.name ?? x.says}</strong>, {T.since(niceDate(x.since))}<br /><span className="quiet">{x.here ? T.asks.here : T.site(x.hosts.join(", "))}</span><Moves><Sure danger ask={T.cutAsk} yes={T.cutYes} busy={work.busy} onYes={() => void work.run(async () => { await ask("ai.mineCut", { app: x.app }); await mine.again(); })}>{T.mineCut}</Sure></Moves></li>)}</ul> : <p>{T.mineNone}</p>}</Shown><After work={work} /></Card>;
+  const mine = useAsk<{ apps: (Who & { since: string })[] }>("ai.mine", {}), work = useDo(), { me } = useMe();
+  return <Card title={T.mine}><Shown from={mine}>{d => d.apps.length ? <ul className="plain">{d.apps.map(x => <li className="block" key={x.app}><strong>{x.name ?? x.says}</strong>, {T.since(niceDate(dayHere(x.since)))}<br /><span className="quiet">{x.here ? T.asks.here : T.site(x.hosts.join(", "))}</span><Moves><Sure danger ask={T.cutAsk} yes={T.cutYes} busy={work.busy} onYes={() => void work.run(async () => { await ask("ai.mineCut", { app: x.app }); await mine.again(); })}>{T.mineCut}</Sure></Moves></li>)}</ul> : <p>{T.mineNone}</p>}</Shown><After work={work} />{me?.keeper ? <Moves><Go to="#/copy/ai">{T.cardGo}</Go></Moves> : null}</Card>;
 }
 
 // ---------- One project ----------
-interface Allow { use: boolean; apps: boolean; names: boolean; comments: boolean; connected: { name: string; pretend: boolean } | null; appsOn: boolean }
+interface Allow { use: boolean; apps: boolean; names: boolean; comments: boolean; again: boolean; turn: number; connected: { name: string; pretend: boolean } | null; appsOn: boolean }
 function ProjectAi(props: PageProps) {
   const now = useAsk<Allow>("ai.project", { project: props.p.id });
   return <Shown from={now}>{d => props.arg[0] === "themes" ? <Themes {...props} d={d} /> : props.arg[0] === "match" ? <Match {...props} /> : <Allowing {...props} d={d} again={now.again} />}</Shown>;
@@ -131,7 +147,7 @@ function ProjectAi(props: PageProps) {
 function Allowing({ p, link, d, again }: PageProps & { d: Allow; again(): Promise<void> }) {
   const [a, set] = useState({ use: d.use, apps: d.apps, names: d.names, comments: d.comments }), work = useDo(), more = (label: string, small: string) => <>{label}<small>{small}</small></>;
   return <><Card title={T.may1}><p>{d.connected ? <Status kind="good">{T.isConnected(d.connected.name)}</Status> : T.notConnected}</p>{d.connected?.pretend ? <p className="quiet">{T.pretend}</p> : null}<Tick on={a.use} set={use => set({ ...a, use })}>{more(T.useTick, T.useMore)}</Tick><Tick on={a.apps} set={apps => set({ ...a, apps })}>{more(T.appsTick, `${T.appsMore}${d.appsOn ? "" : ` ${T.appsClosed}`}`)}</Tick></Card>
-    <Card title={T.may2}><Tick on={a.names} set={names => set({ ...a, names })}>{more(T.namesTick, T.namesMore)}</Tick><Tick on={a.comments} set={comments => set({ ...a, comments })}>{more(T.commentsTick, `${T.commentsMore} ${T.namesHonest}`)}</Tick><p><Status kind="good">{T.always}</Status></p><After work={work} /><Moves><Button main busy={work.busy} onClick={() => void work.run(async () => { await ask("ai.allow", { project: p.id, ...a }); await again(); return T.savedAllow; })}>{W.common.save}</Button></Moves></Card>
+    <Card title={T.may2}>{d.again ? <Say kind="watch">{T.again}</Say> : null}{p.kit.comparison && !a.names && (a.use || a.apps) ? <p><Status kind="watch">{T.mostPerson}</Status></p> : null}<Tick on={a.names} set={names => set({ ...a, names })}>{more(T.namesTick, T.namesMore)}</Tick><Tick on={a.comments} set={comments => set({ ...a, comments })}>{more(T.commentsTick, `${T.commentsMore} ${T.namesHonest}`)}</Tick><p><Status kind="good">{T.always}</Status></p><After work={work} /><Moves><Button main busy={work.busy} onClick={() => void work.run(async () => { await ask("ai.allow", { project: p.id, ...a, turn: d.turn }); cans.clear(); await again(); return T.savedAllow; })}>{W.common.save}</Button></Moves></Card>
     {d.use && d.connected ? <Card title={T.more}><Moves><Go to={link("setup/ai", "themes")}>{T.themesGo}</Go><Go to={link("setup/ai", "match")}>{T.matchGo}</Go></Moves></Card> : null}</>;
 }
 function Themes({ p, arg, link, d }: PageProps & { d: Allow }) {
@@ -151,14 +167,34 @@ function Match({ p, link }: PageProps) {
 // ---------- Pieces on other pages ----------
 // No AI here, or not allowed: the page is as if this part didn't exist.
 const useReady = (project: string) => { const now = useAsk<Allow>("ai.project", { project }); return now.data?.use === true && now.data.connected !== null; };
+// One question for all findings of a round, and not one for each card.
+const cans = new Map<string, { at: number; said: Promise<Record<string, { why: string; say: string }>> }>();
+const cantOf = (project: string, collection: string) => { const key = `${project} ${collection}`, had = cans.get(key); if (had && Date.now() - had.at < 5000) return had.said; const said = ask<{ not: Record<string, { why: string; say: string }> }>("ai.can", { project, collection }).then(r => r.not, (): Record<string, { why: string; say: string }> => ({})); cans.set(key, { at: Date.now(), said }); return said; };
 function AtFinding({ project, finding }: { project: string; finding: { id: string; collection?: string | null } }) {
-  const ready = useReady(project), work = useDo(), [help, setHelp] = useState(false), [r, setR] = useState<Written | null>(null), [open, setOpen] = useState(false), checked = useChecked(r), about = { project, finding: finding.id, ...(finding.collection ? { collection: finding.collection } : {}) }, look = useAsk<Look>("ai.look", ready && open ? { ...about, use: "explain" } : null);
-  if (!ready) return null;
+  const ready = useReady(project), work = useDo(), [help, setHelp] = useState(false), [r, setR] = useState<Written | null>(null), [open, setOpen] = useState(false), [cant, setCant] = useState<{ why: string; say: string } | null | undefined>(undefined), checked = useChecked(r), about = { project, finding: finding.id, ...(finding.collection ? { collection: finding.collection } : {}) }, look = useAsk<Look>("ai.look", ready && open ? { ...about, use: "explain" } : null);
+  useEffect(() => { let here = true; if (ready) void (finding.collection ? cantOf(project, finding.collection) : Promise.resolve({} as Record<string, { why: string; say: string }>)).then(not => { if (here) setCant(not[finding.id] ?? null); }); return () => { here = false; }; }, [ready, project, finding.id, finding.collection]);
+  if (!ready || cant === undefined) return null;
+  if (cant) return <div className="ai-at"><Reason project={project} {...cant} /></div>;
   const write = (use: string) => void work.run(async () => { setR(null); setR(await ask("ai.ask", { ...about, use }, LONG)); }), first = r?.parts[0];
   if (!help) return <div className="ai-at"><Moves><Button onClick={() => setHelp(true)}>{T.help}</Button></Moves></div>;
   return <div className="ai-at"><p className="quiet">{T.helpMore}</p><Moves><Button busy={work.busy} onClick={() => write("explain")}>{T.explain}</Button><Button busy={work.busy} onClick={() => write("ask")}>{T.ask}</Button><Button busy={work.busy} onClick={() => write("step")}>{T.draft}</Button><Button on={open} onClick={() => setOpen(!open)}>{T.sent}</Button><Button onClick={() => { setHelp(false); setR(null); setOpen(false); }}>{W.common.close}</Button></Moves><Asking on={work.busy} /><After work={work} />
-    {open ? <Shown from={look}>{d => <Sent d={d} />}</Shown> : null}
-    {r ? <Text a={r} checked={checked}><Moves>{checked.ready ? <Copy text={r.parts.map(x => x.text).join("\n")}>{T.copyText}</Copy> : null}{checked.ready && r.use === "step" && first ? <Slot name="draft.actions" about={{ project, finding, draft: { text: first.text, why: first.more } }} /> : null}<Button onClick={() => setR(null)}>{T.hide}</Button></Moves></Text> : null}</div>;
+    {open ? <Shown from={look}>{d => <Sent d={d} project={project} />}</Shown> : null}
+    {r ? <Text a={r} checked={checked}>{checked.ready && r.use === "step" && first ? <ToPlan project={project} finding={finding.id} collection={finding.collection ?? null} draft={first.text} /> : null}<Moves>{checked.ready ? <Copy text={r.parts.map(x => x.text).join("\n")}>{T.copyText}</Copy> : null}{checked.ready && r.use === "step" && first ? <Slot name="draft.actions" about={{ project, finding, draft: { text: first.text, why: first.more } }} /> : null}<Button onClick={() => setR(null)}>{T.hide}</Button></Moves></Text> : null}</div>;
+}
+// Puts the draft in the plan. The part for plans is asked by the names of its actions. When it isn't there, or says no, this isn't there either.
+interface Plans { start: boolean; plans: { id: string; name: string; collection: string | null }[] }
+function ToPlan({ project, finding, collection, draft }: { project: string; finding: string; collection: string | null; draft: string }) {
+  const list = useAsk<Plans>("plan.list", { project }), p = useProject(), work = useDo(), [text, setText] = useState(draft), [once] = useState(() => [crypto.randomUUID(), crypto.randomUUID()] as const), [done, setDone] = useState<{ id: string; name: string } | null>(null), l = list.data;
+  useEffect(() => setText(draft), [draft]);
+  if (!l || !Array.isArray(l.plans)) return null;
+  if (done) return <><Say>{T.added(done.name)}</Say><Moves><Go to={`#/p/${project}/act/plan/${done.id}`}>{T.openPlan}</Go></Moves></>;
+  // A plan about this round comes first. Then the one for everybody.
+  const at = l.plans.find(x => x.collection === collection && collection !== null) ?? l.plans.find(x => x.collection === null), may = l.start || p?.may.some(m => m === "coaching" || m === "own-coaching"); if (!at && !may) return null;
+  const add = () => void work.run(async () => {
+    const day = dayHere(new Date().toISOString()), zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", plan = at ?? { id: (await ask<{ plan: string }>("plan.start", { project, name: T.planName, zone, day, once: once[0], ...(collection ? { collection } : {}) })).plan, name: T.planName };
+    await ask("plan.add", { project, plan: plan.id, tasks: [{ text: text.trim(), status: "open", order: 0, origin: { from: "ai" }, findings: [finding] }], once: once[1] }); setDone(plan);
+  });
+  return <><Field label={T.addStep} value={text} set={setText} long rows={3} />{at ? null : <p className="quiet">{T.addNewMore}</p>}<After work={work} /><Moves><Button main busy={work.busy} disabled={!text.trim()} onClick={add}>{at ? T.addPlan : T.addNew}</Button></Moves></>;
 }
 // In a plan that starts from a finding. The plan itself checks the source of the advice, and says no in its own words when there is none.
 function InPlan({ project, finding, add }: { project: string; plan: string; finding: string | null; add(tasks: object[]): Promise<void> }) {
@@ -168,11 +204,13 @@ function InPlan({ project, finding, add }: { project: string; plan: string; find
   return <Card title={T.planTitle}><p>{T.planMore}</p><Asking on={work.busy && !r} />{r ? <Text a={r} checked={checked} /> : null}{checked.ready ? <Field label={T.planField} value={text} set={setText} long rows={4} /> : null}<After work={work} />
     <Moves>{checked.ready ? <Button main busy={work.busy} disabled={!text.trim()} onClick={() => void work.run(async () => { await add([{ text: text.trim(), status: "open", order: 0, origin: { from: "ai" }, findings: [finding] }]); })}>{T.planAdd}</Button> : null}<Button busy={work.busy} onClick={() => void work.run(async () => { setR(null); const w = await ask<Written>("ai.ask", { project, finding, use: "step" }, LONG); setR(w); setText(w.parts[0]?.text ?? ""); })}>{r ? T.tryAgain : T.draft}</Button></Moves></Card>;
 }
+// One quiet line on Home, where it says that everything works without AI.
+const HomeLine = () => { const { me } = useMe(); return me?.keeper ? <p className="quiet">{T.homeLine} <a href="#/copy/ai">{T.cardGo}</a></p> : null; };
 const OwnerCard = () => { const { me } = useMe(); return me?.keeper ? <Card title={T.card}><p>{T.cardMore}</p><Moves><Go to="#/copy/ai">{T.cardGo}</Go></Moves></Card> : null; };
 
 export default {
   pages: [{ id: "setup/ai", order: 90, open: p => p.owner, next: () => null, show: x => <ProjectAi {...x} /> }],
   copyPages: [{ id: "ai", order: 10, open: me => me.keeper, brief: arg => arg.length > 0 && arg[0] !== "start", show: x => <CopyAi {...x} /> }, { id: "ai-app", order: 20, open: () => true, brief: arg => arg.length > 0, show: x => <AppAsks me={x.me} arg={x.arg} /> }],
-  slots: { "setup.copy": OwnerCard, "finding.actions": AtFinding, "plan.add": InPlan, "account.more": Mine },
+  slots: { "home.always": HomeLine, "setup.copy": OwnerCard, "finding.actions": AtFinding, "plan.add": InPlan, "account.more": Mine },
   words: { pages },
 } satisfies PartApp;

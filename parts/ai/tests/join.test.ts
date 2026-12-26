@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { pretendServer } from "./pretend-server.ts";
-import { firstOwner, kitWith, look, okay, openRobot, startSite, tap } from "../../../app/tests/robot.ts";
+import { firstOwner, kitWith, look, okay, openRobot, startSite, tap, twoSided } from "../../../app/tests/robot.ts";
 
 const skip = ["findings", "plan"].every(p => existsSync(new URL(`../../${p}/app.tsx`, import.meta.url))) ? false : "The parts for findings and plans aren't here";
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page, project = "";
@@ -29,4 +29,18 @@ test("A draft with something unchecked: a person ticks each marked sentence, and
     const { plans } = await okay(owner, "plan.list", { project }), before = (await okay(owner, "plan.read", { project, plan: plans[0].id })).tasks.length; await owner.goto(`/#/p/${project}/act/plan`); await owner.goto(`/#/p/${project}/discover/findings`); await owner.getByRole("link", { name: "Make a task from this" }).first().click();
     await owner.getByRole("heading", { name: "Let AI draft it" }).waitFor(); await owner.getByRole("button", { name: "Draft a next step" }).click(); const sure = owner.getByRole("checkbox", { name: "I checked this sentence myself, and it is right" }); await sure.first().waitFor(); assert.equal(await owner.getByRole("button", { name: "Add this to the plan" }).count(), 0); await sure.first().check(); await tap(owner, "Add this to the plan"); await owner.locator("li.task").nth(before).waitFor();
   } finally { await ai.close(); }
+});
+test("A draft at a finding goes into the plan with one button, also when there is no plan yet", { skip }, async () => {
+  await okay(owner, "ai.connect", { provider: "pretend", model: "pretend", most: 50 }); const entry = kitWith(t => !t.comparison && (t.rules ?? []).some(r => r.kind === "band")), { project: fresh } = await okay(owner, "project.example", { name: entry.name }); await okay(owner, "ai.allow", { project: fresh, use: true, apps: false, names: false, comments: false }); await owner.reload();
+  const draft = async (words: string) => { await owner.goto(`/#/p/${fresh}/discover/findings`); await owner.getByRole("button", { name: "Let AI help" }).first().click(); await owner.getByRole("button", { name: "Draft a next step" }).first().click(); const step = owner.getByLabel("The next step. You can change it first"); await step.waitFor(); await step.fill(words); };
+  const before = (await okay(owner, "plan.list", { project: fresh })).plans.length; await draft("Ask who has the key"); if (!before) await owner.getByText("There is no plan for this yet.").waitFor(); await owner.evaluate(() => scrollTo(0, 0)); await owner.waitForTimeout(300); await look(owner, "ai-to-plan"); await tap(owner, before ? "Add this to the plan" : "Start a plan with this"); await owner.getByText(/^✓ Added to/).waitFor();
+  await draft("Ask once more"); await tap(owner, "Add this to the plan"); await owner.getByRole("link", { name: "Open the plan" }).click(); for (const words of ["Ask who has the key", "Ask once more"]) await owner.locator("li.task", { hasText: words }).waitFor();
+  const { plans } = await okay(owner, "plan.list", { project: fresh }); assert.equal(plans.length, Math.max(before, 1)); const { tasks } = await okay(owner, "plan.read", { project: fresh, plan: plans[0].id }); assert.ok(tasks.filter((t: any) => t.origin.from === "ai" && t.findings.length === 1).length === 2);
+  await okay(owner, "parts.switch", { project: fresh, part: "plan", on: false }); await owner.reload(); await owner.goto(`/#/p/${fresh}/discover/findings`); await owner.getByRole("button", { name: "Let AI help" }).first().click(); await owner.getByRole("button", { name: "Draft a next step" }).first().click(); await owner.getByRole("button", { name: "Copy the text" }).waitFor(); assert.equal(await owner.getByRole("button", { name: /plan/ }).count(), 0, "without the plan, there is no button for it");
+});
+test("Where AI can't help, there is no button, and one line says why and where to change it", { skip }, async () => {
+  const { project: two } = await okay(owner, "project.example", { name: twoSided().name }); await okay(owner, "ai.allow", { project: two, use: true, apps: false, names: false, comments: false }); await owner.reload(); await owner.goto(`/#/p/${two}/discover/findings`);
+  await owner.getByText("AI can't help with this one. This is about one person, and names are off for AI in this project.").first().waitFor(); assert.equal(await owner.getByRole("button", { name: "Let AI help" }).count(), 0); await owner.evaluate(() => scrollTo(0, 0)); await owner.waitForTimeout(300); await look(owner, "ai-cant");
+  await owner.getByRole("link", { name: "Change this on the page AI helper" }).first().click(); await owner.getByText("Most results here are about one person. Without names, AI can't help with those.").waitFor(); await look(owner, "ai-project-person"); await owner.getByRole("checkbox", { name: /Names, and results of one person/ }).check(); assert.equal(await owner.getByText("Most results here are about one person.").count(), 0); await tap(owner, "Save"); await owner.getByText("✓ Saved.").waitFor();
+  await owner.goto(`/#/p/${two}/discover/findings`); await owner.getByRole("button", { name: "Let AI help" }).first().waitFor();
 });

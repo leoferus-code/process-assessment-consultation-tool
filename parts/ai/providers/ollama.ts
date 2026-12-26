@@ -14,7 +14,7 @@ const good = (h: Heard, key: string | null, asking: boolean): Heard => {
 export default {
   id: "ollama", way: "own", name: "Ollama", about: "A free program that runs AI models on your own computer or server. Nothing leaves your own machines.", cost: "Free. It uses your own computer.",
   needs: [
-    { id: "address", label: "The address of Ollama", hint: "On the same computer as PACT, this is already right. For another computer, change the word localhost", needed: true, start: "http://localhost:11434" },
+    { id: "address", label: "The address of Ollama", hint: "On the same computer as PACT, this is usually right. If PACT doesn't find it, check that Ollama is open. For another computer, change the word localhost to the name or number of that computer", needed: true, start: "http://localhost:11434" },
     { id: "key", label: "Its key, if you put one in front of it", hint: "Most people don't have one. Leave it empty then.", needed: false },
   ],
   steps: [

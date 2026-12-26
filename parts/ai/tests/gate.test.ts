@@ -6,10 +6,12 @@ import { amounts, numbersIn, unproven } from "../checks.ts";
 import { factsOf } from "../facts.ts";
 import { ask, check, logLine, prepare, preview, SAMPLE, USE_NAMES } from "../gate.ts";
 import type { Fact, Setting } from "../gate.ts";
+import { dayHere } from "../day.ts";
 import { cleanKey } from "../key.ts";
 import { hideNames, nameFinder, withoutNames } from "../names.ts";
 import { ACTS, runTool, TOOLS } from "../read.ts";
 import type { Round, Tool } from "../read.ts";
+import { pretendAnswer } from "../providers/pretend.ts";
 import { AiTrouble } from "../providers/shape.ts";
 
 const off: Setting = { switches: { names: false, comments: false }, people: ["Robin Example", "Will Sample", "Óscar Muñoz", "kim@example.org"], smallest: 3, room: 200_000 }, on: Setting = { ...off, switches: { names: false, comments: true } };
@@ -47,7 +49,7 @@ describe("What may leave", () => {
   });
   test("names are found in every spelling, short and double ones too, and also when they are common words", () => {
     const people = ["Wei Li", "José Núñez", "Anne-Marie Smith", "Jo Ek", "Robert O'Neil", "Will Grace", "Zoë Müller", "Jörg Weiß", "Søren Ågård", "田中 太郎"], find = nameFinder(people);
-    for (const [said, want] of [["Li is rude", "[name] is rude"], ["LI is rude", "[name] is rude"], ["Jose Nunez shouts", "[name] shouts"], ["Anne never listens, Marie left", "[name] never listens, [name] left"], ["Annemarie and Anne Marie", "[name] and [name]"], ["Ask Jo, jo knows", "Ask [name], [name] knows"], ["O'Neil, O’Neil and ONeil sleep", "[name], [name] and [name] sleep"], ["will was angry", "[name] was angry"], ["Mueller, Muller and Zoe", "[name], [name] and [name]"], ["Joerg Weiss and Jorg", "[name] and [name]"], ["Soren Agard", "[name]"], ["Li's chair", "[name]'s chair"], ["Jose\u0301 is here", "[name] is here"], ["今日は田中さん", "今日は[name]さん"], ["Annes Idee, Smiths too", "[name] Idee, [name] too"], ["An-\nne-Marie", "[name]"], ["Mül-\nler", "[name]"], ["M ü l l e r and S.m.i.t.h", "[name] and [name]"], ["J. Müller, Z. M. and Z.M.", "[name], [name] and [name]"], ["anne_marie_smith", "[name]"]] as const) assert.equal(withoutNames(said, find), want, said);
+    for (const [said, want] of [["Li is rude", "[name] is rude"], ["LI is rude", "[name] is rude"], ["Jose Nunez shouts", "[name] shouts"], ["Anne never listens, Marie left", "[name] never listens, [name] left"], ["Annemarie and Anne Marie", "[name] and [name]"], ["Ask Jo, jo knows", "Ask [name], [name] knows"], ["O'Neil, O’Neil and ONeil sleep", "[name], [name] and [name] sleep"], ["will was angry", "[name] was angry"], ["Mueller, Muller and Zoe", "[name], [name] and [name]"], ["Joerg Weiss and Jorg", "[name] and [name]"], ["Soren Agard", "[name]"], ["Li's chair", "[name]'s chair"], ["Jose\u0301 is here", "[name] is here"], ["今日は田中さん", "今日は[name]さん"], ["Annes Idee, Smiths too", "[name] Idee, [name] too"], ["An-\nne-Marie", "[name]"], ["Mül-\nler", "[name]"], ["M ü l l e r and S.m.i.t.h", "[name] and [name]"], ["J. Müller, Z. M. and Z.M.", "[name], [name] and [name]"], ["anne_marie_smith", "[name]"], ["Annesmann", "[name]"], ["Smithmanns Idee", "[name] Idee"], ["Mül.ler and Smi th", "[name] and [name]"]] as const) assert.equal(withoutNames(said, find), want, said);
     for (const stays of ["The list is long", "A job for the week", "Goodwill counts", "I am, i e, one of us", "at 5 p.m."]) assert.equal(withoutNames(stays, find), stays);
   });
   test("with names off, text in other letters than Latin stays here, and PACT says how much", () => {
@@ -189,6 +191,13 @@ describe("What an AI app may read", () => {
     assert.deepEqual((await run(careless("round", "comparison.read"), round("x"), { names: false })).asked, []); assert.deepEqual((await run(careless("round", "official.read"), round("x"), { off: ["scores"] })).asked, []);
     for (const act of ["comments.read", "form.read", "toString", "collection.release"]) await assert.rejects(run(careless("round", act), round("x")), /isn't on the list/);
   });
+});
+
+test("a date is the day where the person is, not the day of world time", () => {
+  const was = process.env.TZ; try { for (const [zone, day] of [["America/New_York", "2026-12-25"], ["UTC", "2026-12-26"], ["Asia/Tokyo", "2026-12-26"]] as const) { process.env.TZ = zone; assert.equal(dayHere("2026-12-26T02:00:00.000Z"), day, zone); } } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; } assert.equal(dayHere("no date"), "no date");
+});
+test("the pretend AI explains, and doesn't only repeat", () => {
+  const p = prepare("explain", SAMPLE, off), a = check(p, pretendAnswer(p.question.data)); assert.ok(a.usable); const said = a.parts.map(x => x.text).join(" "); assert.match(said, /In short: .*What may be behind it.*So ask/);
 });
 
 describe("The key and the address", () => {

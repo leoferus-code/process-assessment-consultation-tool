@@ -24,9 +24,10 @@ function letters(part: string): string[] {
   }
   return out;
 }
-// The end of a line may break a name in two, with a hyphen or without.
-const BREAK = "(?:-?[ \\t]*\\n\\s*|-\\s+)?", plainly = (part: string) => [...part.normalize("NFKC")].flatMap(c => [...one(c)]).map(c => (/[-']/.test(c) ? "[-' ]*" : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))), pattern = (part: string) => `(?:${letters(part).join(BREAK)}|${plainly(part).join(BREAK)})`, MORE = 4; // a word may go on with this many letters after a known name
-const edge = (p: string, name: string, more = false) => (TOGETHER.test(name) ? p : `(?<![\\p{L}\\p{N}])(?:${p})${more ? `\\p{L}{0,${MORE}}` : ""}(?![\\p{L}\\p{N}])`), size = (name: string) => (name.match(/\p{L}/gu) ?? []).length, long = (name: string) => [...name].flatMap(c => [...one(c)]).filter(c => /\p{L}/u.test(c)).length >= 3;
+// The end of a line may break a name in two, with a hyphen or without, and so may a dot. In a longer name a space may, too.
+const BREAK = "(?:-?[ \\t]*\\n\\s*|-\\s+|[._*])?", SPACED = BREAK.replace("[._*]", "[._* ]"), plainly = (part: string) => [...part.normalize("NFKC")].flatMap(c => [...one(c)]).map(c => (/[-']/.test(c) ? "[-' ]*" : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))), pattern = (part: string) => { const gap = plainly(part).length >= 5 ? SPACED : BREAK; return `(?:${letters(part).join(gap)}|${plainly(part).join(gap)})`; };
+const more = (name: string) => (size(name) > 3 ? 6 : 4); // a word may go on with this many letters after a known name
+const edge = (p: string, name: string, goesOn = false) => (TOGETHER.test(name) ? p : `(?<![\\p{L}\\p{N}])(?:${p})${goesOn ? `\\p{L}{0,${more(name)}}` : ""}(?![\\p{L}\\p{N}])`), size = (name: string) => (name.match(/\p{L}/gu) ?? []).length, long = (name: string) => [...name].flatMap(c => [...one(c)]).filter(c => /\p{L}/u.test(c)).length >= 3;
 
 export function nameFinder(people: string[], own = ""): Name[] {
   const parts = new Map<string, Name>(), whole = new Map<string, Name>(), ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []);
