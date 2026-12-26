@@ -8,7 +8,7 @@ import { W } from "./words.ts";
 const S = W.build.survey;
 export interface Suggestion { id: string; about: number; what: "kind" | "section" | "twice"; label: string; kind?: Kind; ready?: string; why: string; sure: boolean; options: [string, string][]; value: string }
 const YES = /^(do|does|did|is|are|was|were|can|could|have|has|had|will|would|should)\b/i, WORDS = /^(what|why|how|which|who|where|when|describe|tell|explain|list|name|please|anything|any other)\b/i;
-const OPTIONS: [string, string][] = [["text", W.build.ask.kinds.text!], ["yes-partly-no", E.READY["yes-partly-no"]!.label], ["yes-no", E.READY["yes-no"]!.label], ["one-to-four", E.READY["one-to-four"]!.label], ["agree", E.READY.agree!.label], ["number", W.build.ask.kinds.number!], ["date", W.build.ask.kinds.date!]];
+const OPTIONS: [string, string][] = [["text", W.build.ask.kinds.text!], ["yes-partly-no", E.READY["yes-partly-no"]!.label], ["yes-no", E.READY["yes-no"]!.label], ["good-to-poor", E.READY["good-to-poor"]!.label], ["one-to-four", E.READY["one-to-four"]!.label], ["agree", E.READY.agree!.label], ["number", W.build.ask.kinds.number!], ["date", W.build.ask.kinds.date!]];
 
 export function suggest(lines: Lines["list"]): Suggestion[] {
   const out: Suggestion[] = [], seen = new Set<string>();
@@ -17,7 +17,7 @@ export function suggest(lines: Lines["list"]): Suggestion[] {
     if (seen.has(key)) { out.push({ id: `twice-${n}`, about: n, what: "twice", label: S.twice(l.text), why: S.whyTwice, sure: true, options: [], value: "yes" }); return; }
     seen.add(key);
     if (l.why === "heading" || (l.why === "notQuestion" && (l.text.endsWith(":") || (l.text.split(/\s+/).length <= 4 && !/[.!]$/.test(l.text))))) { out.push({ id: `section-${n}`, about: n, what: "section", label: S.section(l.text.replace(/:$/, "")), why: S.whyHeading, sure: false, options: [], value: "yes" }); return; }
-    const [value, why, sure] = l.kind ? [l.yes ? "yes-partly-no" : l.kind === "scale" ? "one-to-four" : l.kind === "many" ? "text" : l.kind, S.whyKind, true] as const : WORDS.test(l.text) ? ["text", S.whyWords, false] as const : YES.test(l.text) ? ["yes-partly-no", S.whyChoice, false] as const : l.text.endsWith("?") ? ["text", S.whyDefault, false] as const : ["agree", S.whyDefault, false] as const;
+    const [value, why, sure] = l.kind ? [l.yes ? "yes-partly-no" : l.kind === "scale" ? "good-to-poor" : l.kind === "many" ? "text" : l.kind, S.whyKind, true] as const : WORDS.test(l.text) ? ["text", S.whyWords, false] as const : YES.test(l.text) ? ["yes-partly-no", S.whyChoice, false] as const : l.text.endsWith("?") ? ["text", S.whyDefault, false] as const : ["agree", S.whyDefault, false] as const;
     out.push({ id: `kind-${n}`, about: n, what: "kind", label: S.how(l.text), why, sure, options: OPTIONS, value });
   });
   return out;

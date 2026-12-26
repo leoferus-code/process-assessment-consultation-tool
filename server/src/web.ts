@@ -32,7 +32,7 @@ export async function openDoor({ connectors, address, setupKey, tools = webTools
     const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null; if (body && body.length > LARGEST) return answer({ error: "This is too large." }, 413);
     // The whole answer is read here, inside the time limit. So an answer that never ends stops too.
     let stopped = false, stop = () => {}; const out = await pact.guard(d.part, `${d.method} ${d.path}`, limitOf(pact.patience, d.limit), async () => {
-      const r = await d.open(body?.length ? new Request(request.url, { method: request.method, headers: request.headers, body }) : request); if (!(r instanceof Response) || r.status < 200) throw new Error("A door must give a Response.");
+      const r = await d.open(body ? new Request(request.url, { method: request.method, headers: request.headers, body }) : request); if (!(r instanceof Response) || r.status < 200) throw new Error("A door must give a Response.");
       const list: Uint8Array[] = []; let size = 0;
       const reader = r.body?.getReader(); stop = () => { reader?.cancel().catch(() => {}); }; if (stopped) stop();
       while (reader && !stopped) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > LARGEST_BACKUP) throw new Error("The answer is too large."); list.push(value); }

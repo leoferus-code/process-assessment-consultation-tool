@@ -1,13 +1,13 @@
 {
   "schema": "pact-template/0.3",
   "id": "training-department",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "status": "example",
   "note": "Example and starting point only. The 18 behaviors and their rating descriptions are written in neutral words, based on a client's two forms. The client's original wording is kept only in the private archive. Settings marked proposed need client approval.",
   "identity": {
     "name": "Instructor observation and self-assessment",
     "purpose": "Compare an observer's ratings with the instructor's self-ratings on the same observable behaviors, discuss the differences, agree next steps, and check them at the next observation.",
-    "disclaimer": "Fictional demonstration data. Thresholds are proposed for discussion."
+    "disclaimer": "This is an example with made-up data. The limits in it are only a suggestion."
   },
   "terms": {
     "subject": "instructor",
@@ -75,7 +75,7 @@
       },
       {
         "role": "manager",
-        "sees": "All observations, comparisons, coaching and history for assigned instructors, and organizational analytics.",
+        "sees": "The observations, comparisons, coaching and history of the instructors they are responsible for, and totals for the whole department.",
         "may": [
           "fill-form",
           "comparisons",
@@ -87,7 +87,7 @@
       },
       {
         "role": "senior-manager",
-        "sees": "Totals first, with drill-down where permitted (proposed; to confirm).",
+        "sees": "Totals, with no names. A project owner can also let them open comparisons, coaching and history of single people.",
         "may": [
           "totals"
         ],
@@ -100,7 +100,7 @@
       },
       {
         "role": "director",
-        "sees": "Totals first, with drill-down where permitted (proposed; to confirm).",
+        "sees": "Totals, with no names. A project owner can also let them open comparisons, coaching and history of single people.",
         "may": [
           "totals"
         ],
@@ -113,7 +113,7 @@
       },
       {
         "role": "consultant",
-        "sees": "Configuration, analytics and engagement oversight, subject to client permissions (to confirm).",
+        "sees": "The settings of the project, and totals with no names.",
         "may": [
           "setup",
           "totals"

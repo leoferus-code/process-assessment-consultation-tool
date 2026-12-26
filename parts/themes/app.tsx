@@ -1,7 +1,7 @@
 // The page and the card for grouped comments.
 import { useState } from "react";
 import { groupMinimum } from "../../engine/src/index.ts";
-import { After, ask, Button, Card, Empty, Field, Go, Moves, Pick, PickRound, Print, Shown, Tick, useAsk, useDo, useRound, W } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Field, Moves, NotYet, Pick, PickRound, Print, Shown, Tick, useAsk, useDo, useRound, W } from "../../app/src/part.tsx";
 import type { CardProps, PageProps, PartApp } from "../../app/src/part.tsx";
 import { pages, T } from "./words.ts";
 
@@ -9,7 +9,7 @@ interface Themes { themes: { label: string; atLeast: number; quote: string | nul
 const ThemesView = ({ d }: { d: Themes }) => <>{d.themes.length ? <div className="grid wide">{d.themes.map(x => <Card key={x.label} title={x.label}>{x.quote ? <blockquote>{x.quote}</blockquote> : null}</Card>)}</div> : <p>{T.none}</p>}{d.someHidden ? <p className="quiet">{T.some}</p> : null}</>;
 function ThemesPage({ p, arg, link }: PageProps) {
   const { rounds, list, at } = useRound(p, arg, r => r.released !== null && !r.stopped), data = useAsk<Themes>("themes.read", at ? { collection: at.id } : null), [open, setOpen] = useState(false);
-  return <Shown from={rounds}>{() => at ? <><PickRound list={list} at={at} to={v => link("discover/themes", v)} /><p className="lead">{T.lead(groupMinimum(p.kit))}</p><Shown from={data}>{d => <><ThemesView d={d} />{p.owner ? open ? <GroupComments key={at.id} p={p} id={at.id} done={async () => { setOpen(false); await data.again(); }} /> : <Moves><Button main={!d.themes.length} onClick={() => setOpen(true)}>{d.themes.length ? T.change : T.make}</Button><Print /></Moves> : <Moves><Print /></Moves>}</>}</Shown></> : <Empty><Go to={link("collect")}>{W.discover.ask}</Go></Empty>}</Shown>;
+  return <Shown from={rounds}>{() => at ? <><PickRound list={list} at={at} to={v => link("discover/themes", v)} /><p className="lead">{T.lead(groupMinimum(p.kit))}</p><Shown from={data}>{d => <><ThemesView d={d} />{p.owner ? open ? <GroupComments key={at.id} p={p} id={at.id} done={async () => { setOpen(false); await data.again(); }} /> : <Moves><Button main={!d.themes.length} onClick={() => setOpen(true)}>{d.themes.length ? T.change : T.make}</Button><Print /></Moves> : <Moves><Print /></Moves>}</>}</Shown></> : <NotYet p={p} round={(rounds.data ?? []).find(r => !r.released && !r.stopped)} link={link} />}</Shown>;
 }
 function GroupComments({ p, id, done }: { p: PageProps["p"]; id: string; done(): Promise<void> }) {
   const all = useAsk<{ id: string; item: string; text: string }[]>("comments.read", { collection: id }), [picked, setPicked] = useState<string[]>([]), [name, setName] = useState(""), [quote, setQuote] = useState(""), [made, setMade] = useState<{ label: string; comments: string[]; quote?: string }[]>([]), work = useDo();
