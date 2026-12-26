@@ -27,7 +27,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const site = await open(db, raw), owner = await keeper(site), { project } = await site.ok("project.example", { name: "Crew" }, owner), { projects } = await site.ok("me", {}, owner);
     assert.deepEqual(projects.map((p: { name: string; example: number }) => [p.name, p.example]), [["Crew (example, made up)", 1]]);
     const rounds = await db.all<{ id: string; released: string }>("SELECT id, released FROM collections WHERE project = ?", [project]); assert.equal(rounds.length, 4); assert(rounds.every(r => r.released));
-    const r = await site.ok("comparison.read", { collection: rounds[0]!.id }, owner); assert.deepEqual([r.status, r.coverage.eligible], ["compared", 2]); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ?", [project])).length, 8);
+    const r = await site.ok("comparison.read", { collection: rounds[0]!.id }, owner); assert.deepEqual([r.status, r.coverage.eligible], ["compared", 2]); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ? AND id NOT IN (SELECT account FROM members)", [project])).length, 8); // eight made-up people, beside whoever opened it
     const { project: half } = await site.ok("project.example", { name: "Crew", situation: "one-side" }, owner); assert((await db.all<{ released: string | null }>("SELECT released FROM collections WHERE project = ?", [half])).every(c => c.released === null));
     assert.equal((await site.send("project.example", { name: "Nothing" }, owner)).status, 422);
     // Whoever made the project has a name in it, never only an address. Also after a backup from before that was so.
