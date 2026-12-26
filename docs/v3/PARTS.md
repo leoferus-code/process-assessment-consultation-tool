@@ -154,6 +154,8 @@ The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests
 3. A made-up line in each of its tables: `server/tests/rehearse.test.ts` does that by itself. If it can't, make the table simpler.
 4. If tests outside its folder use it: a line in `server/tests/needs.ts`, so they are skipped when the part is taken out.
 
+An action or a door that gives something else each time, such as a new key, can't be compared. Name it under `changes` with what it does, and cover it in the part's own tests. The test also reports names there that no longer exist.
+
 **When an answer is put together from other parts,** it may change while one of those is broken. Say so in `looks.ts`: `less` when something may be missing, or `differ` for anything more precise. Be strict: whatever `differ` lets through, the test can't see.
 
 `server/tests/example/diary` is an example part that uses everything in this contract.
