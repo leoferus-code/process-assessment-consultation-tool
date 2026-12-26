@@ -30,7 +30,7 @@ Two words about the whole project: "A few, or nobody", "About half", "Most, or e
 
 **Something behind a part was too slow?** Then its answer to `review.waiting` holds `{ slow: "<name of that part>" }` next to the lines it does know.
 
-**A new part joins the list** by giving `review.waiting`: `[{ about, title, reason, since?, opens }]`. `reason` is one of `REASONS` in `queue.ts`.
+**A new part joins the list** by giving `review.waiting`: `[{ about, title, reason, since?, due?, opens }]`. `since` is when it began to wait, `due` the day something has to be done. `reason` is one of `REASONS` in `queue.ts`.
 
 ## Tables
 - `review_people`: what the numbers were worked out from this month, one line for each person. No action gives a line out. In the backup. People: `person`.

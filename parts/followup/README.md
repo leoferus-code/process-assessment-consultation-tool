@@ -19,7 +19,7 @@ Three questions with three answers: is the task done, was the goal met, is there
 Who: those who may change the plan the task is in, and the one asked to check it. The owner of a task gets nothing from this part.
 - **followup.list** `{project}`, **followup.read** `{project, task}`
 - **followup.check** `{project, task, met?, of?, same?, measure?, collection?, note?, side?}`. Without numbers it means "couldn't tell". `same` says it was the same measure. The words then come from the task, so nobody can type a match. `collection` links the new round, and the finding it goes back to.
-- **followup.decide** `{project, task, check, decision, reason}`. Refused when a newer look came in meanwhile.
+- **followup.decide** `{project, task, check, decision, reason, lookOn?}`. `lookOn` is the day to look again, for "Keep going". Once somebody looked and decided, nothing waits until that day, or until the work is finished once more. Refused when a newer look came in meanwhile.
 
 **People type the numbers.** Taking them from a round by itself isn't built. If somebody types a number from a small group of people, PACT can't know that.
 
