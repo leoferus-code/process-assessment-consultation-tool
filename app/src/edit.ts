@@ -60,12 +60,16 @@ export type Kind = (typeof KINDS)[number];
 export const kindOf = (i: Item): Kind => (i.type === "text" || i.type === "many" || i.type === "number" || i.type === "date" ? i.type : "scale");
 export const inOrder = (t: Template): Item[] => [...(t.items || [])].map((i, n) => [i, i.order ?? n + 1, n] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
 const numbered = (list: Item[]) => list.map((i, n) => ({ ...i, order: n + 1 }));
+// Ready-made choices, the everyday ones first.
 export const READY: Record<string, { label: string; options: Option[] }> = {
-  "yes-partly-no": { label: "Yes, partly, no", options: [{ value: "yes", label: "Yes", points: 2 }, { value: "partly", label: "Partly", points: 1 }, { value: "no", label: "No", points: 0 }] },
-  "one-to-four": { label: "Four levels", options: [{ value: "4", label: "Exceeds", points: 4 }, { value: "3", label: "Meets", points: 3 }, { value: "2", label: "Partly meets", points: 2 }, { value: "1", label: "Doesn't meet", points: 1 }] },
-  "agree": { label: "Agree or disagree", options: [{ value: "5", label: "Strongly agree", points: 5 }, { value: "4", label: "Agree", points: 4 }, { value: "3", label: "In between", points: 3 }, { value: "2", label: "Disagree", points: 2 }, { value: "1", label: "Strongly disagree", points: 1 }] },
   "yes-no": { label: "Yes or no", options: [{ value: "yes", label: "Yes", points: 1 }, { value: "no", label: "No", points: 0 }] },
+  "yes-partly-no": { label: "Yes, partly, no", options: [{ value: "yes", label: "Yes", points: 2 }, { value: "partly", label: "Partly", points: 1 }, { value: "no", label: "No", points: 0 }] },
+  "good-to-poor": { label: "From very good to poor", options: [{ value: "4", label: "Very good", points: 4 }, { value: "3", label: "Good", points: 3 }, { value: "2", label: "Not so good", points: 2 }, { value: "1", label: "Poor", points: 1 }] },
+  "agree": { label: "Agree or disagree", options: [{ value: "5", label: "Strongly agree", points: 5 }, { value: "4", label: "Agree", points: 4 }, { value: "3", label: "In between", points: 3 }, { value: "2", label: "Disagree", points: 2 }, { value: "1", label: "Strongly disagree", points: 1 }] },
+  "one-to-four": { label: "Compared with a standard: exceeds, meets, partly, doesn't meet", options: [{ value: "4", label: "Exceeds", points: 4 }, { value: "3", label: "Meets", points: 3 }, { value: "2", label: "Partly meets", points: 2 }, { value: "1", label: "Doesn't meet", points: 1 }] },
 };
+// What a rating starts with. Two sides look at the same thing with one standard. Everybody else starts simple.
+export const firstChoices = (t: Template): string => (whoOf(t) === "sides" ? "one-to-four" : "good-to-poor");
 export function useScale(t: Template, ready: string): [Template, string] {
   const have = (t.scales || []).find(s => s.id === ready);
   return have ? [t, ready] : [{ ...t, scales: [...(t.scales || []), { id: ready, options: READY[ready]!.options }] }, ready];
@@ -75,14 +79,14 @@ export const scaleName = (s: Scale): string => (s.id in READY && JSON.stringify(
 export const setScale = (t: Template, id: string, options: Option[]): Template => ({ ...t, scales: (t.scales || []).map(s => (s.id === id ? { ...s, options } : s)) });
 
 export function addQuestions(t: Template, list: { text: string; kind?: Kind; scale?: string; section?: string }[]): Template {
-  if (!t.scales?.length) { if (list.some(q => q.kind === "many" && !q.scale)) [t] = newScale(t); else if (list.some(q => q.kind === "scale" && !q.scale)) [t] = useScale(t, "one-to-four"); }
+  if (!t.scales?.length) { if (list.some(q => q.kind === "many" && !q.scale)) [t] = newScale(t); else if (list.some(q => q.kind === "scale" && !q.scale)) [t] = useScale(t, firstChoices(t)); }
   const taken = (t.items || []).map(i => i.id), next = () => { let n = taken.length + 1; while (taken.includes(`Q${n}`)) n++; taken.push(`Q${n}`); return `Q${n}`; }, first = t.scales?.find(s => s.default)?.id ?? t.scales?.[0]?.id;
   return { ...t, items: numbered([...inOrder(t), ...list.map((q): Item => { const kind = q.kind ?? "text", scale = q.scale ?? first; return { id: next(), text: q.text, ...(kind === "scale" && scale ? { type: "rating", scale } : { type: kind === "scale" ? "text" : kind, ...(kind === "many" && scale ? { scale } : {}) }), ...(q.section ? { section: q.section } : t.sections?.length ? { section: t.sections.at(-1)!.id } : {}) }; })]) };
 }
 export const changeQuestion = (t: Template, id: string, change: (i: Item) => Item): Template => ({ ...t, items: (t.items || []).map(i => (i.id === id ? change(i) : i)) });
 export function setKind(t: Template, id: string, kind: Kind, scale?: string): Template {
   let next = t, use = scale ?? (t.items || []).find(i => i.id === id)?.scale;
-  if (kind === "scale" || kind === "many") { if (!use || !(t.scales || []).some(s => s.id === use)) { const ready = kind === "many" ? null : (t.scales || [])[0]?.id ?? "one-to-four"; [next, use] = ready ? (ready in READY ? useScale(t, ready) : [t, ready]) : newScale(t); } }
+  if (kind === "scale" || kind === "many") { if (!use || !(t.scales || []).some(s => s.id === use)) { const ready = kind === "many" ? null : (t.scales || [])[0]?.id ?? firstChoices(t); [next, use] = ready ? (ready in READY ? useScale(t, ready) : [t, ready]) : newScale(t); } }
   const was = (t.items || []).find(i => i.id === id)?.scale, done = (x: Template): Template => (was && was !== use && was.startsWith("choices") && !(x.items || []).some(i => i.scale === was) ? tidyNotes({ ...x, scales: (x.scales || []).filter(s => s.id !== was) }) : x); // a list of choices nobody uses any more only gets in the way
   return done(tidyConditions(changeQuestion(next, id, i => ({ ...without(i, "unit", "min", "max", "scale", "anchors"), type: kind === "scale" ? "rating" : kind, ...(kind === "scale" || kind === "many" ? { scale: use! } : {}) }))));
 }
@@ -106,9 +110,10 @@ export const isScored = (t: Template) => (t.rules || []).some(r => r.kind === "b
 const isScoreRule = (r: Rule) => (r.kind === "band" && (r.appliesTo || []).includes("overall")) || r.kind === "cap" || (r.kind === "sort" && r.target === "fixes");
 export const evenWeights = (t: Template): Template => { const n = t.sections?.length ?? 0, each = Math.floor(100 / (n || 1)); return { ...t, sections: (t.sections || []).map((s, i) => ({ ...s, weight: i === 0 ? 100 - each * (n - 1) : each })) }; };
 const evenIfScored = (t: Template) => (isScored(t) ? evenWeights(t) : t);
+const ONE_PART = "All questions";
 export function setScored(t: Template, on: boolean): Template {
-  if (!on) return { ...t, rules: keepRules(t, isScoreRule), ...(t.sections ? { sections: t.sections.map(s => without(s, "weight")) as Section[] } : {}) };
-  const withPart = t.sections?.length ? t : addSection(t, "All questions"), placed = { ...withPart, items: (withPart.items || []).map(i => (i.section ? i : { ...i, section: withPart.sections![0]!.id })) };
+  if (!on) { const off = { ...t, rules: keepRules(t, isScoreRule), ...(t.sections ? { sections: t.sections.map(s => without(s, "weight")) as Section[] } : {}) }; return off.sections?.length === 1 && off.sections[0]!.name === ONE_PART ? removeSection(off, off.sections[0]!.id) : off; } // the section that turning it on made, goes with it
+  const withPart = t.sections?.length ? t : addSection(t, ONE_PART), placed = { ...withPart, items: (withPart.items || []).map(i => (i.section ? i : { ...i, section: withPart.sections![0]!.id })) };
   return evenWeights({ ...placed, rules: [...keepRules(placed, isScoreRule), { id: "levels", kind: "band", appliesTo: ["overall"], explain: "The total score decides the level.", bands: [{ band: "green", from: 80 }, { band: "yellow", from: 50 }, { band: "red", below: 50 }] },
     { id: "first-fixes", kind: "sort", target: "fixes", explain: "Must-haves come first, then what costs the most points.", where: { answer: { not: topAnswer(placed) } }, keys: [{ field: "mustHave", order: "true-first" }, { field: "pointsLost", order: "desc" }, { field: "order", order: "asc" }], keepTop: 5 }] });
 }

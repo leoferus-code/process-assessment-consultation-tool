@@ -1,11 +1,11 @@
 // Everybody's answers together, for questions without a score. This page is part of the base, so a project always has a way to see its answers.
 import type { AnswerFacts, Template } from "../../../engine/src/index.ts";
 import { useAsk } from "../api.ts";
-import { Bar, Card, Go, Moves, round, Shown, Status, Waiting } from "../pieces.tsx";
+import { Bar, Card, Moves, round, Shown, Status, Waiting } from "../pieces.tsx";
 import { PAGES } from "../pages.tsx";
 import type { PageProps } from "../pages.tsx";
 import { filled, OWN, Slot } from "../part.tsx";
-import { Empty, Export, isTwoSided, nameOf, PickRound, Print, useKit, useRound } from "../results.tsx";
+import { Empty, Export, isTwoSided, nameOf, NotYet, PickRound, Print, useKit, useRound } from "../results.tsx";
 import { W } from "../words.ts";
 
 const D = W.discover, one = (n: number) => String(round(n, 1));
@@ -17,7 +17,7 @@ export function AnswersView({ t, facts }: { t: Template; facts: AnswerFacts }) {
 }
 function AnswersPage({ p, arg, link }: PageProps) {
   const { rounds, list, at } = useRound(p, arg, r => r.released !== null && !r.stopped), data = useAsk<{ facts: AnswerFacts | null; version: string }>("answers.read", at ? { collection: at.id } : null), kit = useKit(p, at), waiting = (rounds.data ?? []).filter(r => !r.released && !r.stopped);
-  return <Shown from={rounds}>{() => at ? <><PickRound list={list} at={at} to={v => link("discover/answers", v)} /><Shown from={data}>{d => d.facts ? !kit ? <Waiting /> : <><AnswersView t={kit} facts={d.facts} /><Moves><Print /><Export name={nameOf(at)} rows={() => [[W.build.ask.text, W.build.ask.choice, D.everyone], ...d.facts!.items.flatMap(i => (i.everyone?.counts ? i.everyone.counts.map(c => [kit.items?.find(q => q.id === i.id)?.text, c.label, c.count]) : [[kit.items?.find(q => q.id === i.id)?.text, "", i.everyone ? i.everyone.average ?? i.everyone.answered : D.hidden]]))]} /></Moves><Slot name="result.keep" about={{ collection: at.id, kind: "answers", name: nameOf(at) }} /></> : <Empty />}</Shown></> : <Empty>{waiting.length ? `${D.stillOpen}. ${D.stillOpenMore}` : null}<br /><Go to={link("collect")}>{waiting.length ? W.rounds.close : D.ask}</Go></Empty>}</Shown>;
+  return <Shown from={rounds}>{() => at ? <><PickRound list={list} at={at} to={v => link("discover/answers", v)} /><Shown from={data}>{d => d.facts ? !kit ? <Waiting /> : !d.facts.columns.length ? <NotYet p={p} round={at} link={link} /> : <><AnswersView t={kit} facts={d.facts} /><Moves><Print /><Export name={nameOf(at)} rows={() => [[W.build.ask.text, W.build.ask.choice, D.everyone], ...d.facts!.items.flatMap(i => (i.everyone?.counts ? i.everyone.counts.map(c => [kit.items?.find(q => q.id === i.id)?.text, c.label, c.count]) : [[kit.items?.find(q => q.id === i.id)?.text, "", i.everyone ? i.everyone.average ?? i.everyone.answered : D.hidden]]))]} /></Moves><Slot name="result.keep" about={{ collection: at.id, kind: "answers", name: nameOf(at) }} /></> : <Empty />}</Shown></> : <NotYet p={p} round={waiting[0]} link={link} />}</Shown>;
 }
 OWN.push({ place: "report.answers", show: ({ t, result }: { t: Template; result: { facts: AnswerFacts | null } }) => (result.facts ? <AnswersView t={t} facts={result.facts} /> : <Empty />) });
 PAGES.push({ id: "discover/answers", order: 50, path: true, open: p => !isTwoSided(p) && p.may.includes("team-reports") && !filled("answers.instead", { t: p.kit }, p), show: x => <AnswersPage {...x} /> });
