@@ -5,8 +5,10 @@ import type { Sendable, Switches } from "../../engine/src/gate.ts";
 import { PRIVACY_FLOOR } from "../../engine/src/privacy.ts";
 import { amounts, changes, fillIn, hasLink, inEnglish, isEnglish, outside, shown, unproven, visible, withoutQuotes } from "./checks.ts";
 import type { Flag, Value } from "./checks.ts";
-import { hideNames, nameFinder, otherLetters, ownLetters, withoutNames } from "./names.ts";
+import { hideNames } from "./names.ts";
 import type { Name } from "./names.ts";
+import { wayOut } from "./out.ts";
+import type { Out } from "./out.ts";
 import { sureAddress } from "./address.ts";
 import { provider } from "./providers/list.ts";
 import { AiTrouble } from "./providers/shape.ts";
@@ -22,7 +24,7 @@ export interface Fact extends Sendable {
   facts: { what: string; numbers?: Value[]; wrote?: string; answered?: number | null; each?: (number | null)[] }; // wrote: what a respondent typed, and only a comment has it. answered: how many people a group's number rests on, and null when nobody knows. each: the same for each group that is compared. Neither leaves by itself.
 }
 export type Use = "explain" | "themes" | "ask" | "step" | "map";
-export interface Setting { switches: Switches; people: string[]; roles?: string[]; smallest: number; room: number; words?: string; kit?: string[] } // kit: every text of the project file. people: every name and email of this project. roles: what they are called. words: the project's own words
+export interface Setting { switches: Switches; people: string[] | null; roles?: string[]; smallest: number; room: number; words?: string; kit?: string[] } // kit: every text of the project file. people: the one list of known names of this project, or null when PACT can't make it now. roles: what they are called. words: the project's own words
 
 const text = { type: "string" }, from = { type: "array", items: text };
 const list = (name: string, what: Record<string, unknown>) => ({ type: "object", properties: { [name]: { type: "array", items: { type: "object", properties: what, required: Object.keys(what), additionalProperties: false } } }, required: [name], additionalProperties: false });
@@ -53,32 +55,35 @@ const USES: Record<Use, { takes: About[]; top: string; task: string; shape: Reco
 };
 export const USE_NAMES = Object.keys(USES) as Use[];
 
+// The task for the AI is the same for every project. Nothing of a project is in it.
+const INSTRUCT = Object.fromEntries(Object.entries(USES).map(([use, job]) => [use, `${RULES}${job.form}\n${job.task}`])) as Record<Use, string>;
 // Why something stays here. One reason, the first that counts, so a person knows what to do about it.
-export type Stays = "not-released" | "few" | "no-count" | "names" | "comments" | "letters" | "nothing";
+export type Stays = "not-released" | "few" | "no-count" | "names" | "comments" | "letters" | "unsure" | "nothing";
 export const STAYS: Record<Stays, string> = {
   "not-released": "The results aren't out yet. AI can help once they are released.", few: "Too few people answered, so this stays in PACT.", "no-count": "Nobody knows how many people answered, so this stays in PACT.",
   names: "This is about one person, and names are off for AI in this project.", comments: "The owner of this project hasn't allowed AI to read comments.",
+  unsure: "PACT can't look for names right now, because a part of it isn't working. So nothing goes to an AI.",
   letters: "Some of this is written in other letters than Latin, and names are off for AI in this project. PACT can only take names out of text in Latin letters.", nothing: "There is nothing here to send.",
 };
-export function staysHere(f: Fact, switches: Switches, smallest: number, kit?: string[]): Stays | null {
+export function staysHere(f: Fact, switches: Switches, smallest: number, out: Out): Stays | null {
   const floor = Math.max(PRIVACY_FLOOR, smallest || 0), { answered, each = [], numbers } = f.facts;
   if (f.released !== true) return "not-released"; if (f.hidden !== false) return "few";
   if (f.kind === "person" && switches.names !== true) return "names"; if (f.kind === "comment" && switches.comments !== true) return "comments";
   // The gate counts for itself, whatever the fact says about being hidden. A number about a group goes only when it is known to rest on enough people.
   if (f.kind === "group") { if ((typeof answered === "number" && answered < floor) || each.some(n => n !== null && n < floor)) return "few"; if ((typeof answered !== "number" && numbers?.length) || each.includes(null)) return "no-count"; }
-  // With names off, text in other letters than Latin stays here whole, because a name could be in it in a form PACT doesn't know. The project's own words may go.
-  return switches.names !== true && f.kind !== "official" && [f.facts.what, f.facts.wrote, ...(numbers ?? []).flatMap(n => [n.name, n.value, n.unit])].some(t => typeof t === "string" && otherLetters(t, kit)) ? "letters" : null;
+  // The rule for text that stays here whole is in out.ts, and it is the same for every kind of fact.
+  return !out.sure ? "unsure" : out.holds(f.facts.what, f.facts.wrote, ...(numbers ?? []).flatMap(n => [n.name, n.value, n.unit])) ? "letters" : null;
 }
 
-export interface Prepared { why: Stays | null; use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; smallest: number; marks: Map<number, Value & { from: string }> }
+export interface Prepared { why: Stays | null; use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; out: Out; smallest: number; marks: Map<number, Value & { from: string }> }
 
 // Makes what would be sent. The preview and the real request both use this, so they can't differ.
-export function prepare(use: Use, facts: Fact[], { switches, people, roles, smallest, room, words, kit: all }: Setting): Prepared {
-  const job = USES[use], kit = ownLetters(all ?? [], people), floor = Math.max(PRIVACY_FLOOR, smallest || 0), names = nameFinder(people, words, roles), tidy = (s: unknown) => { const t = visible(String(s ?? "")).trim(); return switches.names === true ? t : withoutNames(t, names); };
+export function prepare(use: Use, facts: Fact[], { switches, people, roles = [], smallest, room, words = "", kit = [] }: Setting): Prepared {
+  const job = USES[use], floor = Math.max(PRIVACY_FLOOR, smallest || 0), out = wayOut({ names: switches.names === true, people, roles, words, kit }), names = out.find, tidy = (s: unknown) => out.text(String(s ?? "")).trim();
   const number = (v: Value): Value => ({ name: tidy(v.name), value: typeof v.value === "string" ? tidy(v.value) : v.value, ...(v.unit ? { unit: tidy(v.unit) } : {}) });
   // First what is hidden, not released or switched off, and then what this use has no business with. A comment is a comment in both ways, or it stays.
   let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")));
-  const stays = new Map(may.map(f => [f, staysHere(f, switches, smallest, kit)])); may = may.filter(f => stays.get(f) === null || stays.get(f) === "letters");
+  const stays = new Map(may.map(f => [f, staysHere(f, switches, smallest, out)])); may = may.filter(f => stays.get(f) === null || stays.get(f) === "letters");
   const heads = (list: Fact[]) => new Set(list.filter(f => f.about === "comment").map(f => f.who)).size, before = may; may = may.filter(f => stays.get(f) === null); const letters = before.length - may.length;
   // Too few people wrote something: then even the words alone would point at someone.
   const writers = new Set(may.filter(f => f.about === "comment").map(f => f.who));
@@ -97,9 +102,9 @@ export function prepare(use: Use, facts: Fact[], { switches, people, roles, smal
   const has = (a: About) => [...known.values()].some(f => f.about === a);
   const empty = use === "themes" ? !has("comment") : use === "map" ? !has("column") || !has("question") : !has("finding");
   // What the question is about decides which reason is said.
-  const main = facts.filter(f => f.about === (use === "themes" ? "comment" : use === "map" ? "column" : "finding")), first = main.map(f => staysHere(f, switches, smallest, kit));
-  const why: Stays | null = !empty ? null : !main.length ? "nothing" : use === "themes" ? (first.every(x => x === "comments" || x === "not-released") ? first[0]! : letters && heads(before) >= floor ? "letters" : "few") : first.find(x => x !== null) ?? "nothing";
-  return { why, use, question: { instruction: `${RULES}${job.form}\n${job.task}`, data: JSON.stringify({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, letters, leftOut: may.length - known.size, empty, names, smallest: floor, marks };
+  const main = facts.filter(f => f.about === (use === "themes" ? "comment" : use === "map" ? "column" : "finding")), first = main.map(f => staysHere(f, switches, smallest, out));
+  const why: Stays | null = !empty ? null : !out.sure ? "unsure" : !main.length ? "nothing" : use === "themes" ? (first.every(x => x === "comments" || x === "not-released") ? first[0]! : letters && heads(before) >= floor ? "letters" : "few") : first.find(x => x !== null) ?? "nothing";
+  return { why, use, question: { instruction: INSTRUCT[use], data: out.bytes({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, letters, leftOut: may.length - known.size, empty, names, out, smallest: floor, marks };
 }
 // Exactly what would be sent, for the owner to read.
 export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; letters: number; leftOut: number; empty: boolean; why: Stays | null; say: string | null } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, letters: p.letters, leftOut: p.leftOut, empty: p.empty, why: p.why, say: p.why && STAYS[p.why] });

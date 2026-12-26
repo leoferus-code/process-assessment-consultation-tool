@@ -5,6 +5,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import type { Page } from "playwright-core";
 import { firstOwner, heading, kitWith, look, okay, openRobot, phoneCode, startSite, tap } from "../../../app/tests/robot.ts";
 import { pretendServer } from "./pretend-server.ts";
+import { whenHere } from "../../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page, ai: Awaited<ReturnType<typeof pretendServer>>, secret: string;
 before(async () => { ai = await pretendServer("ollama"); site = await startSite({ ownServer: true }); robot = await openRobot(site.address); owner = await robot.person(); secret = (await firstOwner(owner)).secret; });
@@ -49,7 +50,7 @@ test("One project: everything starts off, and the owner decides", async () => {
   await owner.goto(`/#/p/${project}/setup/ai`); await owner.getByRole("checkbox", { name: /Comments that people typed/ }).check(); await tap(owner, "Save"); await owner.getByText("✓ Saved.").waitFor();
   await owner.goto(`/#/p/${project}/setup/ai/match`); await owner.getByLabel("The other survey's questions").fill(`${entry.template.items![0]!.text}\nSomething else entirely`); await tap(owner, "Find the matches"); await owner.getByText("Theirs:").first().waitFor(); await see("match");
 });
-test("Themes: the person ticks, and only then is something saved", async () => {
+test("Themes: the person ticks, and only then is something saved", whenHere("themes"), async () => {
   ai.set("wrong-numbers"); await owner.goto(`/#/p/${project}/setup/ai/themes`); await tap(owner, "Ask for themes"); await owner.getByText(/Not checked: the number/).first().waitFor(); assert.equal(await owner.getByRole("checkbox", { name: "I checked the marked words myself. Keep this theme" }).count(), 1); await see("themes-marked"); ai.set("good"); await owner.reload();
   await owner.goto(`/#/p/${project}/setup/ai/themes`); await tap(owner, "Ask for themes"); await owner.getByText(/Written by AI: Ollama/).waitFor(); const keep = owner.getByRole("checkbox", { name: "Keep this theme" }); await keep.first().waitFor(); assert.ok(await owner.getByRole("button", { name: "Save the ticked themes" }).isDisabled()); await see("themes"); await keep.first().check(); await tap(owner, "Save the ticked themes"); await owner.getByText("The themes are saved.").waitFor();
 });

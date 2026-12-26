@@ -7,6 +7,7 @@ export interface PartAbout {
   may: string[]; // the permissions it uses
   names?: string[]; // the first words of its action names, besides its own id, which is always one. Or one whole action name. Nobody else can use them.
   parts: string[]; // ids it can't work without
+  knows?: string[]; // what it must always be able to answer when other parts ask, such as "names.known". Whoever asks can hear when it can't (Wait.missed)
   order: number; // its place in lists
   has(kit: Template): boolean; // does this project have what the part needs?
   settings?(value: unknown, kit: Template): Problem[]; // what is wrong with its settings in the project file, under modules[].settings

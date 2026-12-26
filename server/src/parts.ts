@@ -95,9 +95,10 @@ function soundOpen(id: string, o: PartOpened): OpenPart {
   if (doors.some(d => !isGroup(d) || !DOORS.includes(d.method) || typeof d.open !== "function" || typeof d.path !== "string" || !(d.path === `/${id}` || d.path.startsWith(`/${id}/`) || d.path.startsWith("/.well-known/")) || d.path.slice(0, -1).includes("*"))) throw new Unfit(WHY.shape);
   return { id, actions, gives: Object.fromEntries(Object.entries(gives).map(([k, g]) => [k, typeof g === "function" ? { evenOff: false, give: g } : { evenOff: g.evenOff === true, give: g.give }])), doors };
 }
+export interface Lost { id: string; knows: string[] } // a part that was left out, and what it would have known
 export async function openParts(files: PartFiles, db: Database, baseFor: (id: string) => Base, taken: string[], patience: Patience = PATIENCE, inside: Inside = alone) {
   const tell = (id: string, e: unknown) => console.error(`Part "${id}" was left out:`, e instanceof Unfit ? e.message : e instanceof Error ? e.stack : e);
-  const abouts = await startAbouts(files.about, patience.start, tell, inside, [...new Set(taken.map(a => a.split(".")[0]!))]), parts: Parts = { ...abouts.parts }, broken: BrokenPart[] = [...abouts.broken], open: OpenPart[] = [];
+  const abouts = await startAbouts(files.about, patience.start, tell, inside, [...new Set(taken.map(a => a.split(".")[0]!))]), parts: Parts = { ...abouts.parts }, broken: BrokenPart[] = [...abouts.broken], open: OpenPart[] = [], lost: Lost[] = [];
   const known = Object.fromEntries(Object.entries(files.server).filter(([id]) => Object.hasOwn(parts, id)));
   // Tables are made for one part after another, so each can be compared with what stood there before it.
   let turn: Promise<unknown> = Promise.resolve(); const inTurn = <T>(work: () => Promise<T>): Promise<T> => { const mine = turn.then(work); turn = mine.catch(() => {}); return mine; };
@@ -106,7 +107,7 @@ export async function openParts(files: PartFiles, db: Database, baseFor: (id: st
     if (file.tables) try { await inTurn(() => readyTables(db, id, file.tables!)); } catch (e) { if (e instanceof Unfit) throw e; tell(id, e); throw new Unfit(WHY.tables); }
     return soundOpen(id, await file.open(baseFor(id)));
   }, tell, inside);
-  const leave = (id: string, why: string) => { broken.push({ id, name: parts[id]?.name ?? null, why }); delete parts[id]; };
+  const leave = (id: string, why: string) => { lost.push({ id, knows: parts[id]?.knows ?? [] }); broken.push({ id, name: parts[id]?.name ?? null, why }); delete parts[id]; };
   for (const b of started.broken) leave(b.id, b.why);
   // Every action has a name that is the part's own. Doors at "/.well-known/" go to the one that was here first.
   const doors = new Set<string>(), mine = (id: string, a: string) => abouts.owner.get(a.split(".")[0]!) === id || abouts.owner.get(a) === id;
@@ -116,20 +117,21 @@ export async function openParts(files: PartFiles, db: Database, baseFor: (id: st
     p.doors.forEach(d => doors.add(`${d.method} ${d.path}`)); open.push(p);
   }
   open.sort((a, b) => parts[a.id]!.order - parts[b.id]!.order || (a.id < b.id ? -1 : 1));
-  return { parts, broken: broken.sort((a, b) => (a.id < b.id ? -1 : 1)), open };
+  return { parts, broken: broken.sort((a, b) => (a.id < b.id ? -1 : 1)), open, lost };
 }
 
-export function askParts(open: () => OpenPart[], parts: () => Parts, kitOf: (input: Record<string, any>) => Promise<Template | null>, own: Record<string, Give>, patience: Patience, inside: Inside = alone) {
+export function askParts(open: () => OpenPart[], parts: () => Parts, kitOf: (input: Record<string, any>) => Promise<Template | null>, own: Record<string, Give>, patience: Patience, inside: Inside = alone, lost: () => Lost[] = () => []) {
   // A question that a part didn't answer in time, three times in a row for one project, isn't asked there again for half a minute. Other questions, other projects and other parts notice nothing.
   const hung = new Map<string, { times: number; until: number }>();
   // What another part answers can be missing or wrong. A fault there is never the asker's problem.
-  const all = async (name: string, input: Record<string, any> = {}, { seconds, late }: Wait = {}, first: boolean): Promise<any[]> => {
+  const all = async (name: string, input: Record<string, any> = {}, { seconds, late, missed }: Wait = {}, first: boolean): Promise<any[]> => {
     const about = input.project || input.collection, kit = about ? await kitOf(input) : null, there = (x: any) => x !== null && x !== undefined, limit = seconds ? Math.min(seconds * 1000, patience.most) : Math.min(patience.ask ?? 3000, patience.run / 2), given = handOver(input);
     const mine = Object.hasOwn(own, name) ? [await own[name]!(input)].filter(there) : []; if (first && mine.length) return mine;
+    for (const x of lost()) if (x.knows.includes(name)) missed?.(x.id);
     // All at the same time, so parts that hang can't use up the time of the others. The answer becomes plain data first, so nothing odd in it can trouble whoever asked.
-    const slow = (p: OpenPart) => late?.(parts()[p.id]?.name ?? p.id), going = open().filter(p => Object.hasOwn(p.gives, name) && (!about || (kit && (p.gives[name]!.evenOff || partOn(kit, p.id, parts()))))).map(async p => {
+    const slow = (p: OpenPart) => { late?.(parts()[p.id]?.name ?? p.id); missed?.(p.id); }, going = open().filter(p => Object.hasOwn(p.gives, name) && (!about || (kit && (p.gives[name]!.evenOff || partOn(kit, p.id, parts()))))).map(async p => {
       const key = JSON.stringify([p.id, name, input.project ?? input.collection ?? ""]), was = hung.get(key); if (was && was.until > Date.now()) { slow(p); return null; }
-      try { const x = await guarded(p.id, `asked for ${name}`, limit, async () => { const x = JSON.stringify(await p.gives[name]!.give(given)); return x === undefined ? null : JSON.parse(x); }, inside, () => { const times = (hung.get(key)?.times ?? 0) + 1; hung.set(key, { times, until: times >= 3 ? Date.now() + 30_000 : 0 }); slow(p); }); hung.delete(key); return x; } catch { return null; }
+      try { const x = await guarded(p.id, `asked for ${name}`, limit, async () => { const x = JSON.stringify(await p.gives[name]!.give(given)); return x === undefined ? null : JSON.parse(x); }, inside, () => { const times = (hung.get(key)?.times ?? 0) + 1; hung.set(key, { times, until: times >= 3 ? Date.now() + 30_000 : 0 }); slow(p); }); hung.delete(key); return x; } catch { missed?.(p.id); return null; }
     });
     if (!first) return [...mine, ...(await Promise.all(going)).filter(there)];
     for (const g of going) { const x = await g; if (there(x)) return [x]; }

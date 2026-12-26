@@ -76,9 +76,12 @@ describe("What may leave", () => {
       [["Vo Van Do"], "Do sleeps", "[name] sleeps"], [["Lopez (example, of Kim)"], "Kim sleeps", "[name] sleeps"], [["Will Grace"], "Will the person ask for help?", "[name] the person ask for help?"], [["Grace B", "Maria 2"], "Grace and Maria", "[name] and [name]"],
     ] as const) assert.equal(out([...people], said), want, said);
     // Only a remark, and the common word in a placeholder, are nobody. The whole placeholder still goes.
-    const made = ["Guide A (fictional)", "Guide B (fictional)", "Observer 1 (made up)", "Person 1", "Person 2 (example, made up)"];
+    const made = ["Guide A (fictional)", "Guide B (fictional)", "Observer 1 (made up)", "Observer 2", "Person 1", "Person 2 (example, made up)"];
     assert.equal(out(made, "A person asked the guides. Some fictional observer made up an example."), "A person asked the guides. Some fictional observer made up an example.");
-    assert.equal(out(made, "Guide B was late, observer 1 and Person 2 too"), "[name] was late, [name] and [name] too"); assert.equal(out(["Guide B (fictional)"], "Ask a guide. Guide B sleeps"), "Ask a guide. [name] sleeps");
+    assert.equal(out(made, "Guide B was late, observer 1 and Person 2 too"), "[name] was late, [name] and [name] too"); // The only one with that word is a person, and so are two lines with the same letter.
+    assert.equal(out(["Guide B"], "Guide sleeps"), "[name] sleeps"); assert.equal(out(["Cook B", "Cook B (example)"], "Cook sleeps"), "[name] sleeps");
+    // Somebody known only by an email address.
+    assert.equal(out(["maria.de-lopez77_kim@example.org"], "Maria, Lopez and Kim de Wit"), "[name], [name] and [name] de Wit");
   });
   test("the project's own words in other letters stay here too when a known name may be in them", () => {
     const f = (what: string, people: string[], letters: string) => prepare("explain", [{ ...SAMPLE[0]!, facts: { ...SAMPLE[0]!.facts, what } }], { ...off, people, kit: [letters] }).empty;

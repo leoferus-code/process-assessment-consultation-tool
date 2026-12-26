@@ -35,21 +35,25 @@ const flat = (t: string) => fold(t.normalize("NFKC")).flat.replace(/[^\p{L}\p{N}
 const REMARK = new Set("made up fictional fictitious invented imaginary pretend example examples sample test demo placeholder".split(" ")), SOMEBODY = new Set("person official user participant member guest visitor respondent tester employee colleague somebody someone".split(" "));
 const isRemark = (inside: string) => { const w = flat(inside).split(" "); return w.every(x => REMARK.has(x)); };
 // The one rule: every word of a known person's name counts as a name, always and everywhere, also in the project's own name, its roles and its questions. Losing an ordinary word is better than sending a name.
-// Two things don't count: a remark in brackets, and the common word in a placeholder that is nothing but that word and one letter or number, such as "Person 3".
+// Two things don't count: a remark in brackets, and the common word in a placeholder, such as "Person 1" and "Person 2": nothing but that word and one letter or number, and at least two people who share the word. Somebody who is the only one is a name.
 // "own": the project's questions and rules. They only say which names are ordinary words too, for hideNames. "roles": what rolesOf gives.
 export function nameFinder(people: string[], own = "", roles: string[] = []): Name[] {
   const parts = new Map<string, Name>(), whole = new Map<string, Name>(), ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []), somebody = new Set([...SOMEBODY, ...roles.map(flat)]);
   const add = (to: Map<string, Name>, p: string, name: string, more: { whole?: boolean; short?: boolean; goesOn?: boolean } = {}) => { if (!to.has(p)) to.set(p, { find: new RegExp(edge(p, name, more.goesOn), "gu"), whole: more.whole === true, short: more.short === true, letters: size(name), ordinary: COMMON.has(name.toLowerCase()) || ordinary.has(name.toLowerCase()) }); };
   const wordsOf = (t: string) => t.split(/[^\p{L}\p{M}\p{N}'’‘ʼ`´ʻ‐‑‒–—−-]+/u).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "")).filter(Boolean);
+  // Who is "Person 1" here, and who is the other one with that word?
+  const placeOf = (real: string[][], outside: string) => /^(.+?)\s+(\p{L}|\d+)$/u.exec(real.length === 1 ? flat(outside) : ""), read = (name: string) => { const inside: string[] = [], outside = name.replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (_, a, b) => { const t = String(a ?? b); if (!isRemark(t)) inside.push(t); return " "; }), real = [outside, ...inside].map(wordsOf).filter(w => w.length); return { real, place: placeOf(real, outside) }; };
+  const marks = new Map<string, Set<string>>(); for (const said of people) if (!said.includes("@")) { const p = read(said.normalize("NFKC").trim()).place; if (p) marks.set(p[1]!, (marks.get(p[1]!) ?? new Set()).add(p[2]!)); }
   for (const said of people) {
     const name = said.normalize("NFKC").trim(); if ([...name].length < 2) continue;
-    if (name.includes("@")) { add(whole, pattern(name), name, { whole: true }); continue; }
-    const inside: string[] = [], outside = name.replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (all, a, b) => { const t = String(a ?? b); if (isRemark(t)) return " "; inside.push(t); return " "; });
+    // Of an email address, the words before the @ are names too.
+    if (name.includes("@")) { add(whole, pattern(name), name, { whole: true }); for (const w of name.split("@")[0]!.split(/[^\p{L}\p{M}]+/u)) if (size(w) >= 3) add(parts, pattern(w), w, { goesOn: long(w) }); continue; }
+    const { real, place } = read(name);
     // The whole name, the name before the brackets, and the one in them, such as "Bob (Robert Smith)".
-    const real = [outside, ...inside].map(wordsOf).filter(w => w.length), forms = [wordsOf(name), ...real], placeholder = /^(.+?)\s+(?:\p{L}|\d+)$/u.exec(real.length === 1 ? flat(outside) : "")?.[1];
+    const forms = [wordsOf(name), ...real];
     for (const w of forms) { const all = w.join(" "); if (size(all) < 2) continue; add(whole, w.map(pattern).join("[-'.,_\\s]*"), all, { whole: true, goesOn: long(all) }); }
     for (const w of real) if (w.length > 1) add(whole, w.map(x => `${letters(x)[0]}\\.`).join("\\s?"), w.map(x => x[0]).join(""), { short: true });
-    if (placeholder !== undefined && somebody.has(placeholder)) continue;
+    if (place && somebody.has(place[1]!) && marks.get(place[1]!)!.size > 1) continue;
     for (const w of new Set(real.flat().flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]))) if (size(w) >= 2) { add(parts, pattern(w), w, { goesOn: long(w) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
   }
   return [...whole.values(), ...parts.values()];

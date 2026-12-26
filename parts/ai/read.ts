@@ -1,11 +1,11 @@
 // What an AI app may read, for the person who let it in. Every tool asks PACT's own actions as that person, so it never gets more than their screen.
 // Then the gate's rules come on top: only results that are finished and released, and names and comments only where the project's owner allows them.
-import { visible } from "./checks.ts";
-import { nameFinder, otherLetters, ownLetters, withoutNames } from "./names.ts";
+import { HELD } from "./out.ts";
+import type { Known } from "./out.ts";
 
 type Any = Record<string, any>;
 export type Act = <T = any>(name: string, input?: Any) => Promise<T>;
-export interface Rules { names: boolean; comments: boolean; people: string[]; roles: string[]; words: string; kit: string[] }
+export interface Rules extends Known { comments: boolean }
 export interface Round { id: string; label: string; released: string | null; personal: boolean; ratings: boolean } // ratings: this person may see what somebody was rated, by the base's one rule for that
 export interface ToolWay { act: Act; rules: Rules; kit: Any | null; round: Round | null; me: string }
 export interface Tool { name: string; title: string; about: string; needs: "nothing" | "project" | "round"; kinds: string; run(w: ToolWay): Promise<unknown> }
@@ -30,14 +30,14 @@ export const ACTS: Record<string, { of: "round"; part?: string; person?: true } 
   "plan.mine": { of: "plans", part: "plan", only: (r, keep) => some(r, (t: Any) => keep.task(t.id)) },
   "followup.list": { of: "plans", part: "followup", only: (r, keep) => some(r, (t: Any) => keep.task(t.id)) },
 };
-// What each task rests on, and the names that were typed in plans. Null: nobody can say, and then no task leaves.
-export interface Rests { tasks: Map<string, (string | null)[]>; names: string[] }
+// What each task rests on. Null: nobody can say, and then no task leaves.
+export interface Rests { tasks: Map<string, (string | null)[]> }
 export const NOT_SURE = (n: number) => `${n} ${n === 1 ? "task is" : "tasks are"} left out, because PACT can't tell right now which results ${n === 1 ? "it rests" : "they rest"} on.`, NO_HELPED = "PACT can't say here whether a task helped. That part is switched off or not working.";
 class Held extends Error {}
 const NOT_HERE = "This isn't part of this project, or it is switched off.";
 export async function runTool(t: Tool, w: { act(name: string, input: Any): Promise<any>; on(part: string): Promise<boolean>; find(round: string): Promise<Round | null>; rests(): Promise<Rests | null>; me: string; project: string; rules: Rules; kit: Any | null; round: Round | null }): Promise<unknown> {
   if (t.needs === "round" && !w.round?.released) return { nothing: NOT_YET };
-  let rests: Promise<Rests | null> | null = null, typed: string[] = []; const unsure = new Set<string>(), rounds = new Map<string, Promise<boolean>>(), may = (r: Round | null) => !!r?.released && (!r.personal || w.rules.names === true);
+  let rests: Promise<Rests | null> | null = null; const unsure = new Set<string>(), rounds = new Map<string, Promise<boolean>>(), may = (r: Round | null) => !!r?.released && (!r.personal || w.rules.names === true);
   const keep: Keep = {
     round: async id => { if (id === null) return true; if (typeof id !== "string") return false; if (!rounds.has(id)) rounds.set(id, w.find(id).then(may, () => false)); return rounds.get(id)!; },
     task: async id => { const on = (await rests)?.tasks.get(id); if (!on || on.includes(UNKNOWN)) unsure.add(id); return !!on && (await Promise.all(on.map(keep.round))).every(Boolean); },
@@ -46,11 +46,11 @@ export async function runTool(t: Tool, w: { act(name: string, input: Any): Promi
     const a = Object.hasOwn(ACTS, name) ? ACTS[name] : undefined; if (!a) throw new Error(`The tool "${t.name}" uses "${name}", which isn't on the list.`);
     if (a.part && !(await w.on(a.part))) throw new Held(NOT_HERE);
     if (a.of === "round") { if (!w.round?.released) throw new Held(NOT_YET); if ((a.person || w.round.personal) && w.rules.names !== true) throw new Held(NAMES_OFF); if (a.person && !w.round.ratings) throw new Held(NOT_HERE); }
-    if (a.of === "plans") typed = (await (rests ??= w.rests()))?.names ?? [];
+    if (a.of === "plans") await (rests ??= w.rests());
     const got = await w.act(name, { ...more, ...(a.of === "round" ? { collection: w.round!.id } : { project: w.project }) });
     return a.of === "plans" ? a.only(got, keep) : got;
   };
-  try { const out = await t.run({ act, rules: w.rules, kit: w.kit, round: w.round, me: w.me }); if (unsure.size && out && typeof out === "object") (out as Any).notShown = NOT_SURE(unsure.size); const held = { n: 0 }, sent = clean(out, { ...w.rules, people: [...w.rules.people, ...typed] }, held); return held.n && sent && typeof sent === "object" ? { ...sent, heldBack: `${held.n} ${held.n === 1 ? "text" : "texts"} held back, marked as "${HELD}". PACT can only take names out of text in Latin letters. The project's owner has to allow names to send the rest.` } : sent; } catch (e) { if (e instanceof Held) return { nothing: e.message }; throw e; }
+  try { const out = await t.run({ act, rules: w.rules, kit: w.kit, round: w.round, me: w.me }); if (unsure.size && out && typeof out === "object") (out as Any).notShown = NOT_SURE(unsure.size); return numbers(out); } catch (e) { if (e instanceof Held) return { nothing: e.message }; throw e; }
 }
 
 // Keeps only the fields on the list. A field that another part adds later stays behind until somebody puts it here.
@@ -60,13 +60,10 @@ function only(value: any, spec: Spec): any {
   if (spec === true) return value !== null && typeof value === "object" ? null : value;
   return value && typeof value === "object" ? Object.fromEntries(Object.entries(spec).filter(([k]) => value[k] !== undefined).map(([k, s]) => [k, only(value[k], s)])) : value;
 }
-// Everything that goes out passes here, whatever the tool did.
-export const HELD = "[text held back]";
-export function clean(value: unknown, { names, people, roles, words, kit }: Rules, held: { n: number } = { n: 0 }): unknown {
-  const find = nameFinder(people, words, roles), may = ownLetters(kit, people), text = (s: string) => { if (names === true) return visible(s); if (otherLetters(visible(s), may)) { held.n++; return HELD; } return withoutNames(visible(s), find); };
-  const walk = (v: unknown): unknown => (typeof v === "string" ? text(v) : typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v);
-  return walk(value);
-}
+// One place after the point is enough for an app.
+const numbers = (v: unknown): unknown => (typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(numbers) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, numbers(x)])) : v);
+// What an app gets, when some of it was held back.
+export const heldBack = (n: number) => `${n} ${n === 1 ? "text" : "texts"} held back, marked as "${HELD}". PACT can only take names out of text in Latin letters. The project's owner has to allow names to send the rest.`;
 // Something this person can't open, or that the project doesn't have, is simply not there.
 export const maybe = async <T>(work: Promise<T>): Promise<T | null> => { try { return await work; } catch { return null; } };
 // For a tool that puts two results together: one that this person may not see, or that is switched off, doesn't take the other along.
@@ -111,7 +108,7 @@ export const TOOLS: Tool[] = [
   } },
   { name: "read_comparison", title: "Read a comparison of two views", about: "Use this for one released round in which two sides answered the same questions about a person. It shows both answers and the difference.", needs: "round", kinds: "one person's result", async run({ act, round, rules, kit }) {
     const r = await act("comparison.read", {});
-    return r.status === "compared" ? { version: r.version, coverage: only(r.coverage, { paired: true, eligible: true }), questions: r.rows.map((x: Any) => ({ question: question(kit, x.id), answers: Object.fromEntries(Object.entries(x.raw ?? {}).map(([side, a]) => [kit?.organization?.perspectives?.find((p: Any) => p.id === side)?.label ?? side, only(a, true)])), difference: x.gap })), firstToTalkAbout: r.ranked.slice(0, 5).map((x: Any) => ({ question: question(kit, x.id), why: x.reasons.map((y: Any) => y.why) })) } : { nothing: NOT_YET };
+    return r.status === "compared" ? { version: r.version, coverage: only(r.coverage, { paired: true, eligible: true }), questions: r.rows.map((x: Any) => ({ question: question(kit, x.id), answers: Object.entries(x.raw ?? {}).map(([side, a]) => ({ side: kit?.organization?.perspectives?.find((p: Any) => p.id === side)?.label ?? side, answer: only(a, true) })), difference: x.gap })), firstToTalkAbout: r.ranked.slice(0, 5).map((x: Any) => ({ question: question(kit, x.id), why: x.reasons.map((y: Any) => y.why) })) } : { nothing: NOT_YET };
   } },
   { name: "read_themes", title: "Read the themes of a round", about: "Use this for what several people said in their own words, grouped by a person. PACT never says exactly how many said it.", needs: "round", kinds: "themes", async run({ act, round, rules }) {
     const r = await act<{ themes: Any[]; someHidden: boolean }>("themes.read", {});

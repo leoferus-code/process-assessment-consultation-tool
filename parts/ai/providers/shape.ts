@@ -1,5 +1,6 @@
 // The one shape every AI company's file has. The rest of PACT never knows which company answers.
 // A new company is one new file here, and one line in list.ts.
+import type { Ready } from "../out.ts";
 
 // What a company's file needs from the wizard, as data, so the screens never name a company.
 export interface Field { id: "key" | "address"; label: string; hint: string; needed: boolean; start?: string } // start: already filled in
@@ -7,7 +8,7 @@ export interface Step { say: string; link?: string }
 export interface Connection { key: string | null; address: string | null; model: string }
 export interface Model { id: string; name: string }
 // What is asked. Only the gate makes one: a fixed instruction, the facts as data, and the shape of the answer.
-export interface Question { instruction: string; data: string; shape: Record<string, unknown>; most: number }
+export interface Question { instruction: string; data: Ready; shape: Record<string, unknown>; most: number }
 
 export interface Provider {
   id: string;

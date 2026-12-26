@@ -45,7 +45,8 @@ export type Records = ReturnType<typeof openRecords>;
 export type Round = Awaited<ReturnType<Records["collection"]>>;
 export interface Ready { me: Account; m: Member; kit: Template }
 
-export interface Wait { seconds?: number; late?(part: string): void }
+// late: hears the name of a part that was too slow. missed: hears the id of every part that should have answered and didn't: too slow, failed, or left out at the start although it says in about.ts that it knows this.
+export interface Wait { seconds?: number; late?(part: string): void; missed?(part: string): void }
 // Everything these give is a copy of the part's own that can't be changed. Only the lines from "db" are yours to change.
 export interface Base {
   id: string; // the part's own id

@@ -23,7 +23,7 @@ const words = (v: unknown): v is string => typeof v === "string" && v.trim() !==
 function sound(id: string, a: PartAbout): PartAbout {
   if (!a || typeof a !== "object") throw new Unfit(WHY.shape);
   if (a.id !== id) throw new Unfit(WHY.twice);
-  if (![a.name, a.needs, a.shows].every(words) || !lines(a.may) || (a.names !== undefined && !lines(a.names)) || !lines(a.parts) || typeof a.order !== "number" || typeof a.has !== "function" || (a.settings !== undefined && typeof a.settings !== "function") || Object.entries(a.permissions ?? {}).some(([p, x]) => !p.startsWith(`${id}:`) || !words(x?.says))) throw new Unfit(WHY.shape);
+  if (![a.name, a.needs, a.shows].every(words) || !lines(a.may) || (a.names !== undefined && !lines(a.names)) || (a.knows !== undefined && !lines(a.knows)) || !lines(a.parts) || typeof a.order !== "number" || typeof a.has !== "function" || (a.settings !== undefined && typeof a.settings !== "function") || Object.entries(a.permissions ?? {}).some(([p, x]) => !p.startsWith(`${id}:`) || !words(x?.says))) throw new Unfit(WHY.shape);
   // It must be able to answer for a project with nothing in it.
   a.has(handOver({ id: "x", version: "1.0.0" }) as Template);
   return a;
