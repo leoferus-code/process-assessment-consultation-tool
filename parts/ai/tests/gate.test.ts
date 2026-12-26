@@ -80,6 +80,10 @@ describe("What may leave", () => {
     assert.equal(out(made, "A person asked the guides. Some fictional observer made up an example."), "A person asked the guides. Some fictional observer made up an example.");
     assert.equal(out(made, "Guide B was late, observer 1 and Person 2 too"), "[name] was late, [name] and [name] too"); // The only one with that word is a person, and so are two lines with the same letter.
     assert.equal(out(["Guide B"], "Guide sleeps"), "[name] sleeps"); assert.equal(out(["Cook B", "Cook B (example)"], "Cook sleeps"), "[name] sleeps");
+    // A few small words never count by themselves. In a whole name they do, and nothing else is spared.
+    assert.equal(out(["the night team", "Head of the shift for Kim"], "We talk at the end of the night, for the team and with Kim. The Night Team left. Then them."), "We talk at the end of the [name], for the [name] and with [name]. [name] left. Then them.");
+    assert.equal(out(["Tô Thế", "Of Kim"], "Tô left, to sleep. Thế is late, thế too. Of course, and of the shift"), "[name] left, [name] sleep. [name] is late, [name] too. [name] course, and of the shift");
+    assert.equal(out(["An Will", "Maria To"], "An asks. Will the shift in A help? Maria To left"), "[name] asks. [name] the shift in A help? [name] left");
     // Somebody known only by an email address.
     assert.equal(out(["maria.de-lopez77_kim@example.org"], "Maria, Lopez and Kim de Wit"), "[name], [name] and [name] de Wit");
   });

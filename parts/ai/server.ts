@@ -44,11 +44,10 @@ export default {
       "CREATE TABLE ai_allowed (project TEXT NOT NULL PRIMARY KEY, use INTEGER, names INTEGER, comments INTEGER, again INTEGER, apps INTEGER, app_names INTEGER, app_comments INTEGER, app_again INTEGER)",
       "CREATE TABLE ai_count (project TEXT NOT NULL, month TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (month, who))",
       "CREATE TABLE ai_waiting (project TEXT NOT NULL, host TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (host, who))",
-      "CREATE TABLE ai_knows (project TEXT NOT NULL, part TEXT NOT NULL PRIMARY KEY)", // the parts that gave names once. If one of them can't now, names may be missing
       "CREATE TABLE ai_codes (project TEXT NOT NULL, code TEXT NOT NULL PRIMARY KEY, at TEXT NOT NULL)",
     ]],
     // A project that is brought back somewhere else starts with everything off. Another copy may use another AI.
-    own: { ai_copy: { leaveOut: ["*"] }, ai_allowed: { leaveOut: ["*"] }, ai_count: { leaveOut: ["*"] }, ai_waiting: { leaveOut: ["*"] }, ai_codes: { leaveOut: ["*"] }, ai_knows: { leaveOut: ["*"] } },
+    own: { ai_copy: { leaveOut: ["*"] }, ai_allowed: { leaveOut: ["*"] }, ai_count: { leaveOut: ["*"] }, ai_waiting: { leaveOut: ["*"] }, ai_codes: { leaveOut: ["*"] } },
   },
   open(base: Base) {
     const { db, records, keeperOnly, signedIn, may, refuse, notForYou, hush, address: here } = base;
@@ -73,18 +72,16 @@ export default {
     // After a restore, somebody may be on the list without any rights. For AI that person is nobody, so not even the project's name shows.
     const memberOf = async (me: Account, project: string) => { const m = await base.memberOf(me, project); return hasRights(m) ? m : notForYou(); };
     // The one list of names that PACT knows in a project. The base's own come first: people, members, invitations, what a round is about, and names typed at a request or an action. Then every part adds its own.
-    // Null: a part that knows names doesn't answer right now. Then a name could be missing from the list, so no text at all may leave.
-    async function namesOf(project: string): Promise<string[] | null> {
+    // A part that saved something of this project and doesn't answer now may know a name too, and then no text at all may leave: "missing" names it. The base knows every table that a part ever had, so this also holds when the folder is gone.
+    async function namesOf(project: string): Promise<Pick<Known, "people" | "missing">> {
       const own = (await Promise.all([ // one by one, because D1 puts no more than five questions together
         "SELECT name FROM people WHERE project = ?", "SELECT email AS name FROM people WHERE project = ?", "SELECT email AS name FROM members WHERE project = ?", "SELECT email AS name FROM invitations WHERE project = ?", "SELECT json_extract(details, '$.subject') AS name FROM collections WHERE project = ?",
         "SELECT json_extract(body, '$.owner') AS name FROM notes WHERE project = ?", "SELECT json_extract(body, '$.reviewer') AS name FROM notes WHERE project = ?", "SELECT json_extract(r.details, '$.owner') AS name FROM requests r JOIN forms f ON f.id = r.form JOIN collections c ON c.id = f.collection WHERE c.project = ?",
       ].map(sql => db.all<{ name: string | null }>(sql, [project])))).flat();
-      let sure = true; const got = await base.askAll<{ part: string; names: string[] }>("names.known", { project }, { seconds: 10, missed: () => { sure = false; } }), good = got.filter(x => x && typeof x.part === "string" && Array.isArray(x.names) && x.names.every(n => typeof n === "string")), known = (await db.all<{ part: string }>("SELECT part FROM ai_knows")).map(x => x.part), here = new Set(good.map(x => x.part));
-      if (!sure || good.length < got.length || known.some(p => !here.has(p))) return null;
-      const fresh = [...here].filter(p => !known.includes(p)); if (fresh.length) await db.batch(fresh.map(p => ({ sql: "INSERT INTO ai_knows (project, part) VALUES ('', ?) ON CONFLICT (part) DO NOTHING", values: [p] })));
-      return [...new Set([...own.map(x => x.name), ...good.flatMap(x => x.names)].filter((x): x is string => typeof x === "string" && x.trim() !== ""))];
+      const got = await base.askAll<{ part: string; names: string[] }>("names.known", { project }, { seconds: 10 }), good = got.filter(x => x && typeof x.part === "string" && Array.isArray(x.names) && x.names.every(n => typeof n === "string")), here = new Set(["ai", ...good.map(x => x.part)]), missing = (await base.keepers(project)).filter(x => !here.has(x.part));
+      return missing.length ? { people: null, missing } : { people: [...new Set([...own.map(x => x.name), ...good.flatMap(x => x.names)].filter((x): x is string => typeof x === "string" && x.trim() !== ""))] };
     }
-    const knownOf = async (project: string, names: boolean, kit: Template): Promise<Known> => ({ names, people: names ? [] : await namesOf(project), roles: rolesOf(kit), words: ownWords(kit), kit: kitTexts(kit) });
+    const knownOf = async (project: string, names: boolean, kit: Template): Promise<Known> => ({ names, ...(names ? { people: [] } : await namesOf(project)), roles: rolesOf(kit), words: ownWords(kit), kit: kitTexts(kit) });
     const ownWords = (kit: Template) => JSON.stringify([kit.items, kit.sections, kit.scales, kit.organization, kit.rules, kit.terms]);
     const keyOf = async (c: Copy) => (c.key && c.provider ? await base.unseal(purposeOf(c.provider, c.address), c.key).catch(() => null) : null);
     const way = { fetch: (to: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(to, init), seconds: 75 };
@@ -139,7 +136,7 @@ export default {
       return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, ...await knownOf(i.project, a.names, kit), smallest, room }), a };
     }
     // Why there is nothing to send. Whoever gets here may see the result itself, so they may know the reason.
-    const nothing = (p: Prepared): never => refuse(p.letters ? `There is not enough left to send. ${p.letters} ${p.letters === 1 ? "text was" : "texts were"} held back. ${STAYS.letters}` : STAYS[p.why ?? "nothing"]);
+    const nothing = (p: Prepared): never => refuse(p.why === "unsure" ? p.out.because : p.letters ? `There is not enough left to send. ${p.letters} ${p.letters === 1 ? "text was" : "texts were"} held back. ${STAYS.letters}` : STAYS[p.why ?? "nothing"]);
     const question = group({ "project!": words, "use!": oneOf(...USE_NAMES), collection: text, finding: text, columns: list(text) });
     const inProject = async (who: Account | null, i: Input) => { const me = signedIn(who), m = await memberOf(me, i.project); return { me, m, project: i.project as string }; };
 
@@ -174,7 +171,7 @@ export default {
       const from = new Map((r.tasks.some(t => t.findings.length) ? await inTime(w => base.askAll<{ id: string; collection: string }[]>("findings.rounds", { project }, w)) : []).flatMap(x => (Array.isArray(x) ? x : [])).map(f => [f.id, f.collection]));
       return { tasks: new Map(r.tasks.map(t => [t.id, [t.collection, ...t.findings.map(f => from.get(f) ?? UNKNOWN)]])) };
     };
-    const FAILED = fixed`This isn't working right now. Everything else in PACT is fine.`, UNSURE = fixed`PACT can't look for names right now, because a part of it isn't working. So nothing goes to an AI.`;
+    const FAILED = fixed`This isn't working right now. Everything else in PACT is fine.`;
     const RATE = fixed`You have reached the number of requests this PACT allows for one person this month. The person who runs this PACT can raise it.`;
 
     function toolsFor(me: Account, app: string, c: Copy) {
@@ -196,7 +193,7 @@ export default {
             // One answer for "it isn't there", "it isn't yours" and "it isn't open to AI apps".
             const project = String(i.project), shut = fixed`PACT can't find this, or you may not open it with an AI app. Use list_projects to see what is open.`;
             if (!(await maybe(memberOf(me, project))) || !(await maybe(open(project)))) return said(shut, true);
-            const rules = await rulesOf(project); out = wayOut(rules); if (!out.sure) return said(UNSURE, true);
+            const rules = await rulesOf(project); out = wayOut(rules); if (!out.sure) return said(out.because, true);
             const read = await base.act<{ kit: Template }>(me, "project.read", { project });
             const r = t.needs === "round" ? await maybe(records.collection(String(i.round))) : null; if (t.needs === "round" && r?.project !== project) return said(shut, true);
             const result = await runTool(t, { act: (name, input) => base.act(me, name, input), on: part => base.on(project, part), find: id => roundOf(me, project, id), rests: () => restsOf(project), me: me.id, project, rules, kit: r ? r.kit : read.kit, round: r ? await shortRound(me, r) : null });
@@ -328,7 +325,6 @@ export default {
           who: "A project owner", note: "Changed what AI may see in this project", input: group({ "project!": words, "use!": yes, "names!": yes, "comments!": yes, "apps!": yes, "appNames!": yes, "appComments!": yes, turn: whole, appTurn: whole }),
           async check(who, i) { const ready = await may(who, i.project, "setup"); if (!ready.m.owner) notForYou(); return ready; },
           async run(_, i) {
-            await namesOf(i.project); // PACT remembers here which parts know names
             // The page showed another AI than the one that is there now. Then this yes was for that one.
             const c = await copy(); if ((i.turn !== undefined && i.turn !== c.turn) || (i.appTurn !== undefined && i.appTurn !== c.app_turn)) refuse("Another AI was connected in the meantime. Load this page again, and look at what it may see.");
             await db.batch([{ sql: "INSERT INTO ai_allowed (project, use, names, comments, apps, app_names, app_comments, again, app_again) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT (project) DO UPDATE SET use = excluded.use, names = excluded.names, comments = excluded.comments, apps = excluded.apps, app_names = excluded.app_names, app_comments = excluded.app_comments, again = 0, app_again = 0", values: [i.project, ...[i.use, i.names, i.comments, i.apps, i.appNames, i.appComments].map(x => (x ? 1 : 0))] }]);
@@ -343,7 +339,7 @@ export default {
           },
           async run({ project, round, findings }): Promise<{ not: Record<string, { why: Stays; say: string }> }> {
             const kit = await records.template(project), a = await allowed(project), smallest = groupMinimum(await base.strictest(round, kit)), out = wayOut(await knownOf(project, a.names, kit)), not: Record<string, { why: Stays; say: string }> = {};
-            for (const x of findings) { const f = fromList(x), why = f && staysHere(factsOf(f, round.kit, { personal: !!round.kit.comparison, released: round.released !== null && !round.stopped })[0]!, a, smallest, out); if (why) not[x.id] = { why, say: STAYS[why] }; }
+            for (const x of findings) { const f = fromList(x), why = f && staysHere(factsOf(f, round.kit, { personal: !!round.kit.comparison, released: round.released !== null && !round.stopped })[0]!, a, smallest, out); if (why) not[x.id] = { why, say: why === "unsure" ? out.because : STAYS[why] }; }
             return { not };
           },
         }),

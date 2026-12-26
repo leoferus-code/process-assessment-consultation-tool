@@ -1,6 +1,6 @@
 // Looking again after the work is done. Every look and every decision is added, and none is ever changed.
 import { isDay, Shapes } from "../../engine/src/index.ts";
-import { action, hasRights, NotForYou, onlyGrows } from "../../server/src/part.ts";
+import { action, hasRights, noNames, NotForYou, onlyGrows } from "../../server/src/part.ts";
 import type { Account, Base, PartServer } from "../../server/src/part.ts";
 import { corrected, decide, followUp, lookDay, newest, waiting } from "./followup.ts";
 import type { Check, Decided, Followed } from "./followup.ts";
@@ -73,6 +73,7 @@ export default {
         }),
       },
       gives: {
+        ...noNames("followup"),
         "review.waiting": async ({ me, project }: { me: Account; project: string }) => { const checks = await checksOf(project), done = await decidedOf(project), got = await heard(me, project); if (got.slow.length) return got.slow.map(slow => ({ slow })); return got.tasks.flatMap(t => { const c = checks.get(t.id) ?? [], d = done.get(t.id) ?? [], w = waiting(t, c, d, t.today); return !w || w === "check-planned" ? [] : [{ about: `task ${t.id}`, title: t.text, reason: w === "decide" ? (followUp(t, c).goal === "missed" ? "goal-missed" : "decide") : "check-due", since: w === "decide" ? newest(c)!.at : lookDay(t, d) ?? t.finished, opens: `act/followup/${t.id}` }]; }); },
         // Which tasks have evidence that something got better. A start that was written or changed afterward doesn't count here. For totals that are protected before anybody sees them. It never goes to a page.
         "followup.improved": async ({ project, tasks: list }: { project: string; tasks: unknown[] }) => { const checks = await checksOf(project); return (Array.isArray(list) ? list : []).map(clean).filter(t => t !== null).filter(t => followUp(t, checks.get(t.id) ?? []).change === "better" && !corrected(t, checks.get(t.id) ?? [])).map(t => t.id); },

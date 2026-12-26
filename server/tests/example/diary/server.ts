@@ -1,5 +1,5 @@
 import { Shapes } from "../../../../engine/src/index.ts";
-import { action, onlyGrows } from "../../../src/part.ts";
+import { action, noNames, onlyGrows } from "../../../src/part.ts";
 import type { Base, PartServer } from "../../../src/part.ts";
 
 const { words, group } = Shapes;
@@ -10,6 +10,7 @@ export default {
   },
   open({ db, may, keeperOnly, newId, newKey, fingerprint, seal, unseal, on, whoIs, notForYou, address, ask }: Base) {
     return {
+      gives: noNames("diary"),
       actions: {
         "diary.write": action({ who: "Those who may write in the diary", note: "Wrote in the diary", input: group({ "project!": words, "line!": words }), check: (me, i) => may(me, i.project, "diary:write"), async run({ me }, i) { const key = newKey(); await db.batch([{ sql: "INSERT INTO diary_lines (id, project, person, line, link) VALUES (?, ?, ?, ?, ?)", values: [newId(), i.project, me.id, i.line, await fingerprint(key)] }]); return { link: `${address}/diary/${key}` }; } }),
         "diary.read": action({ who: "Those who may write in the diary", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "diary:write"), run: async (_, i) => ({ lines: await db.all("SELECT person, line FROM diary_lines WHERE project = ? ORDER BY rowid", [i.project]), answers: await ask("nobody knows this") }) }),

@@ -6,8 +6,8 @@ import type { Name } from "./names.ts";
 
 declare const ready: unique symbol;
 export type Ready = string & { readonly [ready]: true };
-// What the names are looked up in. "people": the one list of known names of this project. Null: PACT can't make that list right now, and then no text at all leaves.
-export interface Known { names: boolean; people: string[] | null; roles: string[]; words: string; kit: string[] } // names: the owner allows names. kit: every text of the project file. words: the same as one text. roles: what the roles are called
+// What the names are looked up in. "people": the one list of known names of this project. Null: PACT can't make that list right now, and then no text at all leaves. "missing": the parts that saved something of this project and don't answer.
+export interface Known { names: boolean; people: string[] | null; missing?: { part: string; here: boolean }[]; roles: string[]; words: string; kit: string[] } // names: the owner allows names. kit: every text of the project file. words: the same as one text. roles: what the roles are called
 export const HELD = "[text held back]";
 // What PACT itself writes around the facts. A person may be called Mark or Will, and these stay.
 const FIELDS = new Set("job facts id what wrote numbers mark name value unit about above answer answered answers average by change closed columns count counts coverage difference due eligible evidence everyone findings firstToTalkAbout fixes gap goal goalReached groups guesses heldBack helped hidden label leftOut level madeUp met missing morePlans mustHave needs next note nothing notShown now official otherTasksOfThisPerson overall paired people percent plan plans progress project projects question questions released rounds rule explain saidByAtLeast says score scores section sections side sides someAreHidden sources splits shown stage state task tasks text themes time timeZone title total unsure version where who why date names".split(" "));
@@ -16,8 +16,10 @@ const ID = /^(?:(?:finding|result|source|question|column|task|comment)-\d+|\{n\d
 // What PACT itself put in the place of something. It is never looked at again.
 const DONE = /(\[(?:name|email|phone number|text held back)\])/;
 
-export interface Out { text(said: string): string; bytes(what: unknown): Ready; holds(...said: unknown[]): boolean; held(): number; find: Name[]; sure: boolean }
-export function wayOut({ names, people, roles, words, kit }: Known): Out {
+export interface Out { text(said: string): string; bytes(what: unknown): Ready; holds(...said: unknown[]): boolean; held(): number; find: Name[]; sure: boolean; because: Ready } // because: why nothing leaves when it isn't sure
+// Only the id of a part is in these sentences: the name of a folder in the program.
+const unsure = (missing: { part: string; here: boolean }[]): Ready => { const gone = missing.find(x => !x.here && /^[a-z][a-z\d-]*$/.test(x.part))?.part, name = gone && (gone[0]!.toUpperCase() + gone.slice(1)).replaceAll("-", " "); return (name ? `The part ${name} isn't here, so PACT can't know the names that were typed in it. Put it back, or allow names.` : fixed`PACT can't look for names right now, because a part of it isn't working. So nothing goes to an AI.`) as Ready; };
+export function wayOut({ names, people, missing = [], roles, words, kit }: Known): Out {
   const open = names === true, find = nameFinder(people ?? [], words, roles), may = ownLetters(kit, people ?? []), counted = { n: 0 };
   // In other letters than Latin, PACT doesn't know how a name changes. So such a text stays here whole. The project's own words may go, when no known name can be in them.
   const letters = (s: string) => otherLetters(visible(s), may), holds = (...said: unknown[]) => !open && said.some(s => typeof s === "string" && (people === null || letters(s)));
@@ -34,7 +36,7 @@ export function wayOut({ names, people, roles, words, kit }: Known): Out {
     for (const [k, x] of Object.entries(v)) { let name = FIELDS.has(k) ? k : text(k); while (Object.hasOwn(out, name)) name += "'"; out[name] = walk(x, k); }
     return out;
   };
-  return { text, holds, find, sure: open || people !== null, held: () => counted.n, bytes: what => (typeof what === "string" ? text(what) : JSON.stringify(walk(what))) as Ready };
+  return { text, holds, find, sure: open || people !== null, because: unsure(missing), held: () => counted.n, bytes: what => (typeof what === "string" ? text(what) : JSON.stringify(walk(what))) as Ready };
 }
 // A sentence that stands in the program itself. Nothing can be put into it, so no name can be in it.
 export const fixed = (said: TemplateStringsArray): Ready => { if (said.length !== 1) throw new Error("Nothing can be put into this sentence."); return said[0] as Ready; };

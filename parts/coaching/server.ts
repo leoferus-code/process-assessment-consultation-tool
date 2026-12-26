@@ -1,6 +1,6 @@
 // The talk about one round, for both people after release and those who may coach them. Findings and actions from before Phase 4 stay readable here.
 import { compare, scaleOf, Shapes } from "../../engine/src/index.ts";
-import { action, hasRights, NotForYou, onlyGrows, ratingsFor, WITH_RIGHTS } from "../../server/src/part.ts";
+import { action, hasRights, noNames, NotForYou, onlyGrows, ratingsFor, WITH_RIGHTS } from "../../server/src/part.ts";
 import type { Base, PartServer, Account, Input, Round } from "../../server/src/part.ts";
 import { comment, end, endingsFor, factor, isOpen, settingsOf, standing } from "./talk.ts";
 import type { Ending, Talk } from "./talk.ts";
@@ -75,6 +75,7 @@ export default {
     }),
   },
   gives: {
+    ...noNames("coaching"),
     // Talks that still have to happen, for the reviewer's list.
     "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
       const out = []; let slow = "";

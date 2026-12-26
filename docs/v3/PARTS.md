@@ -118,7 +118,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 - **Never by importing each other.** Only from `engine/src`, `server/src/part.ts` and `app/src/part.tsx`.
 - **Server:** `await base.ask("<name>", input)` gives the first answer, or `null` when nobody can give it. `base.askAll` gives every answer. The one who asks must work with nothing. Every answer becomes plain data on the way, and may take 3 seconds. Ask for more with `{ seconds }`. All parts are asked at the same moment.
 - **Too slow isn't the same as "nobody knows".** `base.ask(name, input, { late: part => ... })` hears the name of a part whose answer didn't come in time. Then say on the screen what is missing, with "Try again" (`TooSlow` in `app/src/part.tsx`). Never show a smaller or older number without a word.
-- **When a missing answer would do harm**, use `{ missed: id => ... }`. It hears every part that should have answered and didn't: too slow, failed, or left out at the start although its `about.ts` says `knows: ["<name>"]`.
+- **When a missing answer would do harm**, ask `base.keepers(project)` too. It names every part that saved something of this project in its own tables, also when that part is broken or its folder was taken out.
 - A question that a part didn't answer in time three times in a row, for one project, isn't asked there again for half a minute. It counts as too slow. Everything else goes on.
 - **Screens:** `<Slot name="<place>" about={...} />` shows what every working part put there, and nothing when there is none.
 
@@ -126,7 +126,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 
 **What the parts give each other on the server today**
 - `form.read`: more for a person's own form page. Input: `{ project, round, form }`. Answer: `{ may?: { <what>: true or false }, ... }`. It can't replace anything the base says there, and has 1.5 seconds
-- `names.known`: names of people that somebody typed in this part, now or before. **Every part with a field for a name that isn't just the id of a person must give this**, or that name can go to an AI. Input: `{ project }`. Answer: `{ part: "<id>", names: [...] }`, with `evenOff: true`, and `knows: ["names.known"]` in `about.ts`. When a part that gives it doesn't answer, no text goes to an AI while names are off
+- `names.known`: names of people that somebody typed in this part, now or before. Input: `{ project }`. Answer: `{ part: "<id>", names: [...] }`, with `evenOff: true`. **Every part with tables must give this.** When nobody can type a name there, add `...noNames("<id>")` to its `gives`. When a part that saved something of a project doesn't answer, no text of that project goes to an AI while names are off
 - `report.<kind>`: what a saved report holds. Input: `{ project, round }`
 
 **Places on the screens**

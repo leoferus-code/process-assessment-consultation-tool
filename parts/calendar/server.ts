@@ -1,6 +1,6 @@
 // Puts a task in somebody's own calendar. PACT sends nothing by itself: the person presses, and their calendar asks once more.
 import { Shapes } from "../../engine/src/index.ts";
-import { action, hasRights, NotForYou } from "../../server/src/part.ts";
+import { action, hasRights, noNames, NotForYou } from "../../server/src/part.ts";
 import type { Account, Base, PartServer } from "../../server/src/part.ts";
 import { asAddress, asFeed, asFile, FILE_TYPE, fileName, NEUTRAL, quiet, tells } from "./event.ts";
 import type { Dated } from "./event.ts";
@@ -35,6 +35,7 @@ export default {
     const mineOnly = async (who: Account | null) => base.signedIn(who);
 
     return {
+      gives: noNames("calendar"),
       actions: {
         "calendar.look": action({
           who: "Whoever may see the task", input: group(taskIn), check: taskFor,

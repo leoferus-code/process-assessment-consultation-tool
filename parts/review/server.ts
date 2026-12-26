@@ -1,6 +1,6 @@
 // What needs a person, and totals for people who may see no names. Everything here comes from other parts. What they don't answer is simply not there.
 import { groupMinimum, Shapes } from "../../engine/src/index.ts";
-import { action, Changed, NotForYou } from "../../server/src/part.ts";
+import { action, Changed, noNames, NotForYou } from "../../server/src/part.ts";
 import type { Account, Base, PartServer, Statement } from "../../server/src/part.ts";
 import { isDue, leadersView, nextMonth } from "./leaders.ts";
 import type { Kept, PersonWork } from "./leaders.ts";
@@ -38,6 +38,7 @@ export default {
       return [...people.values()];
     }
     return {
+      gives: noNames("review"),
       actions: {
         "review.queue": action({ who: "Those who may see results about others, or make plans. Each part answers only with what they may open", input, check: reviewer, run: ({ me, kit }, i) => lines(me, i.project, kit) }),
         "review.leaders": action({

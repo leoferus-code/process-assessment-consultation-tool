@@ -1,7 +1,7 @@
 // What stands out in one round. PACT's own findings are worked out again each time, from results that are out. What a person writes is saved.
 import { compare, groupMinimum, officialOf, scoreOne, Shapes, teamFacts } from "../../engine/src/index.ts";
 import type { Figures, Template } from "../../engine/src/index.ts";
-import { action, hasRights, NeedsTwoSteps, NotForYou, onlyGrows, ratingsFor, Refused } from "../../server/src/part.ts";
+import { action, hasRights, NeedsTwoSteps, noNames, NotForYou, onlyGrows, ratingsFor, Refused } from "../../server/src/part.ts";
 import type { Account, Base, PartServer, Round } from "../../server/src/part.ts";
 import { explained, fromBrief, fromComparison, fromScore, inWords, mayUse } from "./finding.ts";
 import type { Cite, Finding, FindingSettings } from "./finding.ts";
@@ -121,6 +121,7 @@ export default {
         }),
       },
       gives: {
+        ...noNames("findings"),
         // For a page that shows a finding of somebody who may see it.
         "findings.one": async ({ me, project, finding }: { me: Account; project: string; finding: string }) => { const got = await one(me, finding); return got && got.seen.c.project === project ? short(both(got.seen.c, got.seen.kit), got.f) : null; },
         // A plan that starts from one of PACT's own findings keeps it, with its numbers.

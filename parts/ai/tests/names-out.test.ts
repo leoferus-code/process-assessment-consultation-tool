@@ -1,8 +1,10 @@
 // The proof that no known name leaves while names are off. A project is filled in, and then a known name is written into every text of it, straight in the database: questions, titles, labels, tasks, comments, all of it.
 // Every use of the AI and every tool of an AI app is asked, and the name is looked for in the bytes that left. So a new kind of text is found here by itself, without a list of cases.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { sqliteDatabase } from "../../../server/src/database-sqlite.ts";
+import type { Base, PartServer } from "../../../server/src/part.ts";
 import { broken, everyPart, FAULTS } from "../../../server/tests/breaking.ts";
 import { crew, keeper, open, shifts } from "../../../server/tests/door.ts";
 import { whenHere } from "../../../server/tests/needs.ts";
@@ -13,9 +15,9 @@ type Site = Omit<Parameters<typeof appClient>[0], "again">; type DB = ReturnType
 // Where PACT can know a name from, and one word of it as somebody may write it.
 const KNOWN: Record<string, { said: string; look: string }> = {
   "a person": { said: "Zorvath", look: "zorvath" }, "the second name of a person": { said: "Quillam's", look: "quillam" }, "the email address of a person": { said: "Fennimore", look: "fennimore" }, "an invitation": { said: "Hestrel", look: "hestrel" }, "what a round is about": { said: "Wexlund", look: "wexlund" },
-  "an owner typed in a plan": { said: "Brixley", look: "brixley" }, "a reviewer typed in a plan": { said: "Tarnowell", look: "tarnowell" }, "an owner typed before": { said: "Oldenvik", look: "oldenvik" }, "a person in Cyrillic letters": { said: "с Марфой", look: "марф" }, "a person in Hangul": { said: "도윤이", look: "도윤" }, "an owner typed in Cyrillic letters": { said: "у Глафиры", look: "глафир" },
+  "an owner typed in a plan": { said: "Brixley", look: "brixley" }, "a reviewer typed in a plan": { said: "Tarnowell", look: "tarnowell" }, "an owner typed before": { said: "Oldenvik", look: "oldenvik" }, "an owner typed at an old action": { said: "Cresswick", look: "cresswick" }, "a reviewer typed at an old action": { said: "Dunmarrow", look: "dunmarrow" }, "who handles a request": { said: "Ellingham", look: "ellingham" }, "a person in Cyrillic letters": { said: "с Марфой", look: "марф" }, "a person in Hangul": { said: "도윤이", look: "도윤" }, "an owner typed in Cyrillic letters": { said: "у Глафиры", look: "глафир" },
 };
-const FREE = new Set("text title label name explain short fix where note observation guess guesses next reason quote unit measure impact issue request details column person level".split(" ")), KEEP = new Set("id by role kind type status state from project collection version zone day part reviewerName subject".split(" "));
+const FREE = new Set("text title label name explain short fix where note observation guess guesses next reason quote unit measure impact issue request details column person level".split(" ")), KEEP = new Set("id by role kind type status state from project collection version zone day part reviewerName reviewer subject".split(" "));
 // Writes the word into every text: each string with a space in it, and each one in a field that holds words.
 const inText = (v: unknown, word: string, key = "", list = false): unknown => (typeof v === "string" ? (!KEEP.has(key) && (/\s/.test(v) || (FREE.has(key) && !list)) ? `${v} qqq ${word} qqq` : v) : Array.isArray(v) ? v.map(x => inText(x, word, key, true)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "owner" ? x : inText(x, word, k)])) : v); // an owner that was typed is a name itself
 const NOT = new Set(["people", "members", "invitations", "log", "part_tables", "part_steps", "steps", "sqlite_sequence", "links", "passes", "seats", "ai_copy", "ai_allowed", "ai_knows"]);
@@ -37,6 +39,8 @@ async function filled() {
   const { collection } = await site.ok("collection.open", { project, label: "First round", subject: "Wexlund" }, c); await site.ok("collection.open", { project: pairs, label: "Pair round", subject: "Wexlund" }, c);
   for (let n = 0; n < 9; n++) { const { key: link } = await site.ok("link.make", { collection, role: n ? "hand" : "head" }, c), { key } = await site.ok("form.begin", { link }); await site.ok("form.send", { key, revision: (await site.ok("form.save", { key, revision: 1, answers: { x: String(1 + (n % 2)), y: "2", say: `The queue is long ${n}` } })).revision }); }
   await site.ok("collection.release", { collection }, c); const { finding } = await site.ok("findings.save", { collection, observation: "Too slow at night", guess: "New people", next: "Ask why", source: "s", where: "Page 3" }, c), written = (await site.ok("comments.read", { collection }, c)).map((x: { id: string }) => x.id); await site.ok("themes.save", { collection, themes: [{ label: "Long queue", comments: written, quote: written[0] }] }, c);
+  // Actions and requests from before there was a plan, with names that somebody typed.
+  for (const p of [project, pairs]) await db.batch([{ sql: "INSERT INTO notes (id, project, kind, about, body, made) VALUES (?, ?, 'action', NULL, ?, '2026-01-01')", values: [`note-${p}`, p, JSON.stringify({ text: "Old action", status: "open", owner: "Cresswick Typed", reviewer: "Dunmarrow Typed" })] }, { sql: "INSERT INTO forms (id, collection, role, state, revision, draft) SELECT ?, id, 'hand', 'draft', 1, '{}' FROM collections WHERE project = ? LIMIT 1", values: [`form-${p}`, p] }, { sql: "INSERT INTO requests (id, form, details, created) VALUES (?, ?, ?, '2026-01-01')", values: [`request-${p}`, `form-${p}`, JSON.stringify({ item: "x", type: "gear", request: "More gloves", owner: "Ellingham Typed" })] }]);
   await site.ok("ai.connect", { provider: "ollama", address: ai.url, model: "pretend:8b", most: 5000 }, c); await site.ok("ai.appsOn", { understood: true }, c); await site.ok("ai.limits", { each: 5000 }, c);
   for (const p of [project, pairs]) {
     const { plan } = await site.ok("plan.start", { project: p, name: "After the round", zone: "UTC", day: "2026-12-01" }, c), { tasks: [first] } = await site.ok("plan.add", { project: p, plan, tasks: [{ text: "Order gloves", origin: { from: "own" }, owner: { name: "Oldenvik" }, goal: { text: "No cold hands" } }, { text: "Look again", origin: { from: "own" }, owner: { name: "Brixley Typed" }, reviewerName: "Tarnowell Typed" }, { text: "Ask around", origin: { from: "own" }, owner: { name: "Глафира Петрова" } }] }, c);
@@ -69,9 +73,27 @@ for (const [from, { said, look }] of Object.entries(KNOWN)) test(`A name in ever
     else for (const way of ["look_at_project", "read_findings", "read_themes", "read_plans"]) assert.match(out.get(way) ?? "", /text held back/, way);
   } finally { await w.close(); }
 });
-test("When the part that knows typed names is broken, in any way, no text leaves", whenHere("plan", "findings", "themes", "scores", "totals"), async () => {
+test("When the part that knows typed names is broken or gone, in any way, also from before AI was allowed, no text leaves", whenHere("plan", "findings", "themes", "scores", "totals"), async () => {
   const w = await filled(), quiet = console.error; console.error = () => {}; try {
     await poison(w.db, "Brixley");
-    for (const fault of Object.keys(FAULTS)) { const out = await everything(w, await w.site.again({ ownServer: true, files: broken(everyPart, "plan", fault), patience: { start: 1500, run: 3000, most: 1500 } }), "Brixley"); assert.deepEqual(leaks(out, "brixley"), [], fault); if (/use$|nonsense$|file$|opens$|missing|itself$/.test(fault) && !/about itself/.test(fault)) assert.doesNotMatch([...out].filter(([k]) => k !== "the list of tools").map(([, v]) => v).join(), /qqq/, fault); }
+    await w.site.ok("ai.disconnect", { what: "ask" }, w.c); await w.site.ok("ai.connect", { provider: "ollama", address: w.ai.url, model: "pretend:8b", most: 5000 }, w.c); // AI is allowed once more under each fault, as if nobody ever did before
+    for (const fault of Object.keys(FAULTS)) { const site = await w.site.again({ ownServer: true, files: broken(everyPart, "plan", fault), patience: { start: 1500, run: 3000, most: 1500 } }); for (const p of [w.project, w.pairs]) await site.ok("ai.allow", { project: p, use: true, apps: true, names: false, comments: true, appNames: false, appComments: true }, w.c); const out = await everything(w, site, "Brixley"); assert.deepEqual(leaks(out, "brixley"), [], fault); if (/use$|nonsense$|file$|opens$|missing|itself$/.test(fault) && !/about itself/.test(fault)) assert.doesNotMatch([...out].filter(([k]) => k !== "the list of tools").map(([, v]) => v).join(), /qqq/, fault); }
   } finally { console.error = quiet; await w.close(); }
+});
+// An action may stop with a sentence that has words of the project in it.
+test("An error with a name in it doesn't leave either", whenHere("plan", "findings", "themes", "scores", "totals"), async () => {
+  const w = await filled(); try {
+    const findings = everyPart.server.findings!, files = { ...everyPart, server: { ...everyPart.server, findings: async () => { const s = (await findings()).default as PartServer; return { default: { ...s, open: async (b: Base) => { const o = await s.open(b), a = o.actions!["findings.list"]!; return { ...o, actions: { ...o.actions, "findings.list": { ...a, run: async () => b.refuse("The round of Zorvath Quillam qqq can't be read.") } } }; } } }; } } };
+    const app = w.app, site = await w.site.again({ ownServer: true, files }), other = appClient(site as Parameters<typeof appClient>[0]); Object.assign(other.provider, app.provider);
+    const r = await other.tool("read_findings", { project: w.project, round: w.collection }); assert.equal(r.wrong, true); assert.equal(r.text, "The round of [name] qqq can't be read.");
+  } finally { await w.close(); }
+});
+test("A part that was taken out on purpose is named, with what to do", whenHere("plan", "findings", "themes", "scores", "totals"), async () => {
+  const w = await filled(); try {
+    const { data, why, say } = await (await w.site.again({ ownServer: true, files: broken(everyPart, "plan", "missing") })).ok("ai.look", { project: w.project, use: "themes", collection: w.collection }, w.c); assert.deepEqual([JSON.parse(data).facts, why], [[], "unsure"]);
+    assert.equal(say, "The part Plan isn't here, so PACT can't know the names that were typed in it. Put it back, or allow names.");
+  } finally { await w.close(); }
+});
+test("Every part with tables says which names it knows, or that nobody types one there", async () => {
+  for (const [id, load] of Object.entries(everyPart.server)) { const s = (await load()).default as PartServer; if (!s.tables || id === "ai") continue; const at = new URL(id === "diary" ? "../../../server/tests/example/diary/server.ts" : `../../${id}/server.ts`, import.meta.url); assert.match(readFileSync(at, "utf8"), /noNames\("|"names\.known"/, `parts/${id}/server.ts: add "names.known" to its gives (docs/v3/PARTS.md)`); }
 });

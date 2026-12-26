@@ -7,7 +7,7 @@ import { countsOf, eraseProject, makeBackup, openBackup, partsWithoutPlace, rest
 import { action, formInput, NeedsTwoSteps, NotForYou, NotSignedIn, PartBroken } from "./part.ts";
 import type { Action, Base, Input, Member, PartFiles, Round, Seat } from "./part.ts";
 import { allParts, askParts, guarded, limitOf, openParts, partTables, PATIENCE } from "./parts.ts";
-import type { OpenPart, Patience, Lost } from "./parts.ts";
+import type { OpenPart, Patience } from "./parts.ts";
 import { NotConnected } from "./ports.ts";
 import type { Account, AppsHow, Connectors, Statement } from "./ports.ts";
 import { Changed, ENGINE_VERSION, openRecords, Refused } from "./records.ts";
@@ -29,7 +29,7 @@ const MOST_DRAFT = 900_000, INVITE_DAYS = 7, MOVE_MINUTES = 10, SEES_ROUNDS = ["
 
 export async function openPact(settings: Settings) {
   // The parts this copy has. They start at the end, once everything they may use is ready.
-  let parts: Parts = {}, open: OpenPart[] = [], broken: BrokenPart[] = [], lost: Lost[] = []; const faults = new Set<string>();
+  let parts: Parts = {}, open: OpenPart[] = [], broken: BrokenPart[] = []; const faults = new Set<string>();
   const { connectors, now, newId, newKey, fingerprint } = settings, db = connectors.database, records = openRecords(db, { now, newId, parts: () => parts }), patience = settings.patience ?? PATIENCE, inside = settings.inside;
   const refuse = (message: string): never => { throw new Refused([{ at: "", message }]); }, on = (kit: Template, id: string) => partOn(kit, id, parts);
   const time = () => now().toISOString();
@@ -564,7 +564,7 @@ export async function openPact(settings: Settings) {
     if (typeof i.collection === "string") return (await records.collection(i.collection)).project;
     const form = ready?.form ?? i.form; return typeof form === "string" ? (await records.collection((await records.form(form)).collection)).project : null;
   };
-  const { ask, askAll } = askParts(() => open, () => parts, async i => { const p = await projectOf(i); return p ? records.template(p) : null; }, { "report.answers": ({ round }: { round: Round }) => answersIn(round) }, patience, inside, () => lost);
+  const { ask, askAll } = askParts(() => open, () => parts, async i => { const p = await projectOf(i); return p ? records.template(p) : null; }, { "report.answers": ({ round }: { round: Round }) => answersIn(round) }, patience, inside);
   const sealing = async (id: string) => {
     if (!settings.secret) throw new NotConnected("A place for secrets");
     const bytes = new TextEncoder(), all = await crypto.subtle.importKey("raw", bytes.encode(settings.secret), "HKDF", false, ["deriveKey"]);
@@ -577,6 +577,7 @@ export async function openPact(settings: Settings) {
     id, address: settings.address ?? "", ownServer: settings.ownServer === true, db: Object.freeze({ all: db.all.bind(db), batch: db.batch.bind(db) }), records: keep(records),
     ...keep({ signedIn, may, mayFor, ownerFor, mayRelease, myForm, keeperOnly, memberOf, seatsOf, strictest, plainKit, nameFor, aboutWhom, everyoneIn, nextFree, whoIs: async (r: Request) => (await connectors.identity?.whoIs(r.headers)) ?? null }),
     twoSteps, can, on: async (project: string, part = id) => on(await hush(records.template(project)), part), partOn: (kit: Template, part = id) => on(kit, part), tookPart, reaches, releases,
+    keepers: async (project: string) => { const files = settings.files ?? allParts, out = new Map<string, boolean>(); for (const t of await partTables(db)) if (!out.has(t.part) && (await db.all(`SELECT 1 FROM ${t.name} WHERE project = ? LIMIT 1`, [project])).length) out.set(t.part, Object.hasOwn(files.about, t.part)); return [...out].map(([part, here]) => ({ part, here })); },
     refuse, notForYou: (): never => { throw new NotForYou(); }, hush,
     now, time, newId, newKey, fingerprint,
     async seal(purpose: string, text: string) { const iv = crypto.getRandomValues(new Uint8Array(12)); return `1.${toText(iv)}.${toText(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bound(purpose) }, await sealing(id), new TextEncoder().encode(text))))}`; },
@@ -585,7 +586,7 @@ export async function openPact(settings: Settings) {
     ...keep({ act: (me: Account | null, name: string, input: Input = {}) => doAs(name, me, input) as Promise<any>, apps: async (how: AppsHow) => { const i = identity(); if (!i.apps) throw new NotConnected("Sign-in for apps"); return i.apps(how); } }),
     ask, askAll,
   });
-  ({ parts, broken, open, lost } = await openParts(settings.files ?? allParts, db, base, Object.keys(actions), patience, inside));
+  ({ parts, broken, open } = await openParts(settings.files ?? allParts, db, base, Object.keys(actions), patience, inside));
   const ofParts = new Map(open.flatMap(p => Object.entries(p.actions).map(([name, a]) => [name, { a, part: p.id }] as const))), told = new Map<string, number>();
   // One line in the project's log, at most once an hour for each part, and nothing about what was inside.
   const tellOwner = async (part: string, project: string | null) => { const key = `${part} ${project}`, at = now().getTime(); if (at - (told.get(key) ?? -Infinity) < 36e5) return; told.set(key, at); try { await db.batch([logRow(null, project, `A part didn't work: ${parts[part]?.name ?? part}`)]); } catch { /* the log is no reason to fail */ } };

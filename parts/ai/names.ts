@@ -34,12 +34,14 @@ const flat = (t: string) => fold(t.normalize("NFKC")).flat.replace(/[^\p{L}\p{N}
 // Remarks in brackets that say something about the entry, not about a person. Only when the whole bracket is made of these.
 const REMARK = new Set("made up fictional fictitious invented imaginary pretend example examples sample test demo placeholder".split(" ")), SOMEBODY = new Set("person official user participant member guest visitor respondent tester employee colleague somebody someone".split(" "));
 const isRemark = (inside: string) => { const w = flat(inside).split(" "); return w.every(x => REMARK.has(x)); };
+// Written exactly like this, in small letters, these don't count by themselves. So an owner typed as "the night team" doesn't take "the" out of every text. With a capital or an accent they do, such as "Thế", and in a whole name too. The list stays this short: "an", "a", "in" and "will" are names somewhere.
+const SMALL = new Set("the of and for with at from".split(" ")); // "to" is a name too
 // The one rule: every word of a known person's name counts as a name, always and everywhere, also in the project's own name, its roles and its questions. Losing an ordinary word is better than sending a name.
-// Two things don't count: a remark in brackets, and the common word in a placeholder, such as "Person 1" and "Person 2": nothing but that word and one letter or number, and at least two people who share the word. Somebody who is the only one is a name.
+// Three things don't count: the few words in SMALL, a remark in brackets, and the common word in a placeholder, such as "Person 1" and "Person 2": nothing but that word and one letter or number, and at least two people who share the word. Somebody who is the only one is a name.
 // "own": the project's questions and rules. They only say which names are ordinary words too, for hideNames. "roles": what rolesOf gives.
 export function nameFinder(people: string[], own = "", roles: string[] = []): Name[] {
   const parts = new Map<string, Name>(), whole = new Map<string, Name>(), ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []), somebody = new Set([...SOMEBODY, ...roles.map(flat)]);
-  const add = (to: Map<string, Name>, p: string, name: string, more: { whole?: boolean; short?: boolean; goesOn?: boolean } = {}) => { if (!to.has(p)) to.set(p, { find: new RegExp(edge(p, name, more.goesOn), "gu"), whole: more.whole === true, short: more.short === true, letters: size(name), ordinary: COMMON.has(name.toLowerCase()) || ordinary.has(name.toLowerCase()) }); };
+  const add = (to: Map<string, Name>, p: string, name: string, more: { whole?: boolean; short?: boolean; goesOn?: boolean } = {}) => { if (!to.has(p)) to.set(p, { find: new RegExp(edge(p, name, more.goesOn), "gu"), whole: more.whole === true, short: more.short === true, letters: size(name), ordinary: COMMON.has(name.toLowerCase()) || SMALL.has(flat(name)) || ordinary.has(name.toLowerCase()) }); };
   const wordsOf = (t: string) => t.split(/[^\p{L}\p{M}\p{N}'’‘ʼ`´ʻ‐‑‒–—−-]+/u).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "")).filter(Boolean);
   // Who is "Person 1" here, and who is the other one with that word?
   const placeOf = (real: string[][], outside: string) => /^(.+?)\s+(\p{L}|\d+)$/u.exec(real.length === 1 ? flat(outside) : ""), read = (name: string) => { const inside: string[] = [], outside = name.replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (_, a, b) => { const t = String(a ?? b); if (!isRemark(t)) inside.push(t); return " "; }), real = [outside, ...inside].map(wordsOf).filter(w => w.length); return { real, place: placeOf(real, outside) }; };
@@ -47,14 +49,14 @@ export function nameFinder(people: string[], own = "", roles: string[] = []): Na
   for (const said of people) {
     const name = said.normalize("NFKC").trim(); if ([...name].length < 2) continue;
     // Of an email address, the words before the @ are names too.
-    if (name.includes("@")) { add(whole, pattern(name), name, { whole: true }); for (const w of name.split("@")[0]!.split(/[^\p{L}\p{M}]+/u)) if (size(w) >= 3) add(parts, pattern(w), w, { goesOn: long(w) }); continue; }
+    if (name.includes("@")) { add(whole, pattern(name), name, { whole: true }); for (const w of name.split("@")[0]!.split(/[^\p{L}\p{M}]+/u)) if (size(w) >= 3) add(parts, pattern(w), w, { goesOn: long(w) && !SMALL.has(flat(w)) }); continue; }
     const { real, place } = read(name);
     // The whole name, the name before the brackets, and the one in them, such as "Bob (Robert Smith)".
     const forms = [wordsOf(name), ...real];
     for (const w of forms) { const all = w.join(" "); if (size(all) < 2) continue; add(whole, w.map(pattern).join("[-'.,_\\s]*"), all, { whole: true, goesOn: long(all) }); }
     for (const w of real) if (w.length > 1) add(whole, w.map(x => `${letters(x)[0]}\\.`).join("\\s?"), w.map(x => x[0]).join(""), { short: true });
     if (place && somebody.has(place[1]!) && marks.get(place[1]!)!.size > 1) continue;
-    for (const w of new Set(real.flat().flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]))) if (size(w) >= 2) { add(parts, pattern(w), w, { goesOn: long(w) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
+    for (const w of new Set(real.flat().flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]))) if (size(w) >= 2) { add(parts, pattern(w), w, { goesOn: long(w) && !SMALL.has(flat(w)) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
   }
   return [...whole.values(), ...parts.values()];
 }
@@ -87,7 +89,7 @@ const small = (s: string, n: Name) => n.short && s !== s.toUpperCase();
 // What goes out: when in doubt, it is a name. The project's own name and questions get no other treatment.
 export function withoutNames(said: string, names: Name[]): string {
   const text = said.normalize("NFKC").replace(EMAIL, "[email]").replace(PHONE, m => (isPhone(m) ? "[phone number]" : m));
-  return takeOut(text, names, small);
+  return takeOut(text, names, (s, n) => small(s, n) || (!n.whole && SMALL.has(s)));
 }
 // What an AI wrote: part of a name needs its capital letter there, because many names are also ordinary words. "sent": names that were in the facts may stay.
 export function hideNames(said: string, names: Name[], sent: string): string {

@@ -12,15 +12,15 @@ const says = (method: string, params: object = {}) => JSON.stringify({ jsonrpc: 
 const told = (body: any): { text: string; body: any } => { const line = /^data: (.*)$/m.exec(String(body?.text))?.[1], text = String(line ? JSON.parse(line).result?.content?.[0]?.text : ""); try { return { text, body: JSON.parse(text) }; } catch { return { text, body: null }; } };
 // An app gets a "no" as words inside a good answer. These are all of them.
 const NO = ["This isn't working right now. Everything else in PACT is fine.", "PACT can't find this, or you may not open it with an AI app. Use list_projects to see what is open.", '{"nothing":"This isn\'t part of this project, or it is switched off."}'], CLOSED = "No project here is open to AI apps. The owner of a project can allow it in PACT, under Setup, on the page AI helper.", SLOW = "PACT couldn't answer in time, so there is no answer, not even a part of it. Ask again in a moment.";
-// While the part that knows typed names is broken, no text leaves with names off, and PACT says so.
-const UNSURE = "PACT can't look for names right now, because a part of it isn't working. So nothing goes to an AI.";
+// While a part that saved something of a project is broken or gone, no text leaves with names off, and PACT says so.
+const KEEPERS = ["plan", "calendar", "coaching", "findings", "followup", "review", "diary"], UNSURE = /^(?:PACT can't look for names right now, because a part of it isn't working\. So nothing goes to an AI\.|The part [A-Z][a-z]+ isn't here, so PACT can't know the names that were typed in it\. Put it back, or allow names\.)$/;
 const LEFT_OUT = /^\d+ (?:task is|tasks are) left out, because PACT can't tell right now which results (?:it rests|they rest) on\.$/, same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // Is this change all right, while another part is broken?
 const mcp: NonNullable<Looks["differ"]>[string] = (now, was, broken) => {
-  const a = told(now), b = told(was); if (a.text === CLOSED) return broken("ai"); if (a.text === UNSURE) return broken("plan"); if ([...NO, SLOW].includes(a.text)) return ["ai", "themes", "scores", "two-sides", "plan", "findings", "followup"].some(broken);
+  const a = told(now), b = told(was); if (a.text === CLOSED) return broken("ai"); if (UNSURE.test(a.text)) return KEEPERS.some(broken); if ([...NO, SLOW].includes(a.text)) return ["ai", "themes", "scores", "two-sides", "plan", "findings", "followup"].some(broken);
   // The list of projects still comes, and a name that can't be looked at stays here.
-  if (Array.isArray(a.body?.projects) && Array.isArray(b.body?.projects)) return broken("plan") && a.body.projects.length === b.body.projects.length && a.body.projects.every((x: any, n: number) => { const y = b.body.projects[n]; return same(x, y) || same(x, { ...y, name: "[text held back]" }); });
+  if (Array.isArray(a.body?.projects) && Array.isArray(b.body?.projects)) return KEEPERS.some(broken) && a.body.projects.length === b.body.projects.length && a.body.projects.every((x: any, n: number) => { const y = b.body.projects[n]; return same(x, y) || same(x, { ...y, name: "[text held back]" }); });
   // Plans hold what three parts know. While one of them is broken, a task may be gone or say less about itself, and the answer says so in words.
   if (!a.body?.plans || !b.body?.plans || !(broken("findings") || broken("followup") || broken("coaching"))) return false;
   const { plans, otherTasksOfThisPerson: mine = [], notShown, helped, ...rest } = a.body, { plans: P, otherTasksOfThisPerson: M = [], notShown: _n, helped: _h, ...more } = b.body, bare = ({ goalReached: _g, change: _c, closed: _d, ...t }: any) => t, had = new Set([...P.flatMap((p: any) => p.tasks), ...M].flatMap((t: any) => [JSON.stringify(t), ...(helped ? [JSON.stringify(bare(t))] : [])]));
@@ -57,8 +57,8 @@ export default {
   },
   leans: ["findings", "themes", "plan", "followup", "coaching"],
   differ: { ...Object.fromEntries(Array.from({ length: 99 }, (_, n) => [`door:ai:POST:/ai/mcp#${n}`, mcp])),
-    "ai.look": (now, was, broken) => broken("plan") && now?.why === "unsure" && now.say === UNSURE && now.data === JSON.stringify({ job: JSON.parse(was.data).job, facts: [] }) && now.instruction === was.instruction && now.to === was.to,
-    "ai.can": (now, was, broken) => ["two-sides", "scores"].some(broken) || (broken("plan") && Object.keys(was.not).every(id => Object.hasOwn(now.not, id)) && Object.entries(now.not as Record<string, { why: string; say: string }>).every(([id, x]) => same(x, was.not[id]) || same(x, { why: "unsure", say: UNSURE }))),
+    "ai.look": (now, was, broken) => KEEPERS.some(broken) && now?.why === "unsure" && UNSURE.test(now.say) && now.data === JSON.stringify({ job: JSON.parse(was.data).job, facts: [] }) && now.instruction === was.instruction && now.to === was.to,
+    "ai.can": (now, was, broken) => ["two-sides", "scores"].some(broken) || (KEEPERS.some(broken) && Object.keys(was.not).every(id => Object.hasOwn(now.not, id)) && Object.entries(now.not as Record<string, { why: string; say: string }>).every(([id, x]) => same(x, was.not[id]) || (x.why === "unsure" && UNSURE.test(x.say) && Object.keys(x).length === 2))),
     // How many projects an app could read now. A broken AI part is on in none.
     "ai.appAsks": (now, was, broken) => broken("ai") && now?.open === 0 && same({ ...now, open: 0 }, { ...was, open: 0 }) }, // every look at this door, by its place in the whole list
   logs: [/^An AI app read: themes$/, /^An AI app read: group results$/, /^An AI app read: plans and tasks$/],

@@ -8,7 +8,7 @@ import type { Flag, Value } from "./checks.ts";
 import { hideNames } from "./names.ts";
 import type { Name } from "./names.ts";
 import { wayOut } from "./out.ts";
-import type { Out } from "./out.ts";
+import type { Known, Out } from "./out.ts";
 import { sureAddress } from "./address.ts";
 import { provider } from "./providers/list.ts";
 import { AiTrouble } from "./providers/shape.ts";
@@ -24,7 +24,7 @@ export interface Fact extends Sendable {
   facts: { what: string; numbers?: Value[]; wrote?: string; answered?: number | null; each?: (number | null)[] }; // wrote: what a respondent typed, and only a comment has it. answered: how many people a group's number rests on, and null when nobody knows. each: the same for each group that is compared. Neither leaves by itself.
 }
 export type Use = "explain" | "themes" | "ask" | "step" | "map";
-export interface Setting { switches: Switches; people: string[] | null; roles?: string[]; smallest: number; room: number; words?: string; kit?: string[] } // kit: every text of the project file. people: the one list of known names of this project, or null when PACT can't make it now. roles: what they are called. words: the project's own words
+export interface Setting { switches: Switches; people: string[] | null; missing?: Known["missing"]; roles?: string[]; smallest: number; room: number; words?: string; kit?: string[] } // kit: every text of the project file. people: the one list of known names of this project, or null when PACT can't make it now. roles: what they are called. words: the project's own words
 
 const text = { type: "string" }, from = { type: "array", items: text };
 const list = (name: string, what: Record<string, unknown>) => ({ type: "object", properties: { [name]: { type: "array", items: { type: "object", properties: what, required: Object.keys(what), additionalProperties: false } } }, required: [name], additionalProperties: false });
@@ -62,7 +62,7 @@ export type Stays = "not-released" | "few" | "no-count" | "names" | "comments" |
 export const STAYS: Record<Stays, string> = {
   "not-released": "The results aren't out yet. AI can help once they are released.", few: "Too few people answered, so this stays in PACT.", "no-count": "Nobody knows how many people answered, so this stays in PACT.",
   names: "This is about one person, and names are off for AI in this project.", comments: "The owner of this project hasn't allowed AI to read comments.",
-  unsure: "PACT can't look for names right now, because a part of it isn't working. So nothing goes to an AI.",
+  unsure: "PACT can't look for names right now, so nothing goes to an AI.", // out.ts says why
   letters: "Some of this is written in other letters than Latin, and names are off for AI in this project. PACT can only take names out of text in Latin letters.", nothing: "There is nothing here to send.",
 };
 export function staysHere(f: Fact, switches: Switches, smallest: number, out: Out): Stays | null {
@@ -78,8 +78,8 @@ export function staysHere(f: Fact, switches: Switches, smallest: number, out: Ou
 export interface Prepared { why: Stays | null; use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; out: Out; smallest: number; marks: Map<number, Value & { from: string }> }
 
 // Makes what would be sent. The preview and the real request both use this, so they can't differ.
-export function prepare(use: Use, facts: Fact[], { switches, people, roles = [], smallest, room, words = "", kit = [] }: Setting): Prepared {
-  const job = USES[use], floor = Math.max(PRIVACY_FLOOR, smallest || 0), out = wayOut({ names: switches.names === true, people, roles, words, kit }), names = out.find, tidy = (s: unknown) => out.text(String(s ?? "")).trim();
+export function prepare(use: Use, facts: Fact[], { switches, people, missing = [], roles = [], smallest, room, words = "", kit = [] }: Setting): Prepared {
+  const job = USES[use], floor = Math.max(PRIVACY_FLOOR, smallest || 0), out = wayOut({ names: switches.names === true, people, missing, roles, words, kit }), names = out.find, tidy = (s: unknown) => out.text(String(s ?? "")).trim();
   const number = (v: Value): Value => ({ name: tidy(v.name), value: typeof v.value === "string" ? tidy(v.value) : v.value, ...(v.unit ? { unit: tidy(v.unit) } : {}) });
   // First what is hidden, not released or switched off, and then what this use has no business with. A comment is a comment in both ways, or it stays.
   let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")));
@@ -107,7 +107,7 @@ export function prepare(use: Use, facts: Fact[], { switches, people, roles = [],
   return { why, use, question: { instruction: INSTRUCT[use], data: out.bytes({ job: use, facts: sent }), shape: job.shape, most: job.most }, known, about: [...new Set([...known.values()].map(f => f.about))], heldBack, letters, leftOut: may.length - known.size, empty, names, out, smallest: floor, marks };
 }
 // Exactly what would be sent, for the owner to read.
-export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; letters: number; leftOut: number; empty: boolean; why: Stays | null; say: string | null } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, letters: p.letters, leftOut: p.leftOut, empty: p.empty, why: p.why, say: p.why && STAYS[p.why] });
+export const preview = (p: Prepared): { instruction: string; data: string; heldBack: number; letters: number; leftOut: number; empty: boolean; why: Stays | null; say: string | null } => ({ instruction: p.question.instruction, data: p.question.data, heldBack: p.heldBack, letters: p.letters, leftOut: p.leftOut, empty: p.empty, why: p.why, say: p.why === "unsure" ? p.out.because : p.why && STAYS[p.why] });
 
 export type { Flag } from "./checks.ts";
 export interface Part { text: string; more: string | null; from: string[]; flags: Flag[]; numbers?: { shown: string; name: string }[]; sure?: boolean } // numbers: what PACT put in, and what each one is. from: PACT's own ids. For "map": the column, then the question.

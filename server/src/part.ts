@@ -45,8 +45,7 @@ export type Records = ReturnType<typeof openRecords>;
 export type Round = Awaited<ReturnType<Records["collection"]>>;
 export interface Ready { me: Account; m: Member; kit: Template }
 
-// late: hears the name of a part that was too slow. missed: hears the id of every part that should have answered and didn't: too slow, failed, or left out at the start although it says in about.ts that it knows this.
-export interface Wait { seconds?: number; late?(part: string): void; missed?(part: string): void }
+export interface Wait { seconds?: number; late?(part: string): void }
 // Everything these give is a copy of the part's own that can't be changed. Only the lines from "db" are yours to change.
 export interface Base {
   id: string; // the part's own id
@@ -69,6 +68,7 @@ export interface Base {
   can(m: Member, kit: Template, permission: string): boolean;
   on(project: string, part?: string): Promise<boolean>; // is this part, or another one, working and switched on in this project?
   partOn(kit: Template, part?: string): boolean;
+  keepers(project: string): Promise<{ part: string; here: boolean }[]>; // the parts that saved something of this project in tables of their own, also when they are broken now. here: false when the folder was taken out
   seatsOf(me: Account, collection: string): Promise<Seat[]>;
   tookPart(seats: Seat[]): boolean;
   reaches(m: Member, round: { groups?: { by: string; name: string }[] }, seats: Seat[]): boolean;
@@ -103,6 +103,9 @@ export interface Base {
   ask<T = any>(name: string, input?: Input, wait?: Wait): Promise<T | null>;
   askAll<T = any>(name: string, input?: Input, wait?: Wait): Promise<T[]>;
 }
+
+// For "gives" of a part with tables in which nobody types the name of a person. Without this answer, PACT can't know that, and then no text goes to an AI while names are off.
+export const noNames = (part: string): NonNullable<PartOpened["gives"]> => ({ "names.known": { evenOff: true, give: async () => ({ part, names: [] }) } });
 
 // ---------- Who counts, and who may see ratings ----------
 // After a restore, or when somebody is taken out, a line may stay with no rights at all. That line is nobody.

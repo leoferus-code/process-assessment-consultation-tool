@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url)), all = readdirSync(join(root, "parts"), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
 if (process.argv[2] === "--each") {
   const many = Math.max(1, Math.min(6, Number(process.argv[3]) || 3)), left = [...all], bad = [], start = Date.now(), time = at => `${Math.round((Date.now() - at) / 1000)} s`;
-  const one = part => new Promise(done => { const at = Date.now(); let said = ""; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), part], { cwd: root }); for (const s of [c.stdout, c.stderr]) s.on("data", d => { said += d; }); c.on("close", code => { console.log(`${code ? "FAILED" : "ok    "} without ${part}, ${time(at)}`); done(code ? said : null); }); });
+  const one = part => new Promise(done => { const at = Date.now(); let said = ""; const c = spawn(process.execPath, [fileURLToPath(import.meta.url), part], { cwd: root }); for (const s of [c.stdout, c.stderr]) s.on("data", d => { said += d; }); c.on("close", code => { console.log(`${code ? "FAILED" : "ok    "} without ${part}, ${time(at)}${code ? `. ${(said.match(/^FAILED .*$/gm) ?? ["It stopped early"]).join(". ")}` : ""}`); done(code ? said : null); }); });
   await Promise.all(Array.from({ length: many }, async () => { for (let p; (p = left.shift()); ) if (await one(p)) bad.push(p); }));
   const sure = []; for (const p of bad) { console.log(`Once more, alone: ${p}`); const said = await one(p); if (said) sure.push([p, said]); }
   for (const [p, said] of sure) console.log(`\n######## Without ${p} ########\n${said}`);
