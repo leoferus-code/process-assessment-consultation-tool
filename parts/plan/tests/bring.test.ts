@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readTable } from "../../../app/src/upload.ts";
-import { guessColumns, orderIn, planAsTable, preview, readDate, take } from "../bring.ts";
+import { dateAtEnd, guessColumns, orderIn, planAsTable, preview, readDate, take } from "../bring.ts";
 import type { Options } from "../bring.ts";
 import { checkTask, mergeTask } from "../plan.ts";
 import type { Task } from "../plan.ts";
@@ -47,3 +47,19 @@ test("a plan goes out as a table and comes back as the same plan, and no cell ca
   assert.deepEqual(p.rows.map(r => [r.kind, r.task, r.changes]), [["repeated", "a", []], ["repeated", "b", []]]);
 });
 test("a very long file is cut, and that is said", () => { const p = preview(Array.from({ length: 600 }, (_, n) => [`Task ${n}`]), [], { columns: { text: 0 }, header: false }, plan); assert.deepEqual([p.rows.length, p.more], [500, 100]); });
+
+// ---------- The way people write dates ----------
+test("dates as people write them, without a year the next such day, and a question when in doubt", () => {
+  const today = "2026-12-25", read = (c: string) => { const r = readDate(c, { today }); return r === null ? "no date" : "when" in r ? [(r.when as { day: string }).day, (r.when as { time?: string }).time].filter(Boolean).join(" ") : r.problem.includes("two dates") ? "ask" : "?"; }; // a Friday
+  const list: [string, string][] = [["January 12", "2027-01-12"], ["Jan 12 2027", "2027-01-12"], ["Jan 12, 2028", "2028-01-12"], ["1/13/2027", "2027-01-13"], ["the 12th of January", "2027-01-12"], ["the 12th of January 2028", "2028-01-12"], ["12 Dec", "2027-12-12"], ["December 25", "2026-12-25"], ["Tuesday, January 12", "2027-01-12"], ["today", "2026-12-25"], ["tomorrow", "2026-12-26"], ["Tomorrow at 3 pm", "2026-12-26 15:00"], ["next Friday", "2027-01-01"], ["Monday", "2026-12-28"], ["Feb 29", "2028-02-29"], ["13/4", "2027-04-13"], ["no date", "no date"], ["TBD", "no date"], ["3/4", "ask"], ["1/12/2027", "ask"], ["February 30", "?"], ["Mark 5", "?"], ["soon", "?"], ["Maybe 4", "?"]];
+  for (const [cell, day] of list) assert.equal(read(cell), day, cell); assert.equal((readDate("3/4", { today, order: "month" }) as { when: { day: string } }).when.day, "2027-03-04");
+});
+test("a date at the end of a line is taken out of the words, and a word that only looks like one stays", () => {
+  const end = (line: string) => { const r = dateAtEnd(line, { today: "2026-12-25" }); return r ? `${r.text} | ${r.date}` : null; };
+  assert.deepEqual(["Order new gloves, January 12", "Call Ana by next Friday", "Call Ana tomorrow", "Ship it (Jan 5 2027)", "Order tape - 12th of March.", "Buy paper, no date", "Order gloves, 3/4"].map(end), ["Order new gloves | January 12", "Call Ana | next Friday", "Call Ana | tomorrow", "Ship it | Jan 5 2027", "Order tape | 12th of March", "Buy paper | no date", "Order gloves | 3/4"]);
+  for (const line of ["Talk about Friday", "Read chapter 3/4", "Fix the 2026-12-31 report", "We start in May", "Clean the room for 2 hours", "January 12", "Buy 12 gloves"]) assert.equal(end(line), null, line);
+  const rows = (list: string[], more = {}) => preview(list.map(x => [x]), [], { columns: { text: 0 }, header: false, today: "2026-12-25", ...more }, plan), one = rows(["Order new gloves, January 12", "Order tape, 3/4", "Water the plants"]);
+  assert.deepEqual(one.rows.map(r => [r.fields.text, r.fields.when, r.dateFrom]), [["Order new gloves", { day: "2027-01-12" }, "January 12"], ["Order tape, 3/4", undefined, undefined], ["Water the plants", undefined, undefined]]); assert.equal(one.askOrder, true); assert.match(one.rows[1]!.notes[0]!, /two dates/); assert.deepEqual([rows(["Order tape, 3/4"], { order: "day" }).rows[0]!.fields.when, rows(["Order tape, 3/4"], { order: "day" }).rows[0]!.fields.text], [{ day: "2027-04-03" }, "Order tape"]);
+  // With a column for dates, the words are left alone, and "no date" is no mistake.
+  const table = preview([["Call Ana tomorrow", "no date"], ["Paint", "Jan 12"]], [], { columns: { text: 0, due: 1 }, header: false, today: "2026-12-25" }, plan).rows; assert.deepEqual(table.map(r => [r.fields.text, r.fields.when, r.notes.length]), [["Call Ana tomorrow", undefined, 0], ["Paint", { day: "2027-01-12" }, 0]]);
+});

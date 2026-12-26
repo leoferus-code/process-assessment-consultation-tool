@@ -1,6 +1,6 @@
 // The talk: what to start with, both comments, what might explain it, one plan, and how it ended.
 import { useState } from "react";
-import { After, ask, Button, Card, Choices, Field, go, Go, List, Moves, niceDate, Pick, Shown, Status, Tick, TooSlow, useAsk, useDo } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Choices, Field, go, Go, List, Moves, niceDate, Pick, Shown, Status, Tick, TooSlow, useAsk, useDo, useProject } from "../../app/src/part.tsx";
 import type { PageProps, PartApp } from "../../app/src/part.tsx";
 import type { Ending, Standing } from "./talk.ts";
 import { ENDING, K, pages, STANDING } from "./words.ts";
@@ -33,4 +33,6 @@ function Coaching({ p, arg, link }: PageProps) {
   const list = useAsk<{ id: string; label: string; about: string | null }[]>("coaching.rounds", { project: p.id });
   return <Shown from={list}>{all => { const at = all.find(r => r.id === arg[0]) ?? all[0], name = (r: (typeof all)[number]) => [r.about, r.label].filter(Boolean).join(": "); return at ? <>{all.length > 1 ? <Pick label={K.which} value={at.id} set={v => go(link("act/coaching", v))} options={all.map(r => [r.id, name(r)] as const)} /> : <p className="quiet">{name(at)}</p>}<TalkView key={at.id} id={at.id} link={link} /></> : <Card title={K.none}><p>{K.noneMore}</p></Card>; }}</Shown>;
 }
-export default { pages: [{ id: "act/coaching", order: 5, path: true, next: () => "act/plan", open: p => p.may.some(x => ["coaching", "own-coaching"].includes(x)), show: x => <Coaching {...x} /> }], words: { pages } } satisfies PartApp;
+// Under two answers side by side: the talk about that round, for those who can open it.
+function Next({ collection, released }: { collection: string; released: string | null }) { const p = useProject(), d = useAsk<{ id: string }[]>("coaching.rounds", p && released ? { project: p.id } : null); return p && d.data?.some(r => r.id === collection) ? <Moves><Go to={`#/p/${p.id}/act/coaching/${collection}`}>{K.toTalk}</Go></Moves> : null; }
+export default { slots: { "compare.next": Next }, pages: [{ id: "act/coaching", order: 5, path: true, next: () => "act/plan", open: p => p.may.some(x => ["coaching", "own-coaching"].includes(x)), show: x => <Coaching {...x} /> }], words: { pages } } satisfies PartApp;
