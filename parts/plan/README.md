@@ -27,7 +27,7 @@ One plan with tasks from four sources: written, from the library, from a file, o
 - For the plan: `plan.list`, `plan.start`, `plan.read`, `plan.events`, `plan.add`, `plan.bring`, `plan.save`, `plan.move`, `plan.history`, `plan.draft`.
 - For the owner of a task: `plan.mine`, `plan.status`. For the first page: `plan.due`. For a task from a finding: `plan.finding`.
 - `plan.save` takes `base`, what the page showed, and `mine`. Different fields of two people both stay. For the same field the saved one stays, and mine comes back in `clashes`.
-- `plan.start`, `plan.add` and `plan.bring` take `once`, a key the page makes. The same key twice counts once.
+- `plan.start`, `plan.add` and `plan.bring` take `once`, a key the page makes. The same request with the same key counts once. A key belongs to one person and one plan. When the request behind it was changed, nothing is added, and PACT says what is there already.
 - `plan.status` with a note: from the owner of the task it becomes `reply`, and never replaces `note`.
 - `plan.events` moves every task that counts from a start, and raises its `revision`, so calendars notice.
 - `plan.draft` answers a draft. A rejected one changes nothing. An old one can't replace newer words.

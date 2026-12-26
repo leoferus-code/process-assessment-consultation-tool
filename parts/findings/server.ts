@@ -16,7 +16,6 @@ export default {
       ...onlyGrows("findings_saved", ["id", "project", "collection", "made", "body"]), // a saved finding keeps its numbers
       "CREATE TABLE findings_cites (id TEXT PRIMARY KEY, project TEXT NOT NULL, finding TEXT NOT NULL, person TEXT, at TEXT NOT NULL, body TEXT NOT NULL) STRICT", "CREATE INDEX findings_cites_finding ON findings_cites (finding)",
       ...onlyGrows("findings_cites", ["id", "project", "finding", "at", "body"]),
-    ], [
       // What somebody checked by hand before a gap between groups counts. The newest line for each check counts.
       "CREATE TABLE findings_checks (id TEXT PRIMARY KEY, project TEXT NOT NULL, collection TEXT NOT NULL, finding TEXT NOT NULL, check_id TEXT NOT NULL, done INTEGER NOT NULL, person TEXT, at TEXT NOT NULL) STRICT", "CREATE INDEX findings_checks_round ON findings_checks (collection)", ...onlyGrows("findings_checks", ["id", "project", "collection", "finding", "check_id", "done", "at"]),
     ]],

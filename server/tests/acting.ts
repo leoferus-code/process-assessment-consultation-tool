@@ -28,7 +28,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     if (!here()) return;
     const { w, site, p, collection, plan, t } = await talk(db, raw), { address } = await site.ok("calendar.link", {}, w.climber); await site.ok("findings.save", { collection, observation: "Wet", next: "Dry it" }, w.lead); await db.batch([{ sql: "UPDATE plan_tasks SET body = 'not a task'" }]);
     const quiet = console.error; console.error = () => {}; try {
-      assert.equal((await site.send("plan.read", { ...p, plan }, w.lead)).status, 503); assert.notEqual((await site.send("calendar.look", t, w.climber)).status, 200); assert.equal((await site.door(new Request(address))).status, 200);
+      assert.equal((await site.send("plan.read", { ...p, plan }, w.lead)).status, 503); assert.notEqual((await site.send("calendar.look", t, w.climber)).status, 200); assert.equal((await site.door(new Request(address))).status, 503, "a calendar keeps the tasks it has, instead of losing them all");
       assert.deepEqual((await site.ok("review.queue", p, w.lead)).lines.map((l: { reasons: string[] }) => l.reasons[0]), ["talk", "no-source"]); assert.equal((await site.ok("coaching.talk", { collection }, w.lead)).plan, null); assert((await site.ok("findings.list", { collection }, w.lead)).findings.length > 0); await site.ok("followup.list", p, w.lead); assert.equal((await site.ok("review.leaders", p, w.chief)).view, null); await site.ok("comparison.read", { collection }, w.lead);
     } finally { console.error = quiet; }
   },

@@ -1,6 +1,6 @@
 // "Add to my calendar" under a task, and the page for the private link.
 import { useState } from "react";
-import { After, ask, Button, Card, Choices, Copy, Go, Moves, niceDate, Say, Shown, Sure, useAsk, useDo } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Choices, Copy, Go, Moves, niceDate, Say, Shown, Sure, TooSlow, useAsk, useDo } from "../../app/src/part.tsx";
 import type { PartApp } from "../../app/src/part.tsx";
 import { buttonsFor } from "./services.ts";
 import { NEUTRAL } from "./event.ts";
@@ -20,9 +20,9 @@ function Add({ project, task, done }: { project: string; task: { id: string }; d
       <p>{C.whatGoes(plain ? d.neutral : d.title, `${niceDate(d.day)}${d.time ? ` at ${time(d.time)}` : ""}`)}</p><ul className="ways">{one(first!, true)}</ul><h3>{C.others}</h3><ul className="ways">{rest.map(s => one(s))}</ul><p className="quiet">{C.spare}</p>{pressed ? <Say kind="none">{C.done}</Say> : null}</>; }}</Shown>;
 }
 function UnderTask({ project, task }: { project: string; task: { id: string; due: string | null; status?: string } }) {
-  const [open, setOpen] = useState(false), changed = useAsk<{ task: string; at: string; stopped: boolean }[]>("calendar.changed", { project }), mine = changed.data?.find(c => c.task === task.id), over = task.status === "completed" || task.status === "stopped";
+  const [open, setOpen] = useState(false), changed = useAsk<{ task: string; at: string; stopped: boolean; slow?: string }[]>("calendar.changed", { project }), mine = changed.data?.find(c => c.task === task.id), over = task.status === "completed" || task.status === "stopped";
   if (over && !mine) return null;
-  return <>{mine ? <p className="status-watch">! {mine.stopped ? C.stopped : C.moved(niceDate(mine.at))}</p> : null}{over ? null : <details onToggle={e => setOpen(e.currentTarget.open)}><summary>{C.add}</summary>{open ? <Add project={project} task={task} done={changed.again} /> : null}</details>}</>;
+  return <>{mine?.slow ? <TooSlow parts={[mine.slow]} again={changed.again} /> : mine ? <p className="status-watch">! {mine.stopped ? C.stopped : C.moved(niceDate(mine.at))}</p> : null}{over ? null : <details onToggle={e => setOpen(e.currentTarget.open)}><summary>{C.add}</summary>{open ? <Add project={project} task={task} done={changed.again} /> : null}</details>}</>;
 }
 function MyCalendar() {
   const state = useAsk<{ link: { made: string; read: string | null } | null; home: boolean }>("calendar.state", {}), [address, setAddress] = useState(""), work = useDo();

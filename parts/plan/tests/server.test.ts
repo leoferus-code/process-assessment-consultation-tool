@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { onlyThese, withCrew } from "../../../server/tests/who.ts";
-import { whenHere } from "../../../server/tests/needs.ts";
+import { has, whenHere } from "../../../server/tests/needs.ts";
 
 const own = (text: string, more = {}) => ({ text, status: "open", order: 1, origin: { from: "own" }, ...more }), fresh = { name: "The plan", zone: "America/New_York", day: "2026-03-02", time: "09:00" };
 test("a plan about one round opens for the people it is about and those who coach them. Any other plan only for those who make plans", () => withCrew(async w => {
@@ -70,6 +70,19 @@ test("sending the same request twice adds once", () => withCrew(async w => {
   const { site, project } = w, p = { project }, start = { ...p, ...fresh, once: "k1" }, { plan } = await site.ok("plan.start", start, w.owner); assert.equal((await site.ok("plan.start", start, w.owner)).plan, plan); assert.equal((await site.ok("plan.list", p, w.owner)).plans.length, 1);
   const add = { ...p, plan, tasks: [own("Buy rope")], once: "k2" }, [a, b] = await Promise.all([site.ok("plan.add", add, w.owner), site.ok("plan.add", add, w.owner)]); assert.deepEqual(a.tasks, b.tasks); const bring = { ...p, plan, add: [own("From a file")], change: [], once: "k3" }, r = await site.ok("plan.bring", bring, w.owner); assert.deepEqual(await site.ok("plan.bring", bring, w.owner), r);
   assert.deepEqual((await site.ok("plan.read", { ...p, plan }, w.owner)).tasks.map((t: { text: string }) => t.text), ["Buy rope", "From a file"]); await site.ok("plan.add", { ...add, once: "k4" }, w.owner); assert.equal((await site.ok("plan.read", { ...p, plan }, w.owner)).tasks.length, 3, "adding it again on purpose still works");
+  // The page makes new ids each time. That is still the same request.
+  const pair = (a: string, b: string) => ({ ...p, plan, once: "k5", tasks: [{ ...own("First"), id: a, order: 7 }, { ...own("Second"), id: b, order: 8, needs: [a] }] }), first = await site.ok("plan.add", pair("x1", "x2"), w.owner); assert.deepEqual(await site.ok("plan.add", pair("y1", "y2"), w.owner), first); assert.equal((await site.send("plan.add", pair("y1", "y1"), w.owner)).status, 422);
+}));
+test("a changed request with the same key is never lost without a word, and a key belongs to one person and one plan", () => withCrew(async w => {
+  const { site, project } = w, p = { project }, count = async (plan: string) => (await site.ok("plan.read", { ...p, plan }, w.owner)).tasks.map((t: { text: string }) => t.text), { plan } = await site.ok("plan.start", { ...p, ...fresh, once: "k" }, w.owner);
+  const again = await site.send("plan.start", { ...p, ...fresh, name: "Another name", once: "k" }, w.owner); assert.equal(again.status, 422); assert.match(again.body.error, /Your first try did arrive\. The plan ".+" is there now\. What you changed after that isn't saved yet\./); assert.equal((await site.ok("plan.list", p, w.owner)).plans.length, 1);
+  const add = { ...p, plan, tasks: [own("Buy rope")], once: "k" }; await site.ok("plan.add", add, w.owner); const other = await site.send("plan.add", { ...add, tasks: [own("Buy rope and tape")] }, w.owner); assert.equal(other.status, 422); assert.match(other.body.error, /This task is in the plan now: "Buy rope"\./); assert.deepEqual(await count(plan), ["Buy rope"]);
+  await site.ok("plan.add", { ...add, tasks: [own("Buy rope and tape")], once: "k2" }, w.owner); assert.deepEqual(await count(plan), ["Buy rope", "Buy rope and tape"]); const bring = await site.send("plan.bring", { ...p, plan, add: [own("Buy rope")], change: [], once: "k" }, w.owner); assert.equal(bring.status, 422, "adding by hand and from a file are two things");
+  // Two changed tries at the same moment: one gets in, the other hears about it.
+  const both = await Promise.all(["A", "B"].map(t => site.send("plan.add", { ...add, tasks: [own(t)], once: "k3" }, w.owner))); assert.deepEqual(both.map(r => r.status).sort(), [200, 422]); assert.equal((await count(plan)).length, 3);
+  // Another plan, and another person in the same plan, with the same key.
+  const { plan: second } = await site.ok("plan.start", { ...p, ...fresh, once: "k9" }, w.owner); await site.ok("plan.add", { ...add, plan: second }, w.owner); assert.deepEqual(await count(second), ["Buy rope"]);
+  if (has("two-sides")) { const { plan: shared } = await site.ok("plan.start", { ...p, ...fresh, collection: w.done, once: "k" }, w.lead), mine = { ...p, plan: shared, tasks: [own("Same words")], once: "k" }; await site.ok("plan.add", mine, w.lead); await site.ok("plan.add", mine, w.climber); assert.equal((await site.ok("plan.read", { ...p, plan: shared }, w.lead)).tasks.length, 2); }
 }));
 test("an old action with a reviewer in words can be changed, and shows the name", whenHere("coaching"), () => withCrew(async w => {
   const { site, project } = w, p = { project }, c = { collection: w.done }, { finding } = await site.ok("coaching.finding", { ...c, observation: "x", sources: ["y"] }, w.lead); await site.ok("coaching.action", { ...c, finding, text: "Old action", owner: "Pat", reviewer: "Bob the reviewer" }, w.lead); const { plan } = await site.ok("plan.start", { ...p, ...fresh, ...c }, w.lead), [t] = (await site.ok("plan.read", { ...p, plan }, w.lead)).tasks;
