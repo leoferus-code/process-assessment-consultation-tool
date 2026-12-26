@@ -1,8 +1,8 @@
 // Comparing two sides: one person, everybody, the raters with each other, and one person over time.
 import { answeredHow, betweenObservers, changeBetween, compare, compareSeveral, seenIn, Shapes, urgentTier } from "../../engine/src/index.ts";
 import type { Answers, Template } from "../../engine/src/index.ts";
-import { action, NotForYou } from "../../server/src/part.ts";
-import type { Base, PartServer, Round } from "../../server/src/part.ts";
+import { action, NeedsTwoSteps, NotForYou, ratingsFor } from "../../server/src/part.ts";
+import type { Account, Base, PartServer, Round } from "../../server/src/part.ts";
 
 const { words, text, list, group } = Shapes;
 export default { open(base: Base) {
@@ -14,6 +14,17 @@ export default { open(base: Base) {
   const sidesOnly = (kit: Template, list: NonNullable<Awaited<ReturnType<typeof records.asCollection>>["collection"]["submissions"]>, shown: Set<string>) => list.filter(s => s.perspective === kit.comparison!.direction.minus || s.perspective === kit.comparison!.direction.value).map(s => { const only = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as object).filter(([q]) => shown.has(q))); return { ...s, answers: only(s.answers) as Answers, evidence: only(s.evidence), supportRequests: (s.supportRequests || []).filter(x => shown.has(x.item)) }; });
   const withNames = async (id: string, collection: Awaited<ReturnType<typeof records.asCollection>>["collection"]) => { const { project } = await records.collection(id); return Promise.all((collection.submissions || []).filter(s => s.state !== "draft").map(async s => ({ ...s, name: await nameFor(project, String(s.who)) }))); };
   return { gives: {
+    // Rounds where everybody has answered, and somebody has to look and release. For the reviewer's list. It says that something is urgent, never what.
+    "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
+      try {
+        const { m, kit } = await may(me, project, "comparisons"), out: object[] = []; if (!releases(m, kit)) return out;
+        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NULL AND stopped IS NULL ORDER BY rowid", [project])) {
+          const c = await records.collection(id), seats = await seatsOf(me, id); if (!c.kit.comparison || !reaches(m, c, seats) || seats.some(s => !s.sent) || !(await everyoneIn(id))) continue;
+          const r = compare(c.kit, (await records.asCollection(id)).collection); if (r.status !== "compared") continue; const one = { about: `round ${id}`, title: c.label, opens: `discover/compare/${id}` }; out.push({ ...one, reason: "release" }); if (r.ranked.some(u => u.reasons.some(x => x.tier === urgentTier(c.kit)))) out.push({ ...one, reason: "urgent" });
+        }
+        return out;
+      } catch (e) { if (e instanceof NotForYou || e instanceof NeedsTwoSteps) return []; throw e; }
+    },
     // What a saved report holds.
     "report.comparison": ({ round }: { round: Round }) => (round.kit.comparison ? comparisonOf(round.id) : null),
   }, actions: {
@@ -21,8 +32,8 @@ export default { open(base: Base) {
       who: "Both people after release. The role that releases, once both forms are sent", input: group({ "collection!": words }),
       async check(who, i) {
         const me = signedIn(who), c = await hush(records.collection(i.collection)), m = await memberOf(me, c.project), kit = await records.template(c.project), seats = await seatsOf(me, c.id);
-        const others = can(m, kit, "comparisons") && reaches(m, c, seats), own = tookPart(seats) && can(m, kit, "own-comparison");
-        if (!c.kit.comparison || !(others || (own && c.released))) throw new NotForYou();
+        const ratings = await ratingsFor(base, me, c), others = ratings === "others";
+        if (!ratings) throw new NotForYou();
         if (others) twoSteps(me);
         return { c, early: others && releases(m, kit), busy: seats.some(s => !s.sent) };
       },

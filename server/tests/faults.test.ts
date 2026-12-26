@@ -30,7 +30,7 @@ for (const how of ["start", "door"]) test(`A forgotten await or a timer in a par
 test("A fault of the base itself isn't hidden: the program stops and says why", async () => { const p = await run("base"); await p.gone; assert.equal(p.ended(), 1); assert.match(p.said(), /the base itself/); });
 test("Several programs bring one database up to date at the same moment, with a new part: all of them start", async () => {
   const file = join(folder, "many.db"), one = sqliteDatabase(file); await prepare(one, STEPS.length - 1); const many = [one, ...Array.from({ length: 3 }, () => sqliteDatabase(file))];
-  try { assert.deepEqual(await Promise.all(many.map(db => prepare(db))), many.map(() => STEPS.length)); await Promise.all(many.map(database => openDoor({ connectors: { database }, address: "https://pact.example.com", setupKey: "", files: withDiary }))); assert.deepEqual((await one.all<{ part: string }>("SELECT part FROM part_steps")).map(x => x.part), ["diary", "diary"]); } finally { many.forEach(db => db.close()); }
+  try { assert.deepEqual(await Promise.all(many.map(db => prepare(db))), many.map(() => STEPS.length)); await Promise.all(many.map(database => openDoor({ connectors: { database }, address: "https://pact.example.com", setupKey: "", files: withDiary }))); assert.deepEqual((await one.all<{ part: string }>("SELECT part FROM part_steps WHERE part = 'diary'")).map(x => x.part), ["diary", "diary"]); } finally { many.forEach(db => db.close()); }
 });
 // Here and not in parts.ts, because on Cloudflare several of those tests share one console at the same moment.
 test("A part whose tables are refused gets a plain reason in the console", async () => {

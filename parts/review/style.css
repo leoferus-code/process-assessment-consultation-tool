@@ -1,0 +1,2 @@
+.needs{list-style:none;padding:0;margin:0}.needs li{margin:0;padding:14px 0;border-top:1px solid var(--line)}.needs p{margin:0 0 6px}
+.level{font:600 26px/1.2 var(--head);margin:0 0 8px}.steps3{list-style:none;padding:0;margin:0 0 12px;display:flex;gap:6px}.steps3 li{flex:1;height:10px;margin:0;border-radius:9px;background:#15264A}.steps3 .on{background:var(--blue)}

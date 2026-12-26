@@ -1,0 +1,8 @@
+.pair{display:grid;gap:0 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:end}.pair .field{margin:10px 0}.pair select{min-height:50px}
+.sentence{display:flex;align-items:center;gap:10px;margin:6px 0}.sentence strong{min-width:3.2em}.sentence input{width:72px;min-height:50px;border:1px solid #5C7FB5;border-radius:16px;background:var(--card);color:var(--text);font:400 18px/1.4 var(--body);padding:10px 12px}
+.words{font-size:20px;line-height:1.35}
+.say{margin:12px 0}
+.left-out{padding:10px 18px;color:var(--quiet)}
+.task .moves:empty{display:none}
+.task details{margin-top:6px}
+@media print{.task details{display:none}}

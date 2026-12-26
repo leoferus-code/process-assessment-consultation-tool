@@ -2,11 +2,11 @@
 import { Shapes } from "../../engine/src/index.ts";
 import type { Shape, Template } from "../../engine/src/index.ts";
 import type { BrokenPart, Files } from "../../engine/src/load.ts";
-import type { Account, Database } from "./ports.ts";
+import type { Account, Apps, AppsHow, Database } from "./ports.ts";
 import type { Changed, openRecords, Refused } from "./records.ts";
 
 export type { PartAbout } from "../../engine/src/index.ts";
-export type { Account, Database, Statement } from "./ports.ts";
+export type { Account, AppIn, Apps, AppsHow, Database, Statement } from "./ports.ts";
 export { Changed, Refused } from "./records.ts";
 export { NotConnected } from "./ports.ts";
 
@@ -50,6 +50,7 @@ export interface Wait { seconds?: number; late?(part: string): void }
 export interface Base {
   id: string; // the part's own id
   address: string; // where this copy lives, for a link back to PACT
+  ownServer: boolean; // this copy runs on the client's own machine, so it may reach that network. False until the person who runs the program says so.
   db: Database; records: Records;
 
   // Who is asking, and what they may do. Each of these stops with an error when the answer is no.
@@ -90,10 +91,29 @@ export interface Base {
   seal(purpose: string, text: string): Promise<string>; unseal(purpose: string, sealed: string): Promise<string>; // for secrets. Only this part of this copy can open them, and only for the same purpose.
   note(me: Account | null, project: string | null, what: string, about?: string): Promise<void>; // a line in the log. Never put an answer in it.
 
+  // Does for this person what the screens do, with the same checks, limits and log line. It stops with an error when the person may not.
+  // Only for a person who asked for it themself just now: they pressed something, or an app they said yes to did, and that yes was looked up for this very request. Never for work in the background.
+  act<T = any>(me: Account | null, name: string, input?: Input): Promise<T>;
+  // Programs outside PACT that a person lets in. Only for a part that brings the doors for it. Starts the first time it is asked for.
+  apps(how: AppsHow): Promise<Apps>;
+
   // Other parts. "null" when nobody can answer. With "project" or "collection" in the input, a part that is off there isn't asked.
   // An answer gets 3 seconds, or the "seconds" that are asked for. "late" hears the name of a part whose answer didn't come in time. Then say on the screen that something is missing, and offer to try again. Never show a smaller number without a word.
   ask<T = any>(name: string, input?: Input, wait?: Wait): Promise<T | null>;
   askAll<T = any>(name: string, input?: Input, wait?: Wait): Promise<T[]>;
+}
+
+// ---------- Who counts, and who may see ratings ----------
+// After a restore, or when somebody is taken out, a line may stay with no rights at all. That line is nobody.
+export const hasRights = (m: Pick<Member, "owner" | "role">): boolean => m.owner || m.role !== null;
+export const WITH_RIGHTS = "(m.owner = 1 OR m.role IS NOT NULL)"; // the same, for a question to the database about "members m"
+// May this person open the ratings of a round with two sides? The one rule for every place that shows a rating, a level or a gap of one person.
+// "others": of the people they are responsible for. "own": of their own round, once the results are out.
+export async function ratingsFor(base: Base, me: Account, c: Round): Promise<"others" | "own" | null> {
+  const m = await base.memberOf(me, c.project), kit = await base.records.template(c.project), seats = await base.seatsOf(me, c.id);
+  if (!c.kit.comparison || !hasRights(m)) return null;
+  if (base.can(m, kit, "comparisons") && base.reaches(m, c, seats)) return "others";
+  return base.tookPart(seats) && base.can(m, kit, "own-comparison") && c.released !== null ? "own" : null;
 }
 
 // ---------- Tables ----------

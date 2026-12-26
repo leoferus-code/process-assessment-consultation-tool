@@ -1,0 +1,1 @@
+.pair{display:grid;gap:0 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:end}.answer{font-size:22px}

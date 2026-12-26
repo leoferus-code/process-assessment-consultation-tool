@@ -11,7 +11,7 @@ import { signIn } from "./sign-in.ts";
 import { prepare } from "./tables.ts";
 import { openDoor } from "./web.ts";
 
-export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages; files?: PartFiles; patience?: Patience } // proxyHeader: only when a proxy in front always writes the caller's address there
+export interface NodeSettings { file: string; address: string; secret: string; setupKey: string; proxyHeader?: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages; files?: PartFiles; patience?: Patience; ownServer?: boolean } // ownServer: say true only on the client's own machine. Then its owner can connect an AI on that network. Never say it when you host this copy for somebody else, or they could reach your other machines. // proxyHeader: only when a proxy in front always writes the caller's address there
 const LARGEST = 25_000_000, CALLER = "x-pact-caller";
 
 async function bodyOf(request: IncomingMessage): Promise<Buffer | null> {
@@ -35,7 +35,7 @@ export async function startNode(settings: NodeSettings): Promise<{ server: Serve
   listen(1);
   // The parts start before the door is there, so what goes wrong until then is kept.
   let early: [string, unknown][] = [], tell = (part: string, e: unknown): void => { early.push([part, e]); };
-  const door = await openDoor({ inside: (part, work) => AT_WORK.run({ part, fault: (p, e) => tell(p, e) }, work), connectors: { database, identity }, address: settings.address, secret: settings.secret, ...(settings.files ? { files: settings.files } : {}), ...(settings.patience ? { patience: settings.patience } : {}), setupKey: settings.setupKey, ...(settings.backupKey ? { backupKey: settings.backupKey } : {}), library: settings.library ?? [], modified: settings.modified === true, ...(settings.pages ? { pages: settings.pages } : {}) });
+  const door = await openDoor({ inside: (part, work) => AT_WORK.run({ part, fault: (p, e) => tell(p, e) }, work), connectors: { database, identity }, address: settings.address, secret: settings.secret, ownServer: settings.ownServer === true, ...(settings.files ? { files: settings.files } : {}), ...(settings.patience ? { patience: settings.patience } : {}), setupKey: settings.setupKey, ...(settings.backupKey ? { backupKey: settings.backupKey } : {}), library: settings.library ?? [], modified: settings.modified === true, ...(settings.pages ? { pages: settings.pages } : {}) });
   tell = door.fault; for (const [part, e] of early) tell(part, e); early = [];
   const server = createServer(async (req, res) => {
     try {

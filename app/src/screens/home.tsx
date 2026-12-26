@@ -28,7 +28,7 @@ export function Home() {
   return <><div className="hero"><Head title={H.title} lead={me.projects.length ? H.lead : H.none}>{!me.projects.length && !me.keeper ? <p>{H.noneMore}</p> : null}{me.keeper ? <p className="moves"><Go main to="#/new">{H.scratch}</Go></p> : null}</Head><Cascade to={s => (last ? `#/p/${last.id}/${s}` : null)} /></div>
     {me.projects.length ? <><h2 className="big">{H.yours}</h2><div className="grid">{me.projects.map(p => <a className="card pick" key={p.id} href={`#/p/${p.id}`}><strong className="title">{p.name}</strong><span className="quiet">{p.example ? H.example : p.owner ? H.owner : H.member}</span><span className="status">{H.open}</span></a>)}</div></> : null}
     {me.keeper ? <Templates done={reload} /> : null}{me.keeper ? <details className="card"><summary><span className="title">{W.setup.restore}</span></summary><Restore /></details> : null}
-    <div className="grid wide"><Card title={H.always}><List items={H.alwaysList} /></Card></div></>;
+    <div className="grid wide"><Card title={H.always}><List items={H.alwaysList} /><Slot name="home.always" about={{}} /></Card></div></>;
 }
 interface FromLibrary { name: string; id: string; version: string; questions: number }
 function Templates({ done }: { done(): Promise<void> }) {

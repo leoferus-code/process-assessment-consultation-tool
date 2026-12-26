@@ -21,9 +21,9 @@ export const W = {
   menu: { label: "Main", home: "Home", build: "Build", collect: "Collect", discover: "Discover", act: "Act", setup: "Setup", account: "Your account", signOut: "Sign out", project: "Project", allProjects: "All projects", madeUp: "Example: every answer is made up", pages: (s: string) => `${s} pages` },
   steps: {
     build: { title: "Build", line: "Build your project. You can start from a survey you already use." }, collect: { title: "Collect", line: "Each person answers alone, on their phone." },
-    discover: { title: "Discover", line: "See where people agree, where they don't, and what to talk about first." }, act: { title: "Act", line: "Follow up on what people asked for." }, setup: { title: "Setup", line: "Decide who may do what, and keep the project safe." },
+    discover: { title: "Discover", line: "See where people agree, where they don't, and what to talk about first." }, act: { title: "Act", line: "Agree on a plan, follow it, and see if it helped." }, setup: { title: "Setup", line: "Decide who may do what, and keep the project safe." },
   } as Record<string, { title: string; line: string }>,
-  help: { purpose: "What this page is for.", todo: "What to do.", meanings: "What do the words mean?", finished: "Finished here?", next: "Next:", again: "Ask again", againWhy: "Go around once more, to see whether things changed." },
+  help: { short: "Help with this page", purpose: "What this page is for.", todo: "What to do.", meanings: "What do the words mean?", finished: "Finished here?", next: "Next:", again: "Ask again", againWhy: "Go around once more, to see whether things changed." },
   enter: {
     signIn: "Sign in", signInLead: "Use the email your invitation went to.", go: "Sign in", noAccount: "No account yet? You need an invitation. Ask the person who runs the project.", answering: "Here to answer a survey? You don't need to sign in. Open the link you were sent.",
     code: "Enter the code from your phone", codeLead: "Open the app on your phone that makes sign-in codes. Type the 6 numbers it shows for PACT.", codeField: "6-number code", check: "Check the code", lostPhone: "I don't have my phone", saveCode: "One of your saved codes", saveLead: "Type one of the codes you saved when you turned on two-step sign-in. Each works once.", usePhone: "Use my phone instead",
