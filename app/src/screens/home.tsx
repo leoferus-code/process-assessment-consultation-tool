@@ -1,9 +1,10 @@
 // Home: every project of this person, and new ones. And the first page of one project.
 import { useState } from "react";
 import { ask, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Field, go, Go, Head, List, Moves, Shown, useMe } from "../parts.tsx";
+import { After, Button, Card, Field, go, Go, Head, List, Moves, Shown, useMe } from "../pieces.tsx";
 import { nextPage, openPages, STEPS } from "../pages.tsx";
 import type { Project } from "../pages.tsx";
+import { Slot } from "../part.tsx";
 import { W } from "../words.ts";
 import { Restore } from "./safe.tsx";
 
@@ -27,7 +28,7 @@ export function Home() {
   return <><div className="hero"><Head title={H.title} lead={me.projects.length ? H.lead : H.none}>{!me.projects.length && !me.keeper ? <p>{H.noneMore}</p> : null}{me.keeper ? <p className="moves"><Go main to="#/new">{H.scratch}</Go></p> : null}</Head><Cascade to={s => (last ? `#/p/${last.id}/${s}` : null)} /></div>
     {me.projects.length ? <><h2 className="big">{H.yours}</h2><div className="grid">{me.projects.map(p => <a className="card pick" key={p.id} href={`#/p/${p.id}`}><strong className="title">{p.name}</strong><span className="quiet">{p.example ? H.example : p.owner ? H.owner : H.member}</span><span className="status">{H.open}</span></a>)}</div></> : null}
     {me.keeper ? <Templates done={reload} /> : null}{me.keeper ? <details className="card"><summary><span className="title">{W.setup.restore}</span></summary><Restore /></details> : null}
-    <div className="grid wide"><Card title={H.always}><List items={H.alwaysList} /></Card></div></>;
+    <div className="grid wide"><Card title={H.always}><List items={H.alwaysList} /><Slot name="home.always" about={{}} /></Card></div></>;
 }
 interface FromLibrary { name: string; id: string; version: string; questions: number }
 function Templates({ done }: { done(): Promise<void> }) {
@@ -40,7 +41,7 @@ function Templates({ done }: { done(): Promise<void> }) {
 export function ProjectHome({ p }: { p: Project }) {
   const open = openPages(p), steps = STEPS.filter(s => open.some(x => x.id.startsWith(`${s}/`))), to = (s: string) => (steps.includes(s) ? `#/p/${p.id}/${s}` : null), next = nextPage("", open);
   return <><div className="hero"><Head title={p.name} lead={p.kit.identity ? String((p.kit.identity as { purpose?: string }).purpose ?? "") : ""} over={p.owner ? H.owner : p.kit.organization?.roles?.find(r => r.id === p.role)?.label}>{next ? <p className="moves"><Go main to={`#/p/${p.id}/${next.id}`}>{W.pages[next.id]?.next?.[0] ?? W.pages[next.id]?.tab}</Go></p> : null}</Head><Cascade to={to} /></div>
-    {steps.length ? <><h2 className="big">{H.four}</h2><div className="grid">{steps.map(s => <a className="card" key={s} href={to(s)!}><span className="title">{W.steps[s]!.title}</span><span className="quiet">{W.steps[s]!.line}</span></a>)}</div></> : <Card title={H.nothing}><p>{H.nothingMore}</p></Card>}
+    <Slot name="home.due" about={{ project: p.id }} />{steps.length ? <><h2 className="big">{H.four}</h2><div className="grid">{steps.map(s => <a className="card" key={s} href={to(s)!}><span className="title">{W.steps[s]!.title}</span><span className="quiet">{W.steps[s]!.line}</span></a>)}</div></> : <Card title={H.nothing}><p>{H.nothingMore}</p></Card>}
     {p.kit.identity && (p.kit.identity as { disclaimer?: string }).disclaimer ? <p className="note">{(p.kit.identity as { disclaimer?: string }).disclaimer}</p> : null}</>;
 }
 

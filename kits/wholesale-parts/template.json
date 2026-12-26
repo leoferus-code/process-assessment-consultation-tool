@@ -1,7 +1,7 @@
 {
   "schema": "pact-template/0.3",
   "id": "wholesale-parts",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "status": "example (generic, fictional)",
   "note": "Generic and fictional. There is no client and there are no source documents (D18). The questions, weights, levels and fixes are general wholesale parts practice. They are not a standard, and nobody has validated them. The owner in the interview was played by an agent, so no real person approved them. Where a brief counts people, it counts everyone who was asked and sent the form, also those who said \"Not part of my work\" or \"Not sure\".",
   "identity": {
@@ -64,7 +64,8 @@
           "fill-form",
           "own-result",
           "team-reports",
-          "totals"
+          "totals",
+          "plan:manage"
         ]
       },
       {
@@ -74,7 +75,8 @@
           "fill-form",
           "own-result",
           "team-reports",
-          "totals"
+          "totals",
+          "plan:manage"
         ]
       },
       {

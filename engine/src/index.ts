@@ -32,3 +32,4 @@ export * from "./observers.ts";
 export * from "./rounds.ts";
 export * from "./simulate.ts";
 export * from "./answered.ts";
+export * from "./clock.ts";

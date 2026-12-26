@@ -7,7 +7,6 @@ import type { Template } from "../../engine/src/index.ts";
 import * as E from "../src/edit.ts";
 import { apply, suggest } from "../src/survey.ts";
 import { fromRows, fromText, readQuestions, readTable } from "../src/upload.ts";
-import { suggested } from "../src/layouts.ts";
 
 const same = (a: unknown, b: unknown, m?: string) => assert.deepEqual(a, b, m), sound = (t: Template, why = "") => same(checkTemplate(t), [], why);
 function dice(seed: number) { const next = numbers(seed); return { next, pick: <T,>(l: readonly T[]) => l[Math.floor(next() * l.length)]! }; }
@@ -21,7 +20,7 @@ test("300 made-up people tap 40 things each: every project stays sound", () => {
       ["ask", () => E.addQuestions(t, [{ text: `Question ${Math.floor(next() * 999)}?`, kind: pick(E.KINDS) }])], ["ask", () => E.addQuestions(t, [{ text: "More?" }, { text: "Again?" }])], ["kind", () => (q() ? E.setKind(t, q(), pick(E.KINDS), undefined) : t)], ["scale", () => { if (!q()) return t; const [x, id] = E.useScale(t, pick(Object.keys(E.READY))); return E.setKind(x, q(), "scale", id); }], ["own scale", () => { if (!q()) return t; const [x, id] = E.newScale(t); return E.setKind(x, q(), pick(["scale", "many"] as const), id); }],
       ["remove", () => (q() ? E.removeQuestion(t, q()) : t)], ["copy", () => (q() ? E.copyQuestion(t, q()) : t)], ["section", () => E.addSection(t, `Part ${Math.floor(next() * 5)}`)], ["no section", () => (t.sections?.length ? E.removeSection(t, pick(t.sections).id) : t)], ["score", () => ((t.items ?? []).some(i => t.scales?.find(s => s.id === i.scale)?.options.some(o => o.points !== undefined)) && E.whoOf(t) !== "sides" ? E.setScored(t, next() < 0.7) : t)], ["hold", () => (E.isScored(t) ? E.setHoldsBack(t, next() < 0.6) : t)], ["levels", () => (E.isScored(t) ? E.setLevels(t, [{ band: "best", from: 70 }, { band: "worst", below: 70 }]) : t)],
       ["wait", () => { const list = E.inOrder(t), at = Math.floor(next() * list.length), lead = list.slice(0, at).find(i => i.scale); if (!lead || !list[at]) return t; const value = pick(t.scales!.find(s => s.id === lead.scale)!.options).value; return E.changeQuestion(t, list[at]!.id, i => ({ ...i, askWhen: { question: lead.id, answer: { eq: value } } })); }],
-      ["notes", () => (E.whoOf(t) === "sides" && t.scales?.length ? E.setNoteFrom(t, [t.scales[0]!.options[0]!.value]) : t)], ["dashboard", () => ({ ...t, layouts: [suggested(t)] })]];
+      ["notes", () => (E.whoOf(t) === "sides" && t.scales?.length ? E.setNoteFrom(t, [t.scales[0]!.options[0]!.value]) : t)], ["dashboard", () => ({ ...t, layouts: [{ id: "dashboard", label: "Dashboard", cards: [{ id: "note", type: "note", size: "half" }, { id: "later", type: "a-card-nobody-has" }] }] })]];
     for (let n = 0; n < 40; n++) {
       const [name, go] = pick(taps); did.push(name); t = go();
       const wrong = checkTemplate(t).filter(p => !/Nobody could ever see|weigh/.test(p.message)); same(wrong, [], `project ${seed}, after: ${did.slice(-6).join(", ")}`);

@@ -79,13 +79,21 @@ export const STEPS: string[][] = [[
   "ALTER TABLE invitations ADD COLUMN person TEXT",
   // Changes to a project that aren't published yet. Everyone who may change the project works on the same one.
   "CREATE TABLE workings (project TEXT PRIMARY KEY REFERENCES projects (id), base TEXT NOT NULL, body TEXT NOT NULL, revision INTEGER NOT NULL, at TEXT NOT NULL, account TEXT NOT NULL) STRICT",
+], [
+  // Every part keeps its own steps, and says here which tables are its own. The base backs them up, erases them and moves them along, also when the part is broken or gone.
+  "CREATE TABLE part_steps (part TEXT NOT NULL, step INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (part, step)) STRICT",
+  "CREATE TABLE part_tables (name TEXT PRIMARY KEY, part TEXT NOT NULL, place INTEGER NOT NULL, people TEXT NOT NULL, leave_out TEXT NOT NULL) STRICT",
 ]];
 
 // Brings a database up to date. Each step happens whole, or not at all. Running it again changes nothing.
 export async function prepare(db: Database, upTo = STEPS.length): Promise<number> {
   await db.batch([{ sql: "CREATE TABLE IF NOT EXISTS steps (step INTEGER PRIMARY KEY, at TEXT NOT NULL) STRICT" }]);
-  const [last] = await db.all<{ step: number | null }>("SELECT MAX(step) AS step FROM steps"), done = last?.step ?? 0;
+  const now = async () => (await db.all<{ step: number | null }>("SELECT MAX(step) AS step FROM steps"))[0]?.step ?? 0, done = await now();
   if (done > STEPS.length) throw new Error("This database was made by a newer version of PACT. Update PACT first. Nothing was changed.");
-  for (let i = done; i < upTo; i++) await db.batch([...STEPS[i]!.map((sql): Statement => ({ sql })), { sql: "INSERT INTO steps (step, at) VALUES (?, ?)", values: [i + 1, new Date().toISOString()] }]);
+  for (let i = done, turns = 0; i < upTo; ) {
+    // Two programs can bring one database up to date at the same moment. One of them does the step. The other waits, and goes on from there.
+    try { await db.batch([...STEPS[i]!.map((sql): Statement => ({ sql })), { sql: "INSERT INTO steps (step, at) VALUES (?, ?)", values: [i + 1, new Date().toISOString()] }]); i++; }
+    catch (e) { const there = await now(); if (there <= i && ++turns > 3) throw e; await new Promise(r => setTimeout(r, turns * 50)); i = Math.max(i, there); }
+  }
   return Math.max(done, upTo);
 }

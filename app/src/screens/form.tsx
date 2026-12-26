@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import { needsFor, questionsNow, scaleOf } from "../../../engine/src/index.ts";
 import type { Item, Template } from "../../../engine/src/index.ts";
 import { ask, Trouble, troubleOf, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Choices, Field, Head, List, Moves, niceDate, Oops, PictureCode, Pick, round, Say, Shown, Status, upper, Waiting } from "../parts.tsx";
+import { After, Button, Card, Choices, Field, Head, List, Moves, niceDate, Oops, PictureCode, Say, Shown, Status, TooSlow, upper, Waiting } from "../pieces.tsx";
+import { Slot } from "../part.tsx";
 import { W } from "../words.ts";
 
 const F = W.form;
 type Value = string | number | string[];
 export interface Welcome { project: string; purpose: string; intro: string | string[] | null; disclaimer: string; round: string; subject: string | null; sideLabel: string | null; direction: string | null; roleLabel: string | null; questions: number; minutes: number; anonymous: boolean; minGroup: number; named: boolean; releasedBy: string | null; seenBy: string[]; stages: { id: string; label: string }[]; scopes: { id: string; label: string }[] }
-interface Request { id: string; item: string; type: string; request: string; history: { status: string; note: string | null; at: string }[] }
-export interface Form { state: string; revision: number; answers: Record<string, Value | { missing: string } | null>; notes: Record<string, string>; questions: Item[]; welcome: Welcome; stage: string | null; scope: string | null; side: string | null; role: string | null; kit: Template; notesStay: boolean; anonymous: boolean; evidencePrompt: string | null; leftOut: number; may: { result: boolean; ask: boolean }; requests: Request[] }
+export interface Form { state: string; revision: number; answers: Record<string, Value | { missing: string } | null>; notes: Record<string, string>; questions: Item[]; welcome: Welcome; stage: string | null; scope: string | null; side: string | null; role: string | null; kit: Template; notesStay: boolean; anonymous: boolean; evidencePrompt: string | null; leftOut: number; may: { result: boolean; ask: boolean }; slow?: string[]; [ofPart: string]: unknown } // "may" and anything more come from the parts
 
 // What this browser keeps: which device key belongs to which link, and private notes. Nothing else.
 const shelf = {
@@ -71,7 +71,7 @@ export function Fill({ access: given, link, forget, more, exit }: { access: { ke
   if (from.trouble?.status === 404) return <Closed title={F.taken} more={F.takenMore} />;
   if (from.trouble) return <Oops trouble={from.trouble} retry={from.again} />;
   if (!from.data) return <Waiting />;
-  return from.data.state === "draft" ? <Questions key={from.data.revision} form={from.data} access={access} link={link} reload={from.again} exit={exit} /> : <Sent form={from.data} access={access} more={more} exit={exit} forget={forget} />;
+  return from.data.state === "draft" ? <Questions key={from.data.revision} form={from.data} access={access} link={link} reload={from.again} exit={exit} /> : <Sent form={from.data} access={access} reload={from.again} more={more} exit={exit} forget={forget} />;
 }
 
 export function Questions({ form, access, link, reload, exit, call = ask }: { call?: typeof ask;  form: Form; access: { key: string } | { form: string }; link?: string | undefined; reload(): Promise<void>; exit?: (() => void) | undefined }) {
@@ -115,7 +115,7 @@ export function Questions({ form, access, link, reload, exit, call = ask }: { ca
   const need = (q: Item) => (form.side && has(answers[q.id]) && !Array.isArray(answers[q.id]) ? needsFor(kit, q, form.side, answers[q.id] as string | number)[0] : undefined), missing = now.filter(q => need(q)?.required && !notes[q.id]?.trim()), blank = now.filter(q => !has(answers[q.id])), done = now.length - blank.length;
   const step = Math.min(at, now.length), saved = saving ? <p className="quiet" role="status">{saving === "saving" ? F.saving : saving === "saved" ? `✓ ${F.saved}` : `! ${F.notSaved}`}</p> : <p className="quiet" role="status">&nbsp;</p>;
   const there = moving ? `${location.origin}/#/m/${moving.move}${link ? `/${link}` : ""}` : "";
-  const footer = <><details className="card"><summary><span className="title">{F.move}</span></summary>{moving ? <><p>{F.moveMore}</p><PictureCode text={there} label={F.movePicture} /><p>{F.moveLink}</p><p className="key">{there}</p></> : <Moves><Button busy={work.busy} onClick={() => void work.run(async () => { await save(); setMoving(await call("form.move", access)); })}>{F.move}</Button></Moves>}</details></>;
+  const footer = <><details className="card"><summary><span className="title">{F.move}</span></summary>{moving ? <><p>{F.moveMore}</p><PictureCode text={there} label={F.movePicture} /><p>{F.moveLink}</p><p className="key">{there}</p></> : <Moves><Button busy={work.busy} onClick={() => void work.run(async () => { await save(); setMoving(await call("form.move", access)); })}>{F.moveGo}</Button></Moves>}</details></>;
 
   const Top = call === ask ? "h1" : "h2"; // inside another page there is already a main heading
   const go2 = (n: number) => { setAt(Math.max(0, Math.min(now.length, n))); void save().catch(() => {}); };
@@ -141,7 +141,7 @@ export function Questions({ form, access, link, reload, exit, call = ask }: { ca
     {q.anchors ? <details className="card"><summary><span className="title">{F.means}</span></summary><List cls="spaced" items={Object.entries(q.anchors as Record<string, string>).reverse().map(([v, x]) => <><strong>{scaleOf(kit, q)?.options.find(o => String(o.value) === v)?.label ?? v}.</strong> {x}</>)} /></details> : null}
     {tip ? <p className="note"><strong>{F.tip}.</strong> {String(tip.text)}</p> : null}
     {form.side ? <Field key={`note-${q.id}`} label={wanted?.required ? F.noteNeeded : F.note} hint={[wanted ? upper(wanted.need) : "", form.evidencePrompt ?? ""].filter(Boolean).join(". ")} long value={notes[q.id] ?? ""} set={v => setNoteFor(q, v)} /> : form.notesStay ? <details className="card"><summary><span className="title">{F.note}</span></summary><Field key={`note-${q.id}`} label={F.noteDevice} long value={notes[q.id] ?? ""} set={v => setNoteFor(q, v)} /></details> : null}
-    {form.may.ask ? <AskHelp key={`help-${q.id}`} q={q} call={call} access={access} kinds={(kit.collection?.supportRequests as { types?: string[] } | undefined)?.types ?? []} /> : null}
+    <Slot key={`more-${q.id}`} name="form.question" about={{ q, form, access, call }} /><TooSlow parts={form.slow} again={async () => { await save(); await reload(); }} />
     <After work={work} />{saved}<Moves><Button main onClick={() => go2(step + 1)}>{step === now.length - 1 ? F.check : F.next}</Button>{step ? <Button onClick={() => go2(step - 1)}>{F.back}</Button> : null}{exit ? <Button onClick={() => void save().finally(exit)}>{F.exit}</Button> : null}</Moves>
     <details className="card areas"><summary><span className="title">{F.progress(done, now.length)}</span><span className="quiet">{F.jump}</span></summary><div className="options">{areas.map(s => { const mine = now.filter(x => x.section === s.id), full = mine.filter(x => has(answers[x.id])).length; return <Button full key={s.id} onClick={() => go2(now.indexOf(mine.find(x => !has(answers[x.id])) ?? mine[0]!))}>{full === mine.length ? "✓ " : ""}{s.name}: {full} / {mine.length}</Button>; })}<Button full onClick={() => go2(now.length)}>{F.check}</Button></div></details>{"key" in access ? footer : null}</Phone>;
 }
@@ -156,10 +156,6 @@ function AnswerField({ kit, q, value, set }: { kit: Template; q: Item; value: Va
   if (q.type === "many") { const list = (Array.isArray(value) ? value : []) as string[]; return <Choices name={`q-${q.id}`} many legend={<span className="sr">{said}</span>} hint={F.many} options={options} value={list.map(String)} set={v => set((list.some(x => String(x) === v) ? list.filter(x => String(x) !== v) : [...list, real(v)]) as string[])} />; }
   return <Choices name={`q-${q.id}`} legend={<span className="sr">{said}</span>} options={options} value={value === undefined ? null : String(value)} set={v => set(real(v))} />;
 }
-function AskHelp({ q, access, kinds, call }: { call: typeof ask; q: Item; access: object; kinds: string[] }) {
-  const work = useDo(), [type, setType] = useState(kinds[0] ?? ""), [what, setWhat] = useState("");
-  return <details className="card"><summary><span className="title">{F.help}</span></summary>{kinds.length ? <Pick label={F.helpKind} value={type} set={setType} options={kinds.map(k => [k, upper(k)] as const)} /> : null}<Field label={F.helpWhat} long value={what} set={setWhat} /><After work={work} /><Moves><Button busy={work.busy} disabled={!what.trim()} onClick={() => void work.run(async () => { await call("form.help", { ...access, item: q.id, type: type || "help", request: what }); setWhat(""); return F.helpAdded; })}>{F.helpAdd}</Button></Moves></details>;
-}
 export function said(kit: Template, q: Item, v: unknown): string {
   if (!has(v)) return F.unanswered;
   const scale = scaleOf(kit, q), one = (x: unknown) => scale?.options.find(o => String(o.value) === String(x))?.label ?? String(x);
@@ -167,12 +163,11 @@ export function said(kit: Template, q: Item, v: unknown): string {
 }
 const Answers = ({ kit, questions, answers, notes }: { kit: Template; questions: Item[]; answers: Record<string, unknown>; notes: Record<string, string> }) => <dl>{questions.map(q => <div key={q.id}><dt>{q.text}</dt><dd>{said(kit, q, answers[q.id])}{notes[q.id]?.trim() ? <><br /><span className="soft">{notes[q.id]}</span></> : null}</dd></div>)}</dl>;
 
-function Sent({ form, access, more, exit, forget }: { form: Form; access: { key: string } | { form: string }; more?: ((f: Form) => ReactNode) | undefined; exit?: (() => void) | undefined; forget?: (() => void) | undefined }) {
-  const id = "key" in access ? access.key : access.form, kit = { ...form.kit, items: form.questions }, result = useAsk<{ overall: number | null; level: string | null; sections: { id: string; name: string; score: number | null }[] }>("result.own", form.may.result ? access : null), [clear, setClear] = useState(false), setting = { ...(form.stage ? { stage: form.stage } : {}), ...(form.scope ? { scope: form.scope } : {}), ...(form.side ? { perspective: form.side } : {}) };
+function Sent({ form, access, reload, more, exit, forget }: { form: Form; reload(): Promise<void>; access: { key: string } | { form: string }; more?: ((f: Form) => ReactNode) | undefined; exit?: (() => void) | undefined; forget?: (() => void) | undefined }) {
+  const id = "key" in access ? access.key : access.form, kit = { ...form.kit, items: form.questions }, [clear, setClear] = useState(false), setting = { ...(form.stage ? { stage: form.stage } : {}), ...(form.scope ? { scope: form.scope } : {}), ...(form.side ? { perspective: form.side } : {}) };
   if (clear) return <Phone><Head title={F.cleared} /></Phone>;
   return <Phone><Head title={F.sent} over={form.welcome.project} /><Card cls="chosen"><p><Status kind="good">{F.sentMore}</Status></p><p>{form.side ? F.otherSide : form.anonymous ? F.sentAnon : ""}</p></Card>
-    {result.data && result.data.overall !== null ? <Card title={F.result}><p className="number">{round(result.data.overall)}%{result.data.level ? `, ${result.data.level}` : ""}</p><List items={result.data.sections.filter(s => s.score !== null).map(s => `${s.name}: ${round(s.score!)}%`)} /><p className="quiet">{F.resultMore}</p></Card> : null}
-    {form.requests.length ? <Card title={F.requests}><List cls="spaced" items={form.requests.map(r => <><strong>{r.request}</strong><br />{F.status}: {upper(r.history.at(-1)?.status ?? "")}{r.history.at(-1)?.note ? `. ${r.history.at(-1)!.note}` : ""}</>)} /></Card> : null}
+    <Slot name="form.sent" about={{ form, access }} /><TooSlow parts={form.slow} again={reload} />
     <details className="card"><summary><span className="title">{F.yours}</span></summary><p className="quiet">{F.readOnly}</p><Answers kit={kit} questions={questionsNow(kit, setting, form.answers)} answers={form.answers} notes={form.notes} /></details>
     {more?.(form)}{exit ? <Moves><Button main onClick={exit}>{W.common.back}</Button></Moves> : <Card><p className="quiet">{F.clearMore}</p><Moves><Button onClick={() => { forget?.(); shelf.drop(`notes:${id.slice(0, 16)}`, `late:${id.slice(0, 16)}`); setClear(true); }}>{F.clear}</Button></Moves></Card>}</Phone>;
 }

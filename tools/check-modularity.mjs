@@ -44,7 +44,7 @@ const isSentence = s => typeof s === "string" && s.trim().split(/\s+/).length >=
 
 // 3. Words that must never appear in engine code (plus every kit id, role and term, added below).
 const BANNED = ["vmpi", "dealer", "technician", "advisor", "service manager", "instructor", "wholesale"];
-const ENGINE_DIRS = ["engine", "src", "app", "worker", "packages", "server", "web"];
+const ENGINE_DIRS = ["engine", "src", "app", "worker", "packages", "server", "web", "parts"];
 
 const problems = [];
 const add = (where, what, fix) => problems.push({ where, what, fix });
@@ -114,7 +114,7 @@ for (const { file, t } of templates) {
 
 // ---- Engine ----
 // Ordinary computer words that happen to hold a topic word. Everything else is matched anywhere, even inside a longer name.
-const ORDINARY = /\b(no-store|restor(e|es|ed|ing)|stored|storing|storage)\b/g;
+const ORDINARY = /\b(no-store|restor(e|es|ed|ing)|stored|storing|storage|getstore|isdirectory|director(y|ies))\b/g;
 const words = new Set(BANNED);
 for (const { dir, t } of templates) {
   words.add(dir.toLowerCase());

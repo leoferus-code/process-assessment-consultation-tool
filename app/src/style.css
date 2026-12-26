@@ -90,7 +90,8 @@ div.help{padding:10px 0 10px 18px}.help p{margin:0}
 @media (max-width:980px){.person{grid-template-columns:46px minmax(0,1fr)}.person>div:nth-child(n+3){grid-column:2}.person .moves{flex-direction:row}.place{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){.tiles,.sides .tiles{grid-template-columns:repeat(6,minmax(0,1fr))}.barline.four{grid-template-columns:minmax(0,1fr) auto}.barline.four .track{grid-column:1/-1;grid-row:2}.barline.four .counts{grid-column:1/-1}}
 
-/* Plain help on every page */
+/* Plain help on every page. "What to do" only shows when there is something to do it with. */
+main:has(.nothing) .help .todo{display:none}
 .help{border-left:4px solid var(--blue);padding:4px 0 4px 18px}.help summary{gap:4px 14px}.help summary::before{display:none}.help .more{color:var(--link);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}.help dt{font-size:18px;font-weight:700;color:var(--text)}.help dl{margin-top:8px}
 
 .upload{margin-top:20px}.upload .button small{font-size:15px;color:inherit;opacity:.85}.upload .button.full{display:block}
@@ -177,3 +178,5 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 12p
 @media (max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}}
 .sides>div{min-width:0}.preview-form .phone{max-width:none}
 .tiles,.sides .tiles{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
+/* Around every piece that a part draws. The box itself takes no room. */
+.part{display:contents}

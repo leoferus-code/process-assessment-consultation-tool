@@ -1,12 +1,14 @@
 // Steps 9 to 12 of Phase 2, on both hosts: parts and add-ons, sharing, a project without scores, backup, erase and older results.
 import assert from "node:assert/strict";
-import { encodeResult, PARTS } from "../../engine/src/index.ts";
+import { encodeResult } from "../../engine/src/index.ts";
+import { ABOUTS } from "../../parts/list.about.ts";
 import type { CodeFormat, Template } from "../../engine/src/index.ts";
 import type { Database } from "../src/ports.ts";
 import { eraseProject } from "../src/backup.ts";
 import { openRecords } from "../src/records.ts";
 import { prepare, STEPS } from "../src/tables.ts";
 import { accountOf, crewSite, join, keeper, open, shifts } from "./door.ts";
+import { need } from "./needs.ts";
 
 const addOn = (more: object = {}) => ({ schema: "pact-add-on/0.1", id: "slow", name: "Slow spots", version: "1.0.0", does: "Marks weak areas.", worksWith: { from: "0.3.0", before: "1.0.0" }, needs: ["scores"], outputs: ["One finding"], tests: ["Made-up data"], undo: "One step.",
   adds: { briefs: [{ id: "weak", rules: [{ id: "w", kind: "flag", scope: "section", explain: "x", when: { all: [{ score: { lt: 50 } }, { validResponses: { gte: 5 } }] }, then: { finding: "weak" } }] }], content: [{ id: "tip", type: "section-tip", section: "a", text: "Slow down." }] }, ...more });
@@ -25,14 +27,17 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const site = await open(db, raw), owner = await keeper(site), { project } = await site.ok("project.example", { name: "Crew" }, owner), { projects } = await site.ok("me", {}, owner);
     assert.deepEqual(projects.map((p: { name: string; example: number }) => [p.name, p.example]), [["Crew (example, made up)", 1]]);
     const rounds = await db.all<{ id: string; released: string }>("SELECT id, released FROM collections WHERE project = ?", [project]); assert.equal(rounds.length, 4); assert(rounds.every(r => r.released));
-    const r = await site.ok("comparison.read", { collection: rounds[0]!.id }, owner); assert.deepEqual([r.status, r.coverage.eligible], ["compared", 2]); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ?", [project])).length, 8);
+    const r = await site.ok("comparison.read", { collection: rounds[0]!.id }, owner); assert.deepEqual([r.status, r.coverage.eligible], ["compared", 2]); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ? AND id NOT IN (SELECT account FROM members)", [project])).length, 8); // eight made-up people, beside whoever opened it
     const { project: half } = await site.ok("project.example", { name: "Crew", situation: "one-side" }, owner); assert((await db.all<{ released: string | null }>("SELECT released FROM collections WHERE project = ?", [half])).every(c => c.released === null));
     assert.equal((await site.send("project.example", { name: "Nothing" }, owner)).status, 422);
+    // Whoever made the project has a name in it, never only an address. Also after a backup from before that was so.
+    const maker = async () => (await site.ok("member.list", { project: half }, owner))[0].name; assert.equal(await maker(), "Keeper"); await db.batch([{ sql: "DELETE FROM people WHERE project = ? AND name = 'Keeper'", values: [half] }]); const { file: older } = await site.ok("backup.make", { project: half }, owner), { name: called } = await site.ok("project.read", { project: half }, owner); await site.ok("project.erase", { project: half, typeTheName: called }, owner); await site.ok("backup.restore", { file: older }, owner); assert.equal(await maker(), "Keeper");
     await site.ok("project.erase", { project, typeTheName: "Crew (example, made up)" }, owner); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ?", [project])).length, 0);
   },
   "Parts: off means off for everyone, nothing is lost, and old reports still open": async (db, raw) => {
+    need("scores", "totals", "themes", "coaching", "two-sides");
     const { site, owner, project } = await shiftSite(db, raw), collection = await round(site, owner, project, 5), before = await site.ok("teams.read", { collection }, owner), { report } = await site.ok("report.freeze", { collection, kind: "team", title: "Kept" }, owner);
-    const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(PARTS).sort()); assert.deepEqual(parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id), ["scores", "totals", "themes"]);
+    const { parts } = await site.ok("parts.list", { project }, owner); assert.deepEqual(parts.map((p: { id: string }) => p.id).sort(), Object.keys(ABOUTS).sort()); const on = parts.filter((p: { on: boolean }) => p.on).map((p: { id: string }) => p.id); assert(["scores", "totals", "themes"].every(x => on.includes(x)) && !["two-sides", "coaching", "briefs", "requests"].some(x => on.includes(x)), on.join());
     await site.ok("parts.switch", { project, part: "scores", on: false }, owner);
     for (const [name, input] of [["teams.read", { collection }], ["report.freeze", { collection, kind: "team", title: "x" }]] as const) { const r = await site.send(name, input, owner); assert.equal(r.status, 422); assert.match(r.body.error, /switched off/); }
     assert.deepEqual((await site.ok("report.read", { report }, owner)).result, before);
@@ -49,6 +54,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     await site.ok("addon.remove", { project, id: "slow" }, owner); const last = await site.ok("template.read", { project }, owner); assert.deepEqual({ ...last, version: "1.0.0", briefs: undefined, content: undefined, modules: undefined }, { ...first, briefs: undefined, content: undefined, modules: undefined }); assert.deepEqual([last.briefs, last.content, last.modules], [[], [], []]);
   },
   "Add-ons: what they may never do is refused": async (db, raw) => {
+    need("scores", "coaching");
     const { site, owner, project } = await shiftSite(db, raw), tries: [object, RegExp][] = [
       [{ adds: { items: [{ id: "q", text: "Q" }] } }, /doesn't recognize the setting "items"/], [{ adds: { privacy: { minGroup: 2 } } }, /doesn't recognize/], [{ adds: { rules: [{ id: "o", kind: "select", from: { role: "head" }, explain: "x" }] } }, /whose form is official/], [{ code: "alert(1)" }, /doesn't recognize the setting "code"/],
       [{ worksWith: { from: "9.0.0", before: "10.0.0" } }, /This copy has/], [{ needs: ["coaching"] }, /needs "Coaching", which is off/], [{ id: "scores" }, /can't use the id/], [{ tests: [] }, /how it was tested/], [{ adds: {} }, /adds nothing/], [{ adds: { content: [{ id: "t", type: "section-tip", section: "nowhere", text: "x" }] } }, /doesn't exist/], [{ adds: { reports: [null] } }, /./]];
@@ -92,7 +98,7 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const tables = (await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('projects','versions','collections','forms','answers','earlier','requests','reports','notes','history','themes','snapshots','members','people','seats','links','invitations','log')")).map(t => t.name), all = async () => JSON.stringify(await Promise.all(tables.map(t => db.all(`SELECT * FROM ${t}`)))), before = await site.ok("teams.read", { collection: kept }, owner);
     assert((await all()).includes(project)); await site.ok("project.erase", { project, typeTheName: "Shifts" }, owner); const after = await all(); assert(!after.includes(project) && !after.includes(c)); assert.equal((await db.all("SELECT 1 FROM answers")).length, 12); assert.deepEqual(await db.all("SELECT * FROM erasing"), []);
     assert.deepEqual(await site.ok("teams.read", { collection: kept }, owner), before); assert.equal((await db.all("SELECT 1 FROM log WHERE what = 'Erased a project' AND project IS NULL")).length, 1);
-    await assert.rejects(db.batch([...eraseProject(other), { sql: "INSERT INTO nowhere VALUES (1)" }])); assert.deepEqual(await site.ok("teams.read", { collection: kept }, owner), before);
+    await assert.rejects(db.batch([...(await eraseProject(db, other)), { sql: "INSERT INTO nowhere VALUES (1)" }])); assert.deepEqual(await site.ok("teams.read", { collection: kept }, owner), before);
   },
   "Older results: brought in once, by place, with their version and without names": async (db, raw) => {
     const site = await open(db, raw), owner = await keeper(site), template = shifts({ stages: [{ id: "on", label: "On" }] }), { project } = await site.ok("project.create", { name: "S", template }, owner);

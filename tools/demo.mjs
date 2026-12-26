@@ -14,6 +14,6 @@ mkdirSync(folder, { recursive: true });
 const keys = join(folder, "keys.json"), { secret, backupKey } = existsSync(keys) ? JSON.parse(readFileSync(keys, "utf8")) : { secret: randomBytes(32).toString("hex"), backupKey: randomBytes(32).toString("hex") };
 if (keep) writeFileSync(keys, JSON.stringify({ secret, backupKey }));
 const json = f => JSON.parse(readFileSync(f, "utf8")), kits = here("../kits"), library = readdirSync(kits).filter(d => existsSync(join(kits, d, "template.json"))).map(d => { const template = json(join(kits, d, "template.json")), made = join(kits, d, "demo-data.json"), demo = existsSync(made) ? json(made) : null; return { name: template.identity?.name ?? d, template, ...(demo?.collections || demo?.responses ? { demo } : {}) }; });
-const address = `http://localhost:${port}`, { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret, setupKey: "demo", backupKey, library, pages: await buildApp() });
+const address = `http://localhost:${port}`, { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret, setupKey: "demo", ownServer: true, backupKey, library, pages: await buildApp() });
 server.listen(port, "localhost", () => console.log(`\nPACT is running. Open ${address}\nThe setup key is: demo\nDon't use real answers here.\n`));
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => close().then(() => { if (!keep) rmSync(folder, { recursive: true, force: true }); process.exit(0); }));

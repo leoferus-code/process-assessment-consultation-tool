@@ -1,38 +1,37 @@
 // Everything a person can ask PACT to do. Each action says who may do it, and nothing runs before that is checked.
 // An action without a check can't be written: the check gives the action what it works with.
-import { answeredHow, answerFacts, betweenObservers, changeBetween, checkTemplate, compare, compareSeveral, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, PARTS, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, mayFollow, officialOf, possibleResults, PERMISSIONS, questionsFor, scaleOf, scoreOne, seenIn, simulate, SITUATIONS, Shapes, checkShape, showThemes, teamFacts, totalsBy, urgentTier } from "../../engine/src/index.ts";
-import type { Item, AddOn, Answers, CodeFormat, Given, Kept, Possible, Sample, Shape, Situation, Template } from "../../engine/src/index.ts";
-import { countsOf, eraseProject, makeBackup, openBackup, restore } from "./backup.ts";
+import { aboutOf, answerFacts, freeze, checkTemplate, decodeResult, findCodes, groupMinimum, NEVER, partList, partOn, partsMissing, PERMISSION, readTemplate, shareTemplate, whatChanged, withAddOn, withoutAddOn, mayDo, PERMISSIONS, questionsFor, simulate, SITUATIONS, Shapes, checkShape } from "../../engine/src/index.ts";
+import type { AddOn, CodeFormat, Given, Parts, Sample, Situation, Template } from "../../engine/src/index.ts";
+import type { BrokenPart, Inside } from "../../engine/src/load.ts";
+import { countsOf, eraseProject, makeBackup, openBackup, partsWithoutPlace, restore } from "./backup.ts";
+import { action, formInput, NeedsTwoSteps, NotForYou, NotSignedIn, PartBroken } from "./part.ts";
+import type { Action, Base, Input, Member, PartFiles, Round, Seat } from "./part.ts";
+import { allParts, askParts, guarded, limitOf, openParts, partTables, PATIENCE } from "./parts.ts";
+import type { OpenPart, Patience } from "./parts.ts";
 import { NotConnected } from "./ports.ts";
-import type { Account, Connectors, Statement } from "./ports.ts";
+import type { Account, AppsHow, Connectors, Statement } from "./ports.ts";
 import { Changed, ENGINE_VERSION, openRecords, Refused } from "./records.ts";
 import type { Tools } from "./records.ts";
 
-export class NotSignedIn extends Error { constructor() { super("Please sign in first."); this.name = "NotSignedIn"; } }
-// One sentence for "it isn't there" and "you may not see it", so nobody can find out what exists.
-export class NotForYou extends Error { constructor() { super("PACT can't find this, or you may not open it."); this.name = "NotForYou"; } }
-export class NeedsTwoSteps extends Error { constructor() { super("This needs two-step sign-in. Turn it on for your account first."); this.name = "NeedsTwoSteps"; } }
+export { NeedsTwoSteps, NotForYou, NotSignedIn, PartBroken };
 
 // The templates this copy came with, and their made-up answers.
 export interface LibraryEntry { name: string; template: Template; demo?: Sample }
-export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean }
-interface Member { owner: boolean; role: string | null; allowed: string[]; reach: "all" | { by: string; name: string }[] }
+export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; address?: string; secret?: string; ownServer?: boolean; files?: PartFiles; patience?: Patience; inside?: Inside } // inside: how a host remembers which part is at work. files: the parts of this copy. Without it, every part in parts/.
 interface MemberRow { owner: number; role: string | null; allowed: string; reach: string }
-type Input = Record<string, any>;
-interface Action<Ready = any> { who: string; input: Shape; note?: string; part?: string; // the ready-made part it belongs to. When that is off, so is this.
-  check(me: Account | null, input: Input): Promise<Ready>; run(ready: Ready, input: Input, me: Account | null): Promise<unknown> }
-
 // What an owner can do beyond the template's list. Their own answers belong to a role, so those aren't here.
 const OWNER_CAN = new Set(Object.keys(PERMISSIONS).filter(p => p !== "fill-form" && !p.startsWith("own-")));
 // Anything about other people needs two steps.
 const NEEDS_TWO = new Set(["comparisons", "coaching", "history", "team-reports", "setup"]);
 const { text, words, file, whole, yes, free, oneOf, list, group, either } = Shapes;
 const reach = either(oneOf("all"), list(group({ "by!": words, "name!": words })));
-const MOST_DRAFT = 900_000, INVITE_DAYS = 7, MOVE_MINUTES = 10, SEES_ROUNDS = ["setup", "comparisons", "coaching", "history", "team-reports", "totals"], DEFAULT_STATUSES = ["received", "in progress", "completed", "declined"];
+const MOST_DRAFT = 900_000, INVITE_DAYS = 7, MOVE_MINUTES = 10, SEES_ROUNDS = ["setup", "comparisons", "coaching", "history", "team-reports", "totals"];
 
-export function openPact(settings: Settings) {
-  const { connectors, now, newId, newKey, fingerprint } = settings, db = connectors.database, records = openRecords(db, { now, newId });
-  const refuse = (message: string): never => { throw new Refused([{ at: "", message }]); };
+export async function openPact(settings: Settings) {
+  // The parts this copy has. They start at the end, once everything they may use is ready.
+  let parts: Parts = {}, open: OpenPart[] = [], broken: BrokenPart[] = []; const faults = new Set<string>();
+  const { connectors, now, newId, newKey, fingerprint } = settings, db = connectors.database, records = openRecords(db, { now, newId, parts: () => parts }), patience = settings.patience ?? PATIENCE, inside = settings.inside;
+  const refuse = (message: string): never => { throw new Refused([{ at: "", message }]); }, on = (kit: Template, id: string) => partOn(kit, id, parts);
   const time = () => now().toISOString();
   const signedIn = (me: Account | null): Account => { if (!me) throw new NotSignedIn(); return me; };
   // Records say plainly what is missing. From outside, that must look the same as "not for you".
@@ -44,17 +43,19 @@ export function openPact(settings: Settings) {
     if (!m) throw new NotForYou();
     return { owner: m.owner === 1, role: m.role, allowed: JSON.parse(m.allowed), reach: JSON.parse(m.reach) };
   };
-  const can = (m: Member, kit: Template, permission: string) => (m.owner && OWNER_CAN.has(permission)) || (m.role !== null && mayDo(kit, m.role, permission, m.allowed));
+  // A permission that a part brings exists only while that part is on.
+  const ofPart = (permission: string) => { const id = permission.split(":")[0]!, all = permission.includes(":") ? aboutOf(parts, id)?.permissions : undefined; return all && Object.hasOwn(all, permission) ? { id, own: all[permission]!.own === true } : null; };
+  const can = (m: Member, kit: Template, permission: string) => { const p = ofPart(permission); if (permission.includes(":") && !(p && on(kit, p.id))) return false; return (m.owner && (p ? !p.own : OWNER_CAN.has(permission))) || (m.role !== null && mayDo(kit, m.role, permission, m.allowed)); };
+  const needsTwo = (permission: string) => NEEDS_TWO.has(permission) || ofPart(permission)?.own === false, permissions = () => [...Object.keys(PERMISSIONS), ...Object.values(parts).flatMap(p => Object.keys(p.permissions ?? {}))];
   const twoSteps = (me: Account) => { if (!me.twoStep) throw new NeedsTwoSteps(); };
   // Access follows the project's newest template, so taking a permission away works at once, for old rounds too.
   const may = async (who: Account | null, project: string, permission: string) => {
     const me = signedIn(who), m = await memberOf(me, project), kit = await hush(records.template(project));
     if (!can(m, kit, permission)) throw new NotForYou();
-    if (m.owner || NEEDS_TWO.has(permission)) twoSteps(me);
+    if (m.owner || needsTwo(permission)) twoSteps(me);
     return { me, m, kit };
   };
-  const seatsOf = (me: Account, collection: string) => db.all<{ perspective: string; form: string | null; sent: number }>("SELECT s.perspective, s.form, COALESCE(f.state <> 'draft', 0) AS sent FROM seats s LEFT JOIN forms f ON f.id = s.form WHERE s.collection = ? AND s.account = ?", [collection, me.id]);
-  type Seat = Awaited<ReturnType<typeof seatsOf>>[number];
+  const seatsOf = (me: Account, collection: string) => db.all<Seat>("SELECT s.perspective, s.form, COALESCE(f.state <> 'draft', 0) AS sent FROM seats s LEFT JOIN forms f ON f.id = s.form WHERE s.collection = ? AND s.account = ?", [collection, me.id]);
   // Being asked for a form opens nothing. Only someone who sent theirs took part.
   const tookPart = (seats: Seat[]) => seats.some(s => s.sent === 1);
   const reaches = (m: Member, c: { groups?: { by: string; name: string }[] }, seats: Seat[]) => m.owner || m.reach === "all" || tookPart(seats) || (c.groups || []).some(g => (m.reach as { by: string; name: string }[]).some(r => r.by === g.by && r.name === g.name));
@@ -94,23 +95,9 @@ export function openPact(settings: Settings) {
   // An open invitation would undo a change, so every change takes them along: those sent to this person, and those they sent.
   const dropInvitations = (project: string, account: string): Statement => ({ sql: "DELETE FROM invitations WHERE used IS NULL AND project = ? AND (inviter = ? OR email = (SELECT email FROM members WHERE project = ? AND account = ?))", values: [project, account, project, account] });
   const identity = () => { if (!connectors.identity) throw new NotConnected("Sign-in"); return connectors.identity; };
-  const formInput = { form: text, key: text };
-  const result = async (kind: string, input: Input, ready: { kit: Template; c: { id: string; project: string; released: string | null } }) => (kind === "comparison" ? comparisonOf(ready.c.id) : kind === "answers" ? answersIn(ready.c) : teamsOf(ready.c));
-  const comparisonOf = async (id: string) => { const { kit, collection } = await records.asCollection(id), r = compare(kit, collection); return { version: kit.version, ...r, notes: Object.fromEntries([kit.comparison!.direction.minus, kit.comparison!.direction.value].map(id => [id, Object.fromEntries(Object.entries((collection.submissions?.find(s => s.perspective === id)?.evidence ?? {}) as Record<string, string>).filter(([q]) => r.rows.some(x => x.id === q)))])),
-    // Every form apart, so the reader can pick observers. All of it may be seen by whoever may see the comparison.
-    forms: await withNames(id, { ...collection, submissions: sidesOnly(kit, collection.submissions ?? [], new Set(r.rows.map(x => x.id))) }), ...(collection.scope ? { scope: collection.scope } : {}) }; };
+
   // The smallest group is the larger of what the round promised and what the project asks now.
   const strictest = async (c: { project: string }, kit: Template): Promise<Template> => ({ ...kit, privacy: { ...kit.privacy, minGroup: Math.max(groupMinimum(kit), groupMinimum(await records.template(c.project))) } });
-  const teamsOf = async (c: { id: string; project: string; released: string | null }) => {
-    const { kit: own, responses } = await records.asResponses([c.id]), kit = await strictest(c, own);
-    if (c.released) return { version: kit.version, sent: responses.length, closed: true, facts: teamFacts(kit, responses) };
-    // While a round is open, group results would change by one person at a time. So only the official score shows, because it speaks for the place.
-    // With two sides, even that would show one side before the other is in.
-    const o = kit.organization?.perspectives?.length ? null : officialOf(kit, responses), s = o && scoreOne(kit, o.answers, o.stage);
-    return { version: kit.version, sent: responses.length, closed: false, official: s ? { overall: s.overall, level: s.level, reasons: s.reasons } : null };
-  };
-  const action = <Ready>(a: Action<Ready>): Action<Ready> => a;
-
   const actions = {
     // ---------- Accounts and members ----------
     "copy.claim": action({
@@ -125,11 +112,11 @@ export function openPact(settings: Settings) {
       who: "Anyone in the project", input: group({ "project!": words }),
       async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project); return { me, m, kit: await hush(records.template(i.project)) }; },
       async run({ me, m, kit }, i) {
-        const [p] = await db.all<{ name: string; example: number }>("SELECT name, example FROM projects WHERE id = ?", [i.project]), may = Object.keys(PERMISSIONS).filter(x => can(m, kit, x)), wide = may.some(x => ["setup", "comparisons", "coaching", "history", "team-reports", "totals"].includes(x));
+        const [p] = await db.all<{ name: string; example: number }>("SELECT name, example FROM projects WHERE id = ?", [i.project]), may = permissions().filter(x => can(m, kit, x)), wide = may.some(x => ["setup", "comparisons", "coaching", "history", "team-reports", "totals"].includes(x));
         const { privacy, modules: _m, ...rest } = kit, mine = new Set((kit.organization?.perspectives || []).filter(x => x.role === m.role).map(x => x.id));
         // Someone who only fills in forms gets the words, and the questions of their own side.
         const shown = wide ? rest : { schema: kit.schema, id: kit.id, version: kit.version, identity: kit.identity, terms: kit.terms, organization: kit.organization, scales: kit.scales, sections: kit.sections, comparison: kit.comparison, collection: { scopes: kit.collection?.scopes, scopeSetBy: kit.collection?.scopeSetBy }, items: (kit.items || []).filter(q => !q.perspectives || q.perspectives.some(x => mine.has(x))) };
-        return { id: i.project, name: p!.name, example: p!.example === 1, owner: m.owner, role: m.role, needsTwoStep: !me.twoStep && (m.owner || may.some(x => NEEDS_TWO.has(x))), may, parts: Object.fromEntries(Object.keys(PARTS).map(x => [x, partOn(kit, x)])), kit: { ...shown, privacy: { minGroup: groupMinimum(kit), anonymous: privacy?.anonymous === true } } };
+        return { id: i.project, name: p!.name, example: p!.example === 1, owner: m.owner, role: m.role, needsTwoStep: !me.twoStep && (m.owner || may.some(needsTwo)), may, parts: Object.fromEntries(Object.keys(parts).map(x => [x, on(kit, x)])), ...(m.owner || may.includes("setup") ? { broken } : {}), kit: { ...shown, privacy: { minGroup: groupMinimum(kit), anonymous: privacy?.anonymous === true } } };
       },
     }),
     "project.create": action({
@@ -143,7 +130,7 @@ export function openPact(settings: Settings) {
         const entry = (settings.library || []).find(l => l.name === i.name) ?? refuse("This copy has no template with that name."), { template } = entry;
         if (!template.items?.length) refuse("This template has no questions yet, so there is nothing to show.");
         const sample = !i.situation && entry.demo ? entry.demo : simulate(template, (i.situation ?? "good") as Situation), project = newId();
-        await records.createExample(`${entry.name} (example, made up)`, template, sample, [{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"')", values: [project, me.id, me.email] }], project);
+        await records.createExample(`${entry.name} (example, made up)`, template, sample, [{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"')", values: [project, me.id, me.email] }, named(project, me.id, me.name, me.email)], project);
         return { project };
       },
     }),
@@ -180,18 +167,19 @@ export function openPact(settings: Settings) {
         // The invitation is used up first, so two people can't use it at once.
         const [used] = await db.batch([{ sql: "UPDATE invitations SET used = ? WHERE key = ? AND used IS NULL", values: [time(), key] }]);
         if (!used) throw new NotForYou();
+        let account = me?.id;
         try {
-          const account = me?.id ?? (await newAccount({ email: v.email, name: i.name, password: i.password }));
+          account ??= await newAccount({ email: v.email, name: i.name, password: i.password });
           await follow(v.project, v.email, account);
-          if (v.person && !(await db.all("SELECT 1 FROM members WHERE project = ? AND account = ?", [v.project, v.person])).length) await db.batch([...takeOver(v.project, v.person, account), { sql: "DELETE FROM people WHERE project = ? AND id = ?", values: [v.project, v.person] }]);
-          await db.batch([named(v.project, account, me?.name ?? i.name, v.email), { sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, ?, ?, '[]', ?) ON CONFLICT (project, account) DO UPDATE SET owner = MAX(owner, excluded.owner), role = COALESCE(excluded.role, role), reach = CASE WHEN members.reach = '\"all\"' OR excluded.reach = '[]' THEN members.reach ELSE excluded.reach END", values: [v.project, account, v.email, v.owner, v.role, v.reach] }, logRow(account, v.project, "Joined")]);
+          if (v.person && !(await db.all("SELECT 1 FROM members WHERE project = ? AND account = ?", [v.project, v.person])).length) await db.batch([...takeOver(v.project, v.person, account), { sql: "DELETE FROM people WHERE project = ? AND id = ?", values: [v.project, v.person] }]).then(() => moveParts(v.project, v.person!, account!));
+          await db.batch([named(v.project, account, me?.name ?? i.name, v.email), { sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, ?, ?, '[]', ?) ON CONFLICT (project, account) DO UPDATE SET owner = MAX(owner, excluded.owner), role = COALESCE(excluded.role, role), reach = CASE WHEN members.reach = '\"all\"' OR excluded.reach = '[]' THEN members.reach ELSE excluded.reach END", values: [v.project, account, v.email, v.owner, v.role, v.reach] }, logRow(account!, v.project, "Joined")]);
           return { project: v.project };
-        } catch (e) { await db.batch([{ sql: "UPDATE invitations SET used = NULL WHERE key = ?", values: [key] }]); throw e; }
+        } catch (e) { await db.batch([{ sql: "UPDATE invitations SET used = NULL WHERE key = ?", values: [key] }]); if (account && !me) { console.error(e); refuse("Your account is made, but joining the project didn't work yet. Sign in with it, then open this invitation again."); } throw e; }
       },
     }),
     "member.list": action({ who: "A project owner", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: async (_, i) => (await db.all<MemberRow & { account: string; email: string; name: string | null }>("SELECT m.account, m.email, m.owner, m.role, m.allowed, m.reach, p.name FROM members m LEFT JOIN people p ON p.project = m.project AND p.id = m.account WHERE m.project = ? ORDER BY m.rowid", [i.project])).map(m => ({ account: m.account, name: m.name ?? m.email, email: m.email, owner: m.owner === 1, role: m.role, allowed: JSON.parse(m.allowed), reach: JSON.parse(m.reach) })) }),
     "member.change": action({
-      who: "A project owner", note: "Changed what someone may see", input: group({ "project!": words, "account!": words, owner: yes, role: text, reach, allowed: list(oneOf(...Object.keys(PERMISSIONS))) }),
+      who: "A project owner", note: "Changed what someone may see", input: group({ "project!": words, "account!": words, owner: yes, role: text, reach, allowed: list(PERMISSION) }),
       check: (me, i) => may(me, i.project, "setup"),
       async run({ me, m, kit }, i) {
         if (!m.owner) throw new NotForYou();
@@ -207,29 +195,31 @@ export function openPact(settings: Settings) {
     "member.remove": action({ who: "A project owner", note: "Removed someone", input: group({ "project!": words, "account!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ me, m }, i) { if (!m.owner) throw new NotForYou(); await anotherOwner(i.project, i.account); await records.onlyIf(ownersStay, [i.project, me.id, i.account, 0], [dropInvitations(i.project, i.account), { sql: "DELETE FROM members WHERE project = ? AND account = ?", values: [i.project, i.account] }, { sql: "UPDATE passes SET closed = 1 WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [i.account, i.project] }, { sql: "UPDATE forms SET key = NULL, moving = NULL WHERE person = ? AND collection IN (SELECT id FROM collections WHERE project = ?)", values: [i.account, i.project] }]); } }),
     "log.read": action({ who: "A project owner", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => db.all("SELECT at, account, what, about FROM log WHERE project = ? ORDER BY rowid DESC LIMIT 200", [i.project]) }),
 
-    "copy.about": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async () => ({ engine: ENGINE_VERSION, modified: settings.modified === true, templates: (settings.library || []).map(l => ({ name: l.name, id: l.template.id, version: l.template.version, questions: l.template.items?.length ?? 0 })) }) }),
+    "copy.about": action({ who: "Anyone signed in", input: group({}), check: async me => signedIn(me), run: async me => ({ engine: ENGINE_VERSION, modified: settings.modified === true, ...((await db.all("SELECT 1 FROM keeper WHERE account = ?", [me.id])).length ? { parts: Object.values(parts).map(p => ({ id: p.id, name: p.name })), broken: [...broken, ...[...faults].filter(id => aboutOf(parts, id)).map(id => ({ id, name: parts[id]!.name, why: "It made a mistake while nobody was waiting for it. It is still on, but something it does by itself may not have happened." }))] } : {}), templates: (settings.library || []).map(l => ({ name: l.name, id: l.template.id, version: l.template.version, questions: l.template.items?.length ?? 0 })) }) }),
     "copy.template": action({ who: "The person this copy belongs to", input: group({ "name!": words }), check: async who => keeperOnly(who), async run(_, i) { return (settings.library || []).find(l => l.name === i.name)?.template ?? refuse("This copy has no template with that name."); } }),
 
     // ---------- Backup, move and erase ----------
     "backup.make": action({ who: "The person this copy belongs to, for a project they own", note: "Made a backup", input: group({ "project!": words }), async check(who, i) { const me = await keeperOnly(who); if (!(await memberOf(me, i.project)).owner) throw new NotForYou(); return me; }, run: (_, i) => makeBackup(db, i.project, backupKey(), ENGINE_VERSION, time()) }),
-    "backup.look": action({ who: "The person this copy belongs to", input: group({ "file!": file }), check: async who => keeperOnly(who), async run(_, i) { const inside = await opened(i.file); return { made: inside.made, engine: inside.engine, counts: countsOf(inside) }; } }),
+    "backup.look": action({ who: "The person this copy belongs to", input: group({ "file!": file }), check: async who => keeperOnly(who), async run(_, i) { const inside = await opened(i.file); return { made: inside.made, engine: inside.engine, counts: countsOf(inside), without: await homeless(inside) }; } }),
     "backup.restore": action({
-      who: "The person this copy belongs to", note: "Restored a backup", input: group({ "file!": file }), check: async who => keeperOnly(who),
+      who: "The person this copy belongs to", note: "Restored a backup", input: group({ "file!": file, leaveBehind: yes }), check: async who => keeperOnly(who),
       async run(me, i) {
-        const inside = await opened(i.file);
+        const inside = await opened(i.file), without = await homeless(inside);
+        // Nothing is lost quietly. Somebody decides first, and the answer says it again.
+        if (without.length && !i.leaveBehind) refuse(`This backup also holds information from parts that this copy doesn't have: ${without.map(w => `${w.name} (${w.lines} ${w.lines === 1 ? "line" : "lines"})`).join(", ")}. Add those parts first. Or bring back everything else, and keep the backup file.`);
         let counts: Record<string, number>;
         try { counts = await restore(db, inside); } catch (e) { return refuse(e instanceof Error && /^This (project|backup)/.test(e.message) ? e.message : "The backup couldn't be restored. Nothing was changed."); }
         // In a new place nobody has an account yet. The keeper gets in as an owner, and invites the others again. 
         await follow(inside.project, me.email, me.id);
-        await db.batch([{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"') ON CONFLICT (project, account) DO UPDATE SET owner = 1", values: [inside.project, me.id, me.email] }]);
+        await db.batch([{ sql: "INSERT INTO members (project, account, email, owner, role, allowed, reach) VALUES (?, ?, ?, 1, NULL, '[]', '\"all\"') ON CONFLICT (project, account) DO UPDATE SET owner = 1", values: [inside.project, me.id, me.email] }, named(inside.project, me.id, me.name, me.email)]);
         const others = (inside.tables.members || []).filter(a => a.email !== me.email), known = await identity().known(others.map(a => a.account as string));
         // Nobody else has any rights yet. This list says who had what, so an owner can decide again: by changing the member, or with an invitation.
-        return { project: inside.project, counts, giveAccessAgain: others.map(a => ({ account: known.includes(a.account as string) ? a.account : null, email: a.email, owner: a.owner === 1, role: a.role, reach: JSON.parse(a.reach as string), allowed: JSON.parse(a.allowed as string) })) };
+        return { project: inside.project, counts, without, giveAccessAgain: others.map(a => ({ account: known.includes(a.account as string) ? a.account : null, email: a.email, owner: a.owner === 1, role: a.role, reach: JSON.parse(a.reach as string), allowed: JSON.parse(a.allowed as string) })) };
       },
     }),
     "project.erase": action({
       who: "A project owner, who types the project's name", note: "Erased a project", input: group({ "project!": words, "typeTheName!": words }), check: (me, i) => may(me, i.project, "setup"),
-      async run({ m }, i) { if (!m.owner) throw new NotForYou(); const [p] = await db.all<{ name: string }>("SELECT name FROM projects WHERE id = ?", [i.project]); if (p?.name !== i.typeTheName) refuse("Type the project's name exactly. Erasing can't be undone without a backup."); await db.batch(eraseProject(i.project)); },
+      async run({ m }, i) { if (!m.owner) throw new NotForYou(); const [p] = await db.all<{ name: string }>("SELECT name FROM projects WHERE id = ?", [i.project]); if (p?.name !== i.typeTheName) refuse("Type the project's name exactly. Erasing can't be undone without a backup."); await db.batch(await eraseProject(db, i.project)); },
     }),
     "results.bring": action({
       who: "A project owner", note: "Brought in results from another tool", input: group({ "project!": words, "format!": free, "text!": file, "roundFor!": list(words) }), check: (me, i) => may(me, i.project, "setup"),
@@ -258,23 +248,24 @@ export function openPact(settings: Settings) {
     }),
 
     // ---------- Building ----------
-    "template.check": action({ who: "Anyone signed in", input: group({ "file!": file }), check: async me => signedIn(me), run: async (_, i) => { const r = readTemplate(i.file); return r.template ? { template: r.template, changes: r.changes } : { problems: r.problems }; } }),
+    "template.check": action({ who: "Anyone signed in", input: group({ "file!": file }), check: async me => signedIn(me), run: async (_, i) => { const r = readTemplate(i.file, parts); return r.template ? { template: r.template, changes: r.changes } : { problems: r.problems }; } }),
     "template.share": action({ who: "Anyone in the project who may change settings", note: "Exported the template", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: async ({ kit }) => shareTemplate(kit) }),
-    "parts.list": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: async ({ kit }) => ({ parts: partList(kit), addOns: (kit.modules || []).filter(m => !Object.hasOwn(PARTS, m.id)) }) }),
+    "parts.list": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: async ({ kit }) => ({ parts: partList(kit, parts), broken, missing: partsMissing(kit, parts).filter(x => !broken.some(b => b.id === x)), addOns: (kit.modules || []).filter(m => m.type === "add-on" || m.version !== undefined) }) }),
     "parts.switch": action({
-      who: "A project owner", note: "Switched a part on or off", input: group({ "project!": words, "part!": oneOf(...Object.keys(PARTS)), "on!": yes }), check: (me, i) => may(me, i.project, "setup"),
+      who: "A project owner", note: "Switched a part on or off", input: group({ "project!": words, "part!": words, "on!": yes }), check: (me, i) => may(me, i.project, "setup"),
       async run({ m, kit }, i) {
         if (!m.owner) throw new NotForYou();
+        if (!aboutOf(parts, i.part)) refuse("This copy of PACT doesn't have this part, or the part isn't working right now.");
         const modules = (kit.modules || []).filter(x => x.id !== i.part), was = kit.modules?.find(x => x.id === i.part);
         await records.publishVersion(i.project, { ...kit, version: await nextFree(i.project, kit.version, true), modules: [...modules, { ...was, id: i.part, enabled: i.on }] });
       },
     }),
-    "addon.look": action({ who: "A project owner", input: group({ "project!": words, "addOn!": free }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION); return problems.length ? { problems } : { problems, changes: whatChanged(kit, template).map(c => c.at), never: NEVER, says: i.addOn as AddOn }; } }),
+    "addon.look": action({ who: "A project owner", input: group({ "project!": words, "addOn!": free }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); notABrokenPart(i.addOn); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION, parts); return problems.length ? { problems } : { problems, changes: whatChanged(kit, template).map(c => c.at), never: NEVER, says: i.addOn as AddOn }; } }),
     "addon.install": action({
       who: "A project owner, after looking at it", note: "Installed an add-on", input: group({ "project!": words, "addOn!": free, "approved!": yes }), check: (me, i) => may(me, i.project, "setup"),
-      async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (!i.approved) refuse("Look at what the add-on does, and approve it first."); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION); if (problems.length) throw new Refused(problems); const version = await nextFree(i.project, kit.version, true); await records.publishVersion(i.project, { ...template, version }); return { version }; },
+      async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (!i.approved) refuse("Look at what the add-on does, and approve it first."); notABrokenPart(i.addOn); const { template, problems } = withAddOn(kit, i.addOn, ENGINE_VERSION, parts); if (problems.length) throw new Refused(problems); const version = await nextFree(i.project, kit.version, true); await records.publishVersion(i.project, { ...template, version }); return { version }; },
     }),
-    "addon.remove": action({ who: "A project owner", note: "Removed an add-on", input: group({ "project!": words, "id!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (Object.hasOwn(PARTS, i.id) || !kit.modules?.some(x => x.id === i.id)) refuse("This project doesn't have that add-on."); const version = await nextFree(i.project, kit.version, true); await records.publishVersion(i.project, { ...withoutAddOn(kit, i.id), version }); return { version }; } }),
+    "addon.remove": action({ who: "A project owner", note: "Removed an add-on", input: group({ "project!": words, "id!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ m, kit }, i) { if (!m.owner) throw new NotForYou(); if (!kit.modules?.some(x => x.id === i.id && (x.type === "add-on" || x.version !== undefined))) refuse("This project doesn't have that add-on."); const version = await nextFree(i.project, kit.version, true); await records.publishVersion(i.project, { ...withoutAddOn(kit, i.id), version }); return { version }; } }),
     "template.read": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: async ({ kit }) => kit }),
     "template.publish": action({ who: "Anyone in the project who may change settings", note: "Published a new version", input: group({ "project!": words, "template!": free, wordingConfirmed: yes }), check: (me, i) => may(me, i.project, "setup"),
       async run({ m, kit }, i) {
@@ -295,7 +286,7 @@ export function openPact(settings: Settings) {
         const now = await working(i.project); if (i.base !== (now?.base ?? kit.version)) throw new Changed();
         if (!m.owner && JSON.stringify(whoSees(t as Partial<Template>)) !== JSON.stringify(whoSees((now ? JSON.parse(now.body) : kit) as Template))) refuse("Only a project owner can change who may see what.");
         await records.onlyIf("SELECT 1 WHERE COALESCE((SELECT revision FROM workings WHERE project = ?), 0) = ?", [i.project, i.revision], [{ sql: "INSERT INTO workings (project, base, body, revision, at, account) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT (project) DO UPDATE SET body = excluded.body, revision = revision + 1, at = excluded.at, account = excluded.account", values: [i.project, kit.version, body, time(), me.id] }]);
-        return { revision: i.revision + 1, problems: checkTemplate(t) };
+        return { revision: i.revision + 1, problems: checkTemplate(t, parts) };
       },
     }),
     "draft.drop": action({ who: "Anyone in the project who may change settings", note: "Threw a draft away", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), async run(_, i) { await db.batch([{ sql: "DELETE FROM workings WHERE project = ?", values: [i.project] }]); } }),
@@ -315,16 +306,6 @@ export function openPact(settings: Settings) {
     "version.list": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => records.versions(i.project) }),
     "version.read": action({ who: "Anyone in the project who may change settings", input: group({ "project!": words, "version!": words }), check: (me, i) => may(me, i.project, "setup"), run: (_, i) => records.template(i.project, i.version) }),
     "version.use": action({ who: "A project owner", note: "Went back to another version", input: group({ "project!": words, "version!": words }), check: (me, i) => may(me, i.project, "setup"), async run({ m }, i) { if (!m.owner) throw new NotForYou(); await records.useVersion(i.project, i.version); } }),
-    // Arranging a dashboard changes no question and no rule, so it takes effect at once, as a small new version.
-    "layout.save": action({
-      who: "Anyone in the project who may change settings", note: "Arranged a dashboard", input: group({ "project!": words, "layouts!": free, "version!": words }), check: (me, i) => may(me, i.project, "setup"),
-      async run({ kit }, i) {
-        if (i.version !== kit.version) throw new Changed();
-        const version = await nextFree(i.project, kit.version, false);
-        await records.publishVersion(i.project, { ...kit, layouts: i.layouts, version } as Template); await db.batch([{ sql: "UPDATE workings SET base = CASE WHEN base = ? THEN ? ELSE base END, body = json_set(body, '$.layouts', json(?)), revision = revision + 1 WHERE project = ?", values: [kit.version, version, JSON.stringify(i.layouts), i.project] }]); // a draft from before another change still has to be looked at
-        return { version };
-      },
-    }),
     "collection.open": action({ who: "Anyone in the project who may change settings", note: "Opened a round", input: group({ "project!": words, "label!": words, round: whole, subject: text, event: text, scope: text, groups: list(group({ "by!": words, "name!": words })) }), check: (me, i) => may(me, i.project, "setup"), run: async (_, i) => ({ collection: await records.openCollection(i as never) }) }),
     "seat.give": action({
       who: "Anyone in the project who may change settings", note: "Asked someone for a form", input: group({ "collection!": words, "perspective!": words, "account!": words }), check: (me, i) => mayFor(me, i.collection, "setup"),
@@ -399,13 +380,8 @@ export function openPact(settings: Settings) {
         // Someone who may only see totals gets no name, and no count of one round either.
         const detail = SEES_ROUNDS.some(x => x !== "totals" && can(m, kit, x)), two = Boolean(kit.organization?.perspectives?.length);
         const names = can(m, kit, "comparisons") || can(m, kit, "setup") ? await db.all<{ collection: string; perspective: string; name: string }>("SELECT f.collection, f.perspective, p.name FROM forms f JOIN collections c ON c.id = f.collection JOIN people p ON p.project = c.project AND p.id = f.person WHERE c.project = ? AND f.perspective IS NOT NULL UNION SELECT s.collection, s.perspective, p.name FROM seats s JOIN collections c ON c.id = s.collection JOIN people p ON p.project = c.project AND p.id = s.account WHERE c.project = ?", [i.project, i.project]) : [];
-        return rows.map(r => ({ ...r, d: JSON.parse(r.details) })).filter(r => reaches(m, r.d, mine.filter(s => s.collection === r.id))).map(({ d, details: _d, ...r }) => !detail ? { id: r.id, version: r.version, created: r.created.slice(0, 10), released: r.released, stopped: r.stopped, outside: false, label: two ? null : d.label, round: d.round ?? null, subject: null, scope: null, groups: [], people: [], release: false, sent: null, started: null, seats: 0, asked: 0 } : ({ ...r, outside: r.outside === 1, label: d.label, round: d.round ?? null, subject: d.subject ?? null, scope: d.scope ?? null, groups: d.groups ?? [], people: names.filter(n => n.collection === r.id).map(n => ({ side: n.perspective, name: n.name })), release: releases(m, kit) }));
+        return rows.map(r => ({ ...r, d: JSON.parse(r.details) })).filter(r => reaches(m, r.d, mine.filter(s => s.collection === r.id))).map(({ d, details: _d, ...r }) => !detail ? { id: r.id, version: r.version, created: r.created, released: r.released, stopped: r.stopped, outside: false, label: two ? null : d.label, round: d.round ?? null, subject: null, scope: null, groups: [], people: [], release: false, sent: null, started: null, seats: 0, asked: 0 } : ({ ...r, outside: r.outside === 1, label: d.label, round: d.round ?? null, subject: d.subject ?? null, scope: d.scope ?? null, groups: d.groups ?? [], people: names.filter(n => n.collection === r.id).map(n => ({ side: n.perspective, name: n.name })), release: releases(m, kit) }));
       },
-    }),
-    "request.list": action({ part: "requests", who: "Those who may coach these people, once every side is sent", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "coaching"), run: async ({ me, m }, i) => requestsFor(me, m, i.project) }),
-    "request.status": action({
-      part: "requests", who: "Those who may coach these people, once every side is sent", note: "Changed the status of a request", input: group({ "project!": words, "request!": words, "status!": words, note: text }), check: (me, i) => may(me, i.project, "coaching"),
-      async run({ me, m, kit }, i) { if (!(await requestsFor(me, m, i.project)).some(r => r.id === i.request)) throw new NotForYou(); const allowed = (kit.collection?.supportRequests as { statuses?: string[] } | undefined)?.statuses ?? DEFAULT_STATUSES; if (!allowed.includes(i.status)) refuse(`Choose one of: ${allowed.join(", ")}.`); await records.setStatus(i.request, i.status, i.note); },
     }),
 
     // ---------- Filling in ----------
@@ -476,26 +452,16 @@ export function openPact(settings: Settings) {
       },
     }),
     "form.read": action({ who: "The person whose form it is", input: group(formInput), check: myForm, async run({ form }) {
-      const f = await records.form(form), c = await records.collection(f.collection), { kit } = c, asks = f.state === "draft" ? [] : await db.all<{ id: string; details: string }>("SELECT id, details FROM requests WHERE form = ? ORDER BY rowid", [form]);
-      return { ...(await records.readForm(form)), welcome: welcomeOf(kit, c, f.role, f.perspective), stage: f.stage, scope: f.scope, side: f.perspective, role: f.role, notesStay: kit.privacy?.notesStayOnDevice === true && !f.perspective, anonymous: kit.privacy?.anonymous === true, evidencePrompt: (kit.organization?.perspectives?.find(x => x.id === f.perspective) as { evidencePrompt?: string } | undefined)?.evidencePrompt ?? null, leftOut: f.scope ? questionsFor(kit, f.perspective ? { perspective: f.perspective } : {}).length - questionsFor(kit, { scope: f.scope, ...(f.perspective ? { perspective: f.perspective } : {}) }).length : 0, may: { result: f.state !== "draft" && f.role !== null && partOn(kit, "scores") && mayDo(kit, f.role, "own-result"), ask: partOn(kit, "requests") && (!kit.collection?.supportRequests?.from || kit.collection.supportRequests.from.includes(f.perspective ?? "")) },
-        kit: { id: kit.id, version: kit.version, scales: kit.scales, sections: kit.sections, stages: kit.stages, terms: kit.terms, organization: { perspectives: kit.organization?.perspectives }, collection: { scopes: kit.collection?.scopes, supportRequests: kit.collection?.supportRequests }, rules: (kit.rules || []).filter(r => r.kind === "require"), content: (kit.content || []).filter(x => ["section-tip", "definitions", "process"].includes(x.type)) },
-        requests: await Promise.all(asks.map(async r => ({ id: r.id, ...JSON.parse(r.details), history: await records.history(r.id) }))) };
+      const f = await records.form(form), c = await records.collection(f.collection), { kit } = c;
+      // The parts say what else belongs on this form's page: a result of its own, or asking for help.
+      // Who says something first, in the order of the parts, is heard. Nothing they say can take the place of what the base says below.
+      const slow: string[] = [], { id, state, role, perspective, person, stage, scope, collection } = f, heard = (await askAll("form.read", { project: c.project, round: c, form: { id, state, role, perspective, person, stage, scope, collection } }, { seconds: 1.5, late: part => slow.push(part) })).filter(x => typeof x === "object" && !Array.isArray(x)), may: Record<string, boolean> = {}, more: Record<string, unknown> = {};
+      for (const x of heard) { for (const [k, v] of Object.entries(x)) if (k !== "may" && !Object.hasOwn(more, k)) more[k] = v; for (const [k, v] of Object.entries(typeof x.may === "object" && x.may ? x.may : {})) if (typeof v === "boolean" && !Object.hasOwn(may, k)) may[k] = v; }
+      return { requests: [], ...more, may: { result: false, ask: false, ...may }, slow, ...(await records.readForm(form)), welcome: welcomeOf(kit, c, f.role, f.perspective), stage: f.stage, scope: f.scope, side: f.perspective, role: f.role, notesStay: kit.privacy?.notesStayOnDevice === true && !f.perspective, anonymous: kit.privacy?.anonymous === true, evidencePrompt: (kit.organization?.perspectives?.find(x => x.id === f.perspective) as { evidencePrompt?: string } | undefined)?.evidencePrompt ?? null, leftOut: f.scope ? questionsFor(kit, f.perspective ? { perspective: f.perspective } : {}).length - questionsFor(kit, { scope: f.scope, ...(f.perspective ? { perspective: f.perspective } : {}) }).length : 0, 
+        kit: { id: kit.id, version: kit.version, scales: kit.scales, sections: kit.sections, stages: kit.stages, terms: kit.terms, organization: { perspectives: kit.organization?.perspectives }, collection: { scopes: kit.collection?.scopes, supportRequests: kit.collection?.supportRequests }, rules: (kit.rules || []).filter(r => r.kind === "require"), content: (kit.content || []).filter(x => ["section-tip", "definitions", "process"].includes(x.type)) } };
     } }),
     "form.save": action({ who: "The person whose form it is", input: group({ ...formInput, "revision!": whole, "answers!": free, notes: free }), check: myForm, run: async ({ form }, i) => ({ revision: await records.saveDraft(form, i.revision, asRecord(i.answers) as Given, asWords(i.notes)) }) }),
     "form.send": action({ who: "The person whose form it is", input: group({ ...formInput, "revision!": whole }), check: myForm, run: ({ form }, i) => records.sendForm(form, i.revision) }),
-    "form.help": action({ part: "requests", who: "The person whose form it is", input: group({ ...formInput, "item!": words, "type!": words, "request!": words, issue: text, impact: text, priority: text }), check: myForm, async run({ form }, { form: _f, key: _k, ...request }) { await records.askForHelp(form, request as never); } }),
-    "result.own": action({
-      part: "scores", who: "The person whose form it is, if their role may see it", input: group(formInput),
-      async check(me, i) {
-        const { form } = await myForm(me, i), f = await records.form(form), c = await records.collection(f.collection), kit = await records.template(c.project);
-        if (f.state === "draft" || !f.role || !mayDo(kit, f.role, "own-result")) throw new NotForYou();
-        return { form, f, c };
-      },
-      async run({ form, f, c }) {
-        const answers = Object.fromEntries(Object.entries(await records.answers(form)).filter(([, a]) => a.value !== null).map(([id, a]) => [id, a.value]));
-        return { version: c.version, ...scoreOne(c.kit, answers as never, f.stage ?? undefined) };
-      },
-    }),
 
     // ---------- Results ----------
     "form.reopen": action({
@@ -509,156 +475,16 @@ export function openPact(settings: Settings) {
       async check(who, i) { const me = signedIn(who), c = await hush(records.collection(i.collection)), m = await memberOf(me, c.project), kit = await records.template(c.project), seats = await seatsOf(me, c.id), others = ["comparisons", "team-reports", "totals"].some(x => can(m, kit, x)) && reaches(m, c, seats); if (!others && !(tookPart(seats) && c.released && can(m, kit, "own-comparison"))) throw new NotForYou(); if (others) twoSteps(me); return c; },
       run: async c => plainKit(c.kit),
     }),
-    "comparison.read": action({
-      part: "two-sides", who: "Both people after release. The role that releases, once both forms are sent", input: group({ "collection!": words }),
-      async check(who, i) {
-        const me = signedIn(who), c = await hush(records.collection(i.collection)), m = await memberOf(me, c.project), kit = await records.template(c.project), seats = await seatsOf(me, c.id);
-        const others = can(m, kit, "comparisons") && reaches(m, c, seats), own = tookPart(seats) && can(m, kit, "own-comparison");
-        if (!c.kit.comparison || !(others || (own && c.released))) throw new NotForYou();
-        if (others) twoSteps(me);
-        return { c, early: others && releases(m, kit), busy: seats.some(s => !s.sent) };
-      },
-      async run({ c, early, busy }) {
-        if (c.released) return comparisonOf(c.id);
-        if (!early) return { status: "not released" };
-        const r = await comparisonOf(c.id);
-        // Before everyone who was asked has sent theirs, the answers stay closed. Only that something urgent waits is said, and not to someone who still has to give their own view.
-        if (await everyoneIn(c.id) && r.status === "compared") return r;
-        return { status: "waiting", excluded: r.excluded.length ? r.excluded : [{ perspective: c.kit.comparison!.direction.minus, reason: "Not sent yet." }], urgent: !busy && (r.status === "compared" ? r.ranked : r.urgent).some(u => u.reasons.some(x => x.tier === urgentTier(c.kit))) };
-      },
-    }),
-    // Everyone this person is responsible for, one line each. Rounds that aren't complete say only what is missing.
-    "overview.read": action({
-      part: "two-sides", who: "Those who may see comparisons", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "comparisons"),
-      async run({ me, m, kit }, i) {
-        const out = [];
-        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid DESC", [i.project])) {
-          const c = await records.collection(id), seats = await seatsOf(me, id); if (!c.kit.comparison || !reaches(m, c, seats)) continue;
-          const all = c.released !== null || (releases(m, kit) && (await everyoneIn(id))), { collection } = await records.asCollection(id), who = await aboutWhom(c), base = { id, label: c.label, round: c.round ?? null, subject: await nameFor(c.project, who) ?? c.subject ?? c.label, who, groups: c.groups ?? [], released: c.released, version: c.version, release: releases(m, kit) };
-          if (!all) { const r = compare(c.kit, collection), busy = seats.some(s => !s.sent); out.push({ ...base, status: "waiting", missing: r.excluded.map(x => x.perspective), urgent: !busy && (releases(m, kit)) && r.urgent.some(u => u.reasons.some(x => x.tier === urgentTier(c.kit))) }); continue; }
-          const s = compareSeveral(c.kit, collection), lead = s.ranked[0] ?? null, first = compare(c.kit, collection); if (first.status !== "compared") { out.push({ ...base, status: "waiting", missing: first.excluded.map(x => x.perspective), urgent: false }); continue; }
-          out.push({ ...base, status: "compared", observers: s.observers.length, review: s.ranked.some(x => x.reasons.some(y => y.tier === urgentTier(c.kit))), lead: lead && { id: lead.id, tier: lead.tier, urgent: lead.reasons.some(y => y.tier === urgentTier(c.kit)), gap: lead.gap, answers: lead.answers, critical: lead.item.critical === true, title: (lead.item.title as string | undefined) ?? lead.item.text }, coverage: first.coverage, requests: first.rows.reduce((n, r) => n + r.supportRequests.length, 0), points: Object.fromEntries(s.average.filter(a => { const now = kit.items?.find(q => q.id === a.id); return now && answeredHow(kit, now) === answeredHow(c.kit, a.item); }).map(a => [a.id, [a.own, a.average]])) });
-        }
-        return out;
-      },
-    }),
-    // Observers next to each other. For those who run the reviews, never for the person who was rated.
-    "between.read": action({
-      part: "two-sides", who: "Those who may see comparisons", input: group({ "project!": words, include: list(words) }), check: (me, i) => may(me, i.project, "comparisons"),
-      async run({ me, m, kit }, i) {
-        const seen = [], names: Record<string, string> = {};
-        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid", [i.project])) {
-          const c = await records.collection(id); if (!c.kit.comparison || !kit.comparison || c.kit.comparison.direction.minus !== kit.comparison.direction.minus || !reaches(m, c, await seatsOf(me, id)) || !(c.released !== null || (releases(m, kit) && (await everyoneIn(id))))) continue;
-          const { collection } = await records.asCollection(id), one = seenIn(c.kit, collection, { subject: await aboutWhom(c), ...(c.round === undefined ? {} : { round: c.round }) }), same = new Set((kit.items || []).filter(q => { const old = c.kit.items?.find(o => o.id === q.id); return old && answeredHow(c.kit, old) === answeredHow(kit, q); }).map(q => q.id));
-          seen.push({ ...one, ratings: one.ratings.map(r => ({ ...r, points: Object.fromEntries(Object.entries(r.points).filter(([q]) => same.has(q))) })) });
-          for (const r of one.ratings) names[r.who] ??= (await nameFor(i.project, r.who)) ?? "";
-        }
-        return { ...betweenObservers(kit, seen, i.include), names };
-      },
-    }),
-    // One person over time. The person sees their own released rounds, and those responsible see the people they may see.
-    "history.read": action({
-      part: "two-sides", who: "The person themself after release, and those who may see history", input: group({ "project!": words, person: text }),
-      async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project), kit = await records.template(i.project), others = can(m, kit, "history"), about = i.person ?? me.id; if (!(others || (about === me.id && can(m, kit, "own-history")))) throw new NotForYou(); if (others) twoSteps(me); return { me, m, kit, others, about }; },
-      async run({ me, m, kit, others, about }, i) {
-        const rounds: { c: Round; own: Answers; seen: Answers; one: boolean; points: Record<string, (number | null)[]>; label: string; date: string }[] = [];
-        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? AND released IS NOT NULL ORDER BY rowid", [i.project])) {
-          const c = await records.collection(id); if (!c.kit.comparison || (await aboutWhom(c)) !== about || !(about === me.id || (others && reaches(m, c, await seatsOf(me, id))))) continue;
-          const { collection } = await records.asCollection(id), s = compareSeveral(c.kit, collection), own = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.value), seen = (collection.submissions || []).find(x => x.perspective === c.kit.comparison!.direction.minus);
-          rounds.push({ c, own: own?.answers ?? {}, seen: seen?.answers ?? {}, one: s.observers.length === 1, points: Object.fromEntries(s.average.filter(a => { const now = kit.items?.find(q => q.id === a.id); return now && answeredHow(kit, now) === answeredHow(c.kit, a.item); }).map(a => [a.id, [a.own, a.average]])), label: c.label, date: c.released!.slice(0, 10) });
-        }
-        const setting = (c: { scope?: string }) => (c.scope ? { scope: c.scope } : {});
-        return { name: rounds.length || about === me.id ? await nameFor(i.project, about) : null, rounds: rounds.map(r => ({ id: r.c.id, label: r.label, round: r.c.round ?? null, date: r.date, version: r.c.version, points: r.points })),
-          changes: rounds.slice(1).map((r, n) => { const b = rounds[n]!; return { from: b.label, to: r.label, own: changeBetween({ kit: b.c.kit, answers: b.own, setting: setting(b.c) }, { kit: r.c.kit, answers: r.own, setting: setting(r.c) }), seen: b.one && r.one ? changeBetween({ kit: b.c.kit, answers: b.seen, setting: setting(b.c) }, { kit: r.c.kit, answers: r.seen, setting: setting(r.c) }) : null }; }) };
-      },
-    }),
-    // Every round of a scored project in one line: the official result, the weakest section, and what changed since the time before.
-    "scores.list": action({
-      part: "scores", who: "Anyone who may see team reports", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "team-reports"),
-      async run({ me, m }, i) {
-        const out: { id: string; label: string; subject: string | null; round: number | null; groups: { by: string; name: string }[]; released: string | null; version: string; sent: number; official: null | { date: string; overall: number; level: string | null; stage: string | null; weakest: string[]; open: number }; change: null | { from: string; points: number; same: boolean } }[] = [], before = new Map<string, { label: string; overall: number; version: string }>();
-        for (const { id } of await db.all<{ id: string }>("SELECT id FROM collections WHERE project = ? ORDER BY rowid", [i.project])) {
-          const c = await records.collection(id); if (!reaches(m, c, await seatsOf(me, id))) continue;
-          const { kit, responses } = await records.asResponses([id]), o = c.stopped || kit.organization?.perspectives?.length ? null : officialOf(kit, responses), s = o && scoreOne(kit, o.answers, o.stage), subject = c.subject ?? c.label, low = s?.sections.length ? Math.min(...s.sections.map(x => x.score!)) : 100, was = before.get(subject), done = s && s.overall !== null;
-          out.push({ id, label: c.label, subject: c.subject ?? null, round: c.round ?? null, groups: c.groups ?? [], released: c.released, version: c.version, sent: responses.length, official: done ? { date: o.date.slice(0, 10), overall: s.overall!, level: s.level, stage: o.stage ?? null, weakest: low >= 100 - 1e-9 ? [] : s.sections.filter(x => x.score! <= low + 1e-9).map(x => x.name), open: s.fixes.filter(f => f.mustHave).length } : null, change: done && was ? { from: was.label, points: s.overall! - was.overall, same: was.version === c.version } : null });
-          if (done) before.set(subject, { label: c.label, overall: s.overall!, version: c.version });
-        }
-        return out.reverse();
-      },
-    }),
-    // The official form, with its scores and fixes. It speaks for the whole place, so it stands by itself.
-    "official.read": action({ part: "scores", who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), async run({ c }) { if (c.stopped || c.kit.organization?.perspectives?.length) return null; const { kit, responses } = await records.asResponses([c.id]), o = officialOf(kit, responses); return o ? { role: o.role, date: o.date.slice(0, 10), stage: o.stage ?? null, version: kit.version, ...scoreOne(kit, o.answers, o.stage) } : null; } }),
     // Counts and averages, for questions without a score. Closed while a round is open, because each new form would show what one person said.
     "answers.read": action({ who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), run: ({ c }) => answersIn(c) }),
-    "report.list": action({
-      who: "Anyone who may see results. It lists only what they may open", input: group({ "project!": words }), async check(who, i) { const me = signedIn(who), m = await memberOf(me, i.project), kit = await records.template(i.project); if (!can(m, kit, "comparisons") && !can(m, kit, "team-reports")) throw new NotForYou(); twoSteps(me); return { me, m, kit }; },
-      async run({ me, m, kit }, i) { const out = []; for (const r of await records.reports(i.project)) { const c = await records.collection(r.collections[0]!); if (can(m, kit, r.kind === "comparison" ? "comparisons" : "team-reports") && reaches(m, c, await seatsOf(me, c.id))) out.push({ ...r, round: c.label }); } return out; },
-    }),
-    "teams.read": action({ part: "scores", who: "Anyone who may see team reports", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "team-reports"), run: ({ c }) => teamsOf(c) }),
-    "totals.read": action({
-      part: "totals", who: "Anyone who may see totals", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "totals"),
-      async run({ kit }, i) {
-        const people = await newestTotals(i.project, kit);
-        const b = totalsBy(people, [...new Set(people.flatMap(p => Object.keys(p.groups)))].sort(), groupMinimum(kit));
-        // No more digits than the screen shows: one for points, none for a percentage. The exact number could tell more than the reader sees.
-        const digits = kit.comparison ? 10 : 1, short = <T extends object>(t: T): T => ("average" in t ? { ...t, average: Math.round((t.average as number) * digits) / digits } : t);
-        return { everyone: b.everyone && short(b.everyone), splits: b.splits.map(s => ({ ...s, groups: s.groups.map(short) })), leftOut: (await countedRounds(i.project, kit)).leftOut };
-      },
-    }),
-    "comments.read": action({
-      part: "themes", who: "A project owner, once enough people have answered and the round is closed", note: "Read the comments", input: group({ "collection!": words }), check: (me, i) => ownerFor(me, i.collection),
-      async run({ c }) {
-        return comments(c);
-      },
-    }),
-    "themes.save": action({
-      part: "themes", who: "A project owner", note: "Grouped comments into themes", input: group({ "collection!": words, "themes!": list(group({ "label!": words, "comments!": list(words), quote: text })) }), check: (me, i) => ownerFor(me, i.collection),
-      async run({ c }, i) {
-        const known = new Set((await comments(c)).map(x => x.id));
-        for (const t of i.themes) if (![...t.comments, ...(t.quote ? [t.quote] : [])].every((id: string) => known.has(id)) || (t.quote && !t.comments.includes(t.quote))) refuse(`The theme "${t.label}" names a comment that isn't in this round.`);
-        await db.batch([{ sql: "DELETE FROM themes WHERE collection = ?", values: [c.id] }, ...i.themes.map((t: Input) => ({ sql: "INSERT INTO themes (id, collection, label, said, quote) VALUES (?, ?, ?, ?, ?)", values: [newId(), c.id, t.label, JSON.stringify(t.comments), t.quote ? t.comments.indexOf(t.quote) : null] }))]);
-      },
-    }),
-    "themes.read": action({
-      part: "themes", who: "Anyone who may see totals", input: group({ "collection!": words }), check: (me, i) => mayFor(me, i.collection, "totals"),
-      async run({ c }) {
-        const all = new Map((await everyComment(c)).map(x => [x.id, x])), rows = await db.all<{ label: string; said: string; quote: number | null }>("SELECT label, said, quote FROM themes WHERE collection = ?", [c.id]);
-        return showThemes(rows.map(t => ({ label: t.label, quote: t.quote, said: (JSON.parse(t.said) as string[]).flatMap(id => (all.has(id) ? [{ form: all.get(id)!.form, text: all.get(id)!.text }] : [])) })), groupMinimum(await strictest(c, c.kit)));
-      },
-    }),
-    // A frozen report is worked out here, never taken from the person who asks.
-    "report.freeze": action({ who: "Anyone who may see that result", note: "Froze a report", input: group({ "collection!": words, "kind!": oneOf("comparison", "team", "answers"), "title!": words }), check: (me, i) => mayFor(me, i.collection, i.kind === "comparison" ? "comparisons" : "team-reports"),
-      async run(ready, i) { if (!ready.c.released) refuse("Release the results first."); if (i.kind !== "answers" && !partOn(ready.kit, i.kind === "comparison" ? "two-sides" : "scores")) refuse("This part of the project is switched off."); if (i.kind === "comparison" && !ready.c.kit.comparison) refuse("This project doesn't compare two sides."); return { report: await records.freezeReport({ project: ready.c.project, title: i.title, kind: i.kind, collections: [ready.c.id], result: await result(i.kind, i, ready) }) }; } }),
-    // The words and rules a saved report was made with, so it still reads the same after the project changes.
-    "report.kit": action({
-      who: "Anyone who may see that result", input: group({ "report!": words }), async check(me, i) { signedIn(me); const r = await hush(records.readReport(i.report)); await mayFor(me, r.collections[0]!, r.kind === "comparison" ? "comparisons" : "team-reports"); return r; },
-      async run(r) { const c = await records.collection(r.collections[0]!), kit = await records.template(c.project, r.versions[0]); return { kit: plainKit(kit) }; },
-    }),
-    "report.read": action({
-      who: "Anyone who may see that result", input: group({ "report!": words }),
-      async check(me, i) { signedIn(me); const r = await hush(records.readReport(i.report)); await mayFor(me, r.collections[0]!, r.kind === "comparison" ? "comparisons" : "team-reports"); return r; },
-      run: async r => r,
-    }),
 
-    // ---------- Findings and actions about a collection ----------
-    "coaching.read": action({
-      who: "Both people after release, and those who may coach them", input: group({ "collection!": words }), check: coaching,
-      async run({ c }) { const findings = (await records.notes(c.project, "finding")).filter(f => f.collection === c.id), actions = (await Promise.all(findings.map(f => records.notes(c.project, "action", f.id)))).flat(); return { findings, actions: await Promise.all(actions.map(async a => ({ ...a, history: await records.history(a.id), reviews: await records.notes(c.project, "review", a.id) }))) }; },
-    }),
-    "coaching.finding": action({ part: "coaching", who: "Those who may coach these people", input: group({ "collection!": words, "observation!": words, item: text, evidence: text, interpretation: text, limits: text, nextStep: text, "sources!": list(words) }), check: (me, i) => mayFor(me, i.collection, "coaching"), run: async ({ c }, i) => ({ finding: await records.addFinding({ ...(i as { observation: string; sources: string[] }), project: c.project }) }) }),
-    "coaching.action": action({
-      part: "coaching", who: "Both people after release, and those who may coach them", input: group({ "collection!": words, "finding!": words, "text!": words, owner: text, due: text, target: text, window: text, reviewer: text }), check: coaching,
-      async run({ c }, { collection: _c, ...a }) { if (!(await records.notes(c.project, "finding")).some(f => f.id === a.finding && f.collection === c.id)) throw new NotForYou(); return { action: await records.addAction({ ...(a as { text: string; finding: string }), project: c.project, source: "own" }) }; },
-    }),
   };
 
   // ---------- Helpers ----------
   const working = async (project: string) => (await db.all<{ base: string; body: string; revision: number; at: string; name: string | null }>("SELECT w.base, w.body, w.revision, w.at, p.name FROM workings w LEFT JOIN people p ON p.project = w.project AND p.id = w.account WHERE w.project = ?", [project]))[0];
   const nameFor = async (project: string, id: string) => (await db.all<{ name: string }>("SELECT name FROM people WHERE project = ? AND id = ?", [project, id]))[0]?.name ?? null;
-  // Only the two sides that are compared, and only the questions the comparison shows.
-  const sidesOnly = (kit: Template, list: NonNullable<Awaited<ReturnType<typeof records.asCollection>>["collection"]["submissions"]>, shown: Set<string>) => list.filter(s => s.perspective === kit.comparison!.direction.minus || s.perspective === kit.comparison!.direction.value).map(s => { const only = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as object).filter(([q]) => shown.has(q))); return { ...s, answers: only(s.answers) as Answers, evidence: only(s.evidence), supportRequests: (s.supportRequests || []).filter(x => shown.has(x.item)) }; });
   const plainKit = ({ privacy, modules: _m, ...kit }: Template) => ({ ...kit, privacy: { minGroup: privacy?.minGroup, anonymous: privacy?.anonymous === true } });
-  const withNames = async (id: string, collection: Awaited<ReturnType<typeof records.asCollection>>["collection"]) => { const { project } = await records.collection(id); return Promise.all((collection.submissions || []).filter(s => s.state !== "draft").map(async s => ({ ...s, name: await nameFor(project, String(s.who)) }))); };
+
   async function answersIn(c: { id: string; project: string; released: string | null }) {
     const { kit: own, responses } = await records.asResponses([c.id]); if (own.organization?.perspectives?.length) refuse("This project compares two sides. Look at the comparison instead.");
     const kit = await strictest(c, own); return { version: kit.version, sent: responses.length, closed: c.released !== null, facts: c.released ? answerFacts(kit, responses) : null };
@@ -677,16 +503,6 @@ export function openPact(settings: Settings) {
     if (!p) throw new NotForYou();
     return p;
   }
-  // Help goes with a form. The people who handle it see it once every side is in, so it never shows one side's view to the other early.
-  async function requestsFor(me: Account, m: Member, project: string) {
-    const rows = await db.all<{ id: string; collection: string; details: string; created: string; name: string | null }>("SELECT r.id, f.collection, r.details, r.created, p.name FROM requests r JOIN forms f ON f.id = r.form JOIN collections c ON c.id = f.collection LEFT JOIN people p ON p.project = c.project AND p.id = f.person WHERE c.project = ? AND f.state <> 'draft' ORDER BY r.rowid DESC", [project]), rounds = new Map<string, { c: Awaited<ReturnType<typeof records.collection>>; ready: boolean }>(), out = [];
-    for (const r of rows) {
-      if (!rounds.has(r.collection)) { const c = await records.collection(r.collection), ready = c.released !== null || (c.kit.comparison ? (await everyoneIn(c.id)) && (await comparisonOf(c.id)).status === "compared" : true); rounds.set(r.collection, { c, ready: ready && reaches(m, c, await seatsOf(me, c.id)) }); }
-      const { c, ready } = rounds.get(r.collection)!, d = JSON.parse(r.details);
-      if (ready) out.push({ id: r.id, round: c.label, from: r.name, made: r.created, question: c.kit.items?.find(q => q.id === d.item)?.text ?? d.item, ...d, history: await records.history(r.id) });
-    }
-    return out;
-  }
   function welcomeOf(kit: Template, c: { label: string; subject?: string; scope?: string }, role: string | null, side: string | null) {
     const see = (kit.organization?.roles || []).filter(r => r.id !== role), who = (p: string) => see.filter(r => mayDo(kit, r.id, p)).map(r => r.label), questions = questionsFor(kit, { ...(c.scope ? { scope: c.scope } : {}), ...(side ? { perspective: side } : {}) });
     const words = questions.filter(q => q.type === "text").length, intro = kit.content?.find(x => x.type === "intro" || x.type === "welcome")?.text, chooses = side !== null && kit.collection?.scopeSetBy === side && !c.scope;
@@ -698,7 +514,7 @@ export function openPact(settings: Settings) {
   async function follow(project: string, email: string, account: string): Promise<void> {
     const [old] = await db.all<{ account: string }>("SELECT account FROM members WHERE project = ? AND email = ? AND account <> ?", [project, email, account]);
     if (!old || (await identity().known([old.account])).length) return;
-    await db.batch([{ sql: "UPDATE members SET account = ? WHERE project = ? AND account = ?", values: [account, project, old.account] }, { sql: "DELETE FROM people WHERE project = ? AND id = ?", values: [project, old.account] }, ...takeOver(project, old.account, account)]);
+    await db.batch([{ sql: "UPDATE members SET account = ? WHERE project = ? AND account = ?", values: [account, project, old.account] }, { sql: "DELETE FROM people WHERE project = ? AND id = ?", values: [project, old.account] }, ...takeOver(project, old.account, account)]); await moveParts(project, old.account, account);
   }
   function named(project: string, id: string, name: string, email: string | null, role: string | null = null): Statement { return { sql: "INSERT INTO people (project, id, name, email, role) VALUES (?, ?, ?, ?, ?) ON CONFLICT (project, id) DO UPDATE SET name = excluded.name, email = excluded.email", values: [project, id, name, email, role] }; }
   function takeOver(project: string, old: string, account: string): Statement[] {
@@ -717,116 +533,100 @@ export function openPact(settings: Settings) {
     if (f.template?.id !== kit.id) refuse(`These results belong to "${f.template?.id}", not to this project's template, "${kit.id}".`);
     return f;
   }
-  function logRow(account: string | null, project: string | null, what: string, about: string | null = null): Statement { return { sql: "INSERT INTO log (at, account, project, what, about) VALUES (?, ?, ?, ?, ?)", values: [time(), account, project, what, about] }; }
+  function logRow(account: string | null, project: string | null, what: string, about: string | null = null): Statement { return { sql: "INSERT INTO log (at, account, project, what, about) SELECT ?, ?, ?, ?, ? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM projects WHERE id = ?)", values: [time(), account, project, what, about, project, project] }; } // never a line about a project that is gone
   async function newAccount({ email, name, password }: Input): Promise<string> {
     if (!name?.trim() || !password) refuse("Enter your name, and choose a password.");
     try { return await identity().create({ email, name, password }); } catch (e) { return refuse(e instanceof Error && e.message.startsWith("Choose a password") ? e.message : "This account couldn't be made. If you already have one, sign in first, then open the invitation again."); }
-  }
-  async function coaching(who: Account | null, i: Input) {
-    const me = signedIn(who), c = await hush(records.collection(i.collection)), m = await memberOf(me, c.project), kit = await records.template(c.project), seats = await seatsOf(me, c.id);
-    const others = can(m, kit, "coaching") && reaches(m, c, seats), own = tookPart(seats) && can(m, kit, "own-coaching") && c.released !== null;
-    if (!others && !own) throw new NotForYou();
-    if (others) twoSteps(me);
-    return { c };
-  }
-  // What was shown before stays, until the new totals can follow without showing anyone. Every total ever shown is kept, because a reader may have kept them too.
-  async function newestTotals(project: string, kit: Template, tries = 3): Promise<Kept[]> {
-    const { rows, fits } = await countedRounds(project, kit), [kept] = await db.all<{ body: string }>("SELECT body FROM snapshots WHERE project = ?", [project]);
-    const told = new Map<string, Kept>(), earlier: Kept[][] = (kept ? (JSON.parse(kept.body) as Kept[][]) : []).map(look => look.map(k => { told.set(k.key, { ...told.get(k.key), ...k }); return told.get(k.key)!; })), next = new Map<string, Kept>(), tried = new Map<string, Possible | null>();
-    for (const { id } of rows) {
-      const number = await oneNumber(id, tried);
-      if (!number) continue;
-      const { value, ...rest } = number;
-      const c = await records.collection(id), who = await aboutWhom(c);
-      next.set(who, { key: `${id} ${value}`, who, value, ...rest, groups: Object.fromEntries((c.groups || []).map(g => [g.by, g.name])) }); // only the newest round of each person
-    }
-    // Totals from before the questions or the scale changed would stand on another ruler. They still protect people, but they no longer show.
-    const last = earlier.at(-1) || [], stays = last.every(k => fits.has(k.key.split(" ")[0]!)) ? last : [];
-    // Totals from an older version of PACT don't say what each result could have been. The round they came from still does.
-    for (const k of told.values()) if (!k.ends) { const again = await oneNumber(k.key.split(" ")[0]!, tried).catch(() => null); if (again) { const { value: _v, ...rest } = again; Object.assign(k, rest); } }
-    for (const look of earlier) look.forEach((k, n) => { look[n] = told.get(k.key)!; });
-    if (!mayFollow(earlier, [...next.values()], groupMinimum(kit))) return stays;
-    // What each result could have been is kept once, so many looks stay small.
-    const once = new Set<string>(), body = JSON.stringify([...earlier, [...next.values()]].map(look => look.map(k => { if (once.has(k.key)) { const { ends: _e, levels: _l, steps: _s, kind: _k, ...short } = k; return short; } once.add(k.key); return k; })));
-    // If someone else's look moved the totals at the same moment, start over from theirs.
-    try { await records.onlyIf("SELECT 1 WHERE COALESCE((SELECT body FROM snapshots WHERE project = ?), '') = ?", [project, kept?.body ?? ""], [{ sql: "INSERT INTO snapshots (project, taken, body) VALUES (?, ?, ?) ON CONFLICT (project) DO UPDATE SET taken = excluded.taken, body = excluded.body", values: [project, time().slice(0, 10), body] }]); }
-    catch (e) { if (e instanceof Changed && tries > 1) return newestTotals(project, kit, tries - 1); throw e; }
-    return [...next.values()];
   }
   // A number nobody used yet. After going back to an old version, the newest number may stand for something else, so the middle one goes up.
   async function nextFree(project: string, now: string, meaning: boolean): Promise<string> {
     const [a, b, c] = (await records.versions(project)).map(v => v.version.split(".").map(Number)).sort((x, y) => y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!)[0]! as [number, number, number];
     return meaning || !now.startsWith(`${a}.${b}.`) ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
   }
-  // The rounds that can be added together: those whose questions and rules still mean the same.
-  async function countedRounds(project: string, kit: Template): Promise<{ rows: { id: string }[]; leftOut: boolean; fits: Set<string> }> {
-    const every = await db.all<{ id: string; version: string; released: string | null }>("SELECT id, version, released FROM collections WHERE project = ? ORDER BY rowid", [project]), all = every.filter(r => r.released !== null), same = new Map<string, boolean>();
-    for (const v of new Set(every.map(r => r.version))) same.set(v, v === kit.version || !whatChanged(await records.template(project, v), kit).some(c => c.kind === "meaning"));
-    return { rows: all.filter(r => same.get(r.version)), leftOut: all.some(r => !same.get(r.version)), fits: new Set(every.filter(r => same.get(r.version)).map(r => r.id)) };
-  }
   // With two sides, a round is about the person who gives their own view. Without, it is about its subject, or stands by itself.
   async function aboutWhom(c: Awaited<ReturnType<typeof records.collection>>): Promise<string> {
     const [own] = c.kit.comparison ? await db.all<{ person: string | null }>("SELECT person FROM forms WHERE collection = ? AND perspective = ? ORDER BY rowid LIMIT 1", [c.id, c.kit.comparison.direction.value]) : [];
     return own?.person ?? c.subject ?? c.id;
   }
-  // One number for one collection: the official score, or the average rating by the side that is compared against.
-  // With it comes what it could have been, so the privacy rule knows when a sum gives people away. "tried" remembers that for people with the same questions.
-  async function oneNumber(id: string, tried: Map<string, Possible | null>): Promise<{ value: number; kind?: string; steps?: number[] } & Possible | null> {
-    const c = await records.collection(id), mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
-    const range = (kit: Template, item: Item) => { const p = (scaleOf(kit, item)?.options || []).flatMap(o => (o.points === undefined ? [] : [o])).sort((a, b) => a.points! - b.points!); return [p[0]!, p.at(-1)!] as const; };
-    // Every way to answer, when those are few. Otherwise an estimate, together with what other people with these questions got.
-    const could = (kit: Template, setting: { scope?: string; stage?: string }, raters: number, estimate: () => [number, number], steps: () => number[]) => { const kind = JSON.stringify([c.version, setting, raters]); if (!tried.has(kind)) tried.set(kind, possibleResults(kit, setting, raters)); const all = tried.get(kind); return all?.levels ? all : { ...(all ?? { ends: estimate(), kind }), steps: [...new Set(steps().filter(n => n > 1e-9).map(n => Number(n.toFixed(12))))].sort((a, b) => b - a) }; };
-    const gaps = (kit: Template, item: Item) => { const p = (scaleOf(kit, item)?.options || []).flatMap(o => (o.points === undefined ? [] : [o.points])).sort((a, b) => a - b); return p.slice(1).map((n, k) => n - p[k]!); };
-    if (c.kit.comparison) {
-      const { kit, collection } = await records.asCollection(id), several = compareSeveral(kit, collection), list = several.average.filter(a => a.average !== null);
-      return list.length ? { value: mean(list.map(a => a.average!)), ...could(kit, collection.scope ? { scope: collection.scope } : {}, several.observers.length, () => [0, 1].map(e => mean(list.map(a => range(kit, a.item)[e]!.points!))) as [number, number], () => list.flatMap(a => gaps(kit, a.item).map(g => g / a.observers / list.length))) } : null;
-    }
-    const { kit, responses } = await records.asResponses([id]), o = officialOf(kit, responses), value = o ? scoreOne(kit, o.answers, o.stage).overall : null;
-    if (!o || value === null) return null;
-    // The same questions, all with the lowest choice, and all with the highest. A choice without points stays what it is.
-    const items = (kit.items || []).filter(i => o.answers[i.id] !== undefined && o.answers[i.id] !== null).map(({ askWhen: _, ...i }) => i as Item), given = (i: Item) => scaleOf(kit, i)?.options.find(x => x.value === o.answers[i.id])?.points !== undefined;
-    const at = (e: 0 | 1) => scoreOne({ ...kit, items }, { ...o.answers, ...Object.fromEntries(items.filter(given).map(i => [i.id, range(kit, i)[e]!.value])) }, o.stage).overall ?? value;
-    return { value, ...could(kit, o.stage ? { stage: o.stage } : {}, 1, () => [at(0), at(1)], () => {
-      // How far one answer moves the score, for each question.
-      const base = Object.fromEntries(items.filter(given).map(i => [i.id, range(kit, i)[0]!.value])), top = (i: Item) => range(kit, i)[1]!.points! - range(kit, i)[0]!.points!, low = at(0);
-      return items.filter(given).filter(top).flatMap(i => { const all = (scoreOne({ ...kit, items }, { ...o.answers, ...base, [i.id]: range(kit, i)[1]!.value }, o.stage).overall ?? low) - low; return gaps(kit, i).map(g => (all * g) / top(i)); });
-    }) };
-  }
-  type Round = Awaited<ReturnType<typeof records.collection>>;
-  async function everyComment(c: Round) {
-    if (!c.released) return [];
-    const questions = new Set(questionsFor(c.kit).filter(q => q.type === "text").map(q => q.id)), sent = await db.all<{ id: string; person: string | null }>("SELECT id, person FROM forms WHERE collection = ? AND state <> 'draft' ORDER BY sent, rowid", [c.id]);
-    // People count, not forms. Someone who answered again is one person, with their newest words.
-    const forms = [...new Map(sent.map(f => [f.person ?? f.id, f])).values()];
-    if (forms.length < groupMinimum(await strictest(c, c.kit))) return [];
-    const out: { id: string; item: string; text: string; form: string }[] = [];
-    for (const f of forms) for (const [item, a] of Object.entries(await records.answers(f.id))) if (questions.has(item) && typeof a.value === "string") out.push({ id: await fingerprint(`${f.id} ${item}`), item, text: a.value, form: f.id });
-    return out;
-  }
-  // In the order of the words, so two comments by one person can't be matched.
-  async function comments(c: Round) {
-    if (!c.released) refuse("Close the round first. Comments that arrive one by one could be matched to a person.");
-    const all = await everyComment(c);
-    if (!all.length) refuse(`Comments show once ${groupMinimum(await strictest(c, c.kit))} people have answered.`);
-    return all.map(({ id, item, text }) => ({ id, item, text })).sort((a, b) => a.item.localeCompare(b.item) || a.text.localeCompare(b.text));
+  // A part that isn't working still owns its name.
+  function notABrokenPart(addOn: unknown) { const id = (addOn as { id?: unknown } | null)?.id; if (broken.some(b => b.id === id)) refuse(`The add-on can't use the id "${id}".`); }
+  // The information a backup holds for parts that aren't here.
+  async function homeless(inside: Awaited<ReturnType<typeof opened>>) { return (await partsWithoutPlace(db, inside)).map(w => ({ ...w, name: aboutOf(parts, w.part)?.name ?? w.part })); }
+  // Lines of the parts that belong to a person go along to their new account. If they already have one there, the old line stays. A part that makes this impossible never stops the person from getting in.
+  async function moveParts(project: string, old: string, account: string): Promise<void> {
+    for (const t of await partTables(db)) try { if (t.people.length) await db.batch(t.people.map(c => ({ sql: `UPDATE OR IGNORE ${t.name} SET ${c} = ? WHERE ${c} = ? AND project = ?`, values: [account, old, project] }))); }
+    catch (e) { console.error(`Part "${t.part}": the lines of a person in "${t.name}" couldn't go along to their new account:`, e); await db.batch([logRow(null, project, `Some of what this part saved about a person stayed with their old account: ${aboutOf(parts, t.part)?.name ?? t.part}`)]); }
   }
 
-  return {
-    actions: actions as unknown as Record<string, Action>,
-    async do(name: string, me: Account | null, input: unknown): Promise<unknown> {
-      const a = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Action>)[name] : undefined;
-      if (!a) throw new NotForYou();
-      const wrong = checkShape(input, a.input), problems = [...wrong.unknown, ...wrong.broken];
-      if (problems.length) throw new Refused(problems);
-      const i = input as Input, ready = await a.check(me, i);
-      if (a.part) { const project = i.project ?? ready.c?.project ?? (await records.collection((await records.form(ready.form)).collection)).project; if (!partOn(await records.template(project), a.part)) refuse(`"${PARTS[a.part]!.name}" is switched off in this project, or the project doesn't have what it needs.`); }
-      const out = (await a.run(ready, i, me)) ?? { done: true };
-      if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
+  // ---------- The parts ----------
+  const projectOf = async (i: Input, ready?: any): Promise<string | null> => {
+    const said = ready?.c?.project ?? ready?.project ?? i.project; if (typeof said === "string" && said) return said;
+    if (typeof i.collection === "string") return (await records.collection(i.collection)).project;
+    const form = ready?.form ?? i.form; return typeof form === "string" ? (await records.collection((await records.form(form)).collection)).project : null;
+  };
+  const { ask, askAll } = askParts(() => open, () => parts, async i => { const p = await projectOf(i); return p ? records.template(p) : null; }, { "report.answers": ({ round }: { round: Round }) => answersIn(round) }, patience, inside);
+  const sealing = async (id: string) => {
+    if (!settings.secret) throw new NotConnected("A place for secrets");
+    const bytes = new TextEncoder(), all = await crypto.subtle.importKey("raw", bytes.encode(settings.secret), "HKDF", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: bytes.encode("pact-seal-1"), info: bytes.encode(id) }, all, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  };
+  const toText = (b: Uint8Array) => btoa(Array.from(b, x => String.fromCharCode(x)).join("")), toBytes = (t: string) => Uint8Array.from(atob(t), c => c.charCodeAt(0)), bound = (purpose: string) => new TextEncoder().encode(purpose);
+  // What a part gets from the base is its own, and can't be changed.
+  const keep = <T extends object>(all: T): T => Object.freeze(Object.fromEntries(Object.entries(all).map(([name, f]) => [name, (...given: unknown[]) => { const got = f(...given); return got instanceof Promise ? got.then(freeze) : freeze(got); }]))) as T;
+  const base = (id: string): Base => Object.freeze({
+    id, address: settings.address ?? "", ownServer: settings.ownServer === true, db: Object.freeze({ all: db.all.bind(db), batch: db.batch.bind(db) }), records: keep(records),
+    ...keep({ signedIn, may, mayFor, ownerFor, mayRelease, myForm, keeperOnly, memberOf, seatsOf, strictest, plainKit, nameFor, aboutWhom, everyoneIn, nextFree, whoIs: async (r: Request) => (await connectors.identity?.whoIs(r.headers)) ?? null }),
+    twoSteps, can, on: async (project: string, part = id) => on(await hush(records.template(project)), part), partOn: (kit: Template, part = id) => on(kit, part), tookPart, reaches, releases,
+    keepers: async (project: string) => { const files = settings.files ?? allParts, out = new Map<string, boolean>(); for (const t of await partTables(db)) if (!out.has(t.part) && (await db.all(`SELECT 1 FROM ${t.name} WHERE project = ? LIMIT 1`, [project])).length) out.set(t.part, Object.hasOwn(files.about, t.part)); return [...out].map(([part, here]) => ({ part, here })); },
+    refuse, notForYou: (): never => { throw new NotForYou(); }, hush,
+    now, time, newId, newKey, fingerprint,
+    async seal(purpose: string, text: string) { const iv = crypto.getRandomValues(new Uint8Array(12)); return `1.${toText(iv)}.${toText(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bound(purpose) }, await sealing(id), new TextEncoder().encode(text))))}`; },
+    async unseal(purpose: string, sealed: string) { const [v, iv, body] = sealed.split("."); if (v !== "1" || !iv || !body) throw new Error("This wasn't sealed here."); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: toBytes(iv), additionalData: bound(purpose) }, await sealing(id), toBytes(body))); },
+    note: async (me: Account | null, project: string | null, what: string, about?: string) => { await db.batch([logRow(me?.id ?? null, project, what, about ?? null)]); },
+    ...keep({ act: (me: Account | null, name: string, input: Input = {}) => doAs(name, me, input) as Promise<any>, apps: async (how: AppsHow) => { const i = identity(); if (!i.apps) throw new NotConnected("Sign-in for apps"); return i.apps(how); } }),
+    ask, askAll,
+  });
+  ({ parts, broken, open } = await openParts(settings.files ?? allParts, db, base, Object.keys(actions), patience, inside));
+  const ofParts = new Map(open.flatMap(p => Object.entries(p.actions).map(([name, a]) => [name, { a, part: p.id }] as const))), told = new Map<string, number>();
+  // One line in the project's log, at most once an hour for each part, and nothing about what was inside.
+  const tellOwner = async (part: string, project: string | null) => { const key = `${part} ${project}`, at = now().getTime(); if (at - (told.get(key) ?? -Infinity) < 36e5) return; told.set(key, at); try { await db.batch([logRow(null, project, `A part didn't work: ${parts[part]?.name ?? part}`)]); } catch { /* the log is no reason to fail */ } };
+  const switchedOff = (id: string) => refuse(`"${parts[id]?.name ?? id}" is switched off in this project, or the project doesn't have what it needs.`);
+  async function runPart(name: string, { a, part }: { a: Action; part: string }, me: Account | null, i: Input): Promise<unknown> {
+    let project: string | null = null;
+    try {
+      const limit = limitOf(patience, a.limit), ready = await guarded(part, `${name}, checking`, limit, () => a.check(me, i), inside);
+      project = a.copy ? null : await projectOf(i, ready);
+      if (!a.copy) { if (!project) { console.error(`Part "${part}": ${name} doesn't say which project it is about.`); throw new PartBroken(); } if (!a.evenOff && !on(await records.template(project), part)) switchedOff(part); }
+      const out = await guarded(part, name, limit, async () => { const got = await a.run(ready, i, me), said = got === undefined ? { done: true } : got; if (JSON.stringify(said) === undefined) throw new Error("The answer can't be sent."); return said; }, inside, late => void late.then(() => db.batch([logRow(me?.id ?? null, project, `A part finished after PACT stopped waiting for it: ${parts[part]?.name ?? part}`)])).catch(() => { /* it failed after all, or its project is gone */ }));
+      if (a.note) await db.batch([logRow(me?.id ?? null, project, a.note, aboutWhat(i))]);
       return out;
-    },
+    } catch (e) { if (e instanceof PartBroken) await tellOwner(part, project ?? (typeof i.project === "string" && (await db.all("SELECT 1 FROM projects WHERE id = ?", [i.project])).length ? i.project : null)); throw e; }
+  }
+  const aboutWhat = (i: Input) => [i.collection, i.perspective, i.account, i.email].filter(x => typeof x === "string" && x).join(" ") || null;
+
+  async function doAs(name: string, me: Account | null, input: unknown): Promise<unknown> {
+    const own = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Action>)[name] : undefined, theirs = own ? undefined : ofParts.get(name), a = own ?? theirs?.a;
+    if (!a) { if (broken.some(b => name.startsWith(`${b.id}.`))) throw new PartBroken(); throw new NotForYou(); }
+    const wrong = checkShape(input, a.input), problems = [...wrong.unknown, ...wrong.broken];
+    if (problems.length) throw new Refused(problems);
+    const i = freeze(input) as Input; if (theirs) return runPart(name, theirs, freeze(me), i);
+    const ready = await a.check(me, i);
+    const got = await a.run(ready, i, me), out = got === undefined ? { done: true } : got; // null is an answer: there is nothing yet.
+    if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
+    return out;
+  }
+
+  // A fault that belongs to no request, such as a timer. The host says which part it was. The person who runs the copy reads it on the page about this PACT.
+  return {
+    guard: <T>(part: string, what: string, limit: number, work: () => T | Promise<T>) => guarded(part, what, limit, work, inside),
+    fault(part: string, e: unknown) { console.error(`Part "${part}", outside any request:`, e instanceof Error ? e.stack : e); if (Object.hasOwn(parts, part)) faults.add(part); },
+    actions: { ...(actions as unknown as Record<string, Action>), ...Object.fromEntries([...ofParts].map(([name, { a }]) => [name, a])) } as Record<string, Action>,
+    whose: new Map([...ofParts].map(([name, { part }]) => [name, part])), // which part an action belongs to
+    parts, broken, doors: open.flatMap(p => p.doors.map(d => ({ part: p.id, ...d }))), patience,
+    do: doAs,
   };
 }
 const whoSees = (t: Partial<Template> | null | undefined) => [t?.privacy, t?.organization, t?.collection?.release, t?.comparison, t?.reports, t?.modules, (t?.rules || []).filter?.(r => r.kind === "select"), t?.collection?.invitation, t?.collection?.severalObservers, t?.collection?.sequence, t?.collection?.blindUntilRelease, (t?.items || []).filter?.(i => i?.perspectives || i?.shared !== undefined).map(i => [i.id, i.perspectives, i.shared])];
 const asRecord = (v: unknown): Record<string, unknown> => { if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>; throw new Refused([{ at: "answers", message: "The answers must be a group, one for each question." }]); };
 const asWords = (v: unknown): Record<string, string> => { const r = v === undefined ? {} : asRecord(v); if (Object.values(r).some(x => typeof x !== "string")) throw new Refused([{ at: "notes", message: "Each note must be words." }]); return r as Record<string, string>; };
-export type Pact = ReturnType<typeof openPact>;
+export type Pact = Awaited<ReturnType<typeof openPact>>;

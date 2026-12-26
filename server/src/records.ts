@@ -1,7 +1,7 @@
 // Saving and reading the four building blocks. It decides nothing about who may do what: that is the permission check in front of it (step 7).
 // Every rule about answers, versions and results comes from the engine.
 import { acceptAnswer, LONGEST_TEXT, checkNewVersion, checkRecord, checkSample, checkTemplate, closeForm, questionsFor, sharedQuestions, whatChanged } from "../../engine/src/index.ts";
-import type { AnswerValue, Collection, Given, Problem, Response, Sample, SampleCollection, Submission, Template } from "../../engine/src/index.ts";
+import type { Parts, AnswerValue, Collection, Given, Problem, Response, Sample, SampleCollection, Submission, Template } from "../../engine/src/index.ts";
 import type { Database, Statement } from "./ports.ts";
 
 export const ENGINE_VERSION = "0.3.0";
@@ -9,7 +9,7 @@ const MOST_REQUESTS = 30;
 export class Refused extends Error { problems: Problem[]; constructor(problems: Problem[]) { super(problems.map(p => p.message).join(" ")); this.name = "Refused"; this.problems = problems; } }
 export class Changed extends Error { constructor() { super("Someone changed this a moment ago. Load it again, then try once more. Nothing was saved."); this.name = "Changed"; } }
 
-export interface Tools { now(): Date; newId(): string }
+export interface Tools { now(): Date; newId(): string; parts?(): Parts } // parts: the ones this copy has, for checking a project file
 export interface CollectionDetails { project: string; label: string; round?: number; subject?: string; event?: string; scope?: string; groups?: { by: string; name: string }[] }
 export interface FormDetails { collection: string; role?: string; perspective?: string; person?: string; stage?: string; scope?: string }
 interface FormRow { id: string; collection: string; role: string | null; perspective: string | null; person: string | null; stage: string | null; scope: string | null; state: "draft" | "submitted" | "locked"; revision: number; draft: string; sent: string | null; moved?: string | null }
@@ -40,7 +40,7 @@ export function openRecords(db: Database, tools: Tools) {
   const setting = (f: FormRow) => tidy({ stage: f.stage ?? undefined, scope: f.scope ?? undefined, perspective: f.perspective ?? undefined });
   const answersOf = async (form: string): Promise<Record<string, SavedAnswer>> => Object.fromEntries((await db.all<{ item: string; value: string | null; missing: string | null; note: string | null }>("SELECT item, value, missing, note FROM answers WHERE form = ? ORDER BY rowid", [form])).map(a => [a.item, { value: a.value === null ? null : JSON.parse(a.value), missing: a.missing, note: a.note }]));
   const plainAnswers = (answers: Record<string, SavedAnswer>) => Object.fromEntries(Object.entries(answers).filter(([, a]) => a.value !== null).map(([id, a]) => [id, a.value]));
-  const sound = (template: Template) => { const problems = checkTemplate(template); if (problems.length) throw new Refused(problems); };
+  const sound = (template: Template) => { const problems = checkTemplate(template, tools.parts?.() ?? {}); if (problems.length) throw new Refused(problems); };
   const versionRow = (project: string, t: Template): Statement => ({ sql: "INSERT INTO versions (project, version, template, body, added) VALUES (?, ?, ?, ?, ?)", values: [project, t.version, t.id, JSON.stringify(t), now()] });
   const note = async (kind: "finding" | "action" | "review", about: string | null, project: string, body: object) => { const id = tools.newId(); await db.batch([{ sql: "INSERT INTO notes (id, project, kind, about, body, made) VALUES (?, ?, ?, ?, ?, ?)", values: [id, project, kind, about, JSON.stringify(body), now()] }]); return id; };
   const noteOf = async (kind: string, id: string) => { const row = await one<{ id: string; project: string; about: string | null; body: string }>(`this ${kind}`, "SELECT * FROM notes WHERE id = ? AND kind = ?", id, kind); return { ...row, body: JSON.parse(row.body) }; };
@@ -59,7 +59,7 @@ export function openRecords(db: Database, tools: Tools) {
       checked("project", { name, template, id: "new" }); sound(template);
       const wrong = checkSample(template, sample); if (wrong.length) throw new Refused(wrong);
       const list: Statement[] = [{ sql: "INSERT INTO projects (id, name, version, created, example) VALUES (?, ?, ?, ?, 1)", values: [project, name, template.version, now()] }, versionRow(project, template)], people = new Map<string, string>();
-      const personOf = (said: string, role: string) => { const key = `${role} ${said}`; if (!people.has(key)) { const id = tools.newId(); people.set(key, id); list.push({ sql: "INSERT INTO people (project, id, name, role) VALUES (?, ?, ?, ?)", values: [project, id, said, role || null] }); } return people.get(key)!; };
+      const personOf = (said: string, role: string, name = said) => { const key = `${role} ${said}`; if (!people.has(key)) { const id = tools.newId(); people.set(key, id); list.push({ sql: "INSERT INTO people (project, id, name, role) VALUES (?, ?, ?, ?)", values: [project, id, name || `Person ${people.size} (made up)`, role || null] }); } return people.get(key)!; };
       const rounds: SampleCollection[] = [...(sample.collections || []), ...(sample.responses ? [{ id: "all", label: "Example round (made up)", round: 1, responses: sample.responses }] : [])], nameless = template.privacy?.anonymous === true;
       for (const c of rounds) {
         const collection = tools.newId(), sides = template.organization?.perspectives || [], sent = (c.submissions || []).filter(s => ["submitted", "locked", "released"].includes(s.state));
@@ -67,10 +67,10 @@ export function openRecords(db: Database, tools: Tools) {
         checked("collection", details);
         list.push({ sql: "INSERT INTO collections (id, project, version, details, created) VALUES (?, ?, ?, ?, ?)", values: [collection, project, template.version, JSON.stringify(details), now()] });
         const forms: { role: string; perspective?: string; person?: string; stage?: string; date?: string; answers: Given; notes: Record<string, string>; asks: { item: string; [field: string]: unknown }[] }[] = [
-          ...sent.map((s: Submission) => { const side = sides.find(p => p.id === s.perspective)!; return { role: side.role, perspective: side.id, person: personOf(String(s.respondent ?? s.who ?? `${side.label ?? side.id} ${sent.filter(x => x.perspective === s.perspective).indexOf(s) + 1}: ${c.subject ?? c.id}`), side.role), answers: (s.answers || {}) as Given, notes: (s.evidence || {}) as Record<string, string>, asks: s.supportRequests || [] }; }),
-          ...(c.responses || []).map((r, n) => ({ role: r.role, ...(nameless ? {} : { person: personOf(r.person ? `${r.person} (made up)` : `Person ${n + 1}, ${c.label ?? c.id}`, r.role) }), ...(r.stage ? { stage: r.stage } : {}), date: r.date, answers: r.answers as Given, notes: {}, asks: [] }))];
+          ...sent.map((s: Submission) => { const side = sides.find(p => p.id === s.perspective)!; return { role: side.role, perspective: side.id, person: personOf(String(s.respondent ?? s.who ?? `${side.label ?? side.id} ${sent.filter(x => x.perspective === s.perspective).indexOf(s) + 1}: ${c.subject ?? c.id}`), side.role, s.respondent ?? s.who ? undefined : side.id === template.comparison?.direction.value && c.subject ? c.subject : ""), answers: (s.answers || {}) as Given, notes: (s.evidence || {}) as Record<string, string>, asks: s.supportRequests || [] }; }),
+          ...(c.responses || []).map((r, n) => ({ role: r.role, ...(nameless ? {} : { person: personOf(r.person ? `${r.person} (made up)` : `Person ${n + 1}, ${c.label ?? c.id}`, r.role, r.person ? undefined : "") }), ...(r.stage ? { stage: r.stage } : {}), date: r.date, answers: r.answers as Given, notes: {}, asks: [] }))];
         for (const f of forms) {
-          const { answers, problems } = closeForm(template, tidy({ stage: f.stage, scope: c.scope, perspective: f.perspective }), Object.fromEntries(Object.entries(f.answers).filter(([id]) => questionsFor(template, tidy({ stage: f.stage, scope: c.scope, perspective: f.perspective })).some(q => q.id === id))), f.notes), id = tools.newId(), day = f.date?.slice(0, 10) ?? now().slice(0, 10);
+          const { answers, problems } = closeForm(template, tidy({ stage: f.stage, scope: c.scope, perspective: f.perspective }), Object.fromEntries(Object.entries(f.answers).filter(([id]) => questionsFor(template, tidy({ stage: f.stage, scope: c.scope, perspective: f.perspective })).some(q => q.id === id))), f.notes), id = tools.newId(), day = f.date?.slice(0, 10) ?? when(template);
           const hard = problems.filter(p => !/ needs a note: /.test(p)); if (hard.length) refuse(...hard); // a made-up form may leave a note out
           list.push({ sql: "INSERT INTO forms (id, collection, role, perspective, person, stage, scope, seat, state, revision, draft, sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, '{\"answers\":{},\"notes\":{}}', ?)", values: [id, collection, f.role || null, f.perspective ?? null, f.person ?? null, f.stage ?? null, c.scope ?? null, f.perspective ? `${f.perspective}:${f.person}` : null, day] },
             { sql: "INSERT INTO answers (form, item, value, missing, note) SELECT ?, json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?) ORDER BY key", values: [id, JSON.stringify(Object.entries(answers).map(([item, a]) => [item, a.value === null ? null : JSON.stringify(a.value), a.missing, f.notes[item] ?? null]))] });
@@ -214,7 +214,7 @@ export function openRecords(db: Database, tools: Tools) {
       const c = await collectionOf(id), forms = await db.all<FormRow>("SELECT * FROM forms WHERE collection = ? ORDER BY rowid", [id]), submissions = [];
       for (const f of forms) if (f.perspective) {
         const sent = f.state !== "draft", saved = sent ? await answersOf(f.id) : {}, asked = sent ? await db.all<{ details: string }>("SELECT details FROM requests WHERE form = ? ORDER BY rowid", [f.id]) : [];
-        submissions.push({ who: f.person ?? f.id, perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.map(r => JSON.parse(r.details)) });
+        submissions.push({ who: f.person ?? f.id, perspective: f.perspective, state: f.state, answers: plainAnswers(saved) as never, evidence: Object.fromEntries(Object.entries(saved).filter(([, a]) => a.note).map(([item, a]) => [item, a.note])), supportRequests: asked.flatMap(r => { try { return [JSON.parse(r.details)]; } catch { return []; } }) }); // a damaged request never takes the comparison along
       }
       const scope = c.scope ?? forms.find(f => f.scope)?.scope;
       return { kit: c.kit, collection: { id, ...(scope ? { scope } : {}), released: c.released !== null, submissions } };

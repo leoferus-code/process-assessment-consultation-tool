@@ -115,8 +115,9 @@ function reviewFrom(md) {
 // ---------- 4. One self-contained page ----------
 
 // The calculations live in engine/src, in TypeScript. The page gets the same files with the type notes taken out. Order matters: a file comes after the ones it uses.
-const ENGINE = ["conditions", "privacy", "priority", "template", "asking", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "answers", "shapes", "shape", "parts", "files", "check", "samples", "versions", "records", "possible", "totals", "themes", "gate", "modules", "observers", "rounds", "simulate", "answered"], engineDir = join(HERE, "../engine/src");
-const unlisted = readdirSync(engineDir).map(f => f.replace(/\.ts$/, "")).filter(f => !["types", "index", ...ENGINE].includes(f));
+// "load" only starts the parts on the server and the screens. It calculates nothing, so this page has no use for it.
+const ENGINE = ["conditions", "privacy", "priority", "template", "asking", "compare", "actions", "scores", "teams", "briefs", "codes", "permissions", "cards", "answers", "shapes", "shape", "parts", "files", "check", "samples", "versions", "records", "possible", "totals", "themes", "gate", "modules", "observers", "rounds", "simulate", "answered", "clock"], engineDir = join(HERE, "../engine/src");
+const unlisted = readdirSync(engineDir).map(f => f.replace(/\.ts$/, "")).filter(f => !["types", "index", "load", ...ENGINE].includes(f));
 if (unlisted.length) { console.error(`\nengine/src has files the page doesn't load yet: ${unlisted.join(", ")}. Add them to ENGINE in prototype/build.mjs.\n`); process.exit(1); }
 const asPlain = (dir, f) => (f.endsWith(".ts") ? stripTypeScriptTypes(text(join(engineDir, f))) : text(join(HERE, dir, f)));
 const pieces = [...ENGINE.map(f => ["engine", f + ".ts"]), ["src", "start.js"], ["src", "ui.js"], ["src", "keep.js"], ["src", "units.js"], ["src", "upload.js"], ["src", "start-screens.js"], ["src", "collect.js"], ["src", "compare.js"], ["src", "results.js"], ["src", "teams.js"], ["src", "build-screens.js"], ["src", "plan.js"], ["src", "help.js"], ["src", "setup.js"], ["src", "ai.js"], ["src", "owner-test.js"], ["src", "review.js"], ["tests", "run.js"], ["src", "app.js"]].map(([dir, f]) =>

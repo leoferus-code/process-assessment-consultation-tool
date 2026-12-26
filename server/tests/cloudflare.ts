@@ -9,8 +9,10 @@ import { cases as records } from "./contract.ts";
 import { cases as door } from "./door.ts";
 import { cases as later } from "./later.ts";
 import { cases as links } from "./links.ts";
+import { cases as parts } from "./parts.ts";
+import { cases as acting } from "./acting.ts";
 
-const cases = { ...records, ...door, ...later, ...links };
+const cases = { ...records, ...door, ...later, ...links, ...parts, ...acting };
 
 // Each test has its own database, so several can run at once.
 // They are split over several files, because each runtime works on one thing at a time.
@@ -22,5 +24,5 @@ export const runPart = (part: number, parts: number) => describe(`Cloudflare's r
     await mf.ready;
   });
   after(() => mf?.dispose());
-  Object.keys(cases).forEach((name, n) => n % parts === part && test(name, async () => { const r = await mf.dispatchFetch(`http://localhost/?n=${n}`); assert.equal(await r.text(), "pass"); }));
+  Object.keys(cases).forEach((name, n) => n % parts === part && test(name, async t => { const said = await (await mf.dispatchFetch(`http://localhost/?n=${n}`)).text(); if (said.startsWith("skip: ")) return t.skip(said.slice(6)); assert.equal(said, "pass"); }));
 });

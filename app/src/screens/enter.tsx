@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { ask, Trouble, useAsk, useDo } from "../api.ts";
-import { After, Button, Card, Copy, Field, go, Head, Moves, Oops, PictureCode, saveFile, Shown, useMe } from "../parts.tsx";
+import { After, Button, Card, Copy, Field, go, Go, Head, Moves, Oops, PictureCode, saveFile, Shown, useMe } from "../pieces.tsx";
+import { Slot } from "../part.tsx";
 import { W } from "../words.ts";
 
 const E = W.enter;
@@ -66,6 +67,8 @@ export function Join({ code }: { code: string }) {
         <Moves><Button main submit busy={work.busy}>{E.joinGo}</Button><Button plain onClick={() => setOld(true)}>{E.haveAccount}</Button></Moves></form>}</div>}</Shown>;
 }
 
+// The way to the page about the whole copy. Only the person it belongs to sees this.
+export const ThisPact = () => <Card title={W.copy.card}><p>{W.copy.lead}</p><Moves><Go to="#/copy">{W.copy.go}</Go></Moves></Card>;
 export function AccountPage() {
   const { me, reload } = useMe(), A = W.account, work = useDo(), more = useDo(), [now, setNow] = useState(""), [next, setNext] = useState(""), [two, setTwo] = useState(false), [codes, setCodes] = useState<string[] | null>(null), [again, setAgain] = useState("");
   if (!me) return null;
@@ -74,5 +77,6 @@ export function AccountPage() {
     <Card title={E.twoTitle.replace("Turn on two", "Two")}><p>{me.twoStep ? <strong className="status-good">✓ {A.twoOn}</strong> : <strong className="status-watch">! {A.twoOff}</strong>}</p>
       {me.twoStep ? <form onSubmit={stop(() => void more.run(async () => { setCodes((await ask("auth/two-factor/generate-backup-codes", { password: again })).backupCodes); setAgain(""); }))}><h3>{A.newCodes}</h3><p className="quiet">{A.newCodesMore}</p><Field label={W.common.password} type="password" auto="current-password" value={again} set={setAgain} required /><After work={more} />{codes ? <><ul className="key">{codes.map(c => <li key={c}>{c}</li>)}</ul><Copy text={codes.join("\n")}>{W.common.copied.replace("✓ Copied", "Copy them")}</Copy></> : <Moves><Button submit busy={more.busy}>{A.newCodes}</Button></Moves>}</form> : <Moves><Button main onClick={() => setTwo(true)}>{A.turnOn}</Button></Moves>}</Card>
     <form className="card" onSubmit={stop(() => void work.run(async () => { try { await ask("auth/change-password", { currentPassword: now, newPassword: next }); } catch (e) { if (e instanceof Trouble && e.status === 400) throw new Trouble(400, next.length < 12 ? E.chooseHint : W.errors.wrongSignIn); throw e; } setNow(""); setNext(""); return A.changed; }))}><h2>{A.password}</h2><Field label={A.now} type="password" auto="current-password" value={now} set={setNow} required /><Field label={A.next} hint={E.chooseHint} type="password" auto="new-password" value={next} set={setNext} required /><After work={work} /><Moves><Button submit busy={work.busy}>{A.password}</Button></Moves></form>
+    <Slot name="account.more" about={{}} />{me.keeper ? <ThisPact /> : null}
     <Moves><Button onClick={() => void ask("auth/sign-out").finally(() => { go("#/"); void reload(); })}>{A.out}</Button></Moves></>;
 }

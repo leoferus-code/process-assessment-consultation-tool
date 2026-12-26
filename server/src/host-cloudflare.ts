@@ -16,7 +16,7 @@ async function open(env: Env) {
   await prepare(database);
   // Cloudflare writes this header itself, over anything the caller sent.
   const identity = await signIn({ raw: env.DB, secret: env.PACT_SECRET, address: env.PACT_ADDRESS, callerHeader: "cf-connecting-ip" });
-  return openDoor({ connectors: { database, identity }, address: env.PACT_ADDRESS, setupKey: env.PACT_SETUP_KEY ?? "", ...(env.PACT_BACKUP_KEY ? { backupKey: env.PACT_BACKUP_KEY } : {}), library: typeof PACT_LIBRARY === "undefined" ? [] : PACT_LIBRARY });
+  return openDoor({ connectors: { database, identity }, address: env.PACT_ADDRESS, secret: env.PACT_SECRET, setupKey: env.PACT_SETUP_KEY ?? "", ...(env.PACT_BACKUP_KEY ? { backupKey: env.PACT_BACKUP_KEY } : {}), library: typeof PACT_LIBRARY === "undefined" ? [] : PACT_LIBRARY });
 }
 // Cloudflare starts several copies of the program at once. On a new or updated site they all prepare the database, and only one can be first.
 // The others fail on what the first one just made. So they wait a moment and look again: every step that is already there is skipped.

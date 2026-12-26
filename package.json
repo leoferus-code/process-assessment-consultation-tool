@@ -8,20 +8,22 @@
   },
   "scripts": {
     "check": "node tools/check-all.mjs",
+    "parts": "node tools/list-parts.mjs",
     "validate": "node tools/validate.mjs",
     "simulate": "node tools/simulate.mjs",
     "doctor": "node tools/doctor.mjs",
     "prototype": "node prototype/build.mjs",
     "check:modularity": "node tools/check-modularity.mjs",
     "check:privacy": "node tools/check-privacy.mjs",
-    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json && tsc -p server/tsconfig.json && tsc -p app/tsconfig.json",
-    "test": "node --test \"engine/tests/*.test.ts\" \"server/tests/*.test.ts\" \"kits/*/tests/*.test.ts\" \"app/tests/*.test.ts\"",
+    "check:types": "tsc -p tsconfig.json && tsc -p tsconfig.tests.json && tsc -p server/tsconfig.json && tsc -p app/tsconfig.json && tsc -p parts/tsconfig.json",
+    "test": "node --test \"engine/tests/*.test.ts\" \"server/tests/*.test.ts\" \"kits/*/tests/*.test.ts\" \"app/tests/*.test.ts\" \"parts/*/tests/*.test.ts\"",
     "demo": "node tools/demo.mjs"
   },
   "type": "module",
   "devDependencies": {
     "@fontsource/atkinson-hyperlegible": "6.0.0",
     "@fontsource/barlow": "6.0.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -34,8 +36,13 @@
     "wrangler": "4.176.2"
   },
   "dependencies": {
+    "@better-auth/cimd": "1.7.31",
+    "@better-auth/mcp": "1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
+    "@modelcontextprotocol/server": "2.6.0",
     "better-auth": "1.7.31",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "4.6.7"
   }
 }
