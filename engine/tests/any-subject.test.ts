@@ -76,12 +76,11 @@ const PACTS_OWN = new Set(["pact-template/0.3", "overall", "team", "section", "n
   else if (s.is === "by-kind") for (const [k, x] of Object.entries(s.kinds)) { PACTS_OWN.add(k); choices(x); }
 })(TEMPLATE);
 Object.keys(ABOUTS).forEach(s => PACTS_OWN.add(s));
-for (const load of Object.values(ABOUTS)) Object.keys(((await load()) as { default: { permissions?: object } }).default.permissions ?? {}).forEach(s => PACTS_OWN.add(s)); // what a part brings, such as the right to make plans
 Object.values(COUNTABLE).flat().forEach(s => PACTS_OWN.add(s));
 function renamer() {
   const names = new Map<string, string>();
   const word = (s: string): string => {
-    if (PACTS_OWN.has(s) || /^\d+$/.test(s) || /^\d+\.\d+\.\d+$/.test(s) || /^\d{4}-/.test(s) || s === "") return s;
+    if (PACTS_OWN.has(s) || /^[a-z0-9-]+:[a-z-]+$/.test(s) /* a permission of a part, also one that isn't here */ || /^\d+$/.test(s) || /^\d+\.\d+\.\d+$/.test(s) || /^\d{4}-/.test(s) || s === "") return s;
     if (s.startsWith("answer.")) return `answer.${word(s.slice(7))}`;
     if (!names.has(s)) names.set(s, `n${names.size + 1}`);
     return names.get(s)!;

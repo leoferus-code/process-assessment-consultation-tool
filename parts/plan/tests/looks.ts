@@ -1,4 +1,5 @@
 import type { Looks } from "../../../server/tests/looks.ts";
+import { has } from "../../../server/tests/needs.ts";
 
 const task = (text: string, more: object = {}) => ({ text, status: "open", order: 1, origin: { from: "own" }, ...more }), start = { zone: "UTC", day: "2026-03-02" };
 export default {
@@ -9,8 +10,8 @@ export default {
     return { plan, wide, task: one };
   },
   reads: ({ project, scored, done, closed, made: { plan: m, findings } }) => [...["plan.list", "plan.mine", "plan.due", "plan.makers"].flatMap((n): [string, object][] => [[n, { project }], [n, { project: scored }]]), ...[m.plan, m.wide].map((plan): [string, object] => ["plan.read", { project, plan }]), ["plan.history", { project, task: m.task }],
-    ["plan.blank", { project, zone: "UTC" }], ["plan.blank", { project, zone: "UTC", collection: done }], ["plan.blank", { project: scored, zone: "UTC", collection: closed }], ["plan.finding", { project, finding: findings?.finding ?? "none" }]],
-  changes: { "plan.move": "Moves a task up or down" },
+    ["plan.blank", { project, zone: "UTC" }], ["plan.blank", { project, zone: "UTC", collection: done }], ["plan.blank", { project: scored, zone: "UTC", collection: closed }], ...(has("findings") ? [["plan.finding", { project, finding: findings.finding }] as [string, object]] : [])],
+  changes: { "plan.move": "Moves a task up or down", ...(has("findings") ? {} : { "plan.finding": "Without the findings there is nothing to look at" }) },
   damage: ["UPDATE plan_tasks SET body = '{not json'", "UPDATE plan_plans SET events = '['"],
   differ: { "plan.finding": (now, _was, broken) => broken("findings") && now?.finding === null && Array.isArray(now.slow) && now.slow.length <= 1 && Object.keys(now).length === 2 }, // it says that it couldn't ask, or that nobody knows this finding
 } satisfies Looks;

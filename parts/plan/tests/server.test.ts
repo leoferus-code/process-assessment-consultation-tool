@@ -61,7 +61,7 @@ test("a backup keeps plans and their history, and erasing takes them along", () 
 }));
 
 // ---------- Found by the reviewer ----------
-test("after a restore, somebody without any rights is nobody: no task, no calendar, no check", whenHere("calendar", "followup"), () => withCrew(async w => {
+test("after a restore, somebody without any rights is nobody: no task, no calendar, no check", whenHere("calendar", "followup", "coaching", "two-sides"), () => withCrew(async w => {
   const { site, project } = w, p = { project }, who = w.who.climber, { plan } = await site.ok("plan.start", { ...p, ...fresh }, w.owner), { tasks: [task] } = await site.ok("plan.add", { ...p, plan, tasks: [own("SECRET repair", { owner: { person: who }, reviewer: who, status: "completed", when: { day: "2026-12-30" } }), own("SECRET other", { owner: { person: who }, when: { day: "2026-12-30" } })] }, w.owner), { address } = await site.ok("calendar.link", {}, w.climber), feed = async () => (await site.door(new Request(address))).text(); assert.match(await feed(), /VEVENT/);
   const { file } = await site.ok("backup.make", p, w.owner); await site.ok("member.remove", { ...p, account: who }, w.owner); await site.ok("project.erase", { ...p, typeTheName: "Crew" }, w.owner); await site.ok("backup.restore", { file }, w.owner);
   assert(!(await feed()).includes("VEVENT")); for (const [name, more] of [["plan.mine", {}], ["plan.due", {}], ["plan.list", {}], ["plan.status", { task, status: "open" }], ["calendar.look", { task }], ["calendar.changed", {}], ["followup.list", {}], ["followup.read", { task }], ["coaching.rounds", {}]] as const) { const r = await site.send(name, { ...p, ...more }, w.climber); assert.equal(r.status, 404, `${name} ${JSON.stringify(r.body)}`); }
@@ -99,7 +99,7 @@ test("a changed request with the same key is never lost without a word, and a ke
   const { plan: second } = await site.ok("plan.start", { ...p, ...fresh, once: "k9" }, w.owner); await site.ok("plan.add", { ...add, plan: second }, w.owner); assert.deepEqual(await count(second), ["Buy rope"]);
   if (has("two-sides")) { const { plan: shared } = await site.ok("plan.start", { ...p, ...fresh, collection: w.done, once: "k" }, w.lead), mine = { ...p, plan: shared, tasks: [own("Same words")], once: "k" }; await site.ok("plan.add", mine, w.lead); await site.ok("plan.add", mine, w.climber); assert.equal((await site.ok("plan.read", { ...p, plan: shared }, w.lead)).tasks.length, 2); }
 }));
-test("an old action with a reviewer in words can be changed, and shows the name", whenHere("coaching"), () => withCrew(async w => {
+test("an old action with a reviewer in words can be changed, and shows the name", whenHere("coaching", "two-sides"), () => withCrew(async w => {
   const { site, project } = w, p = { project }, c = { collection: w.done }, { finding } = await site.ok("coaching.finding", { ...c, observation: "x", sources: ["y"] }, w.lead); await site.ok("coaching.action", { ...c, finding, text: "Old action", owner: "Pat", reviewer: "Bob the reviewer" }, w.lead); const { plan } = await site.ok("plan.start", { ...p, ...fresh, ...c }, w.lead), [t] = (await site.ok("plan.read", { ...p, plan }, w.lead)).tasks;
   assert.deepEqual([t.reviewerName, t.reviewer], ["Bob the reviewer", undefined]); assert.equal((await site.ok("plan.save", { ...p, task: t.id, base: t, mine: { ...t, text: "Better" } }, w.lead)).task.text, "Better");
 }));
