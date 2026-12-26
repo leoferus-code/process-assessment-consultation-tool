@@ -11,6 +11,8 @@ export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // A moment shows as the day it was on the reader's own clock. A day without a time stays that day.
 export const niceDate = (v?: string | null) => (v && /^\d{4}-\d\d-\d\d/.test(v) ? new Date(/^.{10}T.*Z$/.test(v) ? v : `${v.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : v || "");
+// The same day as 2026-01-31, for a spreadsheet.
+export const dayOf = (v?: string | null) => { if (!v || !/^.{10}T.*Z$/.test(v)) return (v ?? "").slice(0, 10); const d = new Date(v); return [String(d.getFullYear()).padStart(4, "0"), ...[d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, "0"))].join("-"); };
 export const round = (n: number, places = 0) => { const p = 10 ** places; return Math.round((n + 1e-9) * p) / p; };
 export const go = (hash: string) => { location.hash = hash; };
 

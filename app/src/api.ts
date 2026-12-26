@@ -24,6 +24,9 @@ export const troubleOf = (e: unknown): Trouble => (e instanceof Trouble ? e : ne
 const now = new Map<string, Promise<unknown>>();
 function together<T>(key: string, what: string, given: object): Promise<T> { const same = now.get(key) as Promise<T> | undefined; if (same) return same; const mine = ask<T>(what, given).finally(() => { if (now.get(key) === mine) now.delete(key); }); now.set(key, mine); return mine; }
 
+// Something that worked is done. A page that takes long to renew itself goes on by itself, and never makes it look as if the button is still busy.
+const SOON = 1500, soon = (work: Promise<void>): Promise<void> => new Promise(done => { const t = setTimeout(done, SOON); void work.finally(() => { clearTimeout(t); done(); }); });
+
 export interface Asked<T> { data: T | null; trouble: Trouble | null; loading: boolean; again(): Promise<void>; set(data: T): void }
 // Loads something when a page opens. "input" is null while the page isn't ready to ask.
 // "every" asks again after that many seconds, while the page is in view, so new forms show up by themselves.
@@ -35,7 +38,7 @@ export function useAsk<T = any>(name: string, input: object | null, every = 0): 
     setState(s => ({ ...s, loading: true }));
     try { const data = await (first ? together<T>(key, what, given) : ask<T>(what, given)); if (mine === turn.current) setState({ data, trouble: null, loading: false }); }
     catch (e) { if (mine === turn.current) setState({ data: null, trouble: troubleOf(e), loading: false }); }
-  }, [key]), again = useCallback(() => load(false), [load]);
+  }, [key]), again = useCallback(() => soon(load(false)), [load]);
   useEffect(() => { setState({ data: null, trouble: null, loading: true }); void load(true); return () => { turn.current++; }; }, [load]);
   useEffect(() => {
     if (!every || !input) return;

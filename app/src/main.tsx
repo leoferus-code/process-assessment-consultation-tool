@@ -35,7 +35,7 @@ class Safety extends Component<{ children: ReactNode; at: string }, { broke: boo
 function Help({ id, brief }: { id: string; brief?: boolean }) {
   const h = W.pages[id];
   if (h && brief) return <details className="help"><summary><span className="more">{W.help.short}</span></summary><p><strong>{W.help.purpose}</strong> {h.what}<br /><strong>{W.help.todo}</strong> {h.do}</p><dl>{h.words.map(([w, m]) => <div key={w}><dt>{w}</dt><dd>{m}</dd></div>)}</dl></details>;
-  return h ? <details className="help"><summary><span><strong>{W.help.purpose}</strong> {h.what}<br /><strong>{W.help.todo}</strong> {h.do}</span>{h.words.length ? <span className="more">{W.help.meanings}</span> : null}</summary>{h.words.length ? <dl>{h.words.map(([w, m]) => <div key={w}><dt>{w}</dt><dd>{m}</dd></div>)}</dl> : null}</details> : null;
+  return h ? <details className="help"><summary><span><strong>{W.help.purpose}</strong> {h.what}<span className="todo"><br /><strong>{W.help.todo}</strong> {h.do}</span></span>{h.words.length ? <span className="more">{W.help.meanings}</span> : null}</summary>{h.words.length ? <dl>{h.words.map(([w, m]) => <div key={w}><dt>{w}</dt><dd>{m}</dd></div>)}</dl> : null}</details> : null;
 }
 
 function ProjectPages({ p, route, again }: { p: Project; route: string[]; again(): Promise<void> }) {
@@ -43,7 +43,7 @@ function ProjectPages({ p, route, again }: { p: Project; route: string[]; again(
   if (!step) return <ProjectHome p={p} />;
   const inside = open.filter(x => x.id.startsWith(`${step}/`)), page = view ? inside.find(x => x.id === `${step}/${view}`) : inside[0];
   if (!page) return <><Head title={W.notHere.title} lead={W.notHere.lead} /><Moves><Go to={`#/p/${p.id}`}>{W.notHere.home}</Go></Moves></>;
-  const next = nextPage(page.id, open, p), words = next && W.pages[next.id], s = W.steps[step]!, link = (to: string, ...more: string[]) => `#/p/${p.id}/${to}${more.map(m => `/${encodeURIComponent(m)}`).join("")}`;
+  const next = nextPage(page.id, open, p, arg), words = next && W.pages[next.id], s = W.steps[step]!, link = (to: string, ...more: string[]) => `#/p/${p.id}/${to}${more.map(m => `/${encodeURIComponent(m)}`).join("")}`;
   return <><Head title={s.title} lead={s.line} over={p.name} />
     {inside.length > 1 ? <div className="tabs" role="navigation" aria-label={W.menu.pages(s.title)}>{inside.map(x => <a key={x.id} href={`#/p/${p.id}/${x.id}`} aria-current={x === page ? "page" : undefined}>{W.pages[x.id]?.tab ?? x.id}</a>)}</div> : null}
     <Help id={page.id} />{page.show({ p, arg, again, link })}

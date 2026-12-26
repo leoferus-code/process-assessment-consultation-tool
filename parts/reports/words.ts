@@ -2,7 +2,7 @@
 import type { PageWords } from "../../app/src/words.ts";
 
 export const D = {
-  freeze: "Keep this as a report",
+  freeze: "Keep this as a report", freezeGo: "Save the report",
   freezeName: "Name of the report",
   frozen: "Saved. It never changes, even when answers or rules do.",
   reports: { none: "No reports are saved yet.", noneMore: "On a results page, choose \"Keep this as a report\".", open: "Open it", made: (d: string) => `Saved ${d}`, back: "All reports", never: "This report never changes. It keeps its numbers, and the rules that were used." },
