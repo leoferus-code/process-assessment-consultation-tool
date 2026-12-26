@@ -1,7 +1,7 @@
 {
   "schema": "pact-template/0.3",
   "id": "training-department",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "status": "example",
   "note": "Example and starting point only. The 18 behaviors and their rating descriptions are written in neutral words, based on a client's two forms. The client's original wording is kept only in the private archive. Settings marked proposed need client approval.",
   "identity": {
@@ -81,7 +81,8 @@
           "comparisons",
           "coaching",
           "history",
-          "totals"
+          "totals",
+          "plan:manage"
         ]
       },
       {
@@ -93,7 +94,8 @@
         "whenAllowed": [
           "comparisons",
           "coaching",
-          "history"
+          "history",
+          "plan:manage"
         ]
       },
       {
@@ -105,7 +107,8 @@
         "whenAllowed": [
           "comparisons",
           "coaching",
-          "history"
+          "history",
+          "plan:manage"
         ]
       },
       {

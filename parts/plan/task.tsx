@@ -10,7 +10,7 @@ import { dayWords, fieldWord, P, STATUS, UNIT } from "./words.ts";
 
 export type Shown = Task & { due: Moment | null; state: Due; finished: string | null };
 export interface Read {
-  plan: { id: string; name: string; zone: string; events: PlanEvent[]; revision: number; collection: string | null; round: string | null }; tasks: Shown[]; removed: Shown[]; names: Record<string, string>; people: { id: string; name: string; account: boolean }[];
+  plan: { id: string; name: string; zone: string; events: PlanEvent[]; revision: number; collection: string | null; round: string | null }; tasks: Shown[]; talk: string[]; removed: Shown[]; names: Record<string, string>; people: { id: string; name: string; account: boolean }[];
   library: Ready[]; presets: Preset[]; fields: OwnField[]; owners: string[]; starts: { id: string; label: string }[]; today: string;
 }
 export const whoIs = (t: Pick<TaskFields, "owner">, names: Record<string, string>) => (t.owner?.person ? names[t.owner.person] ?? "" : t.owner?.name ?? "");
@@ -43,7 +43,7 @@ export function TaskForm({ d, start, title, yes, save, stop, children }: { d: Re
       <fieldset className="gap"><legend>{P.window}</legend><div className="pair"><Field label={P.amount} value={v.wAmount} set={put("wAmount")} mode="numeric" /><Pick label={P.unit} value={v.wUnit} set={put("wUnit")} options={UNITS.filter(u => u !== "hours").map(u => [u, UNIT[u]!] as const)} /></div></fieldset>
       <Pick label={P.reviewer} value={v.reviewer} set={put("reviewer")} options={[["", P.nobody], ...d.people.map(x => [x.id, x.name] as const), ...(start.reviewerName ? [[TYPED, P.typedChecker(start.reviewerName)] as const] : []), ...(v.reviewer && v.reviewer !== TYPED && !d.people.some(x => x.id === v.reviewer) ? [[v.reviewer, d.names[v.reviewer] ?? ""] as const] : [])]} /><Pick label={P.priority} value={v.priority} set={put("priority")} options={Object.entries(P.priorities)} />
       {others.length ? <fieldset className="gap"><legend>{P.waits}</legend>{others.map(t => <Tick key={t.id} on={v.needs.includes(t.id)} set={on => put("needs")(on ? [...v.needs, t.id] : v.needs.filter(x => x !== t.id))}>{t.text}</Tick>)}</fieldset> : null}
-      {d.fields.map(f => <Field key={f.id} label={f.label} value={v.fields[f.id] ?? ""} set={x => put("fields")({ ...v.fields, [f.id]: x })} />)}<Field label={P.note} hint={P.noteMore} value={v.note} set={put("note")} long /></details>
+      {d.fields.map(f => <Field key={f.id} label={f.label} value={v.fields[f.id] ?? ""} set={x => put("fields")({ ...v.fields, [f.id]: x })} />)}<Field label={P.note} hint={person?.account || v.owner in d.names && !person ? P.noteMore : P.notePlan} value={v.note} set={put("note")} long /></details>
     <After work={work} /><Moves><Button main submit busy={work.busy} disabled={!v.text.trim() || Boolean(at && "problem" in at)}>{yes}</Button><Button onClick={stop}>{W.common.cancel}</Button></Moves></form></Card>;
 }
 

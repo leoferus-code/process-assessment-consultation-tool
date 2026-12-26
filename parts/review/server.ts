@@ -10,7 +10,7 @@ import { comingBack } from "./repeats.ts";
 import type { Heard } from "./repeats.ts";
 
 const { words, group } = Shapes, filled = (v: unknown): v is string => typeof v === "string" && v !== "", MOST = 500;
-const soundLine = (w: any): w is Waiting => Boolean(w) && [w.about, w.title, w.opens].every(filled) && REASONS.includes(w.reason) && /^[a-z]+\/[\w\-/ >:.%]*$/i.test(w.opens) && (w.since === undefined || typeof w.since === "string");
+const soundLine = (w: any): w is Waiting => Boolean(w) && [w.about, w.title, w.opens].every(filled) && REASONS.includes(w.reason) && /^[a-z]+\/[\w\-/ >:.%]*$/i.test(w.opens) && [w.since, w.due].every(x => x === undefined || typeof x === "string");
 const soundHeard = (h: any): h is Heard => Boolean(h) && [h.item, h.type, h.title, h.who].every(filled) && Array.isArray(h.places) && h.places.every((p: any) => filled(p?.by) && filled(p?.name));
 interface Work { who: string; task: { id: string; status: string } }
 const soundWork = (w: any): w is Work => Boolean(w) && [w.who, w.task?.id, w.task?.status].every(filled);
@@ -43,7 +43,7 @@ export default {
         "review.leaders": action({
           who: "Anyone who may see totals", input, check: (who, i) => base.may(who, i.project, "totals"),
           async run({ kit }, i) {
-            const smallest = groupMinimum(kit), today = base.time().slice(0, 10), kept = async (): Promise<Kept[]> => (await db.all<{ person: string; batch: number; done: number; better: number }>("SELECT person, batch, done, better FROM review_people WHERE project = ? ORDER BY batch, person", [i.project])).map(r => ({ who: r.person, batch: r.batch, done: r.done === 1, better: r.better === 1 }));
+            const smallest = groupMinimum(kit), today = base.time(), kept = async (): Promise<Kept[]> => (await db.all<{ person: string; batch: number; done: number; better: number }>("SELECT person, batch, done, better FROM review_people WHERE project = ? ORDER BY batch, person", [i.project])).map(r => ({ who: r.person, batch: r.batch, done: r.done === 1, better: r.better === 1 }));
             const slow: string[] = [], month = async () => (await db.all<{ taken: string; still: number }>("SELECT taken, still FROM review_months WHERE project = ?", [i.project]))[0], show = async () => { const now = await month(); return { view: leadersView(await kept(), smallest), taken: now?.taken ?? null, still: now?.still === 1, slow }; };
             const was = await month(), work = was?.still !== 1 && isDue(was?.taken ?? null, today) ? await workNow(i.project, part => slow.push(part)) : null; if (!work) return show();
             const next = nextMonth(await kept(), work, smallest), save = async (list: Statement[]) => { try { await records.onlyIf("SELECT 1 WHERE COALESCE((SELECT taken || still FROM review_months WHERE project = ?), '') = ?", [i.project, was ? `${was.taken}${was.still}` : ""], list); } catch (e) { if (!(e instanceof Changed)) throw e; } }; // Changed: somebody else looked in the same second. Both see what is saved

@@ -8,7 +8,9 @@ import { whenHere } from "../../../server/tests/needs.ts";
 
 test("only those who may see a result see what stands out in it", () => withCrew(async w => {
   const c = { collection: w.done }, { finding } = await w.site.ok("findings.save", { ...c, observation: "SECRET words" }, w.lead), p = { project: w.project, finding };
-  await onlyThese(w, ["findings"], { "findings.list": [c, ["climber", "lead", "owner"]], "findings.save": [{ ...c, observation: "x" }, ["lead", "owner"]], "findings.source": [{ ...p, source: "none" }, ["lead", "owner"]], "findings.confirm": [{ ...p, check: "x", on: true }, ["lead", "owner"]], "findings.drop": [p, ["lead", "owner"]] });
+  await onlyThese(w, ["findings"], { "findings.rounds": [{ project: w.project }, ["other", "climber", "lead", "farLead", "chief", "clerk", "owner"]], "findings.list": [c, ["climber", "lead", "owner"]], "findings.save": [{ ...c, observation: "x" }, ["lead", "owner"]], "findings.source": [{ ...p, source: "none" }, ["lead", "owner"]], "findings.confirm": [{ ...p, check: "x", on: true }, ["lead", "owner"]], "findings.drop": [p, ["lead", "owner"]] });
+  // Only rounds they may open are counted. For anybody else, there is nothing to count.
+  const urgent = async (who: string) => (await w.site.ok("findings.rounds", { project: w.project }, who)).rounds.map((r: { id: string }) => r.id); assert.deepEqual([await urgent(w.lead), await urgent(w.climber), await urgent(w.farLead), await urgent(w.chief), await urgent(w.other)], [[w.done], [w.done], [], [], []]);
 }));
 test("PACT's own findings come with their numbers, and nothing shows before the results are out", whenHere("two-sides"), () => withCrew(async w => {
   const { site } = w, d = await site.ok("findings.list", { collection: w.done }, w.climber); assert.deepEqual([d.out, d.write], [true, false]);

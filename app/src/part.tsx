@@ -19,7 +19,7 @@ import type { PageWords } from "./words.ts";
 export * from "./api.ts";
 export * from "./pieces.tsx";
 export * from "./results.tsx";
-export { readRows, TABLES } from "./upload.ts";
+export { bare, readRows, readTable, TABLES } from "./upload.ts";
 export type { PageProps, Project } from "./pages.tsx";
 export type { PageWords } from "./words.ts";
 export { W } from "./words.ts";

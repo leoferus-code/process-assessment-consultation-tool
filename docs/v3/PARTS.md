@@ -125,6 +125,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 **Places on the screens**
 - `home.due`: on a project's first page, what is due or late. `about`: `{ project }`
 - `task.actions`: under a task. `about`: `{ project, task: { id, text, due, dueTime } }`
+- `findings.end`: once, below everything that stands out in a round. `about`: `{ project, collection }`
 - `finding.actions`: under a finding. `about`: `{ project, finding: { id, observation, item, collection } }`
 - `setup.copy`: on the page about the whole copy (`#/copy`), for its owner. They get there from their account, and from Setup
 - `account.more`: on a person's own account page. `about`: `{}`
