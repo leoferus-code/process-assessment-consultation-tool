@@ -1,8 +1,9 @@
 // The pieces a page about results is made of: picking a round, its own words, printing and saving. It holds no result itself.
 import type { ReactNode } from "react";
+import { groupMinimum } from "../../engine/src/index.ts";
 import type { Item, Template } from "../../engine/src/index.ts";
 import { useAsk } from "./api.ts";
-import { Button, Card, go, niceDate, Pick, saveFile } from "./pieces.tsx";
+import { Button, Card, go, Go, Moves, niceDate, Pick, saveFile } from "./pieces.tsx";
 import type { PageProps } from "./pages.tsx";
 import { W } from "./words.ts";
 
@@ -20,3 +21,9 @@ export function useRound(p: PageProps["p"], arg: string[], fits: (r: Round) => b
 export const nameOf = (r: { label: string | null; round: number | null; created?: string }) => r.label ?? `${D.numbered(r.round ?? 1)}, ${niceDate(r.created)}`;
 export const PickRound = ({ list, at, to }: { list: Round[]; at: Round; to: (id: string) => string }) => (list.length > 1 ? <Pick label={D.pickRound} value={at.id} set={v => go(to(v))} options={list.map(r => [r.id, nameOf(r)] as const)} /> : <p className="quiet">{nameOf(at)}</p>);
 export const isTwoSided = (p: PageProps["p"]) => Boolean(p.kit.organization?.perspectives?.length);
+// Too early for results. It says how many answers are missing, why, and what to do.
+export function NotYet({ p, round, link }: { p: PageProps["p"]; round: { id: string; sent: number | null; released: string | null } | undefined; link: PageProps["link"] }) {
+  const least = groupMinimum(p.kit), sent = round?.sent ?? 0, more = least - sent, to = p.may.includes("setup");
+  if (!round || round.sent === null) return <Empty>{to ? <Go to={link("collect")}>{D.ask}</Go> : null}</Empty>;
+  return <Card cls="chosen" title={more > 0 ? D.needed(more) : D.stillOpen}><p>{more > 0 ? D.neededMore(least, sent) : D.enough}</p>{more > 0 ? <p>{round.released ? D.neededClosed : D.neededHow}</p> : <p className="quiet">{D.stillOpenMore}</p>}{to ? <Moves><Go main to={round.released ? link("collect") : link("collect/rounds", round.id)}>{round.released ? D.newRound : D.toRound}</Go></Moves> : null}</Card>;
+}

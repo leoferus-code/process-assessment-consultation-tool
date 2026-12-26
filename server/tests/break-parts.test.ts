@@ -11,7 +11,7 @@ import { action } from "../src/part.ts";
 import type { Base, PartFiles, PartOpened, PartServer, Round } from "../src/part.ts";
 import { baseWorks, bookOf, broken, everyPart, FAULTS, forgotten, HURRY, judge, lookAround, PATIENCE, site, twice, world } from "./breaking.ts";
 import type { Book, Seen, World } from "./breaking.ts";
-import { looksOf } from "./looks.ts";
+import { looksOf, strict } from "./looks.ts";
 import { has, whenHere } from "./needs.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "pact-break-")), db = sqliteDatabase(join(folder, "one.db")), ids = Object.keys(everyPart.about), quiet = console.error, said: string[] = [];
@@ -35,6 +35,11 @@ test("Everything that can be looked at is looked at, and somebody sees something
   // An action and a door that nobody thought of are found.
   const diary = (await everyPart.server.diary!()).default as PartServer, more: PartFiles = { about: everyPart.about, server: { ...everyPart.server, diary: async () => ({ default: { ...diary, open: async (b: Base) => { const o = await diary.open(b); return { ...o, actions: { ...o.actions, "diary.all": { ...o.actions!["diary.read"]! } }, doors: [...o.doors!, { method: "GET" as const, path: "/diary-all", open: () => new Response("x") }, { method: "DELETE" as const, path: "/diary/x", open: () => new Response("x") }] }; } } }) } }, less = { ...more, server: { ...more.server, diary: async () => { const s = (await more.server.diary!()).default as PartServer; return { default: { ...s, open: async (b: Base) => { const o = await s.open(b); return { ...o, doors: o.doors!.filter(d => d.path !== "/diary-all") }; } } }; } } };
   assert.deepEqual((await forgotten(db, w, sound, less)).map(x => x.split(":")[0]), ["diary.all", "The door DELETE /diary/x"]); assert((await forgotten(db, { ...w, reads: w.reads.filter(([n]) => n !== "seat.list") }, sound)).some(x => x.startsWith("seat.list: nobody looks")));
+  // An excuse holds for a door as well. An old one, and a look at nothing, are found too.
+  const said = (changes: Record<string, string>, reads = w.reads) => forgotten(db, { ...w, reads, looks: { ...w.looks, diary: { ...w.looks.diary, changes: { ...w.looks.diary!.changes, ...changes } } } }, sound, less);
+  assert.deepEqual((await said({ "DELETE /diary/x": "Takes a page out" })).map(x => x.split(":")[0]), ["diary.all"]); assert.deepEqual((await said({ "diary.gone": "x", "GET /gone": "x" }, [...w.reads, ["also.gone", {}]])).map(x => x.split(":")[0]), ["diary.all", "The door DELETE /diary/x", "diary.gone", "GET /gone", "also.gone"]);
+  // A sentence of a part's own has to be exact.
+  for (const r of [/too slow/, /^Read .*$/, /^A|B$/, /^Read .+$/, /^x$/i]) assert.throws(() => strict("diary", [r])); strict("diary", [/^An app read: [\w ,]+$/]);
 });
 test("It catches a leak, a door left open, an outage, and one wrong letter in an error or a number", whenHere("two-sides", "scores", "themes"), () => {
   const k = (who: string, name: string, c: string) => [...sound.keys()].find(x => x.startsWith(`${who} ${name} `) && x.includes(c))!, plant = (key: string, r: { status: number; body: unknown }, bad: string[]) => { const all = structuredClone(sound); all.set(key, r); return judge(sound, all, bad, from); };
@@ -77,7 +82,7 @@ describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) te
     none(await baseWorks(ask, w.people.owner!, `${id} ${fault}`), what);
     // Everybody looks around for the faults that matter most for privacy. For the others, and where waiting takes time, a few people are enough.
     const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.of(name) !== id && name !== "form.read")); // With such a short limit, a busy computer can make a sound part miss it once. Twice would be a fault.
-    if (slow) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.of(name) !== id) now.set(k, await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
+    if (/never/.test(fault)) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.of(name) !== id) now.set(k, name.startsWith("door:") ? await ask.door(w.doors[Number(name.split("#").at(-1))]!, w.people[who]) : await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
     none(judge(sound, now, [id], from), what);
     if (slow) { const [name, input] = w.reads.find(([n]) => from.of(n) === id) ?? []; if (name) { const r = await ask(name, input, w.people.owner); assert([404, 422, 503].includes(r.status), `${what}: ${r.status}`); } }
     // The owner is told which part it is, and nobody else.

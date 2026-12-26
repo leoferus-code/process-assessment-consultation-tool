@@ -13,6 +13,15 @@ const told = (body: any): { text: string; body: any } => { const line = /^data: 
 const NO = ["This isn't working right now. Everything else in PACT is fine.", "PACT can't find this, or you may not open it with an AI app. Use list_projects to see what is open.", '{"nothing":"This isn\'t part of this project, or it is switched off."}'], CLOSED = "No project here is open to AI apps. The owner of a project can allow it in PACT, under Setup, on the page AI helper.", SLOW = "PACT couldn't answer in time, so there is no answer, not even a part of it. Ask again in a moment.";
 const LEFT_OUT = /^\d+ (?:task is|tasks are) left out, because PACT can't tell right now which results (?:it rests|they rest) on\.$/, same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+// Is this change all right, while another part is broken?
+const mcp: NonNullable<Looks["differ"]>[string] = (now, was, broken) => {
+  const a = told(now), b = told(was); if (a.text === CLOSED) return broken("ai"); if ([...NO, SLOW].includes(a.text)) return ["ai", "themes", "scores", "two-sides", "plan", "findings", "followup"].some(broken);
+  // Plans hold what three parts know. While one of them is broken, a task may be gone or say less about itself, and the answer says so in words.
+  if (!a.body?.plans || !b.body?.plans || !(broken("findings") || broken("followup") || broken("coaching"))) return false;
+  const { plans, otherTasksOfThisPerson: mine = [], notShown, helped, ...rest } = a.body, { plans: P, otherTasksOfThisPerson: M = [], notShown: _n, helped: _h, ...more } = b.body, bare = ({ goalReached: _g, change: _c, closed: _d, ...t }: any) => t, had = new Set([...P.flatMap((p: any) => p.tasks), ...M].flatMap((t: any) => [JSON.stringify(t), ...(helped ? [JSON.stringify(bare(t))] : [])]));
+  return same(rest, more) && (notShown === undefined || LEFT_OUT.test(notShown)) && (helped === undefined || helped === NO_HELPED) && [...plans.flatMap((p: any) => p.tasks), ...mine].every((t: any) => had.has(JSON.stringify(t))) && (notShown !== undefined || plans.flatMap((p: any) => p.tasks).length + mine.length === P.flatMap((p: any) => p.tasks).length + M.length);
+};
+
 export default {
   async fill({ ok, door, people, project, scored, closed }) {
     const owner = people.owner!; await ok("ai.connect", { provider: "pretend", model: "pretend", most: 100_000 }, owner); await ok("ai.appsHost", { host: "app.example.com", on: true }, owner); await ok("ai.limits", { each: 100_000 }, owner); await ok("ai.appsOn", { understood: true }, owner);
@@ -39,16 +48,8 @@ export default {
   changes: {
     "ai.ask": "Asks the AI, counts one request and leaves a line in the log", "ai.models": "Asks the AI service for its list", "POST /ai/register": "Signs up an app, with a new id each time", "GET /ai/authorize": "Always sends the browser on", "POST /ai/token": "Gives a new key each time", "POST /ai/revoke": "Takes a key back, and says nothing", "POST /ai/answer": "Takes the yes or no of a person, and only a few times a minute",
   },
-  leans: ["findings", "themes", "plan", "followup"], less: { "ai.can": ["two-sides", "scores", "coaching"] },
-  differ: {
-    "door:ai:POST:/ai/mcp": (now, was, broken) => {
-      const a = told(now), b = told(was); if (a.text === CLOSED) return broken("ai"); if ([...NO, SLOW].includes(a.text)) return ["ai", "themes", "scores", "two-sides", "plan", "findings", "followup"].some(broken);
-      // Plans hold what three parts know. While one of them is broken, a task may be gone or say less about itself, and the answer says so in words.
-      if (!a.body?.plans || !b.body?.plans || !(broken("findings") || broken("followup") || broken("coaching"))) return false;
-      const { plans, otherTasksOfThisPerson: mine = [], notShown, helped, ...rest } = a.body, { plans: P, otherTasksOfThisPerson: M = [], notShown: _n, helped: _h, ...more } = b.body, bare = ({ goalReached: _g, change: _c, closed: _d, ...t }: any) => t, had = new Set([...P.flatMap((p: any) => p.tasks), ...M].flatMap((t: any) => [JSON.stringify(t), ...(helped ? [JSON.stringify(bare(t))] : [])]));
-      return same(rest, more) && (notShown === undefined || LEFT_OUT.test(notShown)) && (helped === undefined || helped === NO_HELPED) && [...plans.flatMap((p: any) => p.tasks), ...mine].every((t: any) => had.has(JSON.stringify(t))) && (notShown !== undefined || plans.flatMap((p: any) => p.tasks).length + mine.length === P.flatMap((p: any) => p.tasks).length + M.length);
-    },
-  },
+  leans: ["findings", "themes", "plan", "followup", "coaching"], less: { "ai.can": ["two-sides", "scores"] },
+  differ: Object.fromEntries(Array.from({ length: 99 }, (_, n) => [`door:ai:POST:/ai/mcp#${n}`, mcp])), // every look at this door, by its place in the whole list
   logs: [/^An AI app read: themes$/, /^An AI app read: group results$/, /^An AI app read: plans and tasks$/],
   damage: ["UPDATE ai_copy SET hosts = '[', most = 0"],
 } satisfies Looks;

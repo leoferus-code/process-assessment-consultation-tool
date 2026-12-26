@@ -1,5 +1,9 @@
 # Changelog: Training Department example
 
+## 0.6.0, 2026-12-25
+- What each role may see is written in everyday words, without notes for builders. The lists the engine follows are unchanged. So are the questions, points, weights and rules.
+- The first made-up class has a plain name.
+
 ## 0.5.1, 2026-12-21
 - The coaching part now uses PACT's shared name, `coaching`. The idea for checking assessment quality is marked as an add-on. Nothing else changed.
 
