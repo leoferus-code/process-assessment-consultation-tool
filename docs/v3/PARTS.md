@@ -146,16 +146,15 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 ## The break test
 Every part is broken in seven ways: missing, failing at the start, failing on use, never answering, answering nonsense, with damaged data, and present twice. Then several at once. Each time the base's own tests still pass, the other parts still answer, and nobody sees more than before.
 
-The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer to every person, errors and numbers too, letter by letter with the answer of a sound PACT. A part that is broken, or needs a broken one, may only say no, in PACT's own sentence. Only what a broken part brings itself may be missing. That is written out in `server/tests/breaking.ts`, under `BRINGS` and `LEANS`: add a line when a part brings something to a form, or can't work without another one. The test also plants faults on purpose, and shows that it finds them.
+The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer to every person, errors and numbers too, letter by letter with the answer of a sound PACT. A part that is broken, or needs a broken one, may only say no, in PACT's own sentence. Only what a broken part brings itself may be missing. The test also plants faults on purpose, and shows that it finds them.
 
 **What a new part needs in the tests**
-1. Nothing, to be broken: every part in the list takes part by itself.
-2. Its own tests, in `parts/<id>/tests/`. They say who may use each action, tried by every kind of person.
-3. Its actions in the test "Every action, tried by everyone" in `server/tests/door.ts`, unless its own tests do that for all of them.
-4. Under `reads` in `server/tests/breaking.ts`: its actions that show something. Without this, nobody checks if they leak when another part breaks.
-5. A line in every table: `server/tests/rehearse.test.ts` makes one, backs it up, erases it, brings it back and moves a person, for every part in the list by itself. If a made-up line can't fit a table, make the table simpler.
-6. Under `DAMAGE` in `server/tests/break-parts.test.ts`: how to damage what it saves.
-7. If tests outside its folder use it: a line in `server/tests/needs.ts`, so they are skipped when the part is taken out.
+1. **`parts/<id>/tests/looks.ts`,** when it has actions or doors. It says how to fill in data, every way to look at it, which doors to open, and how to damage what is saved. The break test finds it by itself, and **fails when an action or a door is looked at by nobody,** or when everybody who looks sees nothing. The shape is `Looks` in `server/tests/looks.ts`, with a comment for each line. A complete example with a door, tables and permissions: `server/tests/example/diary/looks.ts`.
+2. Its own tests in `parts/<id>/tests/`. They say who may use each action, tried by every kind of person.
+3. A made-up line in each of its tables: `server/tests/rehearse.test.ts` does that by itself. If it can't, make the table simpler.
+4. If tests outside its folder use it: a line in `server/tests/needs.ts`, so they are skipped when the part is taken out.
+
+**When an answer is put together from other parts,** it may change while one of those is broken. Say so in `looks.ts`: `less` when something may be missing, or `differ` for anything more precise. Be strict: whatever `differ` lets through, the test can't see.
 
 `server/tests/example/diary` is an example part that uses everything in this contract.
 

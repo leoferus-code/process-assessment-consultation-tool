@@ -595,7 +595,7 @@ export async function openPact(settings: Settings) {
       const limit = limitOf(patience, a.limit), ready = await guarded(part, `${name}, checking`, limit, () => a.check(me, i), inside);
       project = a.copy ? null : await projectOf(i, ready);
       if (!a.copy) { if (!project) { console.error(`Part "${part}": ${name} doesn't say which project it is about.`); throw new PartBroken(); } if (!a.evenOff && !on(await records.template(project), part)) switchedOff(part); }
-      const out = await guarded(part, name, limit, async () => { const said = (await a.run(ready, i, me)) ?? { done: true }; if (JSON.stringify(said) === undefined) throw new Error("The answer can't be sent."); return said; }, inside, late => void late.then(() => db.batch([logRow(me?.id ?? null, project, `A part finished after PACT stopped waiting for it: ${parts[part]?.name ?? part}`)])).catch(() => { /* it failed after all, or its project is gone */ }));
+      const out = await guarded(part, name, limit, async () => { const got = await a.run(ready, i, me), said = got === undefined ? { done: true } : got; if (JSON.stringify(said) === undefined) throw new Error("The answer can't be sent."); return said; }, inside, late => void late.then(() => db.batch([logRow(me?.id ?? null, project, `A part finished after PACT stopped waiting for it: ${parts[part]?.name ?? part}`)])).catch(() => { /* it failed after all, or its project is gone */ }));
       if (a.note) await db.batch([logRow(me?.id ?? null, project, a.note, aboutWhat(i))]);
       return out;
     } catch (e) { if (e instanceof PartBroken) await tellOwner(part, project ?? (typeof i.project === "string" && (await db.all("SELECT 1 FROM projects WHERE id = ?", [i.project])).length ? i.project : null)); throw e; }
@@ -607,6 +607,7 @@ export async function openPact(settings: Settings) {
     guard: <T>(part: string, what: string, limit: number, work: () => T | Promise<T>) => guarded(part, what, limit, work, inside),
     fault(part: string, e: unknown) { console.error(`Part "${part}", outside any request:`, e instanceof Error ? e.stack : e); if (Object.hasOwn(parts, part)) faults.add(part); },
     actions: { ...(actions as unknown as Record<string, Action>), ...Object.fromEntries([...ofParts].map(([name, { a }]) => [name, a])) } as Record<string, Action>,
+    whose: new Map([...ofParts].map(([name, { part }]) => [name, part])), // which part an action belongs to
     parts, broken, doors: open.flatMap(p => p.doors.map(d => ({ part: p.id, ...d }))), patience,
     async do(name: string, me: Account | null, input: unknown): Promise<unknown> {
       const own = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Action>)[name] : undefined, theirs = own ? undefined : ofParts.get(name), a = own ?? theirs?.a;
@@ -615,7 +616,7 @@ export async function openPact(settings: Settings) {
       if (problems.length) throw new Refused(problems);
       const i = freeze(input) as Input; if (theirs) return runPart(name, theirs, freeze(me), i);
       const ready = await a.check(me, i);
-      const out = (await a.run(ready, i, me)) ?? { done: true };
+      const got = await a.run(ready, i, me), out = got === undefined ? { done: true } : got; // null is an answer: there is nothing yet.
       if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
       return out;
     },

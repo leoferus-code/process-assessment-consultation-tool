@@ -2,7 +2,7 @@
 // Try it: node tools/without.mjs <part>
 import { ABOUTS } from "../../parts/list.about.ts";
 
-const OF: Record<string, string> = { "form.help": "requests", "result.own": "scores", comparison: "two-sides", overview: "two-sides", between: "two-sides", history: "two-sides", scores: "scores", official: "scores", teams: "scores", totals: "totals", comments: "themes", themes: "themes", request: "requests", report: "reports", coaching: "coaching two-sides", layout: "dashboard" };
+const OF: Record<string, string> = { "form.help": "requests", "result.own": "scores", comparison: "two-sides", overview: "two-sides", between: "two-sides", history: "two-sides", scores: "scores", official: "scores", teams: "scores", totals: "totals", comments: "themes", themes: "themes", request: "requests", report: "reports", coaching: "coaching two-sides", findings: "findings", plan: "plan", calendar: "calendar plan", followup: "followup plan", review: "review", layout: "dashboard" };
 export const has = (part: string): boolean => Object.hasOwn(ABOUTS, part);
 // The part an action needs, if that part isn't here.
 export const gone = (name: string, input?: unknown): string | null => { const look = (k: string) => (Object.hasOwn(OF, k) ? OF[k] : undefined), said = name === "parts.switch" ? (input as { part?: string } | null)?.part : undefined, part = look(name) ?? look(name.split(".")[0]!) ?? (said && Object.values(OF).join(" ").split(" ").includes(said) ? said : undefined); return part?.split(" ").find(p => !has(p)) ?? null; };
