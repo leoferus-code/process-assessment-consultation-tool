@@ -96,7 +96,7 @@ export default {
           who: "Those who may coach these people, or see the team reports of this round", note: "Wrote down a finding", input: group({ "collection!": words, "observation!": words, item: text, answered: whole, guess: text, next: text, source: text, where: text }), check: (me, i) => look(me, i.collection),
           async run(seen, i) {
             if (!seen.write) throw new NotForYou();
-            if (!isOut(seen.c)) refuse("Findings open once the results of this round are out.");
+            if (!isOut(seen.c)) refuse("Release the results of this round first. Then you can write down what you saw.");
             if ([i.observation, i.guess, i.next, i.where].some(v => v && v.length > MOST)) refuse(`Keep each answer under ${MOST} letters.`);
             if (i.item && !seen.c.kit.items?.some(q => q.id === i.item)) refuse("This round has no such question.");
             if (i.answered !== undefined && i.answered < 1) refuse("The number of people must be 1 or more.");
