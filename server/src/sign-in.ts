@@ -1,8 +1,9 @@
 // The one place that knows the sign-in library (decision D39). It answers who a person is. What they may see is decided in actions.ts.
 import { betterAuth } from "better-auth";
+import type { BetterAuthOptions } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { twoFactor } from "better-auth/plugins";
-import type { Account, Identity } from "./ports.ts";
+import type { Account, Apps, AppsHow, Identity } from "./ports.ts";
 
 export interface SignInSettings {
   raw: unknown; // the host's own database: a D1 binding, or SQLite in Node.js
@@ -24,7 +25,7 @@ export async function signIn(settings: SignInSettings): Promise<Identity> {
   if (settings.secret.length < 32) throw new Error("The sign-in secret must be at least 32 letters long.");
   const secure = settings.address.startsWith("https://");
   if (!secure && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(settings.address)) throw new Error("PACT needs a secure address that starts with https. Only this computer itself can go without.");
-  const make = (signUp: boolean) => betterAuth({
+  const make = (signUp: boolean) => betterAuth(options(signUp)), options = (signUp: boolean) => ({
     database: settings.raw as never, secret: settings.secret, baseURL: settings.address, basePath: "/api/auth", trustedOrigins: [settings.address], telemetry: { enabled: false }, logger: { level: "error" },
     emailAndPassword: { enabled: true, minPasswordLength: SHORTEST_PASSWORD, disableSignUp: !signUp, autoSignIn: false },
     // Kept in the database, because a cloud host has many short-lived copies of the program and each would count by itself.
@@ -32,10 +33,11 @@ export async function signIn(settings: SignInSettings): Promise<Identity> {
     session: { expiresIn: 60 * 60 * 12, updateAge: 60 * 60 }, // 12 hours. No copy in the cookie, so signing out works at once.
     advanced: { useSecureCookies: secure, ipAddress: { ipAddressHeaders: [settings.callerHeader] } },
     plugins: [twoFactor({ issuer: "PACT" })],
-  });
+  }) satisfies BetterAuthOptions;
   const inTurn = queue(settings.oneConnection === true);
   const shut = make(false), inside = make(true);
   await (await getMigrations(shut.options)).runMigrations();
+  let apps: Promise<Apps> | null = null;
 
   return {
     async whoIs(headers): Promise<Account | null> {
@@ -63,6 +65,8 @@ export async function signIn(settings: SignInSettings): Promise<Identity> {
       }
       return answer;
     }),
+    // Its own file, loaded only when a part asks. A start that fails is tried again the next time.
+    apps: (how: AppsHow) => (apps ??= inTurn(async () => (await import("./sign-in-apps.ts")).openApps(options(false), settings.address, how, inTurn)).catch(e => { apps = null; throw e; })),
     async known(accounts) { const { internalAdapter } = await shut.$context, out: string[] = []; for (const id of accounts) if (await internalAdapter.findUserById(id)) out.push(id); return out; },
     create: ({ email, name, password }) => inTurn(async () => {
       if (password.length < SHORTEST_PASSWORD || password.length > 128) throw new Error(`Choose a password of ${SHORTEST_PASSWORD} to 128 letters.`);

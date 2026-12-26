@@ -22,9 +22,9 @@ export function kitsLibrary(): LibraryEntry[] {
 }
 let pages: ReturnType<typeof buildApp> | null = null;
 // "lists" and "files" put other parts in place, on the screens and on the server.
-export async function startSite({ lists, files, patience }: { lists?: { about?: string; app?: string }; files?: PartFiles; patience?: Patience } = {}) {
+export async function startSite({ lists, files, patience, ownServer }: { lists?: { about?: string; app?: string }; files?: PartFiles; patience?: Patience; ownServer?: boolean } = {}) {
   const port = await freePort(), address = `http://localhost:${port}`, folder = mkdtempSync(join(tmpdir(), "pact-robot-"));
-  const { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret: "robot-secret-0123456789-0123456789-abc", setupKey: SETUP, backupKey: "robot-backup-key-0123456789-0123456789", library: kitsLibrary(), pages: await (lists ? buildApp({ lists }) : (pages ??= buildApp())), ...(files ? { files } : {}), ...(patience ? { patience } : {}), proxyHeader: "x-robot" });
+  const { server, close } = await startNode({ file: join(folder, "pact.db"), address, secret: "robot-secret-0123456789-0123456789-abc", setupKey: SETUP, backupKey: "robot-backup-key-0123456789-0123456789", library: kitsLibrary(), pages: await (lists ? buildApp({ lists }) : (pages ??= buildApp())), ...(files ? { files } : {}), ...(patience ? { patience } : {}), ...(ownServer ? { ownServer } : {}), proxyHeader: "x-robot" });
   await new Promise<void>(done => server.listen(port, "localhost", done));
   return { address, close: async () => { server.closeAllConnections(); await close(); rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
 }

@@ -26,6 +26,7 @@ A finding explains itself: what was seen, how many answered, which rule found it
 **Ratings.** PACT's own findings of a round with two sides show only to those who may open the comparison (`ratingsFor` in `server/src/part.ts`). Others who may coach see only findings in words. A saved finding of PACT's own is as closed.
 
 **Gives other parts**
+- `findings.rounds {project}`: which round each finding is from. Only for a check on the server, never for a page.
 - `findings.one {me, project, finding}`: one finding in short, or `null` when this person may not see it.
 - `findings.keep {me, project, finding}`: the same, and saves one of PACT's own with its numbers. The plan asks this before it takes advice over.
 - `review.waiting {me, project}`: advice without a source.

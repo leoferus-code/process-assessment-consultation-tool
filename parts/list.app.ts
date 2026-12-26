@@ -1,5 +1,6 @@
 // Made by "npm run parts" from the folders in parts/. Don't edit it by hand.
 export const APPS = {
+  "ai": () => import("./ai/app.tsx"),
   "briefs": () => import("./briefs/app.tsx"),
   "calendar": () => import("./calendar/app.tsx"),
   "coaching": () => import("./coaching/app.tsx"),

@@ -2,11 +2,11 @@
 import { Shapes } from "../../engine/src/index.ts";
 import type { Shape, Template } from "../../engine/src/index.ts";
 import type { BrokenPart, Files } from "../../engine/src/load.ts";
-import type { Account, Database } from "./ports.ts";
+import type { Account, Apps, AppsHow, Database } from "./ports.ts";
 import type { Changed, openRecords, Refused } from "./records.ts";
 
 export type { PartAbout } from "../../engine/src/index.ts";
-export type { Account, Database, Statement } from "./ports.ts";
+export type { Account, AppIn, Apps, AppsHow, Database, Statement } from "./ports.ts";
 export { Changed, Refused } from "./records.ts";
 export { NotConnected } from "./ports.ts";
 
@@ -50,6 +50,7 @@ export interface Wait { seconds?: number; late?(part: string): void }
 export interface Base {
   id: string; // the part's own id
   address: string; // where this copy lives, for a link back to PACT
+  ownServer: boolean; // this copy runs on the client's own machine, so it may reach that network. False until the person who runs the program says so.
   db: Database; records: Records;
 
   // Who is asking, and what they may do. Each of these stops with an error when the answer is no.
@@ -89,6 +90,12 @@ export interface Base {
   now(): Date; time(): string; newId(): string; newKey(): string; fingerprint(key: string): Promise<string>;
   seal(purpose: string, text: string): Promise<string>; unseal(purpose: string, sealed: string): Promise<string>; // for secrets. Only this part of this copy can open them, and only for the same purpose.
   note(me: Account | null, project: string | null, what: string, about?: string): Promise<void>; // a line in the log. Never put an answer in it.
+
+  // Does for this person what the screens do, with the same checks, limits and log line. It stops with an error when the person may not.
+  // Only for a person who asked for it themself just now: they pressed something, or an app they said yes to did, and that yes was looked up for this very request. Never for work in the background.
+  act<T = any>(me: Account | null, name: string, input?: Input): Promise<T>;
+  // Programs outside PACT that a person lets in. Only for a part that brings the doors for it. Starts the first time it is asked for.
+  apps(how: AppsHow): Promise<Apps>;
 
   // Other parts. "null" when nobody can answer. With "project" or "collection" in the input, a part that is off there isn't asked.
   // An answer gets 3 seconds, or the "seconds" that are asked for. "late" hears the name of a part whose answer didn't come in time. Then say on the screen that something is missing, and offer to try again. Never show a smaller number without a word.

@@ -21,7 +21,7 @@ export const webTools = {
   fingerprint: async (key: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, "0")).join(""),
 };
 
-export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages; tools?: typeof webTools; secret?: string; files?: PartFiles; patience?: Patience; inside?: Inside } // secret: closes what the parts keep secret. files: the parts of this copy.
+export interface DoorSettings { connectors: Connectors; address: string; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; pages?: Pages; tools?: typeof webTools; secret?: string; ownServer?: boolean; files?: PartFiles; patience?: Patience; inside?: Inside } // secret: closes what the parts keep secret. files: the parts of this copy.
 export async function openDoor({ connectors, address, setupKey, tools = webTools, pages = builtIn, ...more }: DoorSettings) {
   const pact = await openPact({ ...tools, ...more, connectors, setupKey, address }), fits = (door: string, path: string) => (door.endsWith("*") ? path.startsWith(door.slice(0, -1)) : door === path);
   // An address that belongs to a part, such as a calendar link. The part checks who is asking. It can't sign anybody in, and its answer is never kept by a browser unless it says so.

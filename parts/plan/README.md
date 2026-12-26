@@ -37,6 +37,7 @@ One plan with tasks from four sources: written, from the library, from a file, o
 - `plan.task`, `plan.owned`: one dated task, and all open ones of a person. For the calendar.
 - `plan.followed`: what following up needs. For those who may change the plan, and the one asked to check a task.
 - `plan.forRound`: the shared plan of a talk in short, with a `mark` that changes when what was agreed changes.
+- `plan.rests {project}`: which round and findings each task rests on, and the owners' names that were typed. Only for a check on the server before something leaves PACT, never for a page.
 - `plan.work`: which person has which tasks. Only people with an account and rights. A typed name is nobody here. Only for `review` on the server, never for a page.
 - `review.waiting`: late tasks and tasks due soon.
 

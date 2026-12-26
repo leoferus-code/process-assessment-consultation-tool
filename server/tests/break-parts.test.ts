@@ -87,7 +87,7 @@ describe("One part broken", { concurrency: 4 }, () => { for (const id of ids) te
     none(await baseWorks(ask, w.people.owner!, `${id} ${fault}`), what);
     // Everybody looks around for the faults that matter most for privacy. For the others, and where waiting takes time, a few people are enough.
     const now = await lookAround(ask, /missing|failing on use$|nonsense$/.test(fault) ? w : some(...(slow ? ["climber", "owner"] : ["other", "climber", "chief", "owner"])), name => !slow || (from.of(name) !== id && name !== "form.read")); // With such a short limit, a busy computer can make a sound part miss it once. Twice would be a fault.
-    if (slow) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.of(name) !== id) now.set(k, name.startsWith("door:") ? await ask.door(w.doors[Number(name.split("#").at(-1))]!, w.people[who]) : await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
+    if (/never/.test(fault)) for (const [k, r] of now) { const [who, name] = k.split(" ") as [string, string]; if (r.status === 503 && from.of(name) !== id) now.set(k, name.startsWith("door:") ? await ask.door(w.doors[Number(name.split("#").at(-1))]!, w.people[who]) : await ask(name, JSON.parse(k.slice(who.length + name.length + 2)), w.people[who])); }
     none(judge(sound, now, [id], from), what);
     if (slow) { const [name, input] = w.reads.find(([n]) => from.of(n) === id) ?? []; if (name) { const r = await ask(name, input, w.people.owner); assert([404, 422, 503].includes(r.status), `${what}: ${r.status}`); } }
     // The owner is told which part it is, and nobody else.

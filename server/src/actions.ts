@@ -9,7 +9,7 @@ import type { Action, Base, Input, Member, PartFiles, Round, Seat } from "./part
 import { allParts, askParts, guarded, limitOf, openParts, partTables, PATIENCE } from "./parts.ts";
 import type { OpenPart, Patience } from "./parts.ts";
 import { NotConnected } from "./ports.ts";
-import type { Account, Connectors, Statement } from "./ports.ts";
+import type { Account, AppsHow, Connectors, Statement } from "./ports.ts";
 import { Changed, ENGINE_VERSION, openRecords, Refused } from "./records.ts";
 import type { Tools } from "./records.ts";
 
@@ -17,7 +17,7 @@ export { NeedsTwoSteps, NotForYou, NotSignedIn, PartBroken };
 
 // The templates this copy came with, and their made-up answers.
 export interface LibraryEntry { name: string; template: Template; demo?: Sample }
-export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; address?: string; secret?: string; files?: PartFiles; patience?: Patience; inside?: Inside } // inside: how a host remembers which part is at work. files: the parts of this copy. Without it, every part in parts/.
+export interface Settings extends Tools { connectors: Connectors; newKey(): string; fingerprint(key: string): Promise<string>; setupKey: string; backupKey?: string; library?: LibraryEntry[]; modified?: boolean; address?: string; secret?: string; ownServer?: boolean; files?: PartFiles; patience?: Patience; inside?: Inside } // inside: how a host remembers which part is at work. files: the parts of this copy. Without it, every part in parts/.
 interface MemberRow { owner: number; role: string | null; allowed: string; reach: string }
 // What an owner can do beyond the template's list. Their own answers belong to a role, so those aren't here.
 const OWNER_CAN = new Set(Object.keys(PERMISSIONS).filter(p => p !== "fill-form" && !p.startsWith("own-")));
@@ -574,7 +574,7 @@ export async function openPact(settings: Settings) {
   // What a part gets from the base is its own, and can't be changed.
   const keep = <T extends object>(all: T): T => Object.freeze(Object.fromEntries(Object.entries(all).map(([name, f]) => [name, (...given: unknown[]) => { const got = f(...given); return got instanceof Promise ? got.then(freeze) : freeze(got); }]))) as T;
   const base = (id: string): Base => Object.freeze({
-    id, address: settings.address ?? "", db: Object.freeze({ all: db.all.bind(db), batch: db.batch.bind(db) }), records: keep(records),
+    id, address: settings.address ?? "", ownServer: settings.ownServer === true, db: Object.freeze({ all: db.all.bind(db), batch: db.batch.bind(db) }), records: keep(records),
     ...keep({ signedIn, may, mayFor, ownerFor, mayRelease, myForm, keeperOnly, memberOf, seatsOf, strictest, plainKit, nameFor, aboutWhom, everyoneIn, nextFree, whoIs: async (r: Request) => (await connectors.identity?.whoIs(r.headers)) ?? null }),
     twoSteps, can, on: async (project: string, part = id) => on(await hush(records.template(project)), part), partOn: (kit: Template, part = id) => on(kit, part), tookPart, reaches, releases,
     refuse, notForYou: (): never => { throw new NotForYou(); }, hush,
@@ -582,6 +582,7 @@ export async function openPact(settings: Settings) {
     async seal(purpose: string, text: string) { const iv = crypto.getRandomValues(new Uint8Array(12)); return `1.${toText(iv)}.${toText(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bound(purpose) }, await sealing(id), new TextEncoder().encode(text))))}`; },
     async unseal(purpose: string, sealed: string) { const [v, iv, body] = sealed.split("."); if (v !== "1" || !iv || !body) throw new Error("This wasn't sealed here."); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: toBytes(iv), additionalData: bound(purpose) }, await sealing(id), toBytes(body))); },
     note: async (me: Account | null, project: string | null, what: string, about?: string) => { await db.batch([logRow(me?.id ?? null, project, what, about ?? null)]); },
+    ...keep({ act: (me: Account | null, name: string, input: Input = {}) => doAs(name, me, input) as Promise<any>, apps: async (how: AppsHow) => { const i = identity(); if (!i.apps) throw new NotConnected("Sign-in for apps"); return i.apps(how); } }),
     ask, askAll,
   });
   ({ parts, broken, open } = await openParts(settings.files ?? allParts, db, base, Object.keys(actions), patience, inside));
@@ -602,6 +603,18 @@ export async function openPact(settings: Settings) {
   }
   const aboutWhat = (i: Input) => [i.collection, i.perspective, i.account, i.email].filter(x => typeof x === "string" && x).join(" ") || null;
 
+  async function doAs(name: string, me: Account | null, input: unknown): Promise<unknown> {
+    const own = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Action>)[name] : undefined, theirs = own ? undefined : ofParts.get(name), a = own ?? theirs?.a;
+    if (!a) { if (broken.some(b => name.startsWith(`${b.id}.`))) throw new PartBroken(); throw new NotForYou(); }
+    const wrong = checkShape(input, a.input), problems = [...wrong.unknown, ...wrong.broken];
+    if (problems.length) throw new Refused(problems);
+    const i = freeze(input) as Input; if (theirs) return runPart(name, theirs, freeze(me), i);
+    const ready = await a.check(me, i);
+    const got = await a.run(ready, i, me), out = got === undefined ? { done: true } : got; // null is an answer: there is nothing yet.
+    if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
+    return out;
+  }
+
   // A fault that belongs to no request, such as a timer. The host says which part it was. The person who runs the copy reads it on the page about this PACT.
   return {
     guard: <T>(part: string, what: string, limit: number, work: () => T | Promise<T>) => guarded(part, what, limit, work, inside),
@@ -609,17 +622,7 @@ export async function openPact(settings: Settings) {
     actions: { ...(actions as unknown as Record<string, Action>), ...Object.fromEntries([...ofParts].map(([name, { a }]) => [name, a])) } as Record<string, Action>,
     whose: new Map([...ofParts].map(([name, { part }]) => [name, part])), // which part an action belongs to
     parts, broken, doors: open.flatMap(p => p.doors.map(d => ({ part: p.id, ...d }))), patience,
-    async do(name: string, me: Account | null, input: unknown): Promise<unknown> {
-      const own = Object.hasOwn(actions, name) ? (actions as unknown as Record<string, Action>)[name] : undefined, theirs = own ? undefined : ofParts.get(name), a = own ?? theirs?.a;
-      if (!a) { if (broken.some(b => name.startsWith(`${b.id}.`))) throw new PartBroken(); throw new NotForYou(); }
-      const wrong = checkShape(input, a.input), problems = [...wrong.unknown, ...wrong.broken];
-      if (problems.length) throw new Refused(problems);
-      const i = freeze(input) as Input; if (theirs) return runPart(name, theirs, freeze(me), i);
-      const ready = await a.check(me, i);
-      const got = await a.run(ready, i, me), out = got === undefined ? { done: true } : got; // null is an answer: there is nothing yet.
-      if (a.note) await db.batch([logRow(me?.id ?? null, name === "project.erase" ? null : i.project ?? (out as Input).project ?? (i.collection ? (await records.collection(i.collection)).project : null), a.note, [i.collection, i.perspective, i.account, i.email].filter(Boolean).join(" ") || null)]);
-      return out;
-    },
+    do: doAs,
   };
 }
 const whoSees = (t: Partial<Template> | null | undefined) => [t?.privacy, t?.organization, t?.collection?.release, t?.comparison, t?.reports, t?.modules, (t?.rules || []).filter?.(r => r.kind === "select"), t?.collection?.invitation, t?.collection?.severalObservers, t?.collection?.sequence, t?.collection?.blindUntilRelease, (t?.items || []).filter?.(i => i?.perspectives || i?.shared !== undefined).map(i => [i.id, i.perspectives, i.shared])];
