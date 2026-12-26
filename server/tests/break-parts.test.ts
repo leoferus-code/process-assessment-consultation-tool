@@ -18,6 +18,7 @@ const folder = mkdtempSync(join(tmpdir(), "pact-break-")), db = sqliteDatabase(j
 let w: World, sound: Seen, from: Awaited<ReturnType<typeof whose>>;
 before(async () => { console.error = (...all: unknown[]) => { said.push(all.map(String).join(" ")); }; w = await world(db, db.raw); from = await whose(); sound = await lookAround(await site(db, w, allParts), w); });
 after(() => { console.error = quiet; db.close(); rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+const copyOf = (name: string) => { const file = join(folder, `${name}.db`); db.raw.exec(`VACUUM INTO '${file.replaceAll("\\", "/")}'`); return sqliteDatabase(file); };
 const some = (...who: string[]): World => ({ ...w, people: Object.fromEntries(who.map(x => [x, w.people[x]!])) });
 // What went wrong inside goes along, but not what was broken on purpose.
 const none = (wrong: string[], what: string) => assert.deepEqual([...wrong.slice(0, 6), ...(wrong.length ? said.slice(-60).filter(x => !/SECRET inside/.test(x)).slice(-12).map(x => x.slice(0, 400)) : [])], [], what);
@@ -50,8 +51,11 @@ test("It catches faults that nobody told it to look for, planted in the parts th
     ["a request for help, too early", ["requests"], change("requests", (o, b) => { o.actions["request.list"] = { ...o.actions["request.list"]!, run: async () => (await b.db.all<{ details: string }>("SELECT details FROM requests")).map(r => JSON.parse(r.details)) }; })],
     ["more on somebody's form", ["totals"], change("totals", o => { o.gives["form.read"] = () => ({ peek: 1 }); })],
     ["totals one higher, only while scores is broken", ["scores"], change("totals", run("totals.read", async (b, _r, was, i) => { const x = await was(); return (await b.on(i.project, "scores")) || !x.everyone ? x : { ...x, everyone: { ...x.everyone, average: x.everyone.average + 1 } }; }), without("scores"))],
+    ["a rating written into the project's log", ["two-sides"], change("two-sides", run("comparison.read", async (b, { c }, was) => { await b.note(null, c.project, `Looked at ${JSON.stringify((await b.records.asCollection(c.id)).collection.submissions!.map(s => s.answers))}`); return was(); }))],
+    ["\"ask for help\" gone from the form, only while scores is broken", ["scores"], change("requests", (o, b) => { const g = o.gives["form.read"]!, was = typeof g === "function" ? g : g.give; o.gives["form.read"] = { evenOff: true, give: async (i: any) => { const x: any = await was(i); return (await b.on(i.project, "scores")) ? x : { ...x, may: { ask: false } }; } }; }, without("scores"))],
     ["coaching stops, only while requests is broken", ["requests"], change("coaching", run("coaching.read", async (b, { c }, was) => { if (!(await b.on(c.project, "requests"))) throw new TypeError("x"); return was(); }), without("requests"))]];
-  for (const [what, bad, files] of planted) assert(judge(sound, await lookAround(await site(db, w, files), w), bad, from).length > 0, `Not found: ${what}`);
+  // Each on a copy of the database, so what one fault leaves behind can't give the next one away.
+  for (const [n, [what, bad, files]] of planted.entries()) { const other = copyOf(`planted-${n}`); try { assert(judge(sound, await lookAround(await site(other, w, files), w), bad, from).length > 0, `Not found: ${what}`); } finally { other.close(); } }
 });
 test("With only the base: from the first question to the answers, and nobody sees more", async () => {
   const ask = await site(db, w, { about: {}, server: {} }); none(await baseWorks(ask, w.people.owner!, "Base only"), "The base"); none(judge(sound, await lookAround(ask, w), ids, from), "Looking around");
@@ -84,7 +88,7 @@ const DAMAGE: Record<string, string[]> = {
   "coaching": ["DROP TRIGGER notes_no_update", "UPDATE notes SET body = 'x'"], "reports": ["DROP TRIGGER reports_no_update", "UPDATE reports SET body = '{', versions = '9'"],
 };
 for (const [id, sql] of Object.entries(DAMAGE).filter(([id]) => ids.includes(id) && (id !== "coaching" || has("two-sides")))) test(`"${id}", with damaged data`, async () => {
-  const file = join(folder, `${id}.db`); db.raw.exec(`VACUUM INTO '${file.replaceAll("\\", "/")}'`); const other = sqliteDatabase(file);
+  const other = copyOf(id);
   try { for (const s of sql) other.raw.exec(s); const ask = await site(other, w, allParts), now = await lookAround(ask, w); assert(judge(sound, now, [], from).length > 0, "Nothing was damaged, so nothing is tested"); // On purpose: a comparison leaves the damaged requests out, and everything else in it stays letter by letter.
     const drop = (v: any): any => (Array.isArray(v) ? v.map(drop) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "supportRequests" && k !== "requests").map(([k, x]) => [k, drop(x)])) : v), near = ["comparison.read", "overview.read"];
     none(judge(sound, now, [id], from, id === "requests" ? (name, body) => (near.includes(name) ? drop(body) : body) : undefined), id); none(await baseWorks(ask, w.people.owner!, `Damaged ${id}`), id);

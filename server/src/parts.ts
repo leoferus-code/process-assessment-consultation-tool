@@ -39,7 +39,7 @@ export async function partTables(db: Database): Promise<Kept[]> {
   return (await db.all<{ part: string; name: string; people: string; leave_out: string }>("SELECT t.part, t.name, t.people, t.leave_out FROM part_tables t JOIN sqlite_master s ON s.type = 'table' AND s.name = t.name WHERE EXISTS (SELECT 1 FROM pragma_table_info(t.name) c WHERE c.name = 'project') ORDER BY t.part, t.place")).filter(t => NAME.test(t.name)).map(t => ({ part: t.part, name: t.name, people: (JSON.parse(t.people) as string[]).filter(c => NAME.test(c)), leaveOut: JSON.parse(t.leave_out) }));
 }
 // Steps only make, change or drop tables and indexes. What they say isn't read any further: afterwards, the base looks at what really stands in the database.
-const STEP = /^(CREATE TABLE|CREATE INDEX|CREATE UNIQUE INDEX|ALTER TABLE|DROP TABLE|DROP INDEX|DROP TRIGGER) /i;
+const STEP = /^\s*(CREATE TABLE|CREATE INDEX|CREATE UNIQUE INDEX|ALTER TABLE|DROP TABLE|DROP INDEX|DROP TRIGGER)\s/i;
 interface Thing { type: string; name: string; tbl_name: string; sql: string | null }
 const things = async (db: Database) => JSON.stringify((await db.all<Thing>("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY name")).map(x => [x.type, x.name, x.tbl_name, x.sql]));
 // Nothing can be saved for a project that is gone, also not by work that was too slow. A line about the whole copy has an empty project.
@@ -51,6 +51,7 @@ function rulesFor(own: Tables["own"], before: string): { must: string; statement
   const none = (must: string, sql: string, ...values: string[]) => ({ must, statement: { sql: `INSERT INTO still_true (ok) SELECT NOT EXISTS (${sql})`, values } });
   const here = "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE tbl_name NOT IN (SELECT value FROM json_each(?))", was = "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?) WHERE json_extract(value, '$[2]') NOT IN (SELECT value FROM json_each(?))";
   return [
+    none('AUTOINCREMENT can\'t be used, not even as a word in a comment. "INTEGER PRIMARY KEY" numbers the lines without it.', "SELECT 1 FROM sqlite_master WHERE type = 'table' AND tbl_name IN (SELECT value FROM json_each(?)) AND sql LIKE '%AUTOINCREMENT%'", names),
     none('The steps may only touch the part\'s own tables, and every table must be on the list "own".', `SELECT 1 FROM (${here} EXCEPT ${was})`, names, before, names),
     none("The steps may only touch the part's own tables.", `SELECT 1 FROM (${was} EXCEPT ${here})`, before, names, names),
     none('Every table on the list "own" must be there.', "SELECT 1 FROM json_each(?) o WHERE NOT EXISTS (SELECT 1 FROM sqlite_master s WHERE s.type = 'table' AND s.name = o.value)", names),
@@ -58,7 +59,8 @@ function rulesFor(own: Tables["own"], before: string): { must: string; statement
     none('Every table needs a column "project TEXT NOT NULL".', "SELECT 1 FROM json_each(?) o WHERE NOT EXISTS (SELECT 1 FROM pragma_table_xinfo(o.value) c WHERE c.name = 'project' AND UPPER(c.type) = 'TEXT' AND c.\"notnull\" = 1)", names),
     none("Every column must be TEXT, INTEGER or REAL, and can't be worked out by the database.", "SELECT 1 FROM json_each(?) o JOIN pragma_table_xinfo(o.value) c WHERE UPPER(c.type) NOT IN ('TEXT', 'INTEGER', 'INT', 'REAL') OR c.hidden <> 0", names),
     none('Every column under "people" must be there.', "SELECT 1 FROM json_each(?) x WHERE NOT EXISTS (SELECT 1 FROM pragma_table_xinfo(json_extract(x.value, '$[0]')) c WHERE c.name = json_extract(x.value, '$[1]'))", columns("people")),
-    none('Every column under "leaveOut" must be there, and be allowed to stay empty. Its table can\'t have a CHECK.', "SELECT 1 FROM json_each(?) x WHERE NOT EXISTS (SELECT 1 FROM pragma_table_xinfo(json_extract(x.value, '$[0]')) c WHERE c.name = json_extract(x.value, '$[1]') AND c.pk = 0 AND (c.\"notnull\" = 0 OR c.dflt_value IS NOT NULL)) OR EXISTS (SELECT 1 FROM sqlite_master s WHERE s.type = 'table' AND s.name = json_extract(x.value, '$[0]') AND s.sql LIKE '%CHECK%')", columns("leaveOut")),
+    none('Every column under "leaveOut" must be there, and be allowed to stay empty.', "SELECT 1 FROM json_each(?) x WHERE NOT EXISTS (SELECT 1 FROM pragma_table_xinfo(json_extract(x.value, '$[0]')) c WHERE c.name = json_extract(x.value, '$[1]') AND c.pk = 0 AND (c.\"notnull\" = 0 OR c.dflt_value IS NOT NULL))", columns("leaveOut")),
+    none('A table with a column under "leaveOut" can\'t have a CHECK. The word "check" can\'t stand in it at all, also not in a name or a comment.', "SELECT 1 FROM json_each(?) x JOIN sqlite_master s ON s.type = 'table' AND s.name = json_extract(x.value, '$[0]') WHERE s.sql LIKE '%CHECK%'", columns("leaveOut")),
     none('A table may only point at "projects", or at a table of the part that comes before it in "own".', "SELECT 1 FROM json_each(?) o JOIN pragma_foreign_key_list(o.value) f WHERE f.\"table\" <> 'projects' AND NOT EXISTS (SELECT 1 FROM json_each(?) b WHERE b.value = f.\"table\" AND b.key < o.key)", names, names),
     ...list.map(t => ({ must: `The table "${t}" can't be WITHOUT ROWID.`, statement: { sql: `INSERT INTO still_true (ok) SELECT COUNT(rowid) >= 0 FROM ${t}` } })),
   ];
