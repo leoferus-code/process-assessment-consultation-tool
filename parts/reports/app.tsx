@@ -13,7 +13,7 @@ function ReportsPage({ p, arg, link }: PageProps) {
 // On a page with results: keep them as they are now.
 function Freeze({ collection, kind, name }: { collection: string; kind: string; name: string }) {
   const work = useDo(), [label, setLabel] = useState(name);
-  return <details><summary>{D.freeze}</summary><Field label={D.freezeName} value={label} set={setLabel} /><After work={work} /><Moves><Button busy={work.busy} disabled={!label.trim()} onClick={() => void work.run(async () => { await ask("report.freeze", { collection, kind, title: label }); return D.frozen; })}>{D.freeze}</Button></Moves></details>;
+  return <details><summary>{D.freeze}</summary><Field label={D.freezeName} value={label} set={setLabel} /><After work={work} /><Moves><Button busy={work.busy} disabled={!label.trim()} onClick={() => void work.run(async () => { await ask("report.freeze", { collection, kind, title: label }); return D.frozen; })}>{D.freezeGo}</Button></Moves></details>;
 }
 
 const may = (p: PageProps["p"]) => p.may.includes("comparisons") || p.may.includes("team-reports");

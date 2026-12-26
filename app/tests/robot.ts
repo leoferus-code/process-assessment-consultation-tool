@@ -67,6 +67,7 @@ export async function look(page: Page, name: string, { both = true }: { both?: b
       const out: string[] = [], wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
       if (wide > 1) { const right = [...document.querySelectorAll("main *")].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest(".scroll,pre")).slice(0, 3).map(e => `${e.tagName}.${e.className}: ${(e.textContent || "").slice(0, 40)}`); out.push(`it scrolls sideways by ${wide}: ${right.join(" | ")}`); }
       for (const e of document.querySelectorAll<HTMLElement>("button,select,input:not([type=radio]):not([type=checkbox]):not([hidden]),a.button,.tabs a,#menu a,summary")) { const r = e.getBoundingClientRect(); if (r.width && (r.height < 43.5 || r.width < 40) && !e.closest("[hidden]")) out.push(`too small to tap: "${(e.textContent || e.getAttribute("aria-label") || e.id).slice(0, 40)}" ${Math.round(r.width)}x${Math.round(r.height)}`); }
+      for (const d of document.querySelectorAll("details")) { const name = d.querySelector("summary")?.textContent?.trim(), twin = [...d.querySelectorAll("button")].find(b => b.closest("details") === d && b.textContent?.trim() === name); if (twin) out.push(`a fold-out and the button in it have the same name: "${name}"`); }
       if (document.querySelectorAll("h1").length !== 1) out.push(`${document.querySelectorAll("h1").length} main headings`);
       return out;
     });

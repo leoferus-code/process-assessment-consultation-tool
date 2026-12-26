@@ -138,6 +138,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 - `draft.actions`: under a draft that AI wrote. `about`: `{ project, finding, draft: { text, why } }`
 - `build.dashboard`: the step Dashboard while a project is set up. `about`: `{ t, edit }`
 - `form.question` and `form.sent`: under a question, and after sending. These people often have no account. `about`: `{ q, form, access, call }`, and `{ form, access }`. What the server gave for `form.read` is in `form`
+- `compare.next`: under two answers side by side, what comes after reading them. `about`: `{ collection, released }`
 - `result.keep`: on a page with results. `about`: `{ collection, kind, name }`
 - `report.<kind>`: draws a saved report. `about`: `{ t, id, result }`
 - `preview.results`: the results of made-up answers, before a project is published. `about`: `{ t, sample }`
