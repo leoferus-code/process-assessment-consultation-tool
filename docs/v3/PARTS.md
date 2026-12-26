@@ -31,7 +31,7 @@ parts/<id>/
 4. Write its tests in `parts/<id>/tests/`, and run `npm run check`.
 
 - **Copy a part:** copy the folder and change the id everywhere in it: in `about.ts`, and in the names of its actions, tables, pages and cards. A copy that keeps the old id or an old name is left out, and the first one goes on working, whatever the copy is called. The lists keep the parts in the order they came, so a new one is always last.
-- **Take a part out:** delete the folder and run `npm run parts`. To see first what that does, run `node tools/without.mjs <id>`: it runs every check on a copy without the part. What it saved stays in the database. Backups, erasing and moving a person still include it.
+- **Take a part out:** delete the folder and run `npm run parts`. To see first what that does, run `node tools/without.mjs <id>`, or `node tools/without.mjs --each` for every part by itself: it runs every check on a copy without the part. What it saved stays in the database. Backups, erasing and moving a person still include it.
 - **Switch a part off in one project:** the owner does that under Build, on the page Parts.
 
 ## about.ts
