@@ -246,10 +246,10 @@ export default {
           return out;
         },
         // Which round each task rests on, by its plan and by its findings, and the names people typed as owner or as the one who checks. For a check before something of a plan goes out of PACT. It never goes to a page.
-        "plan.rests": async ({ project }: { project: string }) => {
+        "plan.rests": { evenOff: true, give: async ({ project }: { project: string }) => {
           const plans = new Map((await db.all<{ id: string; collection: string | null }>("SELECT id, collection FROM plan_plans WHERE project = ?", [project])).map(p => [p.id, p.collection])), tasks = (await db.all<TaskRow>("SELECT * FROM plan_tasks WHERE project = ?", [project])).map(r => ({ r, t: taskOf(r) }));
           return { tasks: tasks.map(({ r, t }) => ({ id: r.id, collection: plans.get(r.plan) ?? null, findings: t.findings ?? [] })), names: [...new Set(tasks.flatMap(({ t }) => [t.owner?.name, t.reviewerName]).filter(x => x !== undefined))] };
-        },
+        } },
         // Which person has which tasks. Only people with an account and rights: a name somebody typed may be anyone, and one person could be typed in three ways.
         // For totals that are protected before anybody sees them. It never goes to a page.
         "plan.work": async ({ project }: { project: string }) => {

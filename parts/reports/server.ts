@@ -15,7 +15,7 @@ export default { open(base: Base) {
     "report.freeze": action({ who: "Anyone who may see that result", note: "Froze a report", input: group({ "collection!": words, "kind!": oneOf("comparison", "team", "answers"), "title!": words }), check: (me, i) => mayFor(me, i.collection, i.kind === "comparison" ? "comparisons" : "team-reports"),
       async run({ c }, i) {
         if (!c.released) refuse("Release the results first.");
-        const result = await ask(`report.${i.kind}`, { project: c.project, round: c }) ?? refuse("This part of the project is switched off, or isn't working right now.");
+        let slow = false; const result = await ask(`report.${i.kind}`, { project: c.project, round: c }, { seconds: 15, late: () => { slow = true; } }) ?? refuse(slow ? "This took too long, so nothing was saved. Try again in a moment." : "This part of the project is switched off, or isn't working right now.");
         return { report: await records.freezeReport({ project: c.project, title: i.title, kind: i.kind, collections: [c.id], result }) };
       } }),
     // The words and rules a saved report was made with, so it still reads the same after the project changes.

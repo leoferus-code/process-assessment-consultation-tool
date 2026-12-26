@@ -8,6 +8,7 @@ import type { Database } from "../src/ports.ts";
 import { signIn } from "../src/sign-in.ts";
 import { gone, PartGone } from "./needs.ts";
 import { prepare } from "../src/tables.ts";
+import { PATIENCE } from "../src/parts.ts";
 import { openDoor, webTools } from "../src/web.ts";
 
 const ADDRESS = "https://pact.example.com", SETUP = "setup-key-for-tests-only", PASSWORD = "only-for-these-tests";
@@ -30,7 +31,7 @@ export const phones = new Map<string, string>();
 type Reply = { status: number; body: any; cookie: string; headers: Headers };
 export async function open(db: Database, raw: unknown, backupKey = "only-for-these-tests-backup-key-0123456789", more: Partial<Parameters<typeof openDoor>[0]> = {}) {
   await prepare(db);
-  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), doorFor = (more: Partial<Parameters<typeof openDoor>[0]>) => openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], ...more });
+  const identity = await signIn({ raw, secret: webTools.newKey(), address: ADDRESS, callerHeader: "x-caller", oneConnection: "isTransaction" in (raw as object) }), doorFor = (more: Partial<Parameters<typeof openDoor>[0]>) => openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: SETUP, backupKey, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], patience: { ...PATIENCE, start: 60_000 }, ...more }); // a busy computer may take its time to start. How long a part may really take is tested in break-parts.test.ts and parts.ts.
   const through = (door: Awaited<ReturnType<typeof doorFor>>) => {
   let caller = 0;
   const send = async (path: string, input: unknown = {}, cookie = "", more: Record<string, string> = {}, method = "POST"): Promise<Reply> => {

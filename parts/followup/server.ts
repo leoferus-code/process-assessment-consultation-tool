@@ -16,11 +16,8 @@ const SLOW = { seconds: 10 }; // a large project takes longer than the usual 3 s
 export default {
   tables: {
     steps: [[
-      "CREATE TABLE followup_checks (id TEXT PRIMARY KEY, project TEXT NOT NULL, task TEXT NOT NULL, at TEXT NOT NULL, person TEXT, met INTEGER, total INTEGER, measure TEXT, collection TEXT, finding TEXT, note TEXT, side TEXT) STRICT", "CREATE INDEX followup_checks_task ON followup_checks (task)", ...onlyGrows("followup_checks", ["id", "project", "task", "at", "met", "total", "measure", "collection", "finding", "note", "side"]),
+      "CREATE TABLE followup_checks (id TEXT PRIMARY KEY, project TEXT NOT NULL, task TEXT NOT NULL, at TEXT NOT NULL, person TEXT, met INTEGER, total INTEGER, measure TEXT, collection TEXT, finding TEXT, note TEXT, side TEXT, was TEXT) STRICT", "CREATE INDEX followup_checks_task ON followup_checks (task)", ...onlyGrows("followup_checks", ["id", "project", "task", "at", "met", "total", "measure", "collection", "finding", "note", "side", "was"]),
       "CREATE TABLE followup_decisions (id TEXT PRIMARY KEY, project TEXT NOT NULL, task TEXT NOT NULL, check_id TEXT NOT NULL, decision TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL, person TEXT) STRICT", "CREATE INDEX followup_decisions_task ON followup_decisions (task)", ...onlyGrows("followup_decisions", ["id", "project", "task", "check_id", "decision", "reason", "at"]),
-    ], [
-      "ALTER TABLE followup_checks ADD COLUMN was TEXT", // the start, the goal and the measure this look was compared with
-      "CREATE TRIGGER followup_checks_was_stays BEFORE UPDATE OF was ON followup_checks BEGIN SELECT RAISE(ABORT, 'followup_checks can not be changed'); END",
     ]],
     own: { followup_checks: { people: ["person"] }, followup_decisions: { people: ["person"] } },
   },

@@ -67,15 +67,16 @@ export function clean(value: unknown, { names, people, words, own, kit }: Rules,
 }
 // Something this person can't open, or that the project doesn't have, is simply not there.
 export const maybe = async <T>(work: Promise<T>): Promise<T | null> => { try { return await work; } catch { return null; } };
-// For a tool that puts two results together: one that is missing doesn't take the other along.
-const perhaps = async <T>(work: Promise<T>): Promise<T | null> => { try { return await work; } catch (e) { if (e instanceof Held && e.message !== NOT_HERE) throw e; return null; } };
+// For a tool that puts two results together: one that this person may not see, or that is switched off, doesn't take the other along.
+// One that failed or came too late does. Otherwise the app gets a smaller answer, and nobody knows.
+const perhaps = async <T>(work: Promise<T>): Promise<T | null> => { try { return await work; } catch (e) { if ((e instanceof Held && e.message === NOT_HERE) || (e instanceof Error && ["NotForYou", "NeedsTwoSteps"].includes(e.name))) return null; throw e; } };
 const question = (kit: Any | null, id: string) => kit?.items?.find((i: Any) => i.id === id)?.text ?? id;
 export const NOT_YET = "This round isn't finished and released yet, so there is nothing to read.", NAMES_OFF = "This is about one person. The project's owner hasn't allowed AI to see results of a person.";
 
 export const TOOLS: Tool[] = [
   { name: "list_projects", title: "List projects", about: "Use this first. It lists the assessment projects this person can open here, with the id that the other tools need.", needs: "nothing", kinds: "project names", run: async () => null }, // the server fills this one in, because it goes over all projects
   { name: "look_at_project", title: "Look at a project", about: "Use this to see what a project asks and which rounds it has, with the id of each round. A round has results only when it says released.", needs: "project", kinds: "questions and rounds", async run({ act, kit }) {
-    const rounds = await maybe(act<Any[]>("collection.list", {}));
+    const rounds = await perhaps(act<Any[]>("collection.list", {}));
     return { questions: (kit?.items ?? []).map((i: Any) => ({ id: i.id, text: i.text ?? i.id })), rounds: (rounds ?? []).map(r => ({ id: r.id, label: r.label, released: !!r.released && !r.stopped })) };
   } },
   { name: "read_totals", title: "Read the totals", about: "Use this for the overall picture: averages over all finished rounds, and by group. Groups that are too small are marked hidden. Never try to work them out.", needs: "project", kinds: "totals", async run({ act }) {

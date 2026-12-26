@@ -14,6 +14,7 @@ export const W = {
   cards: {} as Record<string, string>,
   copy: { title: "This PACT", card: "This PACT, for the person who runs it", lead: "Check that everything works, and change settings that count for every project. Only you see this page.", go: "Open the page about this PACT", parts: "What it is made of", partsMore: "Each part works by itself. When one stops working, the others go on.", broken: "not working" },
   part: {
+    slow: (what: string) => `This took too long, so it isn't on the page: ${what}. Everything else is here.`,
     broken: "This part isn't working right now. Everything else is fine.", noCard: "This card isn't available in this copy of PACT.", offCard: "This card belongs to a part that is switched off, or that isn't working right now.", emptyCard: "No data for this card yet.", unknownCard: "A card PACT doesn't have",
     notWorking: "Not working right now", notWorkingMore: "This part was left out. Everything else is fine. What it saved is still there.", notHere: "Not in this copy of PACT", notHereMore: "This project asks for this part, but this copy doesn't have it. The rest of the project works without it.",
   },

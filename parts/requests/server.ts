@@ -5,7 +5,7 @@ import type { Base, PartServer, Account, Member, Round } from "../../server/src/
 
 const { words, text, group } = Shapes;
 export default { open(base: Base) {
-  const { db, records, may, myForm, seatsOf, reaches, everyoneIn, refuse, partOn } = base;
+  const { db, records, may, myForm, seatsOf, reaches, everyoneIn, refuse, partOn, on } = base;
   const DEFAULT_STATUSES = ["received", "in progress", "completed", "declined"];
   // Help goes with a form. The people who handle it see it once every side is in, so it never shows one side's view to the other early.
   async function requestsFor(me: Account, m: Member, project: string) {
@@ -23,10 +23,10 @@ export default { open(base: Base) {
     // Requests nobody has finished yet, for the reviewer's list.
     "review.waiting": async ({ me, project }: { me: Account; project: string }) => { try { const { m } = await may(me, project, "coaching"); return (await requestsFor(me, m, project)).filter(r => !["completed", "declined", "done"].includes(r.history.at(-1)?.status ?? "")).map(r => ({ about: `request ${r.id}`, title: `${r.from ? `${r.from}: ` : ""}${(r as unknown as { request: string }).request}`, reason: "asked-for-help", since: r.made.slice(0, 10), opens: "act/requests" })); } catch (e) { if (e instanceof NotForYou || e instanceof NeedsTwoSteps) return []; throw e; } },
     // What the form page needs: may this person ask for help, and what happened with what they asked before?
-    "form.read": async ({ round, form }: { round: Round; form: { id: string; state: string; perspective: string | null } }) => {
+    "form.read": { evenOff: true, give: async ({ project, round, form }: { project: string; round: Round; form: { id: string; state: string; perspective: string | null } }) => {
       const ask = round.kit.collection?.supportRequests, asked = form.state === "draft" ? [] : await db.all<{ id: string; details: string }>("SELECT id, details FROM requests WHERE form = ? ORDER BY rowid", [form.id]);
-      return { may: { ask: partOn(round.kit) && (!ask?.from || ask.from.includes(form.perspective ?? "")) }, requests: await Promise.all(asked.map(async r => ({ id: r.id, ...JSON.parse(r.details), history: await records.history(r.id) }))) };
-    },
+      return { may: { ask: (await on(project)) && partOn(round.kit) && (!ask?.from || ask.from.includes(form.perspective ?? "")) }, requests: await Promise.all(asked.map(async r => ({ id: r.id, ...JSON.parse(r.details), history: await records.history(r.id) }))) };
+    } },
   }, actions: {
     "request.list": action({ who: "Those who may coach these people, once every side is sent", input: group({ "project!": words }), check: (me, i) => may(me, i.project, "coaching"), run: async ({ me, m }, i) => (await requestsFor(me, m, i.project)).map(({ who: _w, groups: _g, ...r }) => r) }),
     "request.status": action({

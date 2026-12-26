@@ -3,7 +3,8 @@ import { createContext, useContext, useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import qrcode from "qrcode-generator";
 import { Trouble } from "./api.ts";
-import type { Asked, useDo } from "./api.ts";
+import { useDo } from "./api.ts";
+import type { Asked } from "./api.ts";
 import { W } from "./words.ts";
 
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -36,6 +37,8 @@ export function Oops({ trouble, retry }: { trouble: Trouble | null; retry?: () =
 }
 export const Say = ({ kind = "good", children }: { kind?: Kind; children?: ReactNode }) => <div className={`say ${kind === "none" ? "" : kind}`} role="status">{children ? <p>{SIGN[kind]} {children}</p> : null}</div>;
 export const After = ({ work }: { work: ReturnType<typeof useDo> }) => <>{work.said ? <Say>{work.said}</Say> : null}<Oops trouble={work.trouble} /></>;
+// Something a part would have shown came too late. The page says so, instead of leaving it out without a word.
+export function TooSlow({ parts, again }: { parts?: string[] | undefined; again(): Promise<void> }) { const work = useDo(); return parts?.length ? <div className="say watch" role="status"><p>! {W.part.slow(parts.join(", "))}</p><Moves><Button busy={work.busy} onClick={() => void work.run(again)}>{W.common.tryAgain}</Button></Moves><Oops trouble={work.trouble} /></div> : null; }
 export const Waiting = () => <p className="wait" role="status">{W.common.loading}</p>;
 // Shows what was asked for, or says that it is on its way, or what went wrong.
 export function Shown<T>({ from, children }: { from: Asked<T>; children: (data: T) => ReactNode }) {

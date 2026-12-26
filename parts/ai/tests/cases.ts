@@ -333,6 +333,13 @@ export const cases: Record<string, (db: Database, raw: unknown, ai: { url: strin
     const { file } = await site.ok("backup.make", { project }, owner); await site.ok("project.erase", { project, typeTheName: "Crew" }, owner); await site.ok("backup.restore", { file }, owner); await site.ok("ai.allow", { project, ...OPEN }, owner);
     const said = [(await app.tool("list_projects")).text]; for (const t of ["look_at_project", "read_totals", "read_plans"]) { const r = await app.tool(t, { project }); same([t, r.wrong], [t, true]); said.push(r.text); } assert.doesNotMatch(said.join(), /Crew|Rope/); same((await site.send("ai.project", { project }, who)).status, 404);
   },
+  "When another part is too slow, an app hears that, and never gets a smaller answer": async (db, raw) => {
+    if (gone("plan.list")) return;
+    const site = await open(db, raw), owner = person(await keeper(site)), { project } = await site.ok("project.create", { name: "Shifts", template: shifts() }, owner.cookie), { plan } = await site.ok("plan.start", { project, name: "P", zone: "UTC", day: "2026-03-02" }, owner.cookie); await site.ok("plan.add", { project, plan, tasks: [{ text: "Check the board", status: "open", order: 1, origin: { from: "own" } }] }, owner.cookie); await site.ok("ai.appsOn", { understood: true }, owner.cookie); await site.ok("ai.allow", { project, ...OPEN }, owner.cookie);
+    const app = appClient(site); await letIn(site, app, owner); assert.match((await app.tool("read_plans", { project })).text, /Check the board/);
+    const load = allParts.server.plan!, files = { about: allParts.about, server: { ...allParts.server, plan: async () => { const was = (await load()).default as any; return { default: { ...was, open: async (base: any) => { const o = await was.open(base); return { ...o, gives: { ...o.gives, "plan.rests": () => new Promise(() => {}) } }; } } }; } } }, slow = await site.again({ files: files as never, patience: { start: 15_000, run: 15_000, most: 500 } });
+    const second = appClient({ ...slow, identity: site.identity } as Site); await letIn({ ...slow, identity: site.identity } as Site, second, owner); const r = await second.tool("read_plans", { project }); same(r.wrong, true); assert.match(r.text, /couldn't answer in time/); assert.doesNotMatch(r.text, /board/);
+  },
   "Findings through an app: with something in them, and only for those who may see that kind of result": async (db, raw) => {
     if (gone("findings.save") || gone("comparison.read") || gone("teams.read")) return;
     const s = await crewSite(db, raw), { site, project, owner, lead } = s, t = await site.ok("template.read", { project }, owner), may: Record<string, string[]> = { climber: ["fill-form", "own-coaching"], lead: ["fill-form", "coaching"] };

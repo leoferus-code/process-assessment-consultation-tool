@@ -26,12 +26,14 @@ const toBytes = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(
 
 const partCounts = (list: PartRows[] = []) => Object.fromEntries(list.flatMap(p => Object.entries(p.tables).map(([t, rows]) => [t, rows.length])));
 export const countsOf = (inside: Pick<Inside, "tables" | "parts">) => ({ ...Object.fromEntries(TABLES.map(([t]) => [t, inside.tables[t]?.length ?? 0])), ...partCounts(inside.parts) });
+// A text column can hold bytes, if a part puts them there. JSON can't, so they travel as letters.
+const bytes = (v: unknown): Value => { const b = v instanceof Uint8Array ? v : v instanceof ArrayBuffer ? new Uint8Array(v) : Array.isArray(v) ? Uint8Array.from(v as number[]) : null; return b ? ({ bytes: Array.from(b, x => x.toString(16).padStart(2, "0")).join("") } as unknown as Value) : (v as Value); };
 async function readParts(db: Database, project: string): Promise<PartRows[]> {
   const out = new Map<string, PartRows>();
   for (const { part, name, leaveOut } of await partTables(db)) {
     if (leaveOut.includes("*")) continue;
     if (!out.has(part)) out.set(part, { part, steps: (await db.all<{ step: number | null }>("SELECT MAX(step) AS step FROM part_steps WHERE part = ?", [part]))[0]?.step ?? 0, tables: {} });
-    out.get(part)!.tables[name] = (await db.all<Row>(`SELECT * FROM ${name} WHERE project = ? ORDER BY rowid`, [project])).map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !leaveOut.includes(k))));
+    out.get(part)!.tables[name] = (await db.all<Row>(`SELECT * FROM ${name} WHERE project = ? ORDER BY rowid`, [project])).map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !leaveOut.includes(k)).map(([k, v]) => [k, bytes(v)])));
   }
   return [...out.values()].filter(p => Object.values(p.tables).some(rows => rows.length));
 }
@@ -69,7 +71,7 @@ export async function restore(db: Database, inside: Inside): Promise<Record<stri
     if (columns.some(c => !names.has(c))) throw new Error("This backup doesn't fit this version of PACT.");
     // Many rows travel as one value, because a cloud database limits how many values one command may hold.
     let some: string[] = [], size = 0;
-    const flush = () => { if (some.length) list.push({ sql: `INSERT INTO ${table} (${columns.join(", ")}) SELECT ${columns.map((_, n) => `json_extract(value, '$[${n}]')`).join(", ")} FROM json_each(?) ORDER BY key`, values: [`[${some.join(",")}]`] }); some = []; size = 0; };
+    const flush = () => { if (some.length) list.push({ sql: `INSERT INTO ${table} (${columns.join(", ")}) SELECT ${columns.map((_, n) => `CASE json_type(value, '$[${n}]') WHEN 'object' THEN unhex(json_extract(value, '$[${n}].bytes')) ELSE json_extract(value, '$[${n}]') END`).join(", ")} FROM json_each(?) ORDER BY key`, values: [`[${some.join(",")}]`] }); some = []; size = 0; };
     for (const r of rows) { const line = JSON.stringify(columns.map(c => r[c] ?? null)); if (some.length && size + line.length > 400_000) flush(); some.push(line); size += line.length; }
     flush();
   }

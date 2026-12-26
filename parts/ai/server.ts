@@ -4,7 +4,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { groupMinimum, Shapes } from "../../engine/src/index.ts";
 import type { Template } from "../../engine/src/index.ts";
-import { action, Changed, hasRights, NotForYou, ratingsFor } from "../../server/src/part.ts";
+import { action, Changed, hasRights, NotForYou, PartBroken, ratingsFor } from "../../server/src/part.ts";
 import type { Account, AppIn, Apps, Base, Door, Input, PartServer } from "../../server/src/part.ts";
 import { cleanAddress } from "./address.ts";
 import { APPS, appOf, DESCRIBES, isLocal, mayConnect, samePlace, siteOf } from "./apps.ts";
@@ -30,11 +30,9 @@ export default {
   tables: {
     steps: [[
       // One line for the whole copy. "project" is empty, so none of it is ever in a backup.
-      "CREATE TABLE ai_copy (project TEXT NOT NULL PRIMARY KEY, provider TEXT, address TEXT, model TEXT, key TEXT, most INTEGER, apps INTEGER, each INTEGER, hosts TEXT, waiting TEXT)",
+      "CREATE TABLE ai_copy (project TEXT NOT NULL PRIMARY KEY, provider TEXT, address TEXT, model TEXT, key TEXT, most INTEGER, apps INTEGER, each INTEGER, hosts TEXT, revision INTEGER)",
       "CREATE TABLE ai_allowed (project TEXT NOT NULL PRIMARY KEY, use INTEGER, apps INTEGER, names INTEGER, comments INTEGER)",
       "CREATE TABLE ai_count (project TEXT NOT NULL, month TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (month, who))",
-    ], [
-      "ALTER TABLE ai_copy ADD COLUMN revision INTEGER",
       "CREATE TABLE ai_waiting (project TEXT NOT NULL, host TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (host, who))",
       "CREATE TABLE ai_codes (project TEXT NOT NULL, code TEXT NOT NULL PRIMARY KEY, at TEXT NOT NULL)",
     ]],
@@ -77,6 +75,8 @@ export default {
       return { provider: p.id, key, address };
     };
 
+    // An answer that came too late is never a smaller answer. Then nothing goes out, and PACT says why.
+    const inTime = async <T>(ask: (wait: { seconds: number; late(): void }) => Promise<T>): Promise<T> => { let late = false; const got = await ask({ seconds: 10, late: () => { late = true; } }); if (late) throw new PartBroken(true); return got; };
     // ---------- Facts for a question ----------
     // Who wrote which comment. The list that people read doesn't say so, on purpose. This uses the same fingerprint, and gives each person a mark that means nothing.
     // When the fingerprint is ever made in another way, nobody is found, and then no comment leaves.
@@ -94,7 +94,7 @@ export default {
       if (i.use === "themes") { if (!round) return refuse("Choose a round first."); return { facts: commentFacts(await base.act(me, "comments.read", { collection: round.id }), await writersOf(round.id, round.kit), round.released !== null && !round.stopped), kit, smallest: await of(round.kit) }; }
       // A finding: from the part for findings, or one that somebody wrote down in a round. Both ask first if this person may see it.
       if (!i.finding) return refuse("Choose a finding first.");
-      const short = await base.ask<FindingLike>("findings.one", { me, project, finding: i.finding }), at = short?.collection ?? round?.id;
+      const short = await inTime(w => base.ask<FindingLike>("findings.one", { me, project, finding: i.finding }, w)), at = short?.collection ?? round?.id;
       let f = short;
       // The short form has no numbers. The list does, and it asks again if this person may see it.
       if (short && at) f = fromList((await maybe(base.act<{ findings: { id: string }[] }>(me, "findings.list", { collection: at })))?.findings?.find(x => x.id === i.finding)) ?? short;
@@ -133,8 +133,8 @@ export default {
     const roundOf = async (me: Account, project: string, id: string) => { const r = await records.collection(id); return r.project === project ? shortRound(me, r) : null; };
     // What the tasks of a project rest on: the round of their plan, and the round of each finding they come from. A finding nobody knows counts as a round nobody knows, so its task stays.
     const restsOf = async (project: string): Promise<Rests | null> => {
-      const r = await base.ask<{ tasks: { id: string; collection: string | null; findings: string[] }[]; names: string[] }>("plan.rests", { project }); if (!Array.isArray(r?.tasks)) return null;
-      const from = new Map((r.tasks.some(t => t.findings.length) ? await base.askAll<{ id: string; collection: string }[]>("findings.rounds", { project }) : []).flatMap(x => (Array.isArray(x) ? x : [])).map(f => [f.id, f.collection]));
+      const r = await inTime(w => base.ask<{ tasks: { id: string; collection: string | null; findings: string[] }[]; names: string[] }>("plan.rests", { project }, w)); if (!Array.isArray(r?.tasks)) return null;
+      const from = new Map((r.tasks.some(t => t.findings.length) ? await inTime(w => base.askAll<{ id: string; collection: string }[]>("findings.rounds", { project }, w)) : []).flatMap(x => (Array.isArray(x) ? x : [])).map(f => [f.id, f.collection]));
       return { tasks: new Map(r.tasks.map(t => [t.id, [t.collection, ...t.findings.map(f => from.get(f) ?? "unknown")]])), names: Array.isArray(r.names) ? r.names : [] };
     };
     const RATE = "You have reached the number of requests this PACT allows for one person this month. The person who runs this PACT can raise it.";
@@ -164,6 +164,7 @@ export default {
           } catch (e) {
             if (e instanceof NotForYou) return said("PACT can't find this, or this person may not see it.", true);
             if (e instanceof Error && ["Refused", "NeedsTwoSteps", "Changed", "NotConnected"].includes(e.name)) return said(e.message, true);
+            if (e instanceof PartBroken && e.message === new PartBroken(true).message) return said("PACT couldn't answer in time, so there is no answer, not even a part of it. Ask again in a moment.", true);
             // What went wrong inside is for the person who runs PACT. The app only hears that it did.
             console.error('Part "ai", an AI app:', e instanceof Error ? e.stack : e); return said("This isn't working right now. Everything else in PACT is fine.", true);
           }

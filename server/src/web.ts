@@ -31,13 +31,14 @@ export async function openDoor({ connectors, address, setupKey, tools = webTools
     if (Number(request.headers.get("content-length") ?? 0) > LARGEST) return answer({ error: "This is too large." }, 413);
     const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null; if (body && body.length > LARGEST) return answer({ error: "This is too large." }, 413);
     // The whole answer is read here, inside the time limit. So an answer that never ends stops too.
-    const out = await pact.guard(d.part, `${d.method} ${d.path}`, limitOf(pact.patience, d.limit), async () => {
+    let stopped = false, stop = () => {}; const out = await pact.guard(d.part, `${d.method} ${d.path}`, limitOf(pact.patience, d.limit), async () => {
       const r = await d.open(body?.length ? new Request(request.url, { method: request.method, headers: request.headers, body }) : request); if (!(r instanceof Response) || r.status < 200) throw new Error("A door must give a Response.");
       const list: Uint8Array[] = []; let size = 0;
-      for (const reader = r.body?.getReader(); reader; ) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > LARGEST_BACKUP) { void reader.cancel(); throw new Error("The answer is too large."); } list.push(value); }
+      const reader = r.body?.getReader(); stop = () => { reader?.cancel().catch(() => {}); }; if (stopped) stop();
+      while (reader && !stopped) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > LARGEST_BACKUP) throw new Error("The answer is too large."); list.push(value); }
       const all = new Uint8Array(size); let at = 0; for (const x of list) { all.set(x, at); at += x.length; }
       return new Response(r.body ? all : null, { status: r.status, statusText: r.statusText, headers: r.headers });
-    });
+    }).catch(e => { stopped = true; stop(); throw e; });
     for (const k of ["set-cookie", "clear-site-data", "service-worker-allowed"]) out.headers.delete(k); for (const [k, v] of Object.entries(HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
     return out;
   }

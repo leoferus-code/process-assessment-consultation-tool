@@ -179,6 +179,9 @@ describe("What an AI app may read", () => {
     for (const t of some) for (const r of [round(null), null]) { const { asked, out } = await run(t, r); assert.deepEqual(asked, [], t.name); assert.match(out, /isn't finished and released yet/, t.name); }
     for (const t of some) assert.ok((await run(t, round("2026-01-01"))).asked.length, `${t.name} does read a released round`);
   });
+  test("a part that fails or is too slow is never left out without a word", async () => {
+    for (const t of TOOLS.filter(t => t.name !== "list_projects")) await assert.rejects(runTool(t, { act: async () => { throw new Error("too slow"); }, on: async () => true, find: async () => null, rests: async () => ({ tasks: new Map(), names: [] }), me: "me", project: "p", rules, kit, round: round("x") }), /too slow/, t.name);
+  });
   test("a new tool can't forget the rules: the door holds it, whatever it says about itself", async () => {
     const careless = (needs: Tool["needs"], act: string): Tool => ({ name: "new", title: "New", about: "x", needs, kinds: "x", run: async w => ({ got: await w.act(act), label: w.round?.label }) });
     for (const act of Object.keys(ACTS).filter(a => ACTS[a]!.of === "round")) { assert.deepEqual((await run(careless("round", act), round(null))).asked, [], act); assert.deepEqual((await run(careless("project", act), null)).asked, [], act); }
