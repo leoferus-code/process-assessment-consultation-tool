@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
 import { answer, asks, firstOwner, heading, look, nameless, newProject, okay, openRobot, scored, startSite, tap, twoSided } from "./robot.ts";
-import { whenHere } from "../../server/tests/needs.ts";
+import { has, whenHere } from "../../server/tests/needs.ts";
 
 let site: Awaited<ReturnType<typeof startSite>>, robot: Awaited<ReturnType<typeof openRobot>>, owner: Page;
 before(async () => { site = await startSite(); robot = await openRobot(site.address); owner = await robot.person(); await firstOwner(owner); });
@@ -34,7 +34,11 @@ test("Two sides, on two phones, with private links: from the first tap to the re
   const missing = maria.getByRole("heading", { name: /needed first/ }); while (await missing.isVisible()) { await maria.locator("section.chosen ul button").first().click(); await maria.getByLabel(/needs a note/).fill("My reason"); await maria.getByText("Jump to an area").click(); await maria.locator("details.areas").getByRole("button", { name: "Check and send" }).click(); await heading(maria, "Check and send"); }
   await tap(maria, "Send"); await heading(maria, "Sent. Thank you."); await maria.getByText("A second projector").waitFor();
   await owner.reload(); await owner.getByRole("heading", { level: 2, name: "First visit" }).waitFor(); await owner.getByText("2 forms sent").waitFor(); assert(!/SECRET/.test(await owner.locator("main").innerText())); await owner.getByText("Release the results").first().click(); await tap(owner, "Yes, release them"); await owner.getByText("The results are out.").waitFor(); await look(owner, "round-released");
-  await owner.goto(`/#/p/${project}/act/requests`); await owner.getByRole("heading", { name: "A second projector" }).waitFor(); await look(owner, "requests"); await owner.getByText("Save the status").first().click(); await owner.getByLabel("What happened").fill("On its way"); await owner.getByRole("button", { name: "Save the status" }).click(); await owner.getByText("On its way").waitFor({ state: "attached" });
+  await owner.goto(`/#/p/${project}/act/requests`); await owner.getByRole("heading", { name: "A second projector" }).waitFor(); await look(owner, "requests"); if (has("review")) { await owner.goto(`/#/p/${project}/act/review`); await owner.getByText("A second projector").first().waitFor(); await owner.goto(`/#/p/${project}/act/requests`); }
+  // Closing the box never loses what was typed, and says that it isn't saved.
+  await owner.getByText("Answer this request").first().click(); await owner.getByLabel("What happened").first().fill("On its way"); await owner.getByText(/^Answer this request/).first().click(); await owner.getByText("What you typed isn't saved yet").first().click(); assert.equal(await owner.getByLabel("What happened").first().inputValue(), "On its way"); await owner.getByRole("button", { name: "Save my answer" }).first().click(); await owner.getByText("Saved.").first().waitFor(); await owner.getByText("On its way").waitFor({ state: "attached" });
+  // Answered means it no longer waits for anybody.
+  if (has("review")) { await owner.goto(`/#/p/${project}/act/review`); await owner.waitForFunction(() => document.querySelector("h1") && !document.querySelector("main .wait")); assert.equal(await owner.getByText("A second projector").count(), 0); }
   await maria.reload(); await maria.getByText("On its way").waitFor();
   // The person signs in to see the results. The old link never shows them.
   await owner.goto(`/#/p/${project}/collect/rounds`); await owner.getByRole("link", { name: /First visit/ }).click(); await owner.locator("section.card", { hasText: "Maria Lopez" }).getByText("Invite to see the results").click(); await owner.locator("section.card", { hasText: "Maria Lopez" }).getByLabel("Their email").fill("maria@example.com"); await owner.locator("section.card", { hasText: "Maria Lopez" }).getByRole("button", { name: "Make the invitation" }).click(); await owner.getByRole("heading", { name: "The invitation for Maria Lopez" }).waitFor();
