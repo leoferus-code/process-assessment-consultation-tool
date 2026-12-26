@@ -28,6 +28,10 @@ export const D = {
   changeOrder: "Change this order",
   gap: (p: number) => `${n(p, "point")} apart`,
   both: (v: number) => `both rated it ${v}`,
+  bothFrom: (a: number, b: number) => `rated ${a} by one side and ${b} by the other`,
+  oneSided: (s: string) => `one side gave a rating, the other said "${s}"`,
+  called: (s: string) => `(this project calls it: ${s})`,
+  sameShort: "both gave the same rating",
   low: (v: number) => `rated ${v}`,
   released: "Released. Both sides can see this.",
   notReleased: "Not released. The two sides can't see each other's answers.",
@@ -72,7 +76,7 @@ export const D = {
   history: { none: "Only one round so far. Changes show after the next one.", change: (a: string, b: string) => `From ${a} to ${b}`, up: "went up", down: "went down", same: "stayed the same", nothing: "Nothing could be compared between these two rounds.", other: "This round used other questions or another scale, so its average isn't shown next to the newer ones.", list: "Not compared", mapped: "The answer scale changed. PACT used the written map between the two.", noNames: "Nobody to show yet.", careful: "A change between two rounds doesn't prove why it changed." },
 };
 export const pages: Record<string, PageWords> = {
-  "discover/overview": { tab: "Overview", what: "See who to talk to first, and how everyone is doing.", do: "Open the first person on the list.", words: [["Paired", "Both people sent their form, so there is something to compare."], ["Points apart", "The difference between the two ratings. 4 and 2 are 2 points apart."], ["Very important", "A question where a low rating always gets a review."]], next: ["See the overview", "The most urgent person is at the top."] },
+  "discover/overview": { tab: "Overview", what: "See who to talk to first, and how everyone is doing.", do: "Start with the first person on the list. If the list is empty, nobody needs a talk right now.", words: [["Paired", "Both people sent their form, so there is something to compare."], ["Points apart", "The difference between the two ratings. 4 and 2 are 2 points apart."], ["Very important", "A question where a low rating always gets a review."]], next: ["See the overview", "The most urgent person is at the top."] },
   "discover/compare": { tab: "Side by side", what: "See both people's answers to the same question.", do: "Read the top item on the list, then look at both answers.", words: [["Release", "Let both people see this page."], ["Points apart", "The difference between the two ratings."], ["No gap", "One side has no number, so there is nothing to compare."]], next: ["Compare both views", "See two people's answers to the same question."] },
   "discover/between": { tab: "Do raters agree?", what: "See whether raters use the scale in the same way.", do: "Read where they differ most. Then talk about it together.", words: [["Rater", "Someone who rated another person."], ["Too early to say", "Too few people were rated by the same raters."]] },
   "discover/history": { tab: "History", what: "See how both views changed over time.", do: "Look at whether the two views moved closer. This page is only for reading.", words: [["Round", "One time that people were asked."]] },

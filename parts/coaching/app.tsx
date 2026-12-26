@@ -1,6 +1,6 @@
 // The talk: what to start with, both comments, what might explain it, one plan, and how it ended.
 import { useState } from "react";
-import { After, ask, Button, Card, Choices, Field, go, Go, List, Moves, niceDate, Pick, Shown, Status, Tick, TooSlow, useAsk, useDo } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Choices, Field, go, Go, List, Moves, niceDate, Pick, Shown, Status, Tick, TooSlow, useAsk, useDo, useProject } from "../../app/src/part.tsx";
 import type { PageProps, PartApp } from "../../app/src/part.tsx";
 import type { Ending, Standing } from "./talk.ts";
 import { ENDING, K, pages, STANDING } from "./words.ts";
@@ -13,7 +13,7 @@ function Mine({ id, was, again }: { id: string; was: Talk["people"][number]; aga
 }
 function Might({ id, d, again }: { id: string; d: Talk; again(): Promise<void> }) {
   const [other, setOther] = useState(""), work = useDo(), on = (t: string) => d.factors.find(f => f.text.toLowerCase() === t.toLowerCase()), set = (text: string, yes: boolean) => void work.run(async () => { await ask("coaching.factor", { collection: id, text, on: yes }); setOther(""); await again(); }), own = d.factors.filter(f => !d.pick.some(x => x.toLowerCase() === f.text.toLowerCase())).map(f => f.text);
-  return <Card title={K.might}><p>{K.mightMore}</p>{d.factors.length ? <List items={d.factors.map(f => (f.me ? f.text : `${f.text}, ${K.by(f.by)}`))} /> : d.mine ? null : <p>{K.nothing}</p>}{d.mine ? <details><summary>{K.pick}</summary><fieldset><legend className="sr">{K.might}</legend>{[...d.pick, ...own].map(x => { const f = on(x); return <Tick key={x} on={Boolean(f)} set={v => set(x, v)}>{x}{f && !f.me ? <small>{K.by(f.by)}</small> : null}</Tick>; })}</fieldset><Field label={K.other} value={other} set={setOther} /><Moves><Button busy={work.busy} disabled={!other.trim()} onClick={() => set(other, true)}>{K.addIt}</Button></Moves></details> : null}<After work={work} /></Card>;
+  return <Card title={K.might}><p>{d.mine ? K.mightMore : K.mightTheirs}</p>{d.factors.length ? <List items={d.factors.map(f => (f.me ? f.text : `${f.text}, ${K.by(f.by)}`))} /> : d.mine ? null : <p>{K.nothing}</p>}{d.mine ? <details><summary>{K.pick}</summary><fieldset><legend className="sr">{K.might}</legend>{[...d.pick, ...own].map(x => { const f = on(x); return <Tick key={x} on={Boolean(f)} set={v => set(x, v)}>{x}{f && !f.me ? <small>{K.by(f.by)}</small> : null}</Tick>; })}</fieldset><Field label={K.other} value={other} set={setOther} /><Moves><Button busy={work.busy} disabled={!other.trim()} onClick={() => set(other, true)}>{K.addIt}</Button></Moves></details> : null}<After work={work} /></Card>;
 }
 function End({ id, d, again }: { id: string; d: Talk; again(): Promise<void> }) {
   const me = d.people.find(p => p.me), [pick, setPick] = useState<Ending | null>(me?.ending ?? null), work = useDo(), s = STANDING[d.standing], out = d.people.filter(p => !p.account).map(p => p.name), half = out.length > 0 && d.standing.startsWith("agreed");
@@ -26,11 +26,13 @@ function TalkView({ id, link }: { id: string; link: PageProps["link"] }) {
     {d.mine ? null : <p className="quiet">{K.onlyRead(d.people.filter(p => p.account).map(p => p.name))}</p>}{me && d.mine ? <Mine key={me.comment?.revision ?? 0} id={id} was={me} again={data.again} /> : null}
     {d.people.filter(p => !p.me).map((p, n) => <Card key={n} title={K.theirs(p.name)}>{p.comment ? <blockquote>{p.comment.text}</blockquote> : <p className="quiet">{p.account ? K.nothing : d.mine ? K.noAccount(p.name) : K.noComment(p.name)}</p>}</Card>)}
     <Might id={id} d={d} again={data.again} />
-    {d.slow.length ? <TooSlow parts={d.slow} again={data.again} /> : <><Card title={K.plan}>{!d.plan ? <p className="quiet">{K.planOff}</p> : <>{d.plan.tasks.length ? <ul className="plain">{d.plan.tasks.map((t, n) => <li className="block" key={n}><strong>{t.text}</strong>{t.who || t.day ? <><br /><span className="quiet">{K.task(t.who, t.day ? niceDate(t.day) : "")}</span></> : null}</li>)}</ul> : <p>{K.planNone}</p>}<Moves><Go to={link("act/plan", "round", id)}>{d.plan.id ? K.planOpen : K.planMake}</Go></Moves></>}</Card>
+    {d.slow.length ? <TooSlow parts={d.slow} again={data.again} /> : <><Card title={d.mine ? K.plan : K.planTheirs}>{!d.plan ? <p className="quiet">{K.planOff}</p> : <>{d.plan.tasks.length ? <ul className="plain">{d.plan.tasks.map((t, n) => <li className="block" key={n}><strong>{t.text}</strong>{t.who || t.day ? <><br /><span className="quiet">{K.task(t.who, t.day ? niceDate(t.day) : "")}</span></> : null}</li>)}</ul> : <p>{d.mine ? K.planNone : K.planNoneTheirs}</p>}<Moves><Go to={link("act/plan", "round", id)}>{d.plan.id ? (d.mine ? K.planOpen : K.planOpenTheirs) : K.planMake}</Go></Moves></>}</Card>
     <End key={`${d.standing} ${me?.ending}`} id={id} d={d} again={data.again} /></>}</>; }}</Shown>;
 }
 function Coaching({ p, arg, link }: PageProps) {
   const list = useAsk<{ id: string; label: string; about: string | null }[]>("coaching.rounds", { project: p.id });
   return <Shown from={list}>{all => { const at = all.find(r => r.id === arg[0]) ?? all[0], name = (r: (typeof all)[number]) => [r.about, r.label].filter(Boolean).join(": "); return at ? <>{all.length > 1 ? <Pick label={K.which} value={at.id} set={v => go(link("act/coaching", v))} options={all.map(r => [r.id, name(r)] as const)} /> : <p className="quiet">{name(at)}</p>}<TalkView key={at.id} id={at.id} link={link} /></> : <Card title={K.none}><p>{K.noneMore}</p></Card>; }}</Shown>;
 }
-export default { pages: [{ id: "act/coaching", order: 5, path: true, next: () => "act/plan", open: p => p.may.some(x => ["coaching", "own-coaching"].includes(x)), show: x => <Coaching {...x} /> }], words: { pages } } satisfies PartApp;
+// Under two answers side by side: the talk about that round, for those who can open it.
+function Next({ collection, released }: { collection: string; released: string | null }) { const p = useProject(), d = useAsk<{ id: string }[]>("coaching.rounds", p && released ? { project: p.id } : null); return p && d.data?.some(r => r.id === collection) ? <Moves><Go to={`#/p/${p.id}/act/coaching/${collection}`}>{K.toTalk}</Go></Moves> : null; }
+export default { slots: { "compare.next": Next }, pages: [{ id: "act/coaching", order: 5, path: true, next: () => "act/plan", open: p => p.may.some(x => ["coaching", "own-coaching"].includes(x)), show: x => <Coaching {...x} /> }], words: { pages } } satisfies PartApp;

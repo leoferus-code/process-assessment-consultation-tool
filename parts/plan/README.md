@@ -51,6 +51,6 @@ One plan with tasks from four sources: written, from the library, from a file, o
 Actions saved before Phase 4 stay in `notes`. When a talk starts its plan, `fromSaved` copies them in as tasks.
 
 ## Screens
-- **Pages** `act/plan` and `act/my-tasks`. `act/plan/from/<finding>/<round>` makes a task from a finding, also when there is no plan yet: the form opens at once (`plan.blank`), and saving it makes the plan too. `act/plan/<plan>/edit/<task>` opens one task for changing, `act/plan/round/<round>` opens the plan of a talk.
+- **Pages** `act/plan` and `act/my-tasks`. `act/plan/from/<finding>/<round>` makes a task from a finding, also when there is no plan yet: the form opens at once (`plan.blank`), and saving it makes the plan too. `act/plan/<plan>/edit/<task>` opens one task for changing, and `act/plan/<plan>/who/<task>` asks who does a new task and when, `act/plan/round/<round>` opens the plan of a talk.
 - **Places it fills:** `home.due`, `finding.actions`, and `findings.end`, where it says who can make a plan.
 - **Places it offers:** `task.actions`, `task.removed` under a task that was taken out, and `plan.add` for another way to add tasks, such as a draft from AI. `about`: `{ project, plan, finding, add(tasks) }`.

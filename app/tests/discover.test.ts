@@ -21,6 +21,9 @@ test("Side by side: every line of the example's expected results, read from the 
   const tile = owner.locator(".tile").nth(3); await tile.focus(); await owner.keyboard.press("Enter"); assert.equal(await owner.evaluate(() => document.activeElement?.className.includes("tile")), true);
   // Not observed and not applicable never look like a low score, or like each other.
   for (const words of ["Not observed", "Not applicable"]) assert(shown.some(r => r.includes(words))); await look(owner, "compare-expected");
+  // What PACT noticed stands in plain words, and the project's own word for it behind.
+  const noticed = (await owner.locator(".option").allInnerTexts()).join("\n"), gapRule = kit.template.rules!.find(r => r.kind === "gap") as { missing?: { finding: string }[]; levels: { finding: string }[] };
+  for (const m of gapRule.missing ?? []) assert.match(noticed, new RegExp(`One side gave a rating, the other said ".+" \\(this project calls it: ${m.finding}`, "i")); for (const line of noticed.split("\n")) for (const w of [...gapRule.levels, ...(gapRule.missing ?? [])]) assert(!line.toLowerCase().startsWith(w.finding), line);
 });
 test("Several raters: one at a time, the average with its spread, any of them, and between them", whenHere("two-sides"), async () => {
   const kit = structuredClone(twoSided()), { value, minus } = kit.template.comparison!.direction, ids = kit.template.items!.slice(0, 6).map(i => i.id); await owner.goto("/#/"); const project = await newProject(owner, kit, "Raters");
