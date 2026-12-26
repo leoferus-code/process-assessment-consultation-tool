@@ -65,7 +65,8 @@ export default {
 - **Afterwards PACT looks at what really stands in the database.** Everything that isn't the part's own must be there letter by letter as before. And each own table:
   - has only TEXT, INTEGER and REAL columns, none that the database works out by itself, and isn't `WITHOUT ROWID`
   - points (`REFERENCES`) only to `projects`, or to a table that comes earlier in `own`
-  - has no `CHECK` if one of its columns is left out of a backup
+  - has no `CHECK` if one of its columns is left out of a backup. Then the word "check" can't stand in the table at all, also not in a name or a comment
+  - doesn't use `AUTOINCREMENT`. `INTEGER PRIMARY KEY` numbers the lines without it
 - All new steps, the list and these rules are saved together. If one rule isn't kept, nothing is saved, what the base knew about the part before still counts, and the console says which rule it was.
 - **Before a part is released,** put everything in clean first steps. **After that,** steps are only added at the end.
 - **To rebuild a table later:** make the new one in a new step, under another name, and add both to `own`. Let the part copy the lines itself, for one project at a time, when that project is next used, and let it read from both until then. In a later version, a step with `DROP TABLE` takes the old one away.
@@ -145,7 +146,7 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 ## The break test
 Every part is broken in seven ways: missing, failing at the start, failing on use, never answering, answering nonsense, with damaged data, and present twice. Then several at once. Each time the base's own tests still pass, the other parts still answer, and nobody sees more than before.
 
-The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer to every person, errors and numbers too, letter by letter with the answer of a sound PACT. A part that is broken, or needs a broken one, may only say no, in PACT's own sentence. The few things that may differ are written out in `judge`, with the reason. The test also plants faults on purpose, and shows that it finds them.
+The test is `server/tests/break-parts.test.ts`, with the faults in `server/tests/breaking.ts`. A shorter one in a real browser is `app/tests/break.test.ts`. It compares every answer to every person, errors and numbers too, letter by letter with the answer of a sound PACT. A part that is broken, or needs a broken one, may only say no, in PACT's own sentence. Only what a broken part brings itself may be missing. That is written out in `server/tests/breaking.ts`, under `BRINGS` and `LEANS`: add a line when a part brings something to a form, or can't work without another one. The test also plants faults on purpose, and shows that it finds them.
 
 **What a new part needs in the tests**
 1. Nothing, to be broken: every part in the list takes part by itself.
