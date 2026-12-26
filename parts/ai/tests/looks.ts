@@ -58,7 +58,8 @@ export default {
   leans: ["findings", "themes", "plan", "followup", "coaching"],
   differ: { ...Object.fromEntries(Array.from({ length: 99 }, (_, n) => [`door:ai:POST:/ai/mcp#${n}`, mcp])),
     "ai.look": (now, was, broken) => KEEPERS.some(broken) && now?.why === "unsure" && UNSURE.test(now.say) && now.data === JSON.stringify({ job: JSON.parse(was.data).job, facts: [] }) && now.instruction === was.instruction && now.to === was.to,
-    "ai.can": (now, was, broken) => ["two-sides", "scores"].some(broken) || (KEEPERS.some(broken) && Object.keys(was.not).every(id => Object.hasOwn(now.not, id)) && Object.entries(now.not as Record<string, { why: string; say: string }>).every(([id, x]) => same(x, was.not[id]) || (x.why === "unsure" && UNSURE.test(x.say) && Object.keys(x).length === 2))),
+    // Each reason is the one from before, or says that a part is missing. One may only be gone while a part that finds things by itself is broken.
+    "ai.can": (now, was, broken) => typeof now?.not === "object" && now.not !== null && Object.entries(now.not as Record<string, { why: string; say: string }>).every(([id, x]) => same(x, was.not[id]) || (KEEPERS.some(broken) && x?.why === "unsure" && UNSURE.test(x.say) && Object.keys(x).length === 2)) && (["two-sides", "scores"].some(broken) || Object.keys(was.not).every(id => Object.hasOwn(now.not, id))),
     // How many projects an app could read now. A broken AI part is on in none.
     "ai.appAsks": (now, was, broken) => broken("ai") && now?.open === 0 && same({ ...now, open: 0 }, { ...was, open: 0 }) }, // every look at this door, by its place in the whole list
   logs: [/^An AI app read: themes$/, /^An AI app read: group results$/, /^An AI app read: plans and tasks$/],
