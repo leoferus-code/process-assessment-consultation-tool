@@ -25,7 +25,7 @@ const mcp: NonNullable<Looks["differ"]>[string] = (now, was, broken) => {
 export default {
   async fill({ ok, door, people, project, scored, closed }) {
     const owner = people.owner!; await ok("ai.connect", { provider: "pretend", model: "pretend", most: 100_000 }, owner); await ok("ai.appsHost", { host: "app.example.com", on: true }, owner); await ok("ai.limits", { each: 100_000 }, owner); await ok("ai.appsOn", { understood: true }, owner);
-    for (const p of [project, scored]) await ok("ai.allow", { project: p, use: true, apps: true, names: p === project, comments: true }, owner);
+    for (const p of [project, scored]) await ok("ai.allow", { project: p, use: true, apps: true, names: p === project, comments: true, appNames: p === project, appComments: true }, owner);
     await ok("findings.save", { collection: closed, observation: "SECRET Λόγια" }, owner); // in other letters than Latin, so AI can't help with it
     const go = (path: string, init: RequestInit = {}) => door(new Request(`${HERE}${path}`, init)), form = (fields: Record<string, string>) => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields).toString() });
     const { client_id } = await (await go("/ai/register", { method: "POST", headers: json, body: JSON.stringify({ client_name: "Claude", redirect_uris: [BACK], token_endpoint_auth_method: "none" }) })).json() as { client_id: string };
@@ -49,7 +49,9 @@ export default {
     "ai.ask": "Asks the AI, counts one request and leaves a line in the log", "ai.models": "Asks the AI service for its list", "POST /ai/register": "Signs up an app, with a new id each time", "GET /ai/authorize": "Always sends the browser on", "POST /ai/token": "Gives a new key each time", "POST /ai/revoke": "Takes a key back, and says nothing", "POST /ai/answer": "Takes the yes or no of a person, and only a few times a minute",
   },
   leans: ["findings", "themes", "plan", "followup", "coaching"], less: { "ai.can": ["two-sides", "scores"] },
-  differ: Object.fromEntries(Array.from({ length: 99 }, (_, n) => [`door:ai:POST:/ai/mcp#${n}`, mcp])), // every look at this door, by its place in the whole list
+  differ: { ...Object.fromEntries(Array.from({ length: 99 }, (_, n) => [`door:ai:POST:/ai/mcp#${n}`, mcp])),
+    // How many projects an app could read now. A broken AI part is on in none.
+    "ai.appAsks": (now, was, broken) => broken("ai") && now?.open === 0 && same({ ...now, open: 0 }, { ...was, open: 0 }) }, // every look at this door, by its place in the whole list
   logs: [/^An AI app read: themes$/, /^An AI app read: group results$/, /^An AI app read: plans and tasks$/],
   damage: ["UPDATE ai_copy SET hosts = '[', most = 0"],
 } satisfies Looks;

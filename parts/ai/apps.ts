@@ -37,7 +37,7 @@ export const APPS: AiApp[] = [
     { say: "Go back to Claude Code and ask your question." },
     { say: "Does it look different? The program's own help has the newest steps.", link: "https://code.claude.com/docs/en/mcp" },
   ] },
-  { id: "other", name: "Another AI app", who: "It must work with an \"MCP server with sign-in\". That means: the app can read from another program, after you said yes on that program's own page. Look for the word MCP in the app's settings or help.", online: true, back: [], address: "address", steps: [
+  { id: "other", name: "Another AI app", who: "Look in its settings for MCP, or for a place to add a connector. MCP is the common way for an AI app to read from another program, after you say yes on that program's own page. If the app has neither, it can't do this.", online: true, back: [], address: "address", steps: [
     { say: "Look in the app's settings for connectors, apps or MCP servers." },
     { say: "Add a new one, and paste the address from this page." },
     { say: "PACT opens and says that it doesn't know this app. The app then shows up on the page AI helper." },

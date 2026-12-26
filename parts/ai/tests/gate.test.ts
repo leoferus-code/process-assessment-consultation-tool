@@ -66,6 +66,13 @@ describe("What may leave", () => {
       assert.equal(withoutNames(`xx ${written} qq`, find).replace(/\[name\]([ -]\[name\])*/g, "[name]"), "xx [name] qq", `${first} ${last}: ${written}`);
     }
   });
+  test("roles, words in brackets and the project's own name are nobody by themselves, and a whole name still goes", () => {
+    const people = ["Guide A (fictional)", "Guide B (fictional)", "Observer 1 (made up)", "Person 1", "Person 2", "Will Grace", "Dean Cook"], own = '"Will the person ask for help? Does the cook help?"', find = nameFinder(people, own, ["Guide", "Observer", "Cook", "Guide check and own view (example, made up)"]);
+    assert.equal(withoutNames("Guide check and own view (example, made up)", find), "Guide check and own view (example, made up)"); assert.equal(withoutNames("A person asked the guides. Some fictional observer made up the cook.", find), "A person asked the guides. Some fictional observer made up the cook.");
+    for (const [said, want] of [["Guide B was late", "[name] was late"], ["Guide B (fictional) was late", "[name] (fictional) was late"], ["observer 1 and Person 2", "[name] and [name]"], ["Dean and Dean Cook left", "[name] and [name] left"],
+      // What the reviewer closed stays closed: a word that only one person has is a name, also when a question uses it.
+      ["will was angry", "[name] was angry"], ["Grace, wills idea", "[name], [name] idea"]] as const) assert.equal(withoutNames(said, find), want, said);
+  });
   test("the project's own question stays readable, and in people's words a common word goes too", () => {
     const find = nameFinder(["Person 3", "Will Owner"], '"Will one named person own the key?"'), own = ["Will one named person own the key?"];
     assert.equal(withoutNames("The question was: Will one named person own the key?", find, own), "The question was: [name] one named person own the key?");
@@ -174,7 +181,7 @@ describe("What an AI wrote", () => {
 });
 
 describe("What an AI app may read", () => {
-  const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], words: "", own: [], kit: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal, ratings: true });
+  const kit = { items: [], organization: { perspectives: [] } }, rules = { names: true, comments: true, people: [], plain: [], words: "", own: [], kit: [] }, round = (released: string | null, personal = false): Round => ({ id: "r", label: "R", released, personal, ratings: true });
   const run = async (t: Tool, r: Round | null, more: { names?: boolean; off?: string[] } = {}) => { const asked: string[] = [], out = await runTool(t, { act: async name => { asked.push(name); return { facts: null, findings: [], themes: [], rows: [], ranked: [], status: "compared", overall: 7 }; }, on: async p => !more.off?.includes(p), find: async () => null, rests: async () => null, me: "me", project: "p", rules: { ...rules, names: more.names ?? true }, kit, round: r }); return { asked, out: JSON.stringify(out) }; };
   test("every tool that reads a round gets nothing, and asks for nothing, before the round is released", async () => {
     const some = TOOLS.filter(t => t.needs === "round"); assert.ok(some.length >= 5);

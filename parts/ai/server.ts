@@ -15,25 +15,31 @@ import type { Chosen, Fact, Prepared, Stays, Use } from "./gate.ts";
 import { cleanKey, purposeOf } from "./key.ts";
 import { AiTrouble, REASONS } from "./providers/shape.ts";
 import { provider, PROVIDERS } from "./providers/list.ts";
-import { kitTexts, ownTexts } from "./names.ts";
+import { kitTexts, labelsOf, ownTexts } from "./names.ts";
 import { clean, INSTRUCTIONS, maybe, runTool, TOOLS, UNKNOWN } from "./read.ts";
 import type { Rests, Rules } from "./read.ts";
 
 const { words, text, yes, whole, list, group, oneOf } = Shapes;
 const AT = "/ai/mcp", DOORS = { authorize: "/ai/authorize", token: "/ai/token", register: "/ai/register", revoke: "/ai/revoke" };
 const MOST = 200, EACH = 300, LONG = 85;
-interface Copy { provider: string | null; address: string | null; model: string | null; key: string | null; most: number; apps: number; each: number; hosts: string; revision: number; turn: number }
-const NOTHING: Copy = { provider: null, address: null, model: null, key: null, most: MOST, apps: 0, each: EACH, hosts: "[]", revision: 0, turn: 0 };
-interface Allowed { use: boolean; apps: boolean; names: boolean; comments: boolean }
-// A yes for names or comments was for the AI that was there then. For another AI it is asked again. "again" remembers that somebody had said yes, and "turn" counts the changes.
-const ASK_AGAIN = [{ sql: "UPDATE ai_allowed SET names = 0, comments = 0, again = 1 WHERE names = 1 OR comments = 1" }, { sql: "UPDATE ai_copy SET turn = COALESCE(turn, 0) + 1 WHERE project = ''" }];
+interface Copy { provider: string | null; address: string | null; model: string | null; key: string | null; most: number; apps: number; each: number; hosts: string; revision: number; turn: number; app_turn: number }
+const NOTHING: Copy = { provider: null, address: null, model: null, key: null, most: MOST, apps: 0, each: EACH, hosts: "[]", revision: 0, turn: 0, app_turn: 0 };
+interface Allowed { use: boolean; names: boolean; comments: boolean; apps: boolean; appNames: boolean; appComments: boolean } // the first three are for AI inside PACT, the others for AI apps
+// A yes for names or comments was for the AI that was there then. For another AI of that kind it is asked again, and the other kind keeps its own yes.
+// "again" remembers that somebody had said yes, and "turn" counts the changes, so a page that is still open can't say yes to an AI it doesn't show.
+type Kind = "inside" | "apps";
+const OF: Record<Kind, { names: string; comments: string; again: string; turn: string; note: string }> = {
+  inside: { names: "names", comments: "comments", again: "again", turn: "turn", note: "Switched off names and comments for AI inside PACT, because another AI was connected" },
+  apps: { names: "app_names", comments: "app_comments", again: "app_again", turn: "app_turn", note: "Switched off names and comments for AI apps, because AI apps were let in again" },
+};
+const askAgain = (k: Kind) => { const f = OF[k]; return [{ sql: `UPDATE ai_allowed SET ${f.names} = 0, ${f.comments} = 0, ${f.again} = 1 WHERE ${f.names} = 1 OR ${f.comments} = 1` }, { sql: `UPDATE ai_copy SET ${f.turn} = COALESCE(${f.turn}, 0) + 1 WHERE project = ''` }]; };
 
 export default {
   tables: {
     steps: [[
       // One line for the whole copy. "project" is empty, so none of it is ever in a backup.
-      "CREATE TABLE ai_copy (project TEXT NOT NULL PRIMARY KEY, provider TEXT, address TEXT, model TEXT, key TEXT, most INTEGER, apps INTEGER, each INTEGER, hosts TEXT, revision INTEGER, turn INTEGER)",
-      "CREATE TABLE ai_allowed (project TEXT NOT NULL PRIMARY KEY, use INTEGER, apps INTEGER, names INTEGER, comments INTEGER, again INTEGER)",
+      "CREATE TABLE ai_copy (project TEXT NOT NULL PRIMARY KEY, provider TEXT, address TEXT, model TEXT, key TEXT, most INTEGER, apps INTEGER, each INTEGER, hosts TEXT, revision INTEGER, turn INTEGER, app_turn INTEGER)",
+      "CREATE TABLE ai_allowed (project TEXT NOT NULL PRIMARY KEY, use INTEGER, names INTEGER, comments INTEGER, again INTEGER, apps INTEGER, app_names INTEGER, app_comments INTEGER, app_again INTEGER)",
       "CREATE TABLE ai_count (project TEXT NOT NULL, month TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (month, who))",
       "CREATE TABLE ai_waiting (project TEXT NOT NULL, host TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (host, who))",
       "CREATE TABLE ai_codes (project TEXT NOT NULL, code TEXT NOT NULL PRIMARY KEY, at TEXT NOT NULL)",
@@ -47,18 +53,24 @@ export default {
     const copy = async (): Promise<Copy> => ({ ...NOTHING, ...Object.fromEntries(Object.entries((await db.all<Copy>("SELECT * FROM ai_copy WHERE project = ''"))[0] ?? {}).filter(([, v]) => v !== null)) });
     // Changes only what is named. What somebody else changed at the same moment stays as they left it.
     // "seen": the line as it was read. When it changed since then, nothing is saved. So a key that was just deleted never comes back.
-    async function save(what: Partial<Omit<Copy, "revision" | "turn">>, seen?: Copy, more: typeof ASK_AGAIN = []): Promise<void> {
+    async function save(what: Partial<Omit<Copy, "revision" | "turn" | "app_turn">>, seen?: Copy, more: { sql: string }[] = []): Promise<void> {
       const fields = Object.entries(what), first = { sql: "INSERT INTO ai_copy (project, revision) VALUES ('', 0) ON CONFLICT (project) DO NOTHING" };
       const done = await db.batch([first, { sql: `UPDATE ai_copy SET ${fields.map(([f]) => `${f} = ?`).join(", ")}, revision = COALESCE(revision, 0) + 1 WHERE project = ''${seen ? " AND COALESCE(revision, 0) = ?" : ""}`, values: [...fields.map(([, v]) => v), ...(seen ? [seen.revision] : [])] }, ...more]);
       if (!done[1]) throw new Changed();
     }
-    const allowed = async (project: string): Promise<Allowed> => { const [a] = await db.all<Record<keyof Allowed, number | null>>("SELECT use, apps, names, comments FROM ai_allowed WHERE project = ?", [project]); return { use: a?.use === 1, apps: a?.apps === 1, names: a?.names === 1, comments: a?.comments === 1 }; };
+    const allowed = async (project: string): Promise<Allowed> => { const [a] = await db.all<Record<string, number | null>>("SELECT * FROM ai_allowed WHERE project = ?", [project]); return { use: a?.use === 1, names: a?.names === 1, comments: a?.comments === 1, apps: a?.apps === 1, appNames: a?.app_names === 1, appComments: a?.app_comments === 1 }; };
+    // Saves a new connection, and takes back every yes for names and comments that was given for the one before. Each project's log says so.
+    async function newAi(me: Account, kind: Kind, what: Parameters<typeof save>[0], seen: Copy): Promise<void> {
+      const f = OF[kind], had = await db.all<{ project: string }>(`SELECT project FROM ai_allowed WHERE ${f.names} = 1 OR ${f.comments} = 1`);
+      await save(what, seen, askAgain(kind)); for (const x of had) await base.note(me, x.project, f.note);
+    }
     const month = () => base.time().slice(0, 7), used = async (who: string) => (await db.all<{ n: number }>("SELECT n FROM ai_count WHERE month = ? AND who = ?", [month(), who]))[0]?.n ?? 0;
     // Counted before anything is sent, and in one step. So many at once can't go past the limit together.
     async function count(who: string, most: number): Promise<boolean> { const [n] = await db.batch([{ sql: "INSERT INTO ai_count (project, month, who, n) SELECT '', ?, ?, 1 WHERE ? > 0 ON CONFLICT (month, who) DO UPDATE SET n = n + 1 WHERE n < ?", values: [month(), who, most, most] }]); return !!n; }
     // After a restore, somebody may be on the list without any rights. For AI that person is nobody, so not even the project's name shows.
     const memberOf = async (me: Account, project: string) => { const m = await base.memberOf(me, project); return hasRights(m) ? m : notForYou(); };
     const peopleOf = async (project: string) => (await db.all<{ name: string | null; email: string | null }>("SELECT name, email FROM people WHERE project = ? UNION SELECT NULL, email FROM members WHERE project = ?", [project, project])).flatMap(p => [p.name, p.email]).filter((x): x is string => !!x);
+    const plainOf = async (project: string, kit: Template) => [...labelsOf(kit), ...(await db.all<{ name: string }>("SELECT name FROM projects WHERE id = ?", [project])).map(p => p.name)];
     const ownWords = (kit: Template) => JSON.stringify([kit.items, kit.sections, kit.scales, kit.organization, kit.rules, kit.terms]);
     const keyOf = async (c: Copy) => (c.key && c.provider ? await base.unseal(purposeOf(c.provider, c.address), c.key).catch(() => null) : null);
     const way = { fetch: (to: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(to, init), seconds: 75 };
@@ -110,7 +122,7 @@ export default {
     const mayAsk = async (who: Account | null, i: Input) => { const { me, project } = await inProject(who, i); return { me, project, got: await gather(me, i as unknown as Asked) }; };
     async function prepared({ facts, kit, smallest }: Awaited<ReturnType<typeof gather>>, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
       const a = await allowed(i.project);
-      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: [...await peopleOf(i.project), ...((await restsOf(i.project))?.names ?? [])], smallest, room, words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }), a };
+      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: [...await peopleOf(i.project), ...((await restsOf(i.project))?.names ?? [])], plain: await plainOf(i.project, kit), smallest, room, words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }), a };
     }
     // Why there is nothing to send. Whoever gets here may see the result itself, so they may know the reason.
     const nothing = (p: Prepared): never => refuse(p.letters ? `There is not enough left to send. ${p.letters} ${p.letters === 1 ? "text was" : "texts were"} held back. ${STAYS.letters}` : STAYS[p.why ?? "nothing"]);
@@ -119,8 +131,8 @@ export default {
 
     // Where something for AI is still switched on. The person who runs this PACT sees the names of their own projects, and a number for the others.
     async function stillOn(me: Account): Promise<{ projects: (Allowed & { project: string; name: string })[]; others: number }> {
-      const rows = await db.all<{ project: string; name: string } & Record<keyof Allowed, number>>("SELECT a.project, p.name, a.use, a.apps, a.names, a.comments FROM ai_allowed a JOIN projects p ON p.id = a.project WHERE a.use = 1 OR a.apps = 1 OR a.names = 1 OR a.comments = 1 ORDER BY p.created"), out: (Allowed & { project: string; name: string })[] = [];
-      for (const x of rows) if (await maybe(memberOf(me, x.project))) out.push({ project: x.project, name: x.name, use: x.use === 1, apps: x.apps === 1, names: x.names === 1, comments: x.comments === 1 });
+      const rows = await db.all<{ project: string; name: string }>("SELECT a.project, p.name FROM ai_allowed a JOIN projects p ON p.id = a.project WHERE 1 IN (a.use, a.names, a.comments, a.apps, a.app_names, a.app_comments) ORDER BY p.created"), out: (Allowed & { project: string; name: string })[] = [];
+      for (const x of rows) if (await maybe(memberOf(me, x.project))) out.push({ project: x.project, name: x.name, ...(await allowed(x.project)) });
       return { projects: out, others: rows.length - out.length };
     }
 
@@ -153,7 +165,7 @@ export default {
     function toolsFor(me: Account, app: string, c: Copy) {
       const server = new McpServer({ name: "pact", title: "PACT", version: "1.0.0" }, { instructions: INSTRUCTIONS });
       const said = (what: unknown, wrong = false) => ({ content: [{ type: "text" as const, text: typeof what === "string" ? what : JSON.stringify(what) }], ...(wrong ? { isError: true } : {}) });
-      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.names, comments: a.comments, people: await peopleOf(project), words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }; };
+      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.appNames, comments: a.appComments, people: await peopleOf(project), plain: await plainOf(project, kit), words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }; };
       const open = async (project: string) => (await base.on(project)) && (await allowed(project)).apps;
       for (const t of TOOLS) {
         const inputSchema = z.object({ ...(t.needs === "nothing" ? {} : { project: z.string().describe("The id of the project, from list_projects") }), ...(t.needs === "round" ? { round: z.string().describe("The id of the round, from look_at_project") } : {}) } as Record<string, z.ZodString>);
@@ -243,9 +255,10 @@ export default {
         "ai.models": action({ who: "The person this copy belongs to", copy: true, limit: LONG, input: group({ "provider!": words, key: text, address: text }), check: who => keeperOnly(who), run: async (_, i) => ({ models: await plainly(models({ ...given(i), own: local }, way)) }) }),
         "ai.connect": action({
           who: "The person this copy belongs to", copy: true, note: "Connected an AI", limit: LONG, input: group({ "provider!": words, key: text, address: text, "model!": words, "most!": whole }), check: who => keeperOnly(who),
-          async run(_, i) {
+          async run(me, i) {
             const seen = await copy(), { key, ...g } = given(i), model = i.model.trim().slice(0, 200); if (!model) refuse("Choose a model first."); if (i.most < 1 || i.most > 100_000) refuse("Choose a number from 1 to 100,000.");
-            await save({ ...g, model, most: i.most, key: key ? await base.seal(purposeOf(g.provider, g.address), key) : null }, seen, g.provider === seen.provider && g.address === seen.address ? [] : ASK_AGAIN);
+            const what = { ...g, model, most: i.most, key: key ? await base.seal(purposeOf(g.provider, g.address), key) : null };
+            await (g.provider === seen.provider && g.address === seen.address ? save(what, seen) : newAi(me, "inside", what, seen));
           },
         }),
         "ai.limits": action({ who: "The person this copy belongs to", copy: true, note: "Changed how much AI may be used", input: group({ most: whole, each: whole }), check: who => keeperOnly(who), async run(_, i) { for (const n of [i.most, i.each]) if (n !== undefined && (n < 1 || n > 100_000)) refuse("Choose a number from 1 to 100,000."); await save({ ...(i.most ? { most: i.most } : {}), ...(i.each ? { each: i.each } : {}) }); } }),
@@ -268,8 +281,8 @@ export default {
             if (what !== "ask" && c.apps === 1) { const a = await apps(); for (const x of new Set((await a.list()).map(x => x.app))) await a.cutOff(x); }
           },
         }),
-        "ai.allOff": action({ who: "The person this copy belongs to", copy: true, note: "Switched AI off in every project", input: group({}), check: who => keeperOnly(who), async run() { await db.batch([{ sql: "UPDATE ai_allowed SET use = 0, apps = 0, names = 0, comments = 0, again = 0" }]); } }),
-        "ai.appsOn": action({ who: "The person this copy belongs to", copy: true, note: "Let AI apps connect", input: group({ "understood!": yes }), check: who => keeperOnly(who), async run(_, i) { if (!i.understood) refuse("Say first that you have read what this means."); const seen = await copy(), a = await apps(); if (seen.apps !== 1) for (const x of new Set((await a.list()).map(x => x.app))) await a.cutOff(x); /* nothing from before comes back */ await save({ apps: 1 }, seen, seen.apps === 1 ? [] : ASK_AGAIN); } }),
+        "ai.allOff": action({ who: "The person this copy belongs to", copy: true, note: "Switched AI off in every project", input: group({}), check: who => keeperOnly(who), async run() { await db.batch([{ sql: "UPDATE ai_allowed SET use = 0, names = 0, comments = 0, again = 0, apps = 0, app_names = 0, app_comments = 0, app_again = 0" }]); } }),
+        "ai.appsOn": action({ who: "The person this copy belongs to", copy: true, note: "Let AI apps connect", input: group({ "understood!": yes }), check: who => keeperOnly(who), async run(me, i) { if (!i.understood) refuse("Say first that you have read what this means."); const seen = await copy(), a = await apps(); if (seen.apps !== 1) for (const x of new Set((await a.list()).map(x => x.app))) await a.cutOff(x); /* nothing from before comes back */ await (seen.apps === 1 ? save({ apps: 1 }, seen) : newAi(me, "apps", { apps: 1 }, seen)); } }),
         "ai.appsHost": action({
           who: "The person this copy belongs to", copy: true, note: "Changed which AI apps may connect", input: group({ "host!": words, "on!": yes }), check: who => keeperOnly(who),
           async run(_, i) { const c = await copy(), host = i.host.trim().toLowerCase(); if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) refuse("This isn't the name of a site, such as app.example.com."); await save({ hosts: JSON.stringify(i.on ? [...new Set([...extra(c), host])].slice(0, 20) : extra(c).filter(h => h !== host)) }, c); await db.batch([{ sql: "DELETE FROM ai_waiting WHERE host = ?", values: [host] }]); },
@@ -284,21 +297,22 @@ export default {
             const c = await copy(); if (c.apps !== 1) notForYou();
             const app = await (await apps()).look(clientOf(i.question)); if (!app) return refuse("PACT can't find this app. Go back to it and connect again.");
             const ok = trusted(c, app); if (!ok) await askOwner(me.id, [...new Set(app.addresses.map(siteOf))].filter((h): h is string => !!h && !extra(c).includes(h)));
-            return { ...describe(app), ok, twoStep: me.twoStep };
+            let open = 0; for (const p of (await base.act<{ projects: { id: string }[] }>(me, "me", {})).projects) if ((await maybe(memberOf(me, p.id))) && (await base.on(p.id)) && (await allowed(p.id)).apps) open++;
+            return { ...describe(app), ok, twoStep: me.twoStep, open }; // open: how many projects it could read now
           },
         }),
         "ai.mine": action({ who: "Anyone signed in, about themself", copy: true, input: group({}), check: async who => signedIn(who), run: async me => ({ apps: (await copy()).apps === 1 ? (await (await apps()).list(me.id)).map(x => ({ ...describe(x), since: x.since })) : [] }) }),
         "ai.mineCut": action({ who: "Anyone signed in, about themself", copy: true, note: "Took back the yes for an AI app", input: group({ "app!": words }), check: async who => signedIn(who), async run(me, i) { if ((await copy()).apps === 1) await (await apps()).cutOff(i.app, me.id); } }),
 
         // ---------- One project ----------
-        "ai.project": action({ who: "Anyone in the project", input: group({ "project!": words }), check: inProject, async run({ project }) { const c = await copy(), [a] = await db.all<{ again: number | null }>("SELECT again FROM ai_allowed WHERE project = ?", [project]); return { ...(await allowed(project)), again: a?.again === 1, turn: c.turn, connected: c.provider ? { name: provider(c.provider)?.name ?? c.provider, pretend: provider(c.provider)?.way === "pretend" } : null, appsOn: c.apps === 1 }; } }),
+        "ai.project": action({ who: "Anyone in the project", input: group({ "project!": words }), check: inProject, async run({ project }) { const c = await copy(), [a] = await db.all<{ again: number | null; app_again: number | null }>("SELECT again, app_again FROM ai_allowed WHERE project = ?", [project]); return { ...(await allowed(project)), again: a?.again === 1, appAgain: a?.app_again === 1, turn: c.turn, appTurn: c.app_turn, connected: c.provider ? { name: provider(c.provider)?.name ?? c.provider, pretend: provider(c.provider)?.way === "pretend" } : null, appsOn: c.apps === 1 }; } }),
         "ai.allow": action({
-          who: "A project owner", note: "Changed what AI may see in this project", input: group({ "project!": words, "use!": yes, "apps!": yes, "names!": yes, "comments!": yes, turn: whole }),
+          who: "A project owner", note: "Changed what AI may see in this project", input: group({ "project!": words, "use!": yes, "names!": yes, "comments!": yes, "apps!": yes, "appNames!": yes, "appComments!": yes, turn: whole, appTurn: whole }),
           async check(who, i) { const ready = await may(who, i.project, "setup"); if (!ready.m.owner) notForYou(); return ready; },
           async run(_, i) {
             // The page showed another AI than the one that is there now. Then this yes was for that one.
-            if (i.turn !== undefined && i.turn !== (await copy()).turn) refuse("Another AI was connected in the meantime. Load this page again, and look at what it may see.");
-            await db.batch([{ sql: "INSERT INTO ai_allowed (project, use, apps, names, comments, again) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT (project) DO UPDATE SET use = excluded.use, apps = excluded.apps, names = excluded.names, comments = excluded.comments, again = 0", values: [i.project, ...[i.use, i.apps, i.names, i.comments].map(x => (x ? 1 : 0))] }]);
+            const c = await copy(); if ((i.turn !== undefined && i.turn !== c.turn) || (i.appTurn !== undefined && i.appTurn !== c.app_turn)) refuse("Another AI was connected in the meantime. Load this page again, and look at what it may see.");
+            await db.batch([{ sql: "INSERT INTO ai_allowed (project, use, names, comments, apps, app_names, app_comments, again, app_again) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT (project) DO UPDATE SET use = excluded.use, names = excluded.names, comments = excluded.comments, apps = excluded.apps, app_names = excluded.app_names, app_comments = excluded.app_comments, again = 0, app_again = 0", values: [i.project, ...[i.use, i.names, i.comments, i.apps, i.appNames, i.appComments].map(x => (x ? 1 : 0))] }]);
           },
         }),
         // For the findings of one round: for which ones AI can't do anything, and the one reason. So nobody presses a button that can't work.

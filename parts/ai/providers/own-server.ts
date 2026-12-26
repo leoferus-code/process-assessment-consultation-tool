@@ -13,7 +13,7 @@ const good = (h: Heard, key: string | null, asking: boolean): Heard => {
 };
 
 export default {
-  id: "own", way: "own", name: "Another program on your own server", about: "For example LM Studio or vLLM. It must be \"OpenAI compatible\": it understands requests written the way OpenAI does it, as most of these programs do. Nothing goes to OpenAI, and nothing leaves your own machines.", cost: "Free. It uses your own computer.",
+  id: "own", way: "own", name: "Another program on your own server", about: "For example LM Studio or vLLM. Look for \"OpenAI compatible\" in its help. Those words only name the way programs talk to each other, and most of these programs know it. Nothing goes to OpenAI, and nothing leaves your own machines.", cost: "Free. It uses your own computer.",
   needs: [
     { id: "address", label: "The address of the AI service", hint: "For LM Studio on the same computer as PACT it is http://localhost:1234", needed: true },
     { id: "key", label: "Its key, if it has one", hint: "Most don't. Leave it empty then.", needed: false },

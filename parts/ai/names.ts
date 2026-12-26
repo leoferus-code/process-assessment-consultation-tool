@@ -29,16 +29,26 @@ const BREAK = "(?:-?[ \\t]*\\n\\s*|-\\s+|[._*])?", SPACED = BREAK.replace("[._*]
 const more = (name: string) => (size(name) > 3 ? 6 : 4); // a word may go on with this many letters after a known name
 const edge = (p: string, name: string, goesOn = false) => (TOGETHER.test(name) ? p : `(?<![\\p{L}\\p{N}])(?:${p})${goesOn ? `\\p{L}{0,${more(name)}}` : ""}(?![\\p{L}\\p{N}])`), size = (name: string) => (name.match(/\p{L}/gu) ?? []).length, long = (name: string) => [...name].flatMap(c => [...one(c)]).filter(c => /\p{L}/u.test(c)).length >= 3;
 
-export function nameFinder(people: string[], own = ""): Name[] {
+// The words that name a role, a side, a team or the project itself. "Guide B" is a person, and "guide" alone is nobody.
+export const labelsOf = (kit: any): string[] => [...(kit?.organization?.roles ?? []), ...(kit?.organization?.perspectives ?? []), ...(kit?.organization?.teams ?? [])].map((x: any) => x?.label).concat(kit?.identity?.name, Object.values(kit?.terms ?? {})).filter((x): x is string => typeof x === "string");
+const wordsIn = (texts: string[]) => texts.flatMap(t => t.normalize("NFKC").match(/\p{L}+/gu) ?? []).map(w => [...w].map(one).join(""));
+// "own": the project's questions and rules. "plain": what labelsOf gives, and the project's name.
+export function nameFinder(people: string[], own = "", plain: string[] = []): Name[] {
   const parts = new Map<string, Name>(), whole = new Map<string, Name>(), ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []);
   const add = (to: Map<string, Name>, p: string, name: string, more: { whole?: boolean; short?: boolean; goesOn?: boolean } = {}) => { if (!to.has(p)) to.set(p, { find: new RegExp(edge(p, name, more.goesOn), "gu"), whole: more.whole === true, short: more.short === true, letters: size(name), ordinary: COMMON.has(name.toLowerCase()) || ordinary.has(name.toLowerCase()) }); };
+  // A word of a longer name points at nobody when it is a role or the project's own name, or when it stands in the project's questions and several people have it, as in "Person 1" and "Person 2".
+  // A word that only one person has stays a name, also when it is an ordinary one. Losing a word is better than sending a name.
+  const labels = new Set(wordsIn(plain)), asked = new Set(wordsIn([own])), shared = new Map<string, number>(); for (const said of new Set(people)) if (!said.includes("@")) for (const w of new Set(wordsIn([said]))) shared.set(w, (shared.get(w) ?? 0) + 1);
+  const nobody = (w: string, count: number) => { const [f = ""] = wordsIn([w]); return count > 1 && (labels.has(f) || (asked.has(f) && (shared.get(f) ?? 0) > 1)); };
   for (const said of people) {
     const name = said.normalize("NFKC").trim(); if ([...name].length < 2) continue;
     if (name.includes("@")) { add(whole, pattern(name), name, { whole: true }); continue; }
-    const words = name.split(/[\s,.()]+/).filter(Boolean), pieces = words.flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]).filter(w => size(w) >= 2), count = words.length;
+    // What stands in brackets says something about a person, such as "(made up)". It is no name.
+    const words = name.split(/[\s,.()]+/).filter(Boolean), bare = name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/[\s,.()]+/).filter(Boolean), pieces = bare.flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]).filter(w => size(w) >= 2), count = bare.length;
     add(whole, words.map(pattern).join("[-'.,_\\s]*"), name, { whole: true, goesOn: long(name) });
-    if (count > 1) add(whole, words.map(w => `${letters(w)[0]}\\.`).join("\\s?"), words.map(w => w[0]).join(""), { short: true });
-    for (const w of new Set(pieces)) if (!(count > 2 && LITTLE.has(w.toLowerCase()))) { add(parts, pattern(w), w, { goesOn: long(w) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
+    if (bare.length && bare.length < words.length && size(bare.join("")) > 1) add(whole, bare.map(pattern).join("[-'.,_\\s]*"), bare.join(" "), { whole: true, goesOn: long(bare.join("")) && bare.length > 1 });
+    if (count > 1) add(whole, bare.map(w => `${letters(w)[0]}\\.`).join("\\s?"), bare.map(w => w[0]).join(""), { short: true });
+    for (const w of new Set(pieces)) if (!(count > 2 && LITTLE.has(w.toLowerCase())) && !nobody(w, count)) { add(parts, pattern(w), w, { goesOn: long(w) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
   }
   return [...whole.values(), ...parts.values()];
 }

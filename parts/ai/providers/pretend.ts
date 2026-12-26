@@ -3,7 +3,7 @@ import type { Provider } from "./shape.ts";
 
 interface Sent { id: string; what?: string; wrote?: string; numbers?: { mark: string; name: string; value: number | string | null; unit?: string }[] }
 const cut = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, "")}...` : s), stop = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
-const numbers = (f: Sent) => (f.numbers ?? []).filter(n => n.value !== null).map(n => `${n.name}: ${n.mark}`).join(", ");
+const numbers = (f: Sent) => (f.numbers ?? []).filter(n => n.value !== null).map(n => n.mark).join(", ").replace(/, ([^,]*)$/, " and $1"); // PACT's own line below says what each one is
 const words = (s: string) => new Set(s.toLowerCase().match(/\p{L}{4,}/gu) ?? []);
 
 export function pretendAnswer(data: string): string {
@@ -26,7 +26,7 @@ export function pretendAnswer(data: string): string {
   if (job === "step") { const ready = of("task")[0]; return JSON.stringify({ steps: [{ text: ready ? stop(cut(ready.what!)) : "Talk with the people involved about what is behind this, and write down what they say.", why: "The finding says that something is off. It doesn't say why.", from: ready ? [ready.id, about] : [about] }] }); }
   return JSON.stringify({ sentences: [
     { text: `In short: ${stop(cut(finding!.what!))}`, from: [about] },
-    ...[finding!, ...(result ? [result] : [])].filter(numbers).map(f => ({ text: `The numbers behind it are ${numbers(f)}.`, from: [f.id] })),
+    ...[finding!, ...(result ? [result] : [])].filter(numbers).map(f => ({ text: `Behind it: ${numbers(f)}.`, from: [f.id] })),
     ...(source ? [{ text: `This is why it stands out. ${stop(cut(source.what!))}`, from: [source.id] }] : []),
     { text: "What may be behind it: people don't know that this is expected, they lack the time for it, or they see it in another way. The answers don't say which.", from: [about] },
     { text: "So ask the people involved what gets in the way, before you change anything.", from: [about] },

@@ -5,7 +5,7 @@ import { nameFinder, otherLetters, withoutNames } from "./names.ts";
 
 type Any = Record<string, any>;
 export type Act = <T = any>(name: string, input?: Any) => Promise<T>;
-export interface Rules { names: boolean; comments: boolean; people: string[]; words: string; own: string[]; kit: string[] }
+export interface Rules { names: boolean; comments: boolean; people: string[]; plain: string[]; words: string; own: string[]; kit: string[] }
 export interface Round { id: string; label: string; released: string | null; personal: boolean; ratings: boolean } // ratings: this person may see what somebody was rated, by the base's one rule for that
 export interface ToolWay { act: Act; rules: Rules; kit: Any | null; round: Round | null; me: string }
 export interface Tool { name: string; title: string; about: string; needs: "nothing" | "project" | "round"; kinds: string; run(w: ToolWay): Promise<unknown> }
@@ -62,8 +62,8 @@ function only(value: any, spec: Spec): any {
 }
 // Everything that goes out passes here, whatever the tool did.
 export const HELD = "[text held back]";
-export function clean(value: unknown, { names, people, words, own, kit }: Rules, held: { n: number } = { n: 0 }): unknown {
-  const find = nameFinder(people, words), text = (s: string) => { if (names === true) return visible(s); if (otherLetters(visible(s), kit)) { held.n++; return HELD; } return withoutNames(visible(s), find, own); };
+export function clean(value: unknown, { names, people, plain, words, own, kit }: Rules, held: { n: number } = { n: 0 }): unknown {
+  const find = nameFinder(people, words, plain), text = (s: string) => { if (names === true) return visible(s); if (otherLetters(visible(s), kit)) { held.n++; return HELD; } return withoutNames(visible(s), find, own); };
   const walk = (v: unknown): unknown => (typeof v === "string" ? text(v) : typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v);
   return walk(value);
 }
@@ -73,7 +73,7 @@ export const maybe = async <T>(work: Promise<T>): Promise<T | null> => { try { r
 // One that failed or came too late does. Otherwise the app gets a smaller answer, and nobody knows.
 const perhaps = async <T>(work: Promise<T>): Promise<T | null> => { try { return await work; } catch (e) { if ((e instanceof Held && e.message === NOT_HERE) || (e instanceof Error && ["NotForYou", "NeedsTwoSteps"].includes(e.name))) return null; throw e; } };
 const question = (kit: Any | null, id: string) => kit?.items?.find((i: Any) => i.id === id)?.text ?? id;
-export const NOT_YET = "This round isn't finished and released yet, so there is nothing to read.", NAMES_OFF = "This is about one person. The project's owner hasn't allowed AI to see results of a person.";
+export const NOT_YET = "This round isn't finished and released yet, so there is nothing to read.", NAMES_OFF = "This is about one person. The project's owner hasn't allowed AI apps to see names and results of one person.";
 
 export const TOOLS: Tool[] = [
   { name: "list_projects", title: "List projects", about: "Use this first. It lists the assessment projects this person can open here, with the id that the other tools need.", needs: "nothing", kinds: "project names", run: async () => null }, // the server fills this one in, because it goes over all projects
