@@ -66,8 +66,8 @@ export default {
             if (!l) return gone();
             const out: Dated[] = [];
             // An empty calendar would take every task and its reminder away. When nobody can say what the tasks are, a calendar keeps the ones it has.
-            let slow = false; const all = await base.askAll<Known[]>("plan.owned", { person: l.person }, { ...SLOW, late: () => { slow = true; } }); if (slow || !all.length) return new Response("PACT can't tell right now. Ask again later.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "600" } });
-            for (const t of all.flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; const e = event(t); if (e) out.push(quiet(e)); }
+            let slow = false; const all = await base.askAll<Known[]>("plan.owned", { person: l.person }, { ...SLOW, late: () => { slow = true; } }); const sure = !slow && all.length > 0, tasks = all.flat(), here = new Map<string, boolean>(); for (const t of tasks) if (soundTask(t) && !here.has(t.project)) here.set(t.project, await base.on(t.project)); if (!sure || (tasks.length && ![...here.values()].some(Boolean))) return Response.json({ error: "PACT can't tell right now. Ask again later." }, { status: 503, headers: { "retry-after": "600" } });
+            for (const t of tasks) { if (!soundTask(t) || !here.get(t.project)) continue; const e = event(t); if (e) out.push(quiet(e)); }
             if (!l.read_at || base.now().getTime() - Date.parse(l.read_at) > HOUR) await db.batch([{ sql: "UPDATE calendar_links SET read_at = ? WHERE key = ?", values: [base.time(), mark] }]);
             return file(asFeed(out, "PACT"));
           },
