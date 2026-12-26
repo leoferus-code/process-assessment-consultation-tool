@@ -30,6 +30,8 @@ export const cases: Record<string, (db: Database, raw: unknown) => Promise<void>
     const r = await site.ok("comparison.read", { collection: rounds[0]!.id }, owner); assert.deepEqual([r.status, r.coverage.eligible], ["compared", 2]); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ?", [project])).length, 8);
     const { project: half } = await site.ok("project.example", { name: "Crew", situation: "one-side" }, owner); assert((await db.all<{ released: string | null }>("SELECT released FROM collections WHERE project = ?", [half])).every(c => c.released === null));
     assert.equal((await site.send("project.example", { name: "Nothing" }, owner)).status, 422);
+    // Whoever made the project has a name in it, never only an address. Also after a backup from before that was so.
+    const maker = async () => (await site.ok("member.list", { project: half }, owner))[0].name; assert.equal(await maker(), "Keeper"); await db.batch([{ sql: "DELETE FROM people WHERE project = ? AND name = 'Keeper'", values: [half] }]); const { file: older } = await site.ok("backup.make", { project: half }, owner), { name: called } = await site.ok("project.read", { project: half }, owner); await site.ok("project.erase", { project: half, typeTheName: called }, owner); await site.ok("backup.restore", { file: older }, owner); assert.equal(await maker(), "Keeper");
     await site.ok("project.erase", { project, typeTheName: "Crew (example, made up)" }, owner); assert.equal((await db.all("SELECT 1 FROM people WHERE project = ?", [project])).length, 0);
   },
   "Parts: off means off for everyone, nothing is lost, and old reports still open": async (db, raw) => {
