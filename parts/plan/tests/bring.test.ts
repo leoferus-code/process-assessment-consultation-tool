@@ -63,3 +63,11 @@ test("a date at the end of a line is taken out of the words, and a word that onl
   // With a column for dates, the words are left alone, and "no date" is no mistake.
   const table = preview([["Call Ana tomorrow", "no date"], ["Paint", "Jan 12"]], [], { columns: { text: 0, due: 1 }, header: false, today: "2026-12-25" }, plan).rows; assert.deepEqual(table.map(r => [r.fields.text, r.fields.when, r.notes.length]), [["Call Ana tomorrow", undefined, 0], ["Paint", { day: "2027-01-12" }, 0]]);
 });
+
+test("a day of the week that doesn't fit the date is said before anything is added", () => {
+  const today = "2026-12-25", odd = (c: string) => (readDate(c, { today }) as { odd?: string }).odd ?? null;
+  assert.equal(odd("Friday, January 2"), '"Friday, January 2" doesn\'t fit: January 2, 2027 is a Saturday. Check the date.'); assert.match(odd("Mon 2026-12-29")!, /December 29, 2026 is a Tuesday/); assert.match(odd("Wed, 1/2/2027 9:00") ?? "two ways", /two ways|Saturday/);
+  for (const good of ["Saturday, January 2", "Sat Jan 2", "Friday 3pm", "Friday", "next Friday", "Tuesday 2026-12-29 09:00", "January 2"]) assert.equal(odd(good), null, good);
+  const p = preview([["Order gloves, Friday, January 2"], ["Order rope, Saturday, January 2"]], [], { columns: { text: 0 }, header: false, today }, { events: [], zone: "UTC" });
+  assert.deepEqual(p.rows.map(r => [r.fields.text, (r.fields.when as { day: string }).day, r.notes.length]), [["Order gloves", "2027-01-02", 1], ["Order rope", "2027-01-02", 0]]);
+});

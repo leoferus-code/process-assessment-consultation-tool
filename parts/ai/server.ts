@@ -15,7 +15,7 @@ import type { Chosen, Fact, Prepared, Stays, Use } from "./gate.ts";
 import { cleanKey, purposeOf } from "./key.ts";
 import { AiTrouble, REASONS } from "./providers/shape.ts";
 import { provider, PROVIDERS } from "./providers/list.ts";
-import { kitTexts, labelsOf, ownTexts } from "./names.ts";
+import { kitTexts, ownLetters, rolesOf } from "./names.ts";
 import { clean, INSTRUCTIONS, maybe, runTool, TOOLS, UNKNOWN } from "./read.ts";
 import type { Rests, Rules } from "./read.ts";
 
@@ -70,7 +70,6 @@ export default {
     // After a restore, somebody may be on the list without any rights. For AI that person is nobody, so not even the project's name shows.
     const memberOf = async (me: Account, project: string) => { const m = await base.memberOf(me, project); return hasRights(m) ? m : notForYou(); };
     const peopleOf = async (project: string) => (await db.all<{ name: string | null; email: string | null }>("SELECT name, email FROM people WHERE project = ? UNION SELECT NULL, email FROM members WHERE project = ?", [project, project])).flatMap(p => [p.name, p.email]).filter((x): x is string => !!x);
-    const plainOf = async (project: string, kit: Template) => [...labelsOf(kit), ...(await db.all<{ name: string }>("SELECT name FROM projects WHERE id = ?", [project])).map(p => p.name)];
     const ownWords = (kit: Template) => JSON.stringify([kit.items, kit.sections, kit.scales, kit.organization, kit.rules, kit.terms]);
     const keyOf = async (c: Copy) => (c.key && c.provider ? await base.unseal(purposeOf(c.provider, c.address), c.key).catch(() => null) : null);
     const way = { fetch: (to: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(to, init), seconds: 75 };
@@ -122,7 +121,7 @@ export default {
     const mayAsk = async (who: Account | null, i: Input) => { const { me, project } = await inProject(who, i); return { me, project, got: await gather(me, i as unknown as Asked) }; };
     async function prepared({ facts, kit, smallest }: Awaited<ReturnType<typeof gather>>, i: Asked, room: number): Promise<{ p: Prepared; a: Allowed }> {
       const a = await allowed(i.project);
-      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: [...await peopleOf(i.project), ...((await restsOf(i.project))?.names ?? [])], plain: await plainOf(i.project, kit), smallest, room, words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }), a };
+      return { p: prepare(i.use, facts, { switches: { names: a.names, comments: a.comments }, people: [...await peopleOf(i.project), ...((await restsOf(i.project))?.names ?? [])], roles: rolesOf(kit), smallest, room, words: ownWords(kit), kit: kitTexts(kit) }), a };
     }
     // Why there is nothing to send. Whoever gets here may see the result itself, so they may know the reason.
     const nothing = (p: Prepared): never => refuse(p.letters ? `There is not enough left to send. ${p.letters} ${p.letters === 1 ? "text was" : "texts were"} held back. ${STAYS.letters}` : STAYS[p.why ?? "nothing"]);
@@ -165,7 +164,7 @@ export default {
     function toolsFor(me: Account, app: string, c: Copy) {
       const server = new McpServer({ name: "pact", title: "PACT", version: "1.0.0" }, { instructions: INSTRUCTIONS });
       const said = (what: unknown, wrong = false) => ({ content: [{ type: "text" as const, text: typeof what === "string" ? what : JSON.stringify(what) }], ...(wrong ? { isError: true } : {}) });
-      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.appNames, comments: a.appComments, people: await peopleOf(project), plain: await plainOf(project, kit), words: ownWords(kit), own: ownTexts(kit), kit: kitTexts(kit) }; };
+      const rulesOf = async (project: string): Promise<Rules> => { const a = await allowed(project), kit = await records.template(project); return { names: a.appNames, comments: a.appComments, people: await peopleOf(project), roles: rolesOf(kit), words: ownWords(kit), kit: kitTexts(kit) }; };
       const open = async (project: string) => (await base.on(project)) && (await allowed(project)).apps;
       for (const t of TOOLS) {
         const inputSchema = z.object({ ...(t.needs === "nothing" ? {} : { project: z.string().describe("The id of the project, from list_projects") }), ...(t.needs === "round" ? { round: z.string().describe("The id of the round, from look_at_project") } : {}) } as Record<string, z.ZodString>);
@@ -323,7 +322,7 @@ export default {
             return { project, round, findings: (await base.act<{ findings: { id: string }[] }>(me, "findings.list", { collection: round.id })).findings };
           },
           async run({ project, round, findings }): Promise<{ not: Record<string, { why: Stays; say: string }> }> {
-            const kit = await records.template(project), a = await allowed(project), smallest = groupMinimum(await base.strictest(round, kit)), own = kitTexts(kit), not: Record<string, { why: Stays; say: string }> = {};
+            const kit = await records.template(project), a = await allowed(project), smallest = groupMinimum(await base.strictest(round, kit)), own = ownLetters(kitTexts(kit), await peopleOf(project)), not: Record<string, { why: Stays; say: string }> = {};
             for (const x of findings) { const f = fromList(x), why = f && staysHere(factsOf(f, round.kit, { personal: !!round.kit.comparison, released: round.released !== null && !round.stopped })[0]!, a, smallest, own); if (why) not[x.id] = { why, say: STAYS[why] }; }
             return { not };
           },

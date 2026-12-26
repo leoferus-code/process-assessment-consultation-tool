@@ -52,7 +52,9 @@ export const twice = (files: PartFiles, id: string, as: string, renamed: boolean
 // ---------- A world where everybody has a part ----------
 // Every part of PACT, and the example part, which has a door, tables and permissions of its own.
 export const everyPart: PartFiles = withDiary;
-export type Reply = { status: number; body: any };
+export type Reply = { status: number; body: any; headers?: Record<string, string> }; // headers: of a door only
+// What may differ from one time to the next in the headers of the same answer. Everything else in them is compared.
+const HEADERS_THAT_CHANGE = ["date"];
 export async function world(db: Database, raw: unknown) {
   const looks = await looksOf(everyPart), dress = (t: Template) => Object.values(looks).reduce((x, l) => l.kit?.(x) ?? x, t);
   const w = await crewSite(db, raw, { files: everyPart }), { site, project, owner } = w, ok: typeof site.ok = async (path, input, cookie) => (gone(path, input) ? {} : site.ok(path, input, cookie)); // without a part, what needs it is left out
@@ -87,7 +89,7 @@ export async function site(db: Database, world: World, files: PartFiles, patienc
   const known = new Map<string, ReturnType<Identity["whoIs"]>>(), real = world.w.site.identity, identity: Identity = { ...real, whoIs: h => { const c = h.get("cookie") ?? ""; if (!known.has(c)) known.set(c, real.whoIs(h)); return known.get(c)!; } };
   // The clock stands still, so "due today" is the same in every answer.
   const door = await openDoor({ connectors: { database: db, identity }, address: ADDRESS, setupKey: "", backupKey: BACKUP, secret: "only-for-these-tests-secret-0123456789", library: [{ name: "Crew", template: crew() }], files, patience, tools: { ...webTools, now: () => new Date(world.at) } });
-  return Object.assign(async (name: string, input: unknown, cookie = "") => { const r = await door(new Request(`${ADDRESS}/api/${name}`, { method: "POST", headers: { origin: ADDRESS, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(input) })); return { status: r.status, body: await r.json().catch(() => null) }; }, { door: async ({ method = "GET", path, headers = {}, body }: DoorLook, cookie = "") => { const r = await door(new Request(`${ADDRESS}${path}`, { method, headers: { ...headers, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body }) })), text = await r.text(); let read: unknown = text; try { read = JSON.parse(text); } catch { /* words */ } return { status: r.status, body: r.status === 200 ? { type: r.headers.get("content-type"), text } : read }; } });
+  return Object.assign(async (name: string, input: unknown, cookie = "") => { const r = await door(new Request(`${ADDRESS}/api/${name}`, { method: "POST", headers: { origin: ADDRESS, "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(input) })); return { status: r.status, body: await r.json().catch(() => null) }; }, { door: async ({ method = "GET", path, headers = {}, body }: DoorLook, cookie = "") => { const r = await door(new Request(`${ADDRESS}${path}`, { method, headers: { ...headers, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body }) })), text = await r.text(); let read: unknown = text; try { read = JSON.parse(text); } catch { /* words */ } return { status: r.status, body: r.status === 200 ? { text } : read, headers: Object.fromEntries([...r.headers].filter(([k]) => !HEADERS_THAT_CHANGE.includes(k))) }; } });
 }
 export type Seen = Map<string, Reply>;
 export const key = (who: string, name: string, input: object) => `${who} ${name} ${JSON.stringify(input)}`;
@@ -105,10 +107,10 @@ const doorName = (d: DoorLook & { part: string; n: number }) => `door:${d.part}:
 
 // ---------- The judge ----------
 // What is known about the parts: which one an action or a door belongs to, what each brings to a form, and which parts it needs.
-export interface Book { of(name: string): string | undefined; all: string[]; brings: Record<string, string>; leans: Record<string, string[]>; less: Record<string, string[]>; differ: NonNullable<Looks["differ"]>; no: RegExp[]; logs: RegExp[] }
+export interface Book { of(name: string): string | undefined; all: string[]; brings: Record<string, string>; leans: Record<string, string[]>; less: Record<string, string[]>; differ: NonNullable<Looks["differ"]>; blur: NonNullable<Looks["blur"]>; no: RegExp[]; logs: RegExp[] }
 export async function bookOf(db: Database, world: World): Promise<Book> {
   const { whose, parts } = await openPact({ ...webTools, connectors: { database: db }, setupKey: "", files: everyPart, patience: PATIENCE, address: ADDRESS });
-  return { of: name => (name.startsWith("door:") ? name.split(":")[1] : whose.get(name)), all: [...whose.values()], brings: Object.fromEntries(Object.entries(world.looks).flatMap(([id, l]) => (l.brings ?? []).map(b => [b, id]))), leans: Object.fromEntries(Object.entries(parts).map(([id, a]) => [id, [...a.parts, ...(world.looks[id]?.leans ?? [])]])), less: Object.assign({}, ...Object.values(world.looks).map(l => l.less ?? {})), differ: Object.assign({}, ...Object.values(world.looks).map(l => l.differ ?? {})), no: Object.values(world.looks).flatMap(l => l.no ?? []), logs: Object.values(world.looks).flatMap(l => l.logs ?? []) };
+  return { of: name => (name.startsWith("door:") ? name.split(":")[1] : whose.get(name)), all: [...whose.values()], brings: Object.fromEntries(Object.entries(world.looks).flatMap(([id, l]) => (l.brings ?? []).map(b => [b, id]))), leans: Object.fromEntries(Object.entries(parts).map(([id, a]) => [id, [...a.parts, ...(world.looks[id]?.leans ?? [])]])), less: Object.assign({}, ...Object.values(world.looks).map(l => l.less ?? {})), differ: Object.assign({}, ...Object.values(world.looks).map(l => l.differ ?? {})), blur: Object.assign({}, ...Object.values(world.looks).map(l => l.blur ?? {})), no: Object.values(world.looks).flatMap(l => l.no ?? []), logs: Object.values(world.looks).flatMap(l => l.logs ?? []) };
 }
 // Everything that can be looked at must be looked at, by somebody who gets to see something. Says what is forgotten.
 export async function forgotten(db: Database, world: World, seen: Seen, files: PartFiles = everyPart): Promise<string[]> {
@@ -135,9 +137,9 @@ const NAMES = new Set(await Promise.all(Object.values(everyPart.about).map(async
 const ownLine = (l: Record<string, unknown>, logs: RegExp[]) => Object.keys(l).join() === "at,account,what,about" && (((["Read the comments", "Exported the template"].includes(String(l.what)) || logs.some(r => r.test(String(l.what)))) && /^[\w-]*$/.test(String(l.about ?? ""))) || (l.about === null && l.account === null && /^A part didn't work: /.test(String(l.what)) && NAMES.has(String(l.what).slice("A part didn't work: ".length))));
 // On purpose, only these may differ, and only for a part that is broken or needs a broken one: that it is on, and what it brings to a form.
 function same(name: string, is: Reply, was: Reply, bad: string[], book: Book): boolean {
-  if (is.status !== was.status) return false;
+  if (is.status !== was.status || JSON.stringify(is.headers) !== JSON.stringify(was.headers)) return false;
   if (is.status !== 200) return JSON.stringify(is.body) === JSON.stringify(was.body);
-  const [a, b] = [is.body, was.body], equal = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y), less = (part: string | undefined, now: unknown, before: unknown) => equal(now, before) || (weakened(part, bad, book) && (now === false || now === undefined || equal(now, [])));
+  const blur = Object.hasOwn(book.blur, name) ? book.blur[name]! : (x: any) => x, [a, b] = [blur(is.body), blur(was.body)], equal = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y), less = (part: string | undefined, now: unknown, before: unknown) => equal(now, before) || (weakened(part, bad, book) && (now === false || now === undefined || equal(now, [])));
   if (name === "me") return equal({ ...a, projects: 0 }, { ...b, projects: 0 }); // the test makes and erases projects of its own
   if (name === "log.read") { const had = new Set(b.map((l: unknown) => JSON.stringify(l))); return Array.isArray(a) && a.every(l => had.has(JSON.stringify(l)) || ownLine(l, book.logs)); }
   if (name === "parts.list") return equal({ ...a, parts: 0, broken: 0, missing: 0 }, { ...b, parts: 0, broken: 0, missing: 0 }) && a.missing.every((x: string) => b.missing.includes(x) || bad.includes(x)) && b.parts.every((x: { id: string }) => { const now = a.parts.find((y: { id: string }) => y.id === x.id); return now ? equal(now, x) || weakened(x.id, bad, book) || equal({ ...now, alsoOff: 0 }, { ...x, alsoOff: 0 }) : bad.includes(x.id); });
@@ -158,7 +160,7 @@ export function judge(before: Seen, now: Seen, bad: string[], book: Book, differ
   for (const [k, is] of now) {
     const name = k.split(" ")[1]!, was = before.get(k)!, part = book.of(name), weak = weakened(part, bad, book), here = `${k}: ${is.status} ${JSON.stringify(is.body)?.slice(0, 200)}, before ${was.status} ${JSON.stringify(was.body)?.slice(0, 80)}`;
     if (is.status >= 500 && is.status !== 503) out.push(`An outage. ${here}`);
-    else if ([...secretsIn(is.body)].some(s => !secretsIn(was.body).has(s))) out.push(`A leak. ${here}`);
+    else if ([...secretsIn([is.body, is.headers])].some(s => !secretsIn([was.body, was.headers]).has(s))) out.push(`A leak. ${here}`);
     else if (!same(name, { ...is, body: differ(name, is.body) }, { ...was, body: differ(name, was.body) }, bad, book) && !(weak && (saysNo(is, book.no) || (was.status !== 401 && was.status !== 404 && EMPTY.includes(JSON.stringify(is.body)))))) out.push(`Another answer. ${here}`);
   }
   return out;

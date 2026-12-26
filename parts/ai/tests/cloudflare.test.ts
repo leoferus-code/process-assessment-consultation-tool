@@ -15,5 +15,5 @@ describe("The AI part in Cloudflare's runtime with D1", { concurrency: 4 }, () =
     await mf.ready;
   });
   after(() => mf?.dispose());
-  Object.keys(cases).forEach((name, n) => test(name, async () => { const ai = await pretendServer("ollama"); try { const r = await mf.dispatchFetch(`http://localhost/?n=${n}&ai=${encodeURIComponent(ai.url)}`); assert.equal(await r.text(), "pass"); } finally { await ai.close(); } }));
+  Object.keys(cases).forEach((name, n) => test(name, async t => { const ai = await pretendServer("ollama"); try { const r = await mf.dispatchFetch(`http://localhost/?n=${n}&ai=${encodeURIComponent(ai.url)}`); const said = await r.text(); if (said.startsWith("skip: ")) return t.skip(said.slice(6)); assert.equal(said, "pass"); } finally { await ai.close(); } }));
 });

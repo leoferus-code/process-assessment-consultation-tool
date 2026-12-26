@@ -25,6 +25,7 @@ export interface Looks {
   leans?: string[]; // parts it can't work without, beside those in about.ts
   less?: Record<string, string[]>; // an action whose answer may hold less, never anything else, while one of these other parts is broken
   differ?: Record<string, (now: any, was: any, broken: (part: string) => boolean) => boolean>; // for an answer that is put together from other parts: is this change all right while they are broken? Say why. Be as strict as possible: whatever this lets through, the test can't see.
+  blur?: Record<string, (body: any) => unknown>; // for an answer that holds something new each time, such as a sealed address: takes out only that, before two answers are compared. Everything else in it is still compared.
   logs?: RegExp[]; // lines that looking at this part adds to a project's log. Written like "no".
   no?: RegExp[]; // sentences of its own that say no, or "too slow", to somebody who asks. They must begin with ^ and end with $, and hold no ".*" or "|" that leaves room for anything else.
 }

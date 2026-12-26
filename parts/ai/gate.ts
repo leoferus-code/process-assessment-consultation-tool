@@ -5,7 +5,7 @@ import type { Sendable, Switches } from "../../engine/src/gate.ts";
 import { PRIVACY_FLOOR } from "../../engine/src/privacy.ts";
 import { amounts, changes, fillIn, hasLink, inEnglish, isEnglish, outside, shown, unproven, visible, withoutQuotes } from "./checks.ts";
 import type { Flag, Value } from "./checks.ts";
-import { hideNames, nameFinder, otherLetters, withoutNames } from "./names.ts";
+import { hideNames, nameFinder, otherLetters, ownLetters, withoutNames } from "./names.ts";
 import type { Name } from "./names.ts";
 import { sureAddress } from "./address.ts";
 import { provider } from "./providers/list.ts";
@@ -22,7 +22,7 @@ export interface Fact extends Sendable {
   facts: { what: string; numbers?: Value[]; wrote?: string; answered?: number | null; each?: (number | null)[] }; // wrote: what a respondent typed, and only a comment has it. answered: how many people a group's number rests on, and null when nobody knows. each: the same for each group that is compared. Neither leaves by itself.
 }
 export type Use = "explain" | "themes" | "ask" | "step" | "map";
-export interface Setting { switches: Switches; people: string[]; plain?: string[]; smallest: number; room: number; words?: string; own?: string[]; kit?: string[] } // kit: every text of the project file. people: every name and email of this project. plain: the words of its roles, and its own name. words and own: the project's own words and sentences
+export interface Setting { switches: Switches; people: string[]; roles?: string[]; smallest: number; room: number; words?: string; kit?: string[] } // kit: every text of the project file. people: every name and email of this project. roles: what they are called. words: the project's own words
 
 const text = { type: "string" }, from = { type: "array", items: text };
 const list = (name: string, what: Record<string, unknown>) => ({ type: "object", properties: { [name]: { type: "array", items: { type: "object", properties: what, required: Object.keys(what), additionalProperties: false } } }, required: [name], additionalProperties: false });
@@ -73,8 +73,8 @@ export function staysHere(f: Fact, switches: Switches, smallest: number, kit?: s
 export interface Prepared { why: Stays | null; use: Use; question: Question; known: Map<string, Fact>; about: About[]; heldBack: number; letters: number; leftOut: number; empty: boolean; names: Name[]; smallest: number; marks: Map<number, Value & { from: string }> }
 
 // Makes what would be sent. The preview and the real request both use this, so they can't differ.
-export function prepare(use: Use, facts: Fact[], { switches, people, plain, smallest, room, words, own, kit }: Setting): Prepared {
-  const job = USES[use], floor = Math.max(PRIVACY_FLOOR, smallest || 0), names = nameFinder(people, words, plain), tidy = (s: unknown) => { const t = visible(String(s ?? "")).trim(); return switches.names === true ? t : withoutNames(t, names, own); };
+export function prepare(use: Use, facts: Fact[], { switches, people, roles, smallest, room, words, kit: all }: Setting): Prepared {
+  const job = USES[use], kit = ownLetters(all ?? [], people), floor = Math.max(PRIVACY_FLOOR, smallest || 0), names = nameFinder(people, words, roles), tidy = (s: unknown) => { const t = visible(String(s ?? "")).trim(); return switches.names === true ? t : withoutNames(t, names); };
   const number = (v: Value): Value => ({ name: tidy(v.name), value: typeof v.value === "string" ? tidy(v.value) : v.value, ...(v.unit ? { unit: tidy(v.unit) } : {}) });
   // First what is hidden, not released or switched off, and then what this use has no business with. A comment is a comment in both ways, or it stays.
   let may = (mayLeave(facts, switches) as Fact[]).filter(f => job.takes.includes(f.about) && (f.kind === "comment") === (f.about === "comment") && (f.about !== "comment" || (typeof f.who === "string" && typeof f.facts.wrote === "string")));

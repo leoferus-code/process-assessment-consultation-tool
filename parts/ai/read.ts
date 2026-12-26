@@ -1,11 +1,11 @@
 // What an AI app may read, for the person who let it in. Every tool asks PACT's own actions as that person, so it never gets more than their screen.
 // Then the gate's rules come on top: only results that are finished and released, and names and comments only where the project's owner allows them.
 import { visible } from "./checks.ts";
-import { nameFinder, otherLetters, withoutNames } from "./names.ts";
+import { nameFinder, otherLetters, ownLetters, withoutNames } from "./names.ts";
 
 type Any = Record<string, any>;
 export type Act = <T = any>(name: string, input?: Any) => Promise<T>;
-export interface Rules { names: boolean; comments: boolean; people: string[]; plain: string[]; words: string; own: string[]; kit: string[] }
+export interface Rules { names: boolean; comments: boolean; people: string[]; roles: string[]; words: string; kit: string[] }
 export interface Round { id: string; label: string; released: string | null; personal: boolean; ratings: boolean } // ratings: this person may see what somebody was rated, by the base's one rule for that
 export interface ToolWay { act: Act; rules: Rules; kit: Any | null; round: Round | null; me: string }
 export interface Tool { name: string; title: string; about: string; needs: "nothing" | "project" | "round"; kinds: string; run(w: ToolWay): Promise<unknown> }
@@ -62,8 +62,8 @@ function only(value: any, spec: Spec): any {
 }
 // Everything that goes out passes here, whatever the tool did.
 export const HELD = "[text held back]";
-export function clean(value: unknown, { names, people, plain, words, own, kit }: Rules, held: { n: number } = { n: 0 }): unknown {
-  const find = nameFinder(people, words, plain), text = (s: string) => { if (names === true) return visible(s); if (otherLetters(visible(s), kit)) { held.n++; return HELD; } return withoutNames(visible(s), find, own); };
+export function clean(value: unknown, { names, people, roles, words, kit }: Rules, held: { n: number } = { n: 0 }): unknown {
+  const find = nameFinder(people, words, roles), may = ownLetters(kit, people), text = (s: string) => { if (names === true) return visible(s); if (otherLetters(visible(s), may)) { held.n++; return HELD; } return withoutNames(visible(s), find); };
   const walk = (v: unknown): unknown => (typeof v === "string" ? text(v) : typeof v === "number" ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v);
   return walk(value);
 }

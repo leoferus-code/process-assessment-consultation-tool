@@ -38,9 +38,13 @@ export function orderIn(cells: string[]): DateOrder | "either" | "both" {
 }
 const pad = (n: number | string) => String(n).padStart(2, "0"), full = (y: string) => (y.length === 2 ? `20${y}` : y);
 const clockIn = (s: string): string | null | undefined => { const t = s.trim(); if (!t) return undefined; const m = /^(?:at\s+|T)?(\d{1,2})(?::(\d{2}))?(?::\d{2}(?:\.\d+)?)?\s*(am|pm)?$/i.exec(t); if (!m || (!m[2] && !m[3])) return null; let h = Number(m[1]); if (m[3]) { if (h < 1 || h > 12) return null; h = (h % 12) + (/pm/i.test(m[3]) ? 12 : 0); } const time = `${pad(h)}:${m[2] ?? "00"}`; return isTime(time) ? time : null; };
-export type ReadDate = { when: When } | { problem: string } | null;
+export type ReadDate = { when: When; odd?: string } | { problem: string } | null; // odd: the day of the week that was written doesn't fit the date
 // "today" is needed for what people write without a year, and for words such as "tomorrow". Without a year, it is the next such day.
-export function readDate(cell: string, { order, event, excel, today }: { order?: DateOrder; event?: string; excel?: boolean; today?: string } = {}): ReadDate {
+export function readDate(cell: string, how: { order?: DateOrder; event?: string; excel?: boolean; today?: string } = {}): ReadDate {
+  const r = dateIn(cell, how), said = new RegExp(`^${DAYNAME},?\\s+\\S`, "i").exec(cell.trim())?.[1]; if (!said || !r || !("when" in r) || !("day" in r.when)) return r;
+  const at = new Date(`${r.when.day}T00:00:00Z`); return WEEK[at.getUTCDay()] === said.slice(0, 3).toLowerCase() ? r : { ...r, odd: `"${cell.trim().slice(0, 40)}" doesn't fit: ${at.toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" })} is a ${at.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long" })}. Check the date.` };
+}
+function dateIn(cell: string, { order, event, excel, today }: { order?: DateOrder; event?: string; excel?: boolean; today?: string } = {}): ReadDate {
   if (NO_DATE.test(cell.trim())) return null;
   const c = cell.trim().replace(new RegExp(`^${DAYNAME},?\\s+(?=\\S)`, "i"), m => (today && new RegExp(`^${DAYNAME}\\s+(at\\s+)?\\d{1,2}(:|\\s*[ap]m)`, "i").test(cell.trim()) ? m : "")).replace(/^the\s+(?=\d)/i, ""), wrong = { problem: `PACT can't read the date "${c.slice(0, 40)}".` };
   if (!c) return null;
@@ -106,7 +110,7 @@ export function preview(rows: string[][], tasks: Task[], o: Options, plan: { eve
     // A name that fits one person is that person. Two people with one name are never guessed at.
     const who = cell(r, o.columns.owner); if (who) { const ids = names.get(plain(who)) ?? []; fields.owner = ids.length === 1 ? { person: ids[0]! } : { name: who }; if (ids.length > 1) notes.push(`Several people are called "${who}". Choose the right one after adding this.`); }
     const source = dated && !/^\d{4}-\d\d-\d\d/.test(dated) && !(o.excel && /^\d+(\.\d+)?$/.test(dated)) && !(due && "problem" in due) ? { dateFrom: dated } : {};
-    if (due && "problem" in due) notes.push(due.problem); else if (due) { const m = momentFor(due.when, plan.events, plan.zone); if ("problem" in m) notes.push(m.problem); else fields.when = due.when; }
+    if (due && "problem" in due) notes.push(due.problem); else if (due) { const m = momentFor(due.when, plan.events, plan.zone); if ("problem" in m) notes.push(m.problem); else fields.when = due.when; if (due.odd) notes.push(due.odd); }
     const goal = cell(r, o.columns.goal); if (goal) fields.goal = { text: goal };
     const note = cell(r, o.columns.note); if (note) fields.note = note;
     const status = cell(r, o.columns.status); if (status) { const s = said(STATUS_WORDS, status); if (s && STATUSES.includes(s)) fields.status = s; else notes.push(`PACT doesn't know the status "${status.slice(0, 40)}".`); }

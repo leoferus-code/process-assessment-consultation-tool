@@ -10,8 +10,7 @@ function fold(text: string): { flat: string; at: number[] } { let flat = ""; con
 
 // Languages that don't put spaces between words. There a name can stand in the middle of a line.
 const TOGETHER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
-// Little words inside a longer name, such as "de la". By themselves they point at nobody.
-const LITTLE = new Set("de la las los van der den von zu di da do dos das del della el al bin ibn le du ten ter y e af av of dr mr mrs ms jr sr".split(" "));
+// Names that are ordinary words too. Only used for what an AI wrote, at the start of a sentence.
 const COMMON = new Set("will mark grace may rose hope faith joy art bill jack rich frank drew pat sue gene dawn summer april june august ray dean chase grant max miles norm rob rusty sandy skip stone wade young long short brown white black green gray day king page price reed wood hill lane park field ford cook baker carter mason hunter parker taylor turner walker ward bishop major person an do my no so be in on or us li jo ed bo".split(" "));
 
 // One piece of a pattern for each letter. ü is also written ue, and the other way round. The same for ö, ä, å and ß.
@@ -29,32 +28,40 @@ const BREAK = "(?:-?[ \\t]*\\n\\s*|-\\s+|[._*])?", SPACED = BREAK.replace("[._*]
 const more = (name: string) => (size(name) > 3 ? 6 : 4); // a word may go on with this many letters after a known name
 const edge = (p: string, name: string, goesOn = false) => (TOGETHER.test(name) ? p : `(?<![\\p{L}\\p{N}])(?:${p})${goesOn ? `\\p{L}{0,${more(name)}}` : ""}(?![\\p{L}\\p{N}])`), size = (name: string) => (name.match(/\p{L}/gu) ?? []).length, long = (name: string) => [...name].flatMap(c => [...one(c)]).filter(c => /\p{L}/u.test(c)).length >= 3;
 
-// The words that name a role, a side, a team or the project itself. "Guide B" is a person, and "guide" alone is nobody.
-export const labelsOf = (kit: any): string[] => [...(kit?.organization?.roles ?? []), ...(kit?.organization?.perspectives ?? []), ...(kit?.organization?.teams ?? [])].map((x: any) => x?.label).concat(kit?.identity?.name, Object.values(kit?.terms ?? {})).filter((x): x is string => typeof x === "string");
-const wordsIn = (texts: string[]) => texts.flatMap(t => t.normalize("NFKC").match(/\p{L}+/gu) ?? []).map(w => [...w].map(one).join(""));
-// "own": the project's questions and rules. "plain": what labelsOf gives, and the project's name.
-export function nameFinder(people: string[], own = "", plain: string[] = []): Name[] {
-  const parts = new Map<string, Name>(), whole = new Map<string, Name>(), ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []);
+// A role such as "Guide". Only used for a placeholder such as "Guide B".
+export const rolesOf = (kit: any): string[] => [...(kit?.organization?.roles ?? []), ...(kit?.organization?.perspectives ?? [])].map((x: any) => x?.label).filter((x): x is string => typeof x === "string");
+const flat = (t: string) => fold(t.normalize("NFKC")).flat.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Remarks in brackets that say something about the entry, not about a person. Only when the whole bracket is made of these.
+const REMARK = new Set("made up fictional fictitious invented imaginary pretend example examples sample test demo placeholder".split(" ")), SOMEBODY = new Set("person official user participant member guest visitor respondent tester employee colleague somebody someone".split(" "));
+const isRemark = (inside: string) => { const w = flat(inside).split(" "); return w.every(x => REMARK.has(x)); };
+// The one rule: every word of a known person's name counts as a name, always and everywhere, also in the project's own name, its roles and its questions. Losing an ordinary word is better than sending a name.
+// Two things don't count: a remark in brackets, and the common word in a placeholder that is nothing but that word and one letter or number, such as "Person 3".
+// "own": the project's questions and rules. They only say which names are ordinary words too, for hideNames. "roles": what rolesOf gives.
+export function nameFinder(people: string[], own = "", roles: string[] = []): Name[] {
+  const parts = new Map<string, Name>(), whole = new Map<string, Name>(), ordinary = new Set(own.normalize("NFKC").match(/(?<![\p{L}\p{N}])\p{Ll}[\p{L}]*/gu) ?? []), somebody = new Set([...SOMEBODY, ...roles.map(flat)]);
   const add = (to: Map<string, Name>, p: string, name: string, more: { whole?: boolean; short?: boolean; goesOn?: boolean } = {}) => { if (!to.has(p)) to.set(p, { find: new RegExp(edge(p, name, more.goesOn), "gu"), whole: more.whole === true, short: more.short === true, letters: size(name), ordinary: COMMON.has(name.toLowerCase()) || ordinary.has(name.toLowerCase()) }); };
-  // A word of a longer name points at nobody when it is a role or the project's own name, or when it stands in the project's questions and several people have it, as in "Person 1" and "Person 2".
-  // A word that only one person has stays a name, also when it is an ordinary one. Losing a word is better than sending a name.
-  const labels = new Set(wordsIn(plain)), asked = new Set(wordsIn([own])), shared = new Map<string, number>(); for (const said of new Set(people)) if (!said.includes("@")) for (const w of new Set(wordsIn([said]))) shared.set(w, (shared.get(w) ?? 0) + 1);
-  const nobody = (w: string, count: number) => { const [f = ""] = wordsIn([w]); return count > 1 && (labels.has(f) || (asked.has(f) && (shared.get(f) ?? 0) > 1)); };
+  const wordsOf = (t: string) => t.split(/[^\p{L}\p{M}\p{N}'’‘ʼ`´ʻ‐‑‒–—−-]+/u).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "")).filter(Boolean);
   for (const said of people) {
     const name = said.normalize("NFKC").trim(); if ([...name].length < 2) continue;
     if (name.includes("@")) { add(whole, pattern(name), name, { whole: true }); continue; }
-    // What stands in brackets says something about a person, such as "(made up)". It is no name.
-    const words = name.split(/[\s,.()]+/).filter(Boolean), bare = name.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").split(/[\s,.()]+/).filter(Boolean), pieces = bare.flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]).filter(w => size(w) >= 2), count = bare.length;
-    add(whole, words.map(pattern).join("[-'.,_\\s]*"), name, { whole: true, goesOn: long(name) });
-    if (bare.length && bare.length < words.length && size(bare.join("")) > 1) add(whole, bare.map(pattern).join("[-'.,_\\s]*"), bare.join(" "), { whole: true, goesOn: long(bare.join("")) && bare.length > 1 });
-    if (count > 1) add(whole, bare.map(w => `${letters(w)[0]}\\.`).join("\\s?"), bare.map(w => w[0]).join(""), { short: true });
-    for (const w of new Set(pieces)) if (!(count > 2 && LITTLE.has(w.toLowerCase())) && !nobody(w, count)) { add(parts, pattern(w), w, { goesOn: long(w) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
+    const inside: string[] = [], outside = name.replace(/\(([^()]*)\)|\[([^[\]]*)\]/g, (all, a, b) => { const t = String(a ?? b); if (isRemark(t)) return " "; inside.push(t); return " "; });
+    // The whole name, the name before the brackets, and the one in them, such as "Bob (Robert Smith)".
+    const real = [outside, ...inside].map(wordsOf).filter(w => w.length), forms = [wordsOf(name), ...real], placeholder = /^(.+?)\s+(?:\p{L}|\d+)$/u.exec(real.length === 1 ? flat(outside) : "")?.[1];
+    for (const w of forms) { const all = w.join(" "); if (size(all) < 2) continue; add(whole, w.map(pattern).join("[-'.,_\\s]*"), all, { whole: true, goesOn: long(all) }); }
+    for (const w of real) if (w.length > 1) add(whole, w.map(x => `${letters(x)[0]}\\.`).join("\\s?"), w.map(x => x[0]).join(""), { short: true });
+    if (placeholder !== undefined && somebody.has(placeholder)) continue;
+    for (const w of new Set(real.flat().flatMap(w => [w, ...w.split(/[-‐‑–]/), ...w.split(/[-'’‘‐‑–]/)]))) if (size(w) >= 2) { add(parts, pattern(w), w, { goesOn: long(w) }); if (long(w)) add(parts, [...w].filter(c => /\p{L}/u.test(c)).map(c => [...one(c)].join("[\\s._*-]*")).join("[\\s._*-]+"), w); } // the second one: M a r i a
   }
   return [...whole.values(), ...parts.values()];
 }
 // Letters in which PACT can't find names safely, because it doesn't know how a name changes there. "own": the project's own words don't count.
 const OTHERS = /[^\P{L}\p{Script=Latin}]/u;
 export const otherLetters = (said: string, own: string[] = []): boolean => { let t = visibleForm(said); if (!OTHERS.test(t)) return false; for (const o of own) if (OTHERS.test(o)) t = t.replaceAll(visibleForm(o), " "); return OTHERS.test(t); };
+// The project's own texts in those letters that may go: only the ones in which nothing looks like a known name. A name has other endings there, so its first letters are enough.
+export function ownLetters(own: string[], people: string[]): string[] {
+  const starts = [...new Set(people.filter(p => OTHERS.test(p)).flatMap(p => flat(p).split(" ")).filter(w => OTHERS.test(w)).flatMap(w => { const c = [...w.normalize("NFC")]; return TOGETHER.test(w) || /\p{Script=Hangul}/u.test(w.normalize("NFC")) ? (c.length < 2 ? [w] : c.slice(1).map((x, i) => (c[i]! + x).normalize("NFKD"))) : [[...w].slice(0, 3).join("")]; }))];
+  return own.filter(o => { const t = flat(o); return !starts.some(s => t.includes(s)); });
+}
 const visibleForm = (t: string) => t.normalize("NFKC").trim();
 // Every text in the project file, the longest first.
 export const kitTexts = (kit: unknown): string[] => { const out = new Set<string>(), walk = (v: unknown): void => { if (typeof v === "string") { if (v.trim().length > 1) out.add(v.trim()); } else if (v && typeof v === "object") Object.values(v).forEach(walk); }; walk(kit); return [...out].sort((a, b) => b.length - a.length); };
@@ -63,9 +70,9 @@ const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu, PHONE
 const isPhone = (s: string) => { const n = s.replace(/\D/g, "").length; return !/^\d{4}-\d{2}-\d{2}$/.test(s) && (/^[+0(]/.test(s) ? n >= 7 : n >= 9); };
 const big = (s: string) => /^[^\p{L}]*\p{Lu}/u.test(s);
 
-function takeOut(text: string, names: Name[], keep: (said: string, n: Name, from: number, to: number) => boolean): string {
+function takeOut(text: string, names: Name[], keep: (said: string, n: Name, from: number) => boolean): string {
   const { flat, at } = fold(text), spots: [number, number][] = [];
-  for (const n of names) for (const m of flat.matchAll(n.find)) { if (!m[0]) continue; const from = at[m.index]!, to = at[m.index + m[0].length]!; if (to > from && !keep(text.slice(from, to), n, from, to)) spots.push([from, to]); }
+  for (const n of names) for (const m of flat.matchAll(n.find)) { if (!m[0]) continue; const from = at[m.index]!, to = at[m.index + m[0].length]!; if (to > from && !keep(text.slice(from, to), n, from)) spots.push([from, to]); }
   let out = "", i = 0;
   for (const [from, to] of spots.sort((a, b) => a[0] - b[0] || b[1] - a[1])) { if (to <= i) continue; const between = text.slice(i, Math.max(i, from)); if (!(out.endsWith("[name]") && /^[\s_\-'’]*$/.test(between))) out += `${between}[name]`; i = to; }
   // The first letter of another name beside it, such as "J. [name]".
@@ -73,15 +80,13 @@ function takeOut(text: string, names: Name[], keep: (said: string, n: Name, from
 }
 // "M.L." counts only in capital letters.
 const small = (s: string, n: Name) => n.short && s !== s.toUpperCase();
-// What goes out: when in doubt, it is a name. "own" are the project's own sentences, such as its questions. Only there a common word in small letters stays.
-export function withoutNames(said: string, names: Name[], own: string[] = []): string {
-  const text = said.normalize("NFKC").replace(EMAIL, "[email]").replace(PHONE, m => (isPhone(m) ? "[phone number]" : m)), safe: [number, number][] = [];
-  for (const o of own) for (let i = text.indexOf(o); i >= 0; i = text.indexOf(o, i + o.length)) safe.push([i, i + o.length]);
-  return takeOut(text, names, (s, n, from, to) => small(s, n) || !n.whole && !n.short && !big(s) && safe.some(([a, b]) => from >= a && to <= b));
+// What goes out: when in doubt, it is a name. The project's own name and questions get no other treatment.
+export function withoutNames(said: string, names: Name[]): string {
+  const text = said.normalize("NFKC").replace(EMAIL, "[email]").replace(PHONE, m => (isPhone(m) ? "[phone number]" : m));
+  return takeOut(text, names, small);
 }
 // What an AI wrote: part of a name needs its capital letter there, because many names are also ordinary words. "sent": names that were in the facts may stay.
 export function hideNames(said: string, names: Name[], sent: string): string {
   const text = said.normalize("NFKC"), begins = (at: number) => /(?:^|[.!?:"]\s*)$/.test(text.slice(0, at));
   return takeOut(text, names, (s, n, from) => sent.includes(s) || small(s, n) || size(s) > n.letters + 2 || (!n.whole && !n.short && (!big(s) || (n.ordinary && begins(from)))));
 }
-export const ownTexts = (kit: any): string[] => [...new Set([...(kit?.items ?? []).flatMap((i: any) => [i.text, i.title, i.name, i.fix]), ...(kit?.sections ?? []).map((s: any) => s.name), ...(kit?.rules ?? []).flatMap((r: any) => [r.explain, r.short]), ...(kit?.sources ?? []).map((s: any) => s.title)].filter((t): t is string => typeof t === "string" && t.trim().length >= 8).map(t => t.normalize("NFKC").trim()))];
