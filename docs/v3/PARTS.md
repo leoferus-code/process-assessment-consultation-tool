@@ -130,6 +130,8 @@ export default { pages, copyPages, cards, slots, words } satisfies PartApp;   //
 **Places on the screens**
 - `home.always`: on Home, under what is always true. One quiet line. `about`: `{}`
 - `home.due`: on a project's first page, what is due or late. `about`: `{ project }`
+- `task.answer`: under a finished task, if it helped. Without a part, PACT says that finished isn't proof. `about`: `{ project, task: { id } }`
+- `mine.more`: under a person's own tasks. `about`: `{ project }`
 - `task.actions`: under a task. `about`: `{ project, task: { id, text, due, dueTime } }`
 - `findings.end`: once, below everything that stands out in a round. `about`: `{ project, collection }`
 - `finding.actions`: under a finding. `about`: `{ project, finding: { id, observation, item, collection } }`
