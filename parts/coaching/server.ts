@@ -33,7 +33,7 @@ export default {
     const comments = await db.all<{ who: string; text: string; revision: number }>("SELECT person AS who, text, revision FROM coaching_comments k WHERE collection = ? AND revision = (SELECT MAX(revision) FROM coaching_comments x WHERE x.collection = k.collection AND x.person = k.person) ORDER BY person", [c.id]), said = await db.all<{ who: string; ending: Ending; plan: string }>("SELECT person AS who, ending, plan FROM coaching_endings WHERE collection = ? ORDER BY rowid", [c.id]);
     return { people: [...new Set(people.filter(p => p.account).map(p => p.id))], comments, factors: await db.all("SELECT person AS who, text FROM coaching_factors WHERE collection = ? AND gone IS NULL ORDER BY rowid", [c.id]), said: [...new Map(said.map(x => [x.who, x])).values()] };
   }
-  const planFor = async (me: Account, c: Round) => { const p = await base.ask<{ plan: string | null; tasks: { text: string; who: string | null; day: string | null; status: string }[]; mark: string }>("plan.forRound", { me, project: c.project, collection: c.id }); return p && typeof p.mark === "string" && Array.isArray(p.tasks) ? p : null; };
+  const planFor = async (me: Account, c: Round) => { let slow = ""; const p = await base.ask<{ plan: string | null; tasks: { text: string; who: string | null; day: string | null; status: string }[]; mark: string }>("plan.forRound", { me, project: c.project, collection: c.id }, { late: part => { slow = part; } }); return { slow, plan: p && typeof p.mark === "string" && Array.isArray(p.tasks) ? p : null }; };
   const OFF = "no plan here"; // the mark when nobody can say what the plan is
   // What to begin with: the first question in the project's own order.
   async function firstOf(c: Round) { const { kit, collection } = await records.asCollection(c.id), r = compare(kit, collection), lead = r.lead; if (!lead) return null; const row = r.rows.find(x => x.id === lead.id)!; return { title: (lead.item.title as string | undefined) ?? lead.item.text ?? lead.id, sides: [kit.comparison!.direction.value, kit.comparison!.direction.minus].map(id => ({ side: kit.organization?.perspectives?.find(p => p.id === id)?.label ?? id, says: scaleOf(kit, lead.item)?.options.find(o => o.value === row.raw[id])?.label ?? String(row.raw[id] ?? "") })) }; }
@@ -54,9 +54,9 @@ export default {
     "coaching.talk": action({
       who: "Both people once the results are out, and those who may coach them", input: group({ "collection!": words }), check: talking,
       async run({ me, c, kit }) {
-        const people = await peopleOf(c), t = await talkOf(c, people), plan = await planFor(me, c), s = settingsOf(kit), name = new Map(people.map(p => [p.id, p.name]));
+        const people = await peopleOf(c), t = await talkOf(c, people), { plan, slow } = await planFor(me, c), s = settingsOf(kit), name = new Map(people.map(p => [p.id, p.name]));
         const ratings = (await ratingsFor(base, me, c)) !== null;
-        return { round: c.label, ratings, first: ratings ? await firstOf(c) : null, mine: t.people.includes(me.id), people: people.map(({ id, ...p }) => ({ ...p, me: id === me.id, comment: t.comments.find(x => x.who === id) ? { text: t.comments.find(x => x.who === id)!.text, revision: t.comments.find(x => x.who === id)!.revision } : null, ending: t.said.find(x => x.who === id)?.ending ?? null })),
+        return { slow: slow ? [slow] : [], round: c.label, ratings, first: ratings ? await firstOf(c) : null, mine: t.people.includes(me.id), people: people.map(({ id, ...p }) => ({ ...p, me: id === me.id, comment: t.comments.find(x => x.who === id) ? { text: t.comments.find(x => x.who === id)!.text, revision: t.comments.find(x => x.who === id)!.revision } : null, ending: t.said.find(x => x.who === id)?.ending ?? null })),
           factors: t.factors.map(f => ({ text: f.text, by: name.get(f.who) ?? "", me: f.who === me.id })), pick: s.contributingFactors ?? [], questions: s.guidedQuestions ?? [], endings: endingsFor(s), plan: plan && { id: plan.plan, tasks: plan.tasks }, mark: plan?.mark ?? OFF, standing: standing(t, plan?.mark ?? OFF) };
       },
     }),
@@ -71,15 +71,15 @@ export default {
     }),
     "coaching.end": action({
       who: "The people this round is about, each for themself", note: "Said how a talk ended", input: group({ "collection!": words, "ending!": words, "mark!": words }), check: talking,
-      async run({ me, c, kit }, i) { const plan = await planFor(me, c), now = plan?.mark ?? OFF, t = end(await talkOf(c, await peopleOf(c)), me.id, i.ending, now, settingsOf(kit)); if ("problem" in t) return refuse(t.problem); if (i.ending !== "not-yet" && i.mark !== now) return refuse("The plan changed a moment ago. Read it again, then answer."); await db.batch([{ sql: "INSERT INTO coaching_endings (id, project, collection, person, ending, plan, at) VALUES (?, ?, ?, ?, ?, ?, ?)", values: [base.newId(), c.project, c.id, me.id, i.ending, now, base.time()] }]); },
+      async run({ me, c, kit }, i) { const { plan, slow } = await planFor(me, c); if (slow) return refuse("The plan took too long to answer, so your answer isn't saved yet. Try again in a moment."); const now = plan?.mark ?? OFF, t = end(await talkOf(c, await peopleOf(c)), me.id, i.ending, now, settingsOf(kit)); if ("problem" in t) return refuse(t.problem); if (i.ending !== "not-yet" && i.mark !== now) return refuse("The plan changed a moment ago. Read it again, then answer."); await db.batch([{ sql: "INSERT INTO coaching_endings (id, project, collection, person, ending, plan, at) VALUES (?, ?, ?, ?, ?, ?, ?)", values: [base.newId(), c.project, c.id, me.id, i.ending, now, base.time()] }]); },
     }),
   },
   gives: {
     // Talks that still have to happen, for the reviewer's list.
     "review.waiting": async ({ me, project }: { me: Account; project: string }) => {
-      const out = [];
-      for (const { id, released } of await db.all<{ id: string; released: string }>("SELECT id, released FROM collections WHERE project = ? AND released IS NOT NULL AND stopped IS NULL ORDER BY rowid", [project])) { try { const { c } = await coaching(me, { collection: id }); if (!c.kit.comparison) continue; const t = await talkOf(c, await peopleOf(c)); if (t.people.length < 2) continue; const s = standing(t, (await planFor(me, c))?.mark ?? OFF); if (["not-talked", "waiting", "plan-changed"].includes(s)) out.push({ about: `talk ${id}`, title: c.label, reason: "talk", since: released.slice(0, 10), opens: `act/coaching/${id}` }); } catch (e) { if (!(e instanceof NotForYou) && (e as Error).name !== "NeedsTwoSteps") throw e; } }
-      return out;
+      const out = []; let slow = "";
+      for (const { id, released } of await db.all<{ id: string; released: string }>("SELECT id, released FROM collections WHERE project = ? AND released IS NOT NULL AND stopped IS NULL ORDER BY rowid", [project])) { try { const { c } = await coaching(me, { collection: id }); if (!c.kit.comparison) continue; const t = await talkOf(c, await peopleOf(c)); if (t.people.length < 2) continue; const p = slow ? null : await planFor(me, c); if (!p || p.slow) { slow ||= p!.slow; continue; } const s = standing(t, p.plan?.mark ?? OFF); if (["not-talked", "waiting", "plan-changed"].includes(s)) out.push({ about: `talk ${id}`, title: c.label, reason: "talk", since: released.slice(0, 10), opens: `act/coaching/${id}` }); } catch (e) { if (!(e instanceof NotForYou) && (e as Error).name !== "NeedsTwoSteps") throw e; } }
+      return slow ? [...out, { slow }] : out;
     },
   } };
 } } satisfies PartServer;

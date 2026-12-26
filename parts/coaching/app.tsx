@@ -1,11 +1,11 @@
 // The talk: what to start with, both comments, what might explain it, one plan, and how it ended.
 import { useState } from "react";
-import { After, ask, Button, Card, Choices, Field, go, Go, List, Moves, niceDate, Pick, Shown, Status, Tick, useAsk, useDo } from "../../app/src/part.tsx";
+import { After, ask, Button, Card, Choices, Field, go, Go, List, Moves, niceDate, Pick, Shown, Status, Tick, TooSlow, useAsk, useDo } from "../../app/src/part.tsx";
 import type { PageProps, PartApp } from "../../app/src/part.tsx";
 import type { Ending, Standing } from "./talk.ts";
 import { ENDING, K, pages, STANDING } from "./words.ts";
 
-interface Talk { round: string; ratings: boolean; first: { title: string; sides: { side: string; says: string }[] } | null; mine: boolean; people: { name: string; side: string; account: boolean; me: boolean; comment: { text: string; revision: number } | null; ending: Ending | null }[]; factors: { text: string; by: string; me: boolean }[]; pick: string[]; questions: string[]; endings: Ending[]; plan: { id: string | null; tasks: { text: string; who: string | null; day: string | null; status: string }[] } | null; mark: string; standing: Standing }
+interface Talk { slow: string[]; round: string; ratings: boolean; first: { title: string; sides: { side: string; says: string }[] } | null; mine: boolean; people: { name: string; side: string; account: boolean; me: boolean; comment: { text: string; revision: number } | null; ending: Ending | null }[]; factors: { text: string; by: string; me: boolean }[]; pick: string[]; questions: string[]; endings: Ending[]; plan: { id: string | null; tasks: { text: string; who: string | null; day: string | null; status: string }[] } | null; mark: string; standing: Standing }
 
 function Mine({ id, was, again }: { id: string; was: Talk["people"][number]; again(): Promise<void> }) {
   const [words, setWords] = useState(was.comment?.text ?? ""), work = useDo(), revision = was.comment?.revision ?? 0;
@@ -26,8 +26,8 @@ function TalkView({ id, link }: { id: string; link: PageProps["link"] }) {
     {d.mine ? null : <p className="quiet">{K.onlyRead}</p>}{me && d.mine ? <Mine key={me.comment?.revision ?? 0} id={id} was={me} again={data.again} /> : null}
     {d.people.filter(p => !p.me).map((p, n) => <Card key={n} title={K.theirs(p.name)}>{p.comment ? <blockquote>{p.comment.text}</blockquote> : <p className="quiet">{p.account ? K.nothing : K.noAccount(p.name)}</p>}</Card>)}
     <Might id={id} d={d} again={data.again} />
-    <Card title={K.plan}>{!d.plan ? <p className="quiet">{K.planOff}</p> : <>{d.plan.tasks.length ? <ul className="plain">{d.plan.tasks.map((t, n) => <li className="block" key={n}><strong>{t.text}</strong>{t.who || t.day ? <><br /><span className="quiet">{K.task(t.who, t.day ? niceDate(t.day) : "")}</span></> : null}</li>)}</ul> : <p>{K.planNone}</p>}<Moves><Go to={link("act/plan", "round", id)}>{d.plan.id ? K.planOpen : K.planMake}</Go></Moves></>}</Card>
-    <End key={`${d.standing} ${me?.ending}`} id={id} d={d} again={data.again} /></>; }}</Shown>;
+    {d.slow.length ? <TooSlow parts={d.slow} again={data.again} /> : <><Card title={K.plan}>{!d.plan ? <p className="quiet">{K.planOff}</p> : <>{d.plan.tasks.length ? <ul className="plain">{d.plan.tasks.map((t, n) => <li className="block" key={n}><strong>{t.text}</strong>{t.who || t.day ? <><br /><span className="quiet">{K.task(t.who, t.day ? niceDate(t.day) : "")}</span></> : null}</li>)}</ul> : <p>{K.planNone}</p>}<Moves><Go to={link("act/plan", "round", id)}>{d.plan.id ? K.planOpen : K.planMake}</Go></Moves></>}</Card>
+    <End key={`${d.standing} ${me?.ending}`} id={id} d={d} again={data.again} /></>}</>; }}</Shown>;
 }
 function Coaching({ p, arg, link }: PageProps) {
   const list = useAsk<{ id: string; label: string; about: string | null }[]>("coaching.rounds", { project: p.id });

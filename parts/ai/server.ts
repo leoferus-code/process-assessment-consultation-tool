@@ -301,10 +301,13 @@ export default {
         }),
         // For the findings of one round: for which ones AI can't do anything, and the one reason. So nobody presses a button that can't work.
         "ai.can": action({
-          who: "Anyone who may see the findings of the round", input: group({ "project!": words, "collection!": words }), check: inProject,
-          async run({ me, project }, i): Promise<{ not: Record<string, { why: Stays; say: string }> }> {
-            const round = await hush(records.collection(i.collection)); if (round.project !== project) notForYou();
-            const { findings } = await base.act<{ findings: { id: string }[] }>(me, "findings.list", { collection: round.id }), kit = await records.template(project), a = await allowed(project), smallest = groupMinimum(await base.strictest(round, kit)), own = kitTexts(kit), not: Record<string, { why: Stays; say: string }> = {};
+          who: "Anyone who may see the findings of the round", input: group({ "project!": words, "collection!": words }),
+          async check(who, i) {
+            const { me, project } = await inProject(who, i), round = await hush(records.collection(i.collection)); if (round.project !== project) notForYou();
+            return { project, round, findings: (await base.act<{ findings: { id: string }[] }>(me, "findings.list", { collection: round.id })).findings };
+          },
+          async run({ project, round, findings }): Promise<{ not: Record<string, { why: Stays; say: string }> }> {
+            const kit = await records.template(project), a = await allowed(project), smallest = groupMinimum(await base.strictest(round, kit)), own = kitTexts(kit), not: Record<string, { why: Stays; say: string }> = {};
             for (const x of findings) { const f = fromList(x), why = f && staysHere(factsOf(f, round.kit, { personal: !!round.kit.comparison, released: round.released !== null && !round.stopped })[0]!, a, smallest, own); if (why) not[x.id] = { why, say: STAYS[why] }; }
             return { not };
           },

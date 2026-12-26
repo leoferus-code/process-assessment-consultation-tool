@@ -23,9 +23,9 @@ export default {
     own: { calendar_links: { people: ["person"], leaveOut: ["*"] }, calendar_added: { people: ["person"] } },
   },
   open(base: Base) {
-    const { db } = base, inside = async (who: Account | null, project: string) => { const me = base.signedIn(who); if (!hasRights(await base.memberOf(me, project))) throw new NotForYou(); return me; }, taskIn = { "project!": words, "task!": words };
+    const { db, refuse } = base, inside = async (who: Account | null, project: string) => { const me = base.signedIn(who); if (!hasRights(await base.memberOf(me, project))) throw new NotForYou(); return me; }, taskIn = { "project!": words, "task!": words };
     // Whoever may see the task may put it in their calendar. The part that has the task decides that, every time.
-    const taskFor = async (who: Account | null, i: { project: string; task: string }) => { const me = await inside(who, i.project), t = await base.ask<Known>("plan.task", { me, project: i.project, task: i.task }); if (!soundTask(t) || t.project !== i.project) throw new NotForYou(); return { me, t }; };
+    const taskFor = async (who: Account | null, i: { project: string; task: string }) => { const me = await inside(who, i.project), slow: string[] = [], t = await base.ask<Known>("plan.task", { me, project: i.project, task: i.task }, { late: part => slow.push(part) }); if (slow.length) refuse("The plan took too long to answer. Try again in a moment."); if (!soundTask(t) || t.project !== i.project) throw new NotForYou(); return { me, t }; };
     const event = (t: Known): Dated | null => (t.day ? { id: t.id, text: t.text, day: t.day, ...(t.time ? { time: t.time } : {}), ...(t.second === true ? { second: true as const } : {}), zone: t.zone, revision: t.revision, changed: t.changed, link: `${base.address}/#/p/${t.project}/act/my-tasks`, ...(t.status === "stopped" ? { stopped: true } : {}) } : null);
     const namesIn = async (project: string) => (await db.all<{ name: string }>("SELECT name FROM people WHERE project = ?", [project])).map(p => p.name);
     const safe = (s: string) => s.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "~"), back = (s: string) => s.replaceAll("-", "+").replaceAll("_", "/").replaceAll("~", "=");
@@ -49,7 +49,7 @@ export default {
         "calendar.took": action({ who: "Whoever may see the task", input: group(taskIn), check: taskFor, async run({ me, t }) { if (t.day) await db.batch([{ sql: "INSERT INTO calendar_added (project, task, person, day, time, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (task, person) DO UPDATE SET day = excluded.day, time = excluded.time, at = excluded.at", values: [t.project, t.id, me.id, t.day, t.time, base.time()] }]); } }),
         "calendar.changed": action({
           who: "Anyone in the project. Only what they put in their own calendar", input: group({ "project!": words }), check: (who, i) => inside(who, i.project),
-          async run(me, i) { const out: { task: string; at: string; stopped: boolean }[] = []; for (const a of await db.all<{ task: string; day: string; time: string | null; at: string }>("SELECT task, day, time, at FROM calendar_added WHERE project = ? AND person = ?", [i.project, me.id])) { const t = await base.ask<Known>("plan.task", { me, project: i.project, task: a.task }); if (!soundTask(t)) continue; const over = t.status === "stopped"; if (over || t.day !== a.day || t.time !== a.time) out.push({ task: a.task, at: a.at, stopped: over }); } return out; },
+          async run(me, i) { const out: { task: string; at: string; stopped: boolean; slow?: string }[] = []; let slow = ""; for (const a of await db.all<{ task: string; day: string; time: string | null; at: string }>("SELECT task, day, time, at FROM calendar_added WHERE project = ? AND person = ?", [i.project, me.id])) { const t = slow ? null : await base.ask<Known>("plan.task", { me, project: i.project, task: a.task }, { late: part => { slow = part; } }); if (slow) { out.push({ task: a.task, at: a.at, stopped: false, slow }); continue; } if (!soundTask(t)) continue; const over = t.status === "stopped"; if (over || t.day !== a.day || t.time !== a.time) out.push({ task: a.task, at: a.at, stopped: over }); } return out; },
         }),
         "calendar.state": action({ who: "Anyone signed in, about their own link", copy: true, input: group({}), check: mineOnly, async run(me) { const [l] = await db.all<{ made: string; read_at: string | null }>("SELECT made, read_at FROM calendar_links WHERE person = ? AND closed = 0", [me.id]), host = new URL(base.address).hostname; return { link: l ? { made: l.made, read: l.read_at } : null, home: /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)|\.(local|localhost|lan|internal|test)$/.test(host) || !host.includes(".") }; } }),
         // Shown once. A new link cuts the old one off.
@@ -65,7 +65,9 @@ export default {
             const key = new URL(request.url).pathname.split("/")[3] ?? "", mark = await base.fingerprint(key), [l] = key ? await db.all<{ person: string; read_at: string | null }>("SELECT person, read_at FROM calendar_links WHERE key = ? AND closed = 0", [mark]) : [];
             if (!l) return gone();
             const out: Dated[] = [];
-            for (const t of (await base.askAll<Known[]>("plan.owned", { person: l.person }, SLOW)).flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; const e = event(t); if (e) out.push(quiet(e)); }
+            // An empty calendar would take every task and its reminder away. When nobody can say what the tasks are, a calendar keeps the ones it has.
+            let slow = false; const all = await base.askAll<Known[]>("plan.owned", { person: l.person }, { ...SLOW, late: () => { slow = true; } }); if (slow || !all.length) return new Response("PACT can't tell right now. Ask again later.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "600" } });
+            for (const t of all.flat()) { if (!soundTask(t) || !(await base.on(t.project))) continue; const e = event(t); if (e) out.push(quiet(e)); }
             if (!l.read_at || base.now().getTime() - Date.parse(l.read_at) > HOUR) await db.batch([{ sql: "UPDATE calendar_links SET read_at = ? WHERE key = ?", values: [base.time(), mark] }]);
             return file(asFeed(out, "PACT"));
           },

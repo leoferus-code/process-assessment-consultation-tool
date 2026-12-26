@@ -15,6 +15,12 @@ interface TaskRow { id: string; project: string; plan: string; owner_person: str
 const TASK = ["id", "project", "plan", "owner_person", "reviewer_person", "due", "due_time", "due_second", "finished", "removed", "revision", "changed", "body"], VERSION = ["project", "task", "revision", "at", "by_person", "owner_person", "reviewer_person", "moved", "body"];
 const MOST_EVENTS = 20, MOST_PLANS = 200, LONGEST = 2000;
 
+// A page makes new ids for the same tasks each time somebody presses. Those, and their places in the list, don't make it another request.
+function sameAsked({ once: _o, ...i }: Record<string, any>): unknown {
+  const ids = new Map([...(i.tasks ?? []), ...(i.add ?? [])].flatMap((t: any, n) => (typeof t?.id === "string" ? [[t.id, `new ${n}`] as const] : []))), plain = (t: any) => (t && typeof t === "object" && !Array.isArray(t) ? { ...t, id: undefined, order: undefined, ...(Array.isArray(t.needs) ? { needs: t.needs.map((x: any) => ids.get(x) ?? x) } : {}) } : t);
+  const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
+  return sorted({ ...i, ...(i.tasks ? { tasks: i.tasks.map(plain) } : {}), ...(i.add ? { add: i.add.map(plain) } : {}) });
+}
 const SLOW = { seconds: 10 }; // a large project takes longer than the usual 3 seconds
 export default {
   tables: {
@@ -22,13 +28,12 @@ export default {
       "CREATE TABLE plan_plans (id TEXT PRIMARY KEY, project TEXT NOT NULL, collection TEXT, name TEXT NOT NULL, zone TEXT NOT NULL, events TEXT NOT NULL, revision INTEGER NOT NULL, made TEXT NOT NULL, by_person TEXT) STRICT", "CREATE INDEX plan_plans_project ON plan_plans (project)",
       "CREATE UNIQUE INDEX plan_plans_round ON plan_plans (collection)", // everyone in the talk about one round shares one plan
       // The ids of people are only in their own columns, never inside "body". So moving somebody to a new account reaches them all.
-      "CREATE TABLE plan_tasks (id TEXT PRIMARY KEY, project TEXT NOT NULL, plan TEXT NOT NULL, owner_person TEXT, reviewer_person TEXT, due TEXT, due_time TEXT, finished TEXT, removed INTEGER NOT NULL, revision INTEGER NOT NULL, changed TEXT NOT NULL, body TEXT NOT NULL) STRICT",
+      "CREATE TABLE plan_tasks (id TEXT PRIMARY KEY, project TEXT NOT NULL, plan TEXT NOT NULL, owner_person TEXT, reviewer_person TEXT, due TEXT, due_time TEXT, due_second INTEGER NOT NULL, finished TEXT, removed INTEGER NOT NULL, revision INTEGER NOT NULL, changed TEXT NOT NULL, body TEXT NOT NULL) STRICT",
+      // due_second: when the clock goes back, an hour comes twice. 1: the second time
       "CREATE INDEX plan_tasks_plan ON plan_tasks (plan)", "CREATE INDEX plan_tasks_owner ON plan_tasks (owner_person)",
       "CREATE TABLE plan_versions (project TEXT NOT NULL, task TEXT NOT NULL, revision INTEGER NOT NULL, at TEXT NOT NULL, by_person TEXT, owner_person TEXT, reviewer_person TEXT, moved TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (task, revision)) STRICT", ...onlyGrows("plan_versions", ["project", "task", "revision", "at", "moved", "body"]),
-    ], [
-      "ALTER TABLE plan_tasks ADD COLUMN due_second INTEGER NOT NULL DEFAULT 0", // when the clock goes back, an hour comes twice. 1: the second time
-      // A page that gets no answer sends the same request again. Its key makes sure that it counts once.
-      "CREATE TABLE plan_once (project TEXT NOT NULL, key TEXT NOT NULL, person TEXT, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (project, key)) STRICT",
+      // A page that gets no answer sends the same request again. Its key makes sure that it counts once. A key belongs to one person and one plan. "asked": a fingerprint of the request. "said": what came of it, in words.
+      "CREATE TABLE plan_once (project TEXT NOT NULL, plan TEXT NOT NULL, person TEXT NOT NULL, key TEXT NOT NULL, asked TEXT NOT NULL, result TEXT NOT NULL, said TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (project, plan, person, key)) STRICT",
     ]],
     own: { plan_once: { people: ["person"] }, plan_plans: { people: ["by_person"] }, plan_tasks: { people: ["owner_person", "reviewer_person"] }, plan_versions: { people: ["by_person", "owner_person", "reviewer_person"] } },
   },
@@ -90,18 +95,22 @@ export default {
     // Somebody else may save in the same second. Then PACT reads again and puts both together again.
     async function again<T>(seen: { p: P }, work: (p: P) => Promise<T>): Promise<T> { for (let turn = 0; ; turn++) { const p = turn ? await planRow(seen.p.id) : seen.p; if (!p) throw new NotForYou(); try { return await work(p); } catch (e) { if (!(e instanceof Changed) || turn >= 5) throw e; } } }
     // The same request twice counts once. The second one gets the answer of the first.
-    interface Once { project: string; once?: string }
-    async function once<T>(me: Account, i: Once, work: (keep: (result: T) => Statement[]) => Promise<T>): Promise<T> {
-      const before = async (): Promise<T | null> => { const [r] = i.once ? await db.all<{ result: string }>("SELECT result FROM plan_once WHERE project = ? AND key = ? AND person = ?", [i.project, i.once, me.id]) : []; return r ? JSON.parse(r.result) : null; }, was = await before();
+    // If the first one arrived without an answer, and somebody changed the form before they pressed again, that is another request. Then PACT says what is there already, and adds nothing.
+    interface Once { project: string; once?: string; plan?: string }
+    async function once<T>(me: Account, what: string, i: Once, next: string, work: (keep: (result: T, said: string) => Statement[]) => Promise<T>): Promise<T> {
+      if (!i.once) return work(() => []);
+      const at = [i.project, i.plan ?? "", me.id, i.once], asked = await base.fingerprint(JSON.stringify([what, sameAsked(i)]));
+      const before = async (): Promise<T | null> => { const [r] = await db.all<{ asked: string; result: string; said: string }>("SELECT asked, result, said FROM plan_once WHERE project = ? AND plan = ? AND person = ? AND key = ?", at); if (r && r.asked !== asked) refuse(`Your first try did arrive. ${r.said} What you changed after that isn't saved yet. ${next}`); return r ? JSON.parse(r.result) : null; }, was = await before();
       if (was) return was;
-      try { return await work(result => (i.once ? [{ sql: "INSERT INTO plan_once (project, key, person, result, at) VALUES (?, ?, ?, ?, ?)", values: [i.project, i.once, me.id, JSON.stringify(result), base.time()] }] : [])); } catch (e) { const other = await before(); if (other) return other; throw e; }
+      try { return await work((result, said) => [{ sql: "INSERT INTO plan_once (project, plan, person, key, asked, result, said, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", values: [...at, asked, JSON.stringify(result), said, base.time()] }]); } catch (e) { const other = await before(); if (other) return other; throw e; }
     }
+    const inPlanNow = (made: Change[]) => `${made.length === 1 ? "This task is" : "These tasks are"} in the plan now: ${made.slice(0, 3).map(c => `"${c.next.text}"`).join(", ")}${made.length > 3 ? `, and ${made.length - 3} more` : ""}.`, PRESS = "Press the button again to add this too, or press Cancel to look at the plan.";
     const sound = (list: Problem[]) => { if (list.length) throw new Refused(list); };
     const inside = async (project: string, t: TaskFields) => { for (const id of [t.owner?.person, t.reviewer]) if (id !== undefined && !(await base.nameFor(project, id)) && !(await db.all("SELECT 1 FROM members WHERE project = ? AND account = ?", [project, id])).length) refuse("This person isn't in the project."); };
     // Advice from a finding needs a source. The part that knows findings answers. When nobody can, the link to the finding is left out.
     async function linked(me: Account, project: string, t: TaskFields): Promise<TaskFields> {
       const ids: string[] = [], plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(), { findings = [], ...rest } = t;
-      for (const f of findings) { const got = await base.ask<{ id: string; next: string | null; usable: boolean }>("findings.keep", { me, project, finding: f }, SLOW); if (!got) continue; if (got.next && !got.usable && plain(got.next) === plain(t.text)) refuse("This advice names no source yet. Add where it comes from first, or write the task in your own words."); if (!ids.includes(got.id)) ids.push(got.id); }
+      let slow = false; for (const f of findings) { const got = await base.ask<{ id: string; next: string | null; usable: boolean }>("findings.keep", { me, project, finding: f }, { ...SLOW, late: () => { slow = true; } }); if (slow) refuse("The finding behind this task took too long to answer. Nothing was saved. Try again in a moment."); if (!got) continue; if (got.next && !got.usable && plain(got.next) === plain(t.text)) refuse("This advice names no source yet. Add where it comes from first, or write the task in your own words."); if (!ids.includes(got.id)) ids.push(got.id); }
       return ids.length ? { ...rest, findings: ids } : rest;
     }
     const asFields = (v: unknown): TaskFields => { if (!v || typeof v !== "object" || Array.isArray(v)) return refuse("A task must be a group of settings."); const o = { ...(v as Record<string, unknown>) }; for (const k of ["id", "revision", "due", "state", "finished"]) delete o[k]; return o as unknown as TaskFields; };
@@ -145,12 +154,12 @@ export default {
         }),
         "plan.start": action({
           who: "Those who may make plans. For one round: those who may coach these people, and the people it is about, once the results are out", note: "Started a plan", input: group({ "project!": words, "name!": words, "zone!": words, "day!": words, time: words, label: words, collection: words, once: words }), check: (who, i) => entry(base.signedIn(who), i.project, i.collection ?? null),
-          run: (seen, i) => once(seen.me, i as Once, async keep => {
+          run: (seen, i) => once(seen.me, "start", i as Once, i.collection ? "Press the button again to open it. You can change its name and its dates there." : "Press the button again to start this one too. Or load the page again to see the first one.", async keep => {
             const events: PlanEvent[] = [{ id: "start", label: i.label ?? "The start", day: i.day, ...(i.time ? { time: i.time } : {}) }], id = base.newId(), collection: string | null = i.collection ?? null; goodDates(events, i.zone); if (i.name.length > 200) refuse("Keep the name under 200 letters.");
             const there = async () => (collection ? (await db.all<{ id: string }>("SELECT id FROM plan_plans WHERE collection = ?", [collection]))[0]?.id : undefined), one = await there(); if (one) return { plan: one };
             if ((await db.all("SELECT 1 FROM plan_plans WHERE project = ?", [i.project])).length >= MOST_PLANS) refuse(`One project can hold ${MOST_PLANS} plans.`);
             // Two people in one talk may start the shared plan at the same moment. There is only ever one.
-            try { await db.batch([{ sql: "INSERT INTO plan_plans (id, project, collection, name, zone, events, revision, made, by_person) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)", values: [id, i.project, collection, i.name.trim(), i.zone, JSON.stringify(events), base.time(), seen.me.id] }, ...keep({ plan: id })]); } catch (e) { const other = await there(); if (other) return { plan: other }; throw e; }
+            try { await db.batch([{ sql: "INSERT INTO plan_plans (id, project, collection, name, zone, events, revision, made, by_person) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)", values: [id, i.project, collection, i.name.trim(), i.zone, JSON.stringify(events), base.time(), seen.me.id] }, ...keep({ plan: id }, `The plan "${i.name.trim()}" is there now.`)]); } catch (e) { const other = await there(); if (other) return { plan: other }; throw e; }
             // What was agreed before plans existed comes along.
             if (collection) { const findings = new Set((await records.notes(i.project, "finding")).filter(f => f.collection === collection).map(f => f.id)), old = (await records.notes(i.project, "action")).filter(a => findings.has(a.finding)); if (old.length) await put((await planRow(id))!, await Promise.all(old.map(async (a, n) => ({ id: base.newId(), before: null, next: fieldsOf(fromSaved(a as never, await records.history(a.id), n + 1)) }))), seen.me); }
             return { plan: id };
@@ -178,16 +187,16 @@ export default {
           },
         }),
         // What stood out, for the page that makes a task from it. Whoever may not see the finding gets nothing.
-        "plan.finding": action({ who: "Anyone in the project. It shows only a finding they may see", input: group({ "project!": words, "finding!": words }), check: member, run: async (me, i) => ({ finding: await base.ask("findings.one", { me, project: i.project, finding: i.finding }, SLOW) }) }),
-        "plan.add": action({ who: "Those who may change this plan", note: "Added tasks to a plan", input: group({ ...planIn, "tasks!": list(free), once: words }), check: (who, i) => planner(who, i.project, i.plan), run: (seen, i) => once(seen.me, i as unknown as Once, keep => again(seen, async p => { const made = await fresh(seen, p, i.tasks), result = { tasks: made.map(f => f.id) }; await put(p, made, seen.me, keep(result)); return result; })) }),
+        "plan.finding": action({ who: "Anyone in the project. It shows only a finding they may see", input: group({ "project!": words, "finding!": words }), check: member, async run(me, i) { const slow: string[] = [], finding = await base.ask("findings.one", { me, project: i.project, finding: i.finding }, { ...SLOW, late: part => slow.push(part) }); return { finding, slow }; } }),
+        "plan.add": action({ who: "Those who may change this plan", note: "Added tasks to a plan", input: group({ ...planIn, "tasks!": list(free), once: words }), check: (who, i) => planner(who, i.project, i.plan), run: (seen, i) => once(seen.me, "add", i as unknown as Once, PRESS, keep => again(seen, async p => { const made = await fresh(seen, p, i.tasks), result = { tasks: made.map(f => f.id) }; await put(p, made, seen.me, keep(result, inPlanNow(made))); return result; })) }),
         // The rows of a file: new tasks and changes together, in one step.
         "plan.bring": action({
           who: "Those who may change this plan", note: "Brought tasks in from a file", input: group({ ...planIn, "add!": list(free), "change!": list(group({ "id!": words, "base!": free, "mine!": free })), once: words }), check: (who, i) => planner(who, i.project, i.plan),
-          run: (seen, i) => once(seen.me, i as unknown as Once, keep => again(seen, async p => {
+          run: (seen, i) => once(seen.me, "bring", i as unknown as Once, PRESS, keep => again(seen, async p => {
             const wanted = i.change as { id: string; base: unknown; mine: unknown }[]; if (!i.add.length && !wanted.length) refuse("Tick at least one row first."); if (wanted.length > MOST_TASKS || new Set(wanted.map(c => c.id)).size !== wanted.length) refuse("Two rows change the same task. Keep one of them.");
             const made = i.add.length ? await fresh(seen, p, i.add) : [], clashes: { text: string; clashes: Clash[] }[] = [], changes: Change[] = [];
             for (const c of wanted) { const got = await change(seen, p, c.id, c.base, c.mine); if (!got.same) changes.push(got.change); if (got.clashes.length) clashes.push({ text: got.change.next.text, clashes: got.clashes }); }
-            const result = { added: made.length, changed: changes.length, clashes }; await put(p, [...made, ...changes], seen.me, keep(result)); return result;
+            const result = { added: made.length, changed: changes.length, clashes }; await put(p, [...made, ...changes], seen.me, keep(result, `From your file, ${made.length} ${made.length === 1 ? "task was" : "tasks were"} added and ${changes.length} ${changes.length === 1 ? "was" : "were"} changed.`)); return result;
           })),
         }),
         "plan.save": action({ who: "Those who may change this plan", note: "Changed a task", input: group({ ...taskIn, "base!": free, "mine!": free }), check: (who, i) => plannerOf(who, i.project, i.task), run: (seen, i) => again(seen, async p => { const got = await change(seen, p, i.task, i.base, i.mine); if (!got.same) await put(p, [got.change], seen.me); return { task: shown((await row(i.project, i.task))!, p.zone), clashes: got.clashes }; }) }),

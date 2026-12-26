@@ -21,6 +21,12 @@ test("One plan from a hand, a file and a schedule: dates show before they are sa
   await tap(owner, "Dates and schedule"); await tap(owner, "30, 60, 90 days"); await owner.getByText("March 2, 2026 at 11:00 AM becomes April 1, 2026 at 9:00 AM").waitFor(); await see( "plan-schedule"); await tap(owner, "Use this schedule"); await task("Write the list").getByText("May 31, 2026").waitFor();
   await owner.getByRole("button", { name: "It's done: Call two people" }).click(); await owner.getByText("1 of 3 tasks done.").waitFor(); await owner.goto(`/#/p/${project}`); await owner.getByRole("heading", { name: "What is due" }).waitFor(); await see( "plan-due"); await tapLink("Open the plan"); await see( "plan-full");
 });
+test("The answer gets lost, and somebody changes the task before pressing again: PACT says what is there, and keeps what was typed", async () => {
+  const project = idOf(owner); await owner.goto(`/#/p/${project}/act/plan`); await tap(owner, "Add a task"); await owner.getByRole("button", { name: /Write it myself/ }).click(); const what = owner.getByLabel("What needs to happen?"), save = async () => { await tap(owner, "Add the task"); };
+  await what.fill("Buy tape"); await owner.route("**/api/plan/add", async route => { await route.fetch(); await route.abort(); }, { times: 1 }); await save(); await owner.locator("main [role=alert]").first().waitFor(); robot.wrong.length = 0;
+  await what.fill("Buy tape and paper"); await save(); await owner.getByText('This task is in the plan now: "Buy tape".').waitFor(); assert.equal(await what.inputValue(), "Buy tape and paper"); await see("plan-changed-try");
+  await save(); await task("Buy tape and paper").waitFor(); assert.equal(await task("Buy tape").count(), 2);
+});
 async function tapLink(name: string) { await owner.getByRole("link", { name }).click(); await owner.getByRole("heading", { level: 1, name: "Act" }).waitFor(); }
 test("From what stands out to a task, and two people who change it at the same time", whenHere("findings", "two-sides"), async () => {
   await openExample(owner, twoSided().name); const project = idOf(owner), first = (await okay(owner, "overview.read", { project })).at(-1); await owner.goto(`/#/p/${project}/discover/findings/${first.id}`); await owner.getByRole("link", { name: "Make a task from this" }).first().click(); await owner.getByLabel("What is this plan for?").fill("After the talk"); await tap(owner, "Start a plan");
